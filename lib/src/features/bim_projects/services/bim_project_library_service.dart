@@ -266,20 +266,24 @@ class BimProjectLibraryService {
       _writes.run(() => _saveProjectManifestNow(project));
 
   Future<bool> _saveProjectManifestNow(BimWorkProject project) async {
+    File? tmpFile;
     try {
       final projDir = await getProjectDirectory(project.id);
       final manifestFile = File('${projDir.path}/project.json');
-      final tmpFile = File(
+      tmpFile = File(
         '${projDir.path}/project.json.tmp_${DateTime.now().microsecondsSinceEpoch}',
       );
 
-      final content = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(project.toJson());
+      final content = jsonEncode(project.toJson());
       await tmpFile.writeAsString(content, flush: true);
       await tmpFile.rename(manifestFile.path);
       return true;
     } catch (e) {
+      if (tmpFile != null && await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
       debugPrint('Error saving project manifest ${project.id}: $e');
       return false;
     }
@@ -349,28 +353,33 @@ class BimProjectLibraryService {
     String projectId,
     StructuralProject structural,
   ) async {
+    File? tmpFile;
     try {
       final projDir = await getProjectDirectory(projectId);
       final structFile = File('${projDir.path}/structural.json');
-      final tmpFile = File(
+      tmpFile = File(
         '${projDir.path}/structural.json.tmp_${DateTime.now().microsecondsSinceEpoch}',
       );
 
-      final content = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(structural.toJson());
+      final content = jsonEncode(structural.toJson());
       await tmpFile.writeAsString(content, flush: true);
       await tmpFile.rename(structFile.path);
 
-      // Update project updatedAt timestamp
+      // Update project updatedAt timestamp (throttle redundant manifest fsyncs during rapid autosave)
       final manifest = await loadProject(projectId);
-      if (manifest != null) {
-        await _saveProjectManifestNow(
-          manifest.copyWith(updatedAt: DateTime.now()),
-        );
+      final now = DateTime.now();
+      if (manifest != null &&
+          now.difference(manifest.updatedAt).abs() >=
+              const Duration(seconds: 30)) {
+        await _saveProjectManifestNow(manifest.copyWith(updatedAt: now));
       }
       return true;
     } catch (e) {
+      if (tmpFile != null && await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
       debugPrint('Error saving structural project for $projectId: $e');
       return false;
     }
@@ -599,6 +608,7 @@ class BimProjectLibraryService {
     String projectId,
     ArchitectProject project,
   ) async {
+    File? tmpFile;
     try {
       final projDir = await getProjectDirectory(projectId);
       project = await BimProjectAssetService.adoptArchitect(
@@ -607,30 +617,43 @@ class BimProjectLibraryService {
         project,
       );
       final archFile = File('${projDir.path}/architectural.json');
-      final tmpFile = File(
+      tmpFile = File(
         '${projDir.path}/architectural.json.tmp_${DateTime.now().microsecondsSinceEpoch}',
       );
 
-      final content = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(project.toJson());
+      final content = jsonEncode(project.toJson());
       await tmpFile.writeAsString(content, flush: true);
       await tmpFile.rename(archFile.path);
 
       final manifest = await loadProject(projectId);
       if (manifest != null) {
+        final now = DateTime.now();
         final nextManifest =
             manifest.projectType == BimProjectType.architectural
                 ? syncArchitecturalManifest(
                     manifest,
                     project,
-                    updatedAt: DateTime.now(),
+                    updatedAt: now,
                   )
-                : manifest.copyWith(updatedAt: DateTime.now());
-        await _saveProjectManifestNow(nextManifest);
+                : manifest.copyWith(updatedAt: now);
+        final prevPayload = Map<String, dynamic>.from(manifest.toJson())
+          ..remove('updatedAt');
+        final nextPayload = Map<String, dynamic>.from(nextManifest.toJson())
+          ..remove('updatedAt');
+        final manifestChanged = jsonEncode(prevPayload) != jsonEncode(nextPayload);
+        if (manifestChanged ||
+            now.difference(manifest.updatedAt).abs() >=
+                const Duration(seconds: 30)) {
+          await _saveProjectManifestNow(nextManifest);
+        }
       }
       return true;
     } catch (e) {
+      if (tmpFile != null && await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
       debugPrint('Error saving architectural project for $projectId: $e');
       return false;
     }
@@ -687,6 +710,12 @@ class BimProjectLibraryService {
       if (metadata == null) throw StateError('Invalid processed KCAD');
       // Reload after I/O to retain other edits made while the conversion ran.
       final latest = await loadProject(projectId) ?? manifest;
+      final previousStorey = latest.storeys
+          .where((s) => s.storeyId == storeyId)
+          .firstOrNull;
+      final previousRevDir = _extractUnderlayRevisionFolder(
+        previousStorey?.underlayFileName,
+      );
       final updatedStoreys = latest.storeys.map((s) {
         if (s.storeyId != storeyId) return s;
         return s.copyWith(
@@ -725,6 +754,23 @@ class BimProjectLibraryService {
       );
       if (!await saveProjectManifest(updated)) {
         throw FileSystemException('Cannot save project manifest');
+      }
+      if (previousRevDir != null && previousRevDir != relative) {
+        final stillReferenced = updated.storeys.any(
+          (s) =>
+              _extractUnderlayRevisionFolder(s.underlayFileName) ==
+                  previousRevDir ||
+              _extractUnderlayRevisionFolder(s.processing['source'] as String?) ==
+                  previousRevDir,
+        );
+        if (!stillReferenced) {
+          final oldDir = Directory('${projDir.path}/$previousRevDir');
+          if (await oldDir.exists()) {
+            try {
+              await oldDir.delete(recursive: true);
+            } catch (_) {}
+          }
+        }
       }
       return updatedStoreys.firstWhere((s) => s.storeyId == storeyId);
     } finally {
@@ -932,6 +978,7 @@ class BimProjectLibraryService {
       _writes.run(() => _renameProjectNow(projectId, newName));
 
   Future<bool> _renameProjectNow(String projectId, String newName) async {
+    File? tmpFile;
     try {
       final trimmed = newName.trim();
       if (trimmed.isEmpty) return false;
@@ -949,11 +996,11 @@ class BimProjectLibraryService {
               jsonDecode(await archFile.readAsString()) as Map<String, dynamic>;
           jsonMap['name'] = trimmed;
           jsonMap['updatedAt'] = now.toIso8601String();
-          final tmpFile = File(
+          tmpFile = File(
             '${projDir.path}/architectural.json.tmp_${DateTime.now().microsecondsSinceEpoch}',
           );
           await tmpFile.writeAsString(
-            const JsonEncoder.withIndent('  ').convert(jsonMap),
+            jsonEncode(jsonMap),
             flush: true,
           );
           await tmpFile.rename(archFile.path);
@@ -961,8 +1008,191 @@ class BimProjectLibraryService {
       }
       return true;
     } catch (e) {
+      if (tmpFile != null && await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
       debugPrint('Error renaming project $projectId: $e');
       return false;
+    }
+  }
+
+  static String? _extractUnderlayRevisionFolder(String? relPath) {
+    if (relPath == null || relPath.isEmpty) return null;
+    final normalized = relPath.replaceAll('\\', '/');
+    final parts = normalized.split('/');
+    if (parts.length >= 2 &&
+        parts[0] == 'underlays' &&
+        parts[1].startsWith('revision_')) {
+      return 'underlays/${parts[1]}';
+    }
+    return null;
+  }
+
+  static String _normalizeRelAssetPath(String raw) {
+    final cleaned = raw.replaceAll('\\', '/').replaceFirst(RegExp(r'^\./'), '');
+    return Platform.isWindows ? cleaned.toLowerCase() : cleaned;
+  }
+
+  /// Safely deletes unreferenced underlay revisions/files and orphaned `.tmp_*`
+  /// files inside [projectId]. Call on project open (when Undo history is empty)
+  /// so in-session undo of underlay changes is never broken.
+  Future<int> pruneUnusedUnderlayAssets(
+    String projectId, {
+    Duration minAge = const Duration(minutes: 5),
+    @visibleForTesting DateTime? now,
+  }) => _writes.run(
+    () => _pruneUnusedUnderlayAssetsNow(projectId, minAge: minAge, now: now),
+  );
+
+  Future<int> _pruneUnusedUnderlayAssetsNow(
+    String projectId, {
+    required Duration minAge,
+    DateTime? now,
+  }) async {
+    final referenceNow = now ?? DateTime.now();
+    try {
+      final projDir = await getProjectDirectory(projectId);
+      final manifestFile = File('${projDir.path}/project.json');
+      if (!await manifestFile.exists()) return 0;
+
+      final BimWorkProject manifest;
+      try {
+        manifest = BimWorkProject.fromJson(
+          jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>,
+        );
+      } catch (_) {
+        // Never prune if manifest cannot be parsed reliably.
+        return 0;
+      }
+
+      ArchitectProject? arch;
+      final archFile = File('${projDir.path}/architectural.json');
+      if (await archFile.exists()) {
+        try {
+          arch = ArchitectProject.fromJson(
+            jsonDecode(await archFile.readAsString()) as Map<String, dynamic>,
+          );
+        } catch (_) {
+          // Never prune if architectural model exists but cannot be parsed.
+          return 0;
+        }
+      }
+
+      final referenced = <String>{};
+      void addRef(String? raw) {
+        if (raw == null || raw.isEmpty) return;
+        referenced.add(_normalizeRelAssetPath(raw));
+      }
+
+      for (final storey in manifest.storeys) {
+        addRef(storey.underlayFileName);
+        addRef(storey.processing['source'] as String?);
+        addRef(storey.processing['pure'] as String?);
+        addRef(storey.processing['dxf'] as String?);
+      }
+      if (arch != null) {
+        for (final cfg in arch.cadUnderlays.values) {
+          addRef(cfg.internalCopyPath);
+          addRef(cfg.kcadCachePath);
+        }
+        for (final cfg in arch.technicalCadUnderlays) {
+          addRef(cfg.internalCopyPath);
+          addRef(cfg.kcadCachePath);
+        }
+        for (final item in arch.rasterUnderlays) {
+          addRef(item.internalImagePath);
+          addRef(item.sourcePdfPath);
+        }
+      }
+
+      bool isDirReferenced(String relDir) {
+        final norm = _normalizeRelAssetPath(relDir);
+        final prefix = '$norm/';
+        for (final r in referenced) {
+          if (r == norm || r.startsWith(prefix)) return true;
+        }
+        return false;
+      }
+
+      bool isFileReferenced(String relFile) =>
+          referenced.contains(_normalizeRelAssetPath(relFile));
+
+      int deleted = 0;
+
+      // 1. Clean orphaned *.json.tmp_* files in project root
+      await for (final entity in projDir.list(recursive: false, followLinks: false)) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        if (!name.contains('.tmp_')) continue;
+        try {
+          final stat = await entity.stat();
+          if (referenceNow.difference(stat.modified) >= minAge) {
+            await entity.delete();
+            deleted++;
+          }
+        } catch (_) {}
+      }
+
+      final underlaysDir = Directory('${projDir.path}/underlays');
+      if (!await underlaysDir.exists()) return deleted;
+
+      // 2. Clean unreferenced BIM underlay revision directories: underlays/revision_*
+      await for (final entity in underlaysDir.list(recursive: false, followLinks: false)) {
+        if (entity is! Directory) continue;
+        final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (!name.startsWith('revision_')) continue;
+        if (isDirReferenced('underlays/$name')) continue;
+        try {
+          final stat = await entity.stat();
+          if (referenceNow.difference(stat.modified) >= minAge) {
+            await entity.delete(recursive: true);
+            deleted++;
+          }
+        } catch (_) {}
+      }
+
+      // 3. Clean unreferenced Architect CAD revisions: underlays/cad/*_revision_*
+      final cadDir = Directory('${underlaysDir.path}/cad');
+      if (await cadDir.exists()) {
+        await for (final entity in cadDir.list(recursive: false, followLinks: false)) {
+          if (entity is! Directory) continue;
+          final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
+          if (!name.contains('_revision_')) continue;
+          if (isDirReferenced('underlays/cad/$name')) continue;
+          try {
+            final stat = await entity.stat();
+            if (referenceNow.difference(stat.modified) >= minAge) {
+              await entity.delete(recursive: true);
+              deleted++;
+            }
+          } catch (_) {}
+        }
+      }
+
+      // 4. Clean unreferenced files in underlays/raster/ and underlays/adopted/
+      for (final sub in const ['raster', 'adopted']) {
+        final dir = Directory('${underlaysDir.path}/$sub');
+        if (!await dir.exists()) continue;
+        await for (final entity in dir.list(recursive: false, followLinks: false)) {
+          if (entity is! File) continue;
+          final name = entity.uri.pathSegments.last;
+          if (isFileReferenced('underlays/$sub/$name')) continue;
+          try {
+            final stat = await entity.stat();
+            if (referenceNow.difference(stat.modified) >= minAge) {
+              await entity.delete();
+              deleted++;
+            }
+          } catch (_) {}
+        }
+      }
+
+      return deleted;
+    } catch (e) {
+      debugPrint('Error pruning unused underlay assets for $projectId: $e');
+      return 0;
     }
   }
 

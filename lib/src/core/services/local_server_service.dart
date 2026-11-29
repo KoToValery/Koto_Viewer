@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -137,20 +138,17 @@ class LocalServerService {
 
       _scheduleAutoShutdown(timeout: shutdownTimeout ?? defaultShutdownTimeout);
 
-      // ignore: avoid_print
-      print('KoTo Viewer server started: $_serverUrl (receiveMode: $_isReceiveMode)');
+      debugPrint('KoTo Viewer server started: $_serverUrl (receiveMode: $_isReceiveMode)');
 
       return _serverUrl;
     } on SocketException catch (e, stackTrace) {
       AppErrorHandler.recordError(e, stackTrace, context: 'LocalServerService.startServer: SocketException');
-      // ignore: avoid_print
-      print('Failed to start KoTo Viewer server: $e');
+      debugPrint('Failed to start KoTo Viewer server: $e');
       await stopServer();
       return null;
     } on Exception catch (e, stackTrace) {
       AppErrorHandler.recordError(e, stackTrace, context: 'LocalServerService.startServer');
-      // ignore: avoid_print
-      print('Failed to start KoTo Viewer server: $e');
+      debugPrint('Failed to start KoTo Viewer server: $e');
       await stopServer();
       return null;
     }
@@ -347,8 +345,7 @@ class LocalServerService {
       _fileReceivedController.add(targetFile);
 
       final savedFileName = targetFile.path.split(Platform.pathSeparator).last;
-      // ignore: avoid_print
-      print('Uploaded file saved successfully: ${targetFile.path} ($fileSize bytes)');
+      debugPrint('Uploaded file saved successfully: ${targetFile.path} ($fileSize bytes)');
 
       return shelf.Response.ok(
         jsonEncode({
@@ -537,8 +534,7 @@ class LocalServerService {
       }
     }
 
-    // ignore: avoid_print
-    print('KoTo Viewer server stopped');
+    debugPrint('KoTo Viewer server stopped');
   }
 
   static String _generateServerName() {

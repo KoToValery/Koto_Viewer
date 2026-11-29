@@ -109,7 +109,7 @@ class PptToPdfConverterService {
     // Generate Landscape PDF
     final Uint8List pdfBytes = await generatePdfFromPresentation(presentation, title: baseName);
 
-    await targetPdfFile.writeAsBytes(pdfBytes, flush: true);
+    await targetPdfFile.writeAsBytes(pdfBytes, flush: false);
     debugPrint('PptToPdfConverterService: Generated Presentation PDF -> $targetPdfPath (${pdfBytes.length} bytes)');
     return targetPdfPath;
   }

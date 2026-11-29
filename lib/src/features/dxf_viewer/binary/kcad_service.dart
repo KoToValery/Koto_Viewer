@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -159,7 +160,7 @@ class KcadService {
 
       final safeDoc = snapshot.toIsolateSafe();
       final bytes = await compute(_kcadWriteIsolate, safeDoc);
-      await tmpFile.writeAsBytes(bytes, flush: true);
+      await tmpFile.writeAsBytes(bytes, flush: false);
 
       // Atomic rename on the same filesystem
       await tmpFile.rename(cacheFile.path);
@@ -169,6 +170,7 @@ class KcadService {
 
       // Eviction: Clean up any older/stale .kcad files for this base drawing
       _evictStaleKcadFiles(cacheFile);
+      unawaited(DwgConverterService.pruneCache());
     } catch (e, stack) {
       debugPrint('KcadService: Failed to save binary cache: $e\n$stack');
       if (tmpFile != null && await tmpFile.exists()) {

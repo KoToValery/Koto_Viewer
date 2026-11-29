@@ -102,7 +102,7 @@ class DocToPdfConverterService {
     // Generate PDF
     final Uint8List pdfBytes = await generatePdfFromDocument(document, title: baseName);
 
-    await targetPdfFile.writeAsBytes(pdfBytes, flush: true);
+    await targetPdfFile.writeAsBytes(pdfBytes, flush: false);
     debugPrint('DocToPdfConverterService: Generated PDF -> $targetPdfPath (${pdfBytes.length} bytes)');
     return targetPdfPath;
   }

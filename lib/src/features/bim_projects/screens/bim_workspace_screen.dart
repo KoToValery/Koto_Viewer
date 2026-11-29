@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -24,18 +25,61 @@ class BimWorkspaceScreen extends StatefulWidget {
   State<BimWorkspaceScreen> createState() => _BimWorkspaceScreenState();
 }
 
-class _BimWorkspaceScreenState extends State<BimWorkspaceScreen> {
+class _BimWorkspaceScreenState extends State<BimWorkspaceScreen>
+    with WidgetsBindingObserver {
   bool _isLoading = true;
   String? _errorMessage;
   late BimWorkProject _project;
   StructuralProject? _structuralProject;
   LoadedBimUnderlays? _underlays;
+  Timer? _structuralSaveTimer;
+  Timer? _manifestSaveTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _project = widget.project;
     _loadWorkspace();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _flushPendingSaves();
+    }
+  }
+
+  void _flushPendingSaves() {
+    if (_structuralSaveTimer != null) {
+      _structuralSaveTimer!.cancel();
+      _structuralSaveTimer = null;
+      final structural = _structuralProject;
+      if (structural != null) {
+        unawaited(
+          BimProjectLibraryService.instance.saveStructuralProject(
+            _project.id,
+            structural,
+          ),
+        );
+      }
+    }
+    if (_manifestSaveTimer != null) {
+      _manifestSaveTimer!.cancel();
+      _manifestSaveTimer = null;
+      unawaited(BimProjectLibraryService.instance.saveProjectManifest(_project));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _flushPendingSaves();
+    super.dispose();
   }
 
   Future<void> _loadWorkspace() async {
@@ -123,6 +167,11 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen> {
           _underlays = loadedUnderlays;
           _isLoading = false;
         });
+        unawaited(
+          BimProjectLibraryService.instance.pruneUnusedUnderlayAssets(
+            latestProject.id,
+          ),
+        );
       }
     } catch (e, stack) {
       debugPrint('Error loading BiM workspace: $e\n$stack');
@@ -137,10 +186,18 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen> {
 
   void _onProjectChanged(StructuralProject updated) {
     _structuralProject = updated;
-    BimProjectLibraryService.instance.saveStructuralProject(
-      _project.id,
-      updated,
-    );
+    _structuralSaveTimer?.cancel();
+    _structuralSaveTimer = Timer(const Duration(milliseconds: 1000), () {
+      _structuralSaveTimer = null;
+      final latest = _structuralProject;
+      if (latest == null) return;
+      unawaited(
+        BimProjectLibraryService.instance.saveStructuralProject(
+          _project.id,
+          latest,
+        ),
+      );
+    });
   }
 
   void _onLayerVisibilityChanged(
@@ -157,7 +214,13 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen> {
     }).toList();
 
     _project = _project.copyWith(storeys: updatedStoreys);
-    BimProjectLibraryService.instance.saveProjectManifest(_project);
+    _manifestSaveTimer?.cancel();
+    _manifestSaveTimer = Timer(const Duration(milliseconds: 500), () {
+      _manifestSaveTimer = null;
+      unawaited(
+        BimProjectLibraryService.instance.saveProjectManifest(_project),
+      );
+    });
   }
 
   void _onWallsDetected(String storeyId) {

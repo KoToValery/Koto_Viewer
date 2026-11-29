@@ -267,6 +267,25 @@ class ProjectBundleService {
 
   static const String _orderPrefsPrefix = 'koto_proj_bundle_order_';
   static const String _hiddenPrefsPrefix = 'koto_proj_bundle_hidden_';
+  static const String _prefsIndexKey = 'koto_proj_bundle_prefs_index';
+  static const int maxStoredBundlePrefs = 50;
+
+  static Future<void> _recordBundlePrefsHash(
+    SharedPreferences prefs,
+    String hash,
+  ) async {
+    final index = List<String>.from(
+      prefs.getStringList(_prefsIndexKey) ?? const [],
+    );
+    index.remove(hash);
+    index.add(hash);
+    while (index.length > maxStoredBundlePrefs) {
+      final evicted = index.removeAt(0);
+      await prefs.remove('$_orderPrefsPrefix$evicted');
+      await prefs.remove('$_hiddenPrefsPrefix$evicted');
+    }
+    await prefs.setStringList(_prefsIndexKey, index);
+  }
 
   static String _cleanInternalPath(String rawPath) =>
       rawPath.replaceAll('\\', '/').replaceAll(RegExp(r'^\.?/'), '');
@@ -292,8 +311,9 @@ class ProjectBundleService {
   static Future<void> savePresentationOrder(String archivePath, List<String> orderedInternalPaths) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = _getOrderKey(archivePath);
-      await prefs.setStringList(key, orderedInternalPaths);
+      final hash = _computeArchiveHash(archivePath);
+      await prefs.setStringList('$_orderPrefsPrefix$hash', orderedInternalPaths);
+      await _recordBundlePrefsHash(prefs, hash);
     } catch (e, stack) {
       AppErrorHandler.recordError(e, stack, context: 'ProjectBundleService.savePresentationOrder');
     }
@@ -326,8 +346,9 @@ class ProjectBundleService {
   static Future<void> saveHiddenFiles(String archivePath, Set<String> hiddenPaths) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = _getHiddenKey(archivePath);
-      await prefs.setStringList(key, hiddenPaths.toList());
+      final hash = _computeArchiveHash(archivePath);
+      await prefs.setStringList('$_hiddenPrefsPrefix$hash', hiddenPaths.toList());
+      await _recordBundlePrefsHash(prefs, hash);
     } catch (e, stack) {
       AppErrorHandler.recordError(e, stack, context: 'ProjectBundleService.saveHiddenFiles');
     }

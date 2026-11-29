@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -10,57 +11,65 @@ import 'pdf_ocr_service.dart';
 
 /// Coordinates digital text extraction, OCR fallback, and disk/memory caching for PDF pages.
 class PdfTextExtractorService {
+  static const int _maxMemoryCachePages = 30;
   final String filePath;
   final Map<int, PdfPageReflowData> _memoryCache = {};
   String? _cacheDirectoryPath;
 
   PdfTextExtractorService({required this.filePath});
 
-  /// Initializes the disk cache directory for this file.
+  void _putMemoryCache(int pageNumber, PdfPageReflowData data) {
+    _memoryCache.remove(pageNumber);
+    _memoryCache[pageNumber] = data;
+    while (_memoryCache.length > _maxMemoryCachePages) {
+      _memoryCache.remove(_memoryCache.keys.first);
+    }
+  }
+
+  Future<String> _computeCacheKey() async {
+    var signature = filePath;
+    try {
+      final stat = await File(filePath).stat();
+      if (stat.type != FileSystemEntityType.notFound) {
+        signature =
+            '$filePath|${stat.size}|${stat.modified.millisecondsSinceEpoch}';
+      }
+    } catch (_) {}
+    return sha256.convert(utf8.encode(signature)).toString().substring(0, 16);
+  }
+
+  /// Initializes the temporary disk cache directory for this file.
   Future<String> _getCacheDir() async {
     if (_cacheDirectoryPath != null) return _cacheDirectoryPath!;
+    final cacheKey = await _computeCacheKey();
+    Directory baseDir;
     try {
-      final baseDir = await getApplicationSupportDirectory();
-      final fileHash = filePath.hashCode.abs().toString();
-      final dir = Directory('${baseDir.path}/pdf_reflow_cache/$fileHash');
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-      _cacheDirectoryPath = dir.path;
-      return _cacheDirectoryPath!;
-    } on FileSystemException catch (_) {
-      final temp = await getTemporaryDirectory();
-      final fileHash = filePath.hashCode.abs().toString();
-      final dir = Directory('${temp.path}/pdf_reflow_cache/$fileHash');
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-      _cacheDirectoryPath = dir.path;
-      return _cacheDirectoryPath!;
-    } on Exception catch (_) {
-      final temp = await getTemporaryDirectory();
-      final fileHash = filePath.hashCode.abs().toString();
-      final dir = Directory('${temp.path}/pdf_reflow_cache/$fileHash');
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-      _cacheDirectoryPath = dir.path;
-      return _cacheDirectoryPath!;
+      baseDir = await getTemporaryDirectory();
+    } catch (_) {
+      baseDir = Directory.systemTemp;
     }
+    final dir = Directory('${baseDir.path}/pdf_reflow_cache/$cacheKey');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    _cacheDirectoryPath = dir.path;
+    return _cacheDirectoryPath!;
   }
 
   /// Extracts structured reflow data for [pageNumber].
   /// Uses memory cache -> disk cache -> digital PDF text extraction -> OCR fallback.
   Future<PdfPageReflowData> getPageData(PdfDocument document, int pageNumber) async {
-    // 1. Memory cache
-    if (_memoryCache.containsKey(pageNumber)) {
-      return _memoryCache[pageNumber]!;
+    // 1. Memory cache (LRU touch)
+    final cached = _memoryCache.remove(pageNumber);
+    if (cached != null) {
+      _memoryCache[pageNumber] = cached;
+      return cached;
     }
 
     // 2. Disk cache
     final diskData = await _loadFromDiskCache(pageNumber);
     if (diskData != null) {
-      _memoryCache[pageNumber] = diskData;
+      _putMemoryCache(pageNumber, diskData);
       return diskData;
     }
 
@@ -86,7 +95,7 @@ class PdfTextExtractorService {
           isScannedOcr: false,
           isLoaded: true,
         );
-        _memoryCache[pageNumber] = pageData;
+        _putMemoryCache(pageNumber, pageData);
         await _saveToDiskCache(pageData);
         return pageData;
       }
@@ -103,7 +112,7 @@ class PdfTextExtractorService {
         isLoaded: true,
       );
 
-      _memoryCache[pageNumber] = pageData;
+      _putMemoryCache(pageNumber, pageData);
       await _saveToDiskCache(pageData);
       return pageData;
     } on PlatformException catch (e, stack) {

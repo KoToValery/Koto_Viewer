@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kDebugMode;
 import 'package:flutter/material.dart';
 import '../models/dxf_color_table.dart';
 import '../models/dxf_display_settings.dart';
@@ -194,6 +194,7 @@ class DxfPainter extends CustomPainter {
   static int _paintCallCount = 0;
   static int get paintCallCount => _paintCallCount;
   static bool debugLogRepaintReasons = false;
+  static bool debugLogPaintStats = false;
   static bool debugCollectBlockDiagnostics = false;
   static DxfPaintStats? lastStats;
   static final Expando<DxfCachedTextLayout> _textLayoutCache = Expando<DxfCachedTextLayout>();
@@ -351,8 +352,10 @@ class DxfPainter extends CustomPainter {
     _drawingBackground = activeLayout == 'Model' ? theme.bgColor : Colors.white;
 
     if (!reuseDrawing && !overlaysOnly) _paintCallCount++;
-    final paintStopwatch = Stopwatch()..start();
-    int lastUs = paintStopwatch.elapsedMicroseconds;
+    final bool collectStats =
+        kDebugMode || debugCollectBlockDiagnostics || debugLogPaintStats;
+    final Stopwatch? paintStopwatch = collectStats ? (Stopwatch()..start()) : null;
+    int lastUs = paintStopwatch?.elapsedMicroseconds ?? 0;
 
     int insertCount = 0;
     int lineCount = 0;
@@ -719,43 +722,49 @@ class DxfPainter extends CustomPainter {
           blockDiagnostics: blockDiagnostics,
         );
 
-        final nowUs = paintStopwatch.elapsedMicroseconds;
-        final deltaUs = nowUs - lastUs;
-        lastUs = nowUs;
+        if (paintStopwatch != null) {
+          final nowUs = paintStopwatch.elapsedMicroseconds;
+          final deltaUs = nowUs - lastUs;
+          lastUs = nowUs;
 
-        renderedEntities++;
-        if (entity is DxfInsert) {
-          insertCount++;
-          insertUs += deltaUs;
-        } else if (entity is DxfLine) {
-          lineCount++;
-          lineUs += deltaUs;
-        } else if (entity is DxfLwPolyline || entity is DxfPolyline) {
-          polyCount++;
-          polyUs += deltaUs;
-        } else if (entity is DxfHatch) {
-          hatchCount++;
-          hatchUs += deltaUs;
-        } else {
-          otherCount++;
-          otherUs += deltaUs;
+          renderedEntities++;
+          if (entity is DxfInsert) {
+            insertCount++;
+            insertUs += deltaUs;
+          } else if (entity is DxfLine) {
+            lineCount++;
+            lineUs += deltaUs;
+          } else if (entity is DxfLwPolyline || entity is DxfPolyline) {
+            polyCount++;
+            polyUs += deltaUs;
+          } else if (entity is DxfHatch) {
+            hatchCount++;
+            hatchUs += deltaUs;
+          } else {
+            otherCount++;
+            otherUs += deltaUs;
+          }
         }
       } on Exception catch (_) {
         // Individual entity rendering failure must never break the frame
-        lastUs = paintStopwatch.elapsedMicroseconds;
+        if (paintStopwatch != null) {
+          lastUs = paintStopwatch.elapsedMicroseconds;
+        }
       }
     }
 
     // Flush batched continuous lines (drastically drops Skia draw call overhead)
     if (continuousLineBatches.isNotEmpty) {
-      final int batchStartUs = paintStopwatch.elapsedMicroseconds;
+      final int batchStartUs = paintStopwatch?.elapsedMicroseconds ?? 0;
       for (final entry in continuousLineBatches.entries) {
         final paint = lineBatchPaints[entry.key]!;
         canvas.drawPath(entry.value, paint);
       }
-      final int batchDeltaUs = paintStopwatch.elapsedMicroseconds - batchStartUs;
-      lineUs += batchDeltaUs;
-      lastUs = paintStopwatch.elapsedMicroseconds;
+      if (paintStopwatch != null) {
+        final int batchDeltaUs = paintStopwatch.elapsedMicroseconds - batchStartUs;
+        lineUs += batchDeltaUs;
+        lastUs = paintStopwatch.elapsedMicroseconds;
+      }
     }
 
     // Render deferred Texts and Dimensions on top of lines
@@ -773,24 +782,30 @@ class DxfPainter extends CustomPainter {
           blockDiagnostics: blockDiagnostics,
         );
 
-        final nowUs = paintStopwatch.elapsedMicroseconds;
-        final deltaUs = nowUs - lastUs;
-        lastUs = nowUs;
+        if (paintStopwatch != null) {
+          final nowUs = paintStopwatch.elapsedMicroseconds;
+          final deltaUs = nowUs - lastUs;
+          lastUs = nowUs;
 
-        renderedEntities++;
-        if (item.entity is DxfText || item.entity is DxfMText) {
-          textCount++;
-          textUs += deltaUs;
-        } else if (item.entity is DxfDimension || item.entity is DxfLeader || item.entity is DxfMLeader) {
-          dimCount++;
-          dimUs += deltaUs;
+          renderedEntities++;
+          if (item.entity is DxfText || item.entity is DxfMText) {
+            textCount++;
+            textUs += deltaUs;
+          } else if (item.entity is DxfDimension || item.entity is DxfLeader || item.entity is DxfMLeader) {
+            dimCount++;
+            dimUs += deltaUs;
+          }
         }
       } on Exception catch (_) {
-        lastUs = paintStopwatch.elapsedMicroseconds;
+        if (paintStopwatch != null) {
+          lastUs = paintStopwatch.elapsedMicroseconds;
+        }
       }
     }
 
     _paintOverlays(canvas, toCanvas, fitScale);
+
+    if (paintStopwatch == null) return;
 
     final totalUs = paintStopwatch.elapsedMicroseconds;
     final totalMs = totalUs / 1000.0;
@@ -825,14 +840,16 @@ class DxfPainter extends CustomPainter {
     lastStats = stats;
 
     if (modelPlacement != null) return;
-    debugPrint('[DxfPainter #$_paintCallCount] FINISHED in ${totalMs.toStringAsFixed(1)}ms | rendered $renderedEntities/${document.entities.length} entities | scale=${currentScale.toStringAsFixed(2)}');
-    debugPrint('  -> Inserts: ${insertMs.toStringAsFixed(1)}ms ($insertCount)');
-    debugPrint('  -> Polylines: ${polyMs.toStringAsFixed(1)}ms ($polyCount)');
-    debugPrint('  -> Lines: ${lineMs.toStringAsFixed(1)}ms ($lineCount)');
-    debugPrint('  -> Hatches: ${hatchMs.toStringAsFixed(1)}ms ($hatchCount)');
-    debugPrint('  -> Texts: ${textMs.toStringAsFixed(1)}ms ($textCount)');
-    debugPrint('  -> Dims: ${dimMs.toStringAsFixed(1)}ms ($dimCount)');
-    debugPrint('  -> Other: ${otherMs.toStringAsFixed(1)}ms ($otherCount)');
+    if (debugLogPaintStats) {
+      debugPrint('[DxfPainter #$_paintCallCount] FINISHED in ${totalMs.toStringAsFixed(1)}ms | rendered $renderedEntities/${document.entities.length} entities | scale=${currentScale.toStringAsFixed(2)}');
+      debugPrint('  -> Inserts: ${insertMs.toStringAsFixed(1)}ms ($insertCount)');
+      debugPrint('  -> Polylines: ${polyMs.toStringAsFixed(1)}ms ($polyCount)');
+      debugPrint('  -> Lines: ${lineMs.toStringAsFixed(1)}ms ($lineCount)');
+      debugPrint('  -> Hatches: ${hatchMs.toStringAsFixed(1)}ms ($hatchCount)');
+      debugPrint('  -> Texts: ${textMs.toStringAsFixed(1)}ms ($textCount)');
+      debugPrint('  -> Dims: ${dimMs.toStringAsFixed(1)}ms ($dimCount)');
+      debugPrint('  -> Other: ${otherMs.toStringAsFixed(1)}ms ($otherCount)');
+    }
 
     if (blockDiagnostics != null && blockDiagnostics.isNotEmpty) {
       final sortedBlocks = blockDiagnostics.values.toList()

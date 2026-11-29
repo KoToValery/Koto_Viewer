@@ -89,7 +89,7 @@ _ScanResult _scanInIsolate(_StudyScanPayload payload) {
       // Extract file to temp folder
       final targetFile = File('${tempDir.path}/$rawName');
       targetFile.parent.createSync(recursive: true);
-      targetFile.writeAsBytesSync(content, flush: true);
+      targetFile.writeAsBytesSync(content, flush: false);
     }
 
     scanDir = tempDir;

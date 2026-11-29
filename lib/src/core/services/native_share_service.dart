@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Native share service with filtered app categories
@@ -16,7 +17,7 @@ class NativeShareService {
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      print('Error sharing via email: ${e.message}');
+      debugPrint('Error sharing via email: ${e.message}');
       return false;
     }
   }
@@ -33,7 +34,7 @@ class NativeShareService {
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      print('Error sharing via messaging: ${e.message}');
+      debugPrint('Error sharing via messaging: ${e.message}');
       return false;
     }
   }
@@ -46,7 +47,7 @@ class NativeShareService {
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      print('Error sharing via cloud: ${e.message}');
+      debugPrint('Error sharing via cloud: ${e.message}');
       return false;
     }
   }
@@ -59,7 +60,7 @@ class NativeShareService {
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      print('Error checking app installation: ${e.message}');
+      debugPrint('Error checking app installation: ${e.message}');
       return false;
     }
   }

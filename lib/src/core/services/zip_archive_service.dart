@@ -212,7 +212,7 @@ class ZipArchiveService {
           final decompressed = Uint8List.fromList(
             arc.Inflate(compressedBytes).getBytes(),
           );
-          targetFile.writeAsBytesSync(decompressed, flush: true);
+          targetFile.writeAsBytesSync(decompressed, flush: false);
         } else {
           throw UnsupportedError('Unsupported compression method: ${entry.compressionMethod}');
         }

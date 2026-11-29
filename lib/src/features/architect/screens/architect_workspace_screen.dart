@@ -501,7 +501,8 @@ class _ArchitectSurfaceHit {
 // === SECTION: [SEC-02-STATE] STATE & TOOL CONTROLLERS ===
 // --- SUBSECTION: [TAG:STATE_FIELDS] State Declarations & Tool Flags ---
 
-class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen> {
+class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
+    with WidgetsBindingObserver {
 
   late final ArchitectWorkspaceViewController _commands;
 
@@ -3717,72 +3718,47 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen> {
     await _saveWorkspacePreferences();
   }
 
+  final Map<String, Object> _lastSavedWorkspacePrefs = {};
+
   Future<void> _saveWorkspacePreferences() async {
-
     try {
-
       final preferences = await SharedPreferences.getInstance();
+      final zonePresetsJson = jsonEncode(_zonePresets.overrides);
 
-      await preferences.setString(
-
-        'architect_zone_presets',
-
-        jsonEncode(_zonePresets.overrides),
-
-      );
-
-      await preferences.setBool('architect_ghost_storeys', _showGhostStoreys);
-
-      await preferences.setBool(
-
-        'architect_upper_overhangs',
-
-        _showUpperOverhangs,
-
-      );
-
-      await preferences.setBool('architect_drawing_grid', _showDrawingGrid);
-
-      await preferences.setBool('architect_magnetic_snap', _magnetEnabled);
-
-      await preferences.setBool('architect_show_underlay', _showUnderlay);
-
-      await preferences.setDouble(
-
-        'architect_axis_wall_core',
-
-        _axisWallCoreThickness,
-
-      );
-
-      await preferences.setDouble(
-
-        'architect_handle_offset_length',
-
-        _handleOffsetLength,
-
-      );
-
-      await preferences.setString(
-
-        'architect_display_units',
-
-        _project.units.name,
-
-      );
-
-      if (_canvasPreferenceChanged) {
-
-        await preferences.setBool(_darkCanvasPreference, _canvasPalette.isDark);
-
+      Future<void> writeString(String key, String value) async {
+        if (_lastSavedWorkspacePrefs[key] == value) return;
+        await preferences.setString(key, value);
+        _lastSavedWorkspacePrefs[key] = value;
       }
 
+      Future<void> writeBool(String key, bool value) async {
+        if (_lastSavedWorkspacePrefs[key] == value) return;
+        await preferences.setBool(key, value);
+        _lastSavedWorkspacePrefs[key] = value;
+      }
+
+      Future<void> writeDouble(String key, double value) async {
+        if (_lastSavedWorkspacePrefs[key] == value) return;
+        await preferences.setDouble(key, value);
+        _lastSavedWorkspacePrefs[key] = value;
+      }
+
+      await writeString('architect_zone_presets', zonePresetsJson);
+      await writeBool('architect_ghost_storeys', _showGhostStoreys);
+      await writeBool('architect_upper_overhangs', _showUpperOverhangs);
+      await writeBool('architect_drawing_grid', _showDrawingGrid);
+      await writeBool('architect_magnetic_snap', _magnetEnabled);
+      await writeBool('architect_show_underlay', _showUnderlay);
+      await writeDouble('architect_axis_wall_core', _axisWallCoreThickness);
+      await writeDouble('architect_handle_offset_length', _handleOffsetLength);
+      await writeString('architect_display_units', _project.units.name);
+
+      if (_canvasPreferenceChanged) {
+        await writeBool(_darkCanvasPreference, _canvasPalette.isDark);
+      }
     } catch (error) {
-
       debugPrint('Architect workspace preferences: $error');
-
     }
-
   }
 
 
@@ -6700,8 +6676,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen> {
 
     _saveTimer?.cancel();
 
-    _saveTimer = Timer(const Duration(milliseconds: 250), _flushSave);
-
+    _saveTimer = Timer(const Duration(milliseconds: 1500), _flushSave);
   }
 
 
@@ -10739,10 +10714,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen> {
 
   // --- SUBSECTION: [TAG:STATE_LIFECYCLE] Lifecycle: initState & dispose ---
   @override
-
   void initState() {
-
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     ComponentLibraryService.instance.addListener(_onComponentLibraryChanged);
 
@@ -10932,6 +10906,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen> {
       });
 
       unawaited(_restorePersistedUnderlays());
+      unawaited(
+        BimProjectLibraryService.instance.pruneUnusedUnderlayAssets(
+          widget.bimProject!.id,
+        ),
+      );
 
       _initTransform();
 
@@ -10982,8 +10961,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen> {
 
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      if (_saveTimer != null) {
+        unawaited(_flushSave());
+      }
+    }
+  }
 
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _closeFreeStair();
     _dragController.dispose();
     for (final image in _rasterImages.values) {

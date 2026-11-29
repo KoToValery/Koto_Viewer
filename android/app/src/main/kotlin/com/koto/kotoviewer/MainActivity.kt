@@ -690,7 +690,11 @@ class MainActivity : FlutterActivity() {
                         else -> fileName
                     }
                 }
-                val tempFile = File(cacheDir, sanitizedFileName)
+                val safImportsDir = File(cacheDir, "saf_imports")
+                if (!safImportsDir.exists()) {
+                    safImportsDir.mkdirs()
+                }
+                val tempFile = File(safImportsDir, sanitizedFileName)
                 val inputStream = contentResolver.openInputStream(uri)
                     ?: throw java.io.FileNotFoundException("Could not open input stream for URI: $uri")
                 inputStream.use { input ->
