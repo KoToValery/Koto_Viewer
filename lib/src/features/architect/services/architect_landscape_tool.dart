@@ -4,6 +4,32 @@ import 'package:flutter/foundation.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_project.dart';
 
+// ============================================================================
+// MASTER ARCHITECT LANDSCAPE TOOL LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_landscape_tool.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-MODELS]  [TAG:ARCH_TOOL_ARCHITEC] Declarations: `ArchitectPadGuide`, `ArchitectPickedContourCandidate`
+// [SEC-02-STATE]   [TAG:ARCH_TOOL_STATE] `ArchitectLandscapeTool` state fields (45 fields: `terrainState`, `t
+// [SEC-03-COMMITS] [TAG:ARCH_TOOL_COMMIT_HANDLERS] Placement & Geometry Commit Handlers: `applySpeciesDefaults`, `apply
+// [SEC-04-TOUCH]   [TAG:ARCH_TOOL_TOUCH_INPUT] Pointer & Gesture Dispatch: `handleTap` (1 methods)
+// [SEC-05-COMMITS] [TAG:ARCH_TOOL_COMMIT_DRAFT] Placement & Geometry Commit Handlers: `commitDraft` (1 methods)
+// [SEC-06-HITS]    [TAG:ARCH_TOOL_HIT_TESTING] Hit Testing & Candidate Picking: `hitTestLandscapeElement`, `syncTer
+// [SEC-07-CORE]    [TAG:ARCH_TOOL_CORE_LOGIC] Core Operations & Helpers: `translateSelected`, `terrainStateOf`, `e
+// [SEC-08-CORE]    [TAG:ARCH_TOOL_DELETE_SELECTED] Core Operations & Helpers: `deleteSelected`, `_deleteFromSurface`, `
+// [SEC-09-ANALYSIS] [TAG:ARCH_TOOL_STRUCT_ANALYSIS] Engineering Analysis & Verification: `resolvePadDraftGuides`, `resol
+// ============================================================================
+
+
+// === SECTION: [SEC-01-MODELS] CLASSES & HELPERS (ArchitectPadGuide) ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_ARCHITEC] Declarations: `ArchitectPadGuide`, `ArchitectPickedContourCandidate` ---
+typedef ArchitectPadGuide = ({
+  Offset point,
+  List<(Offset, Offset)> guides,
+  int? degrees,
+});
+
 /// Candidate contour curve detected under the lifted pointer on a CAD underlay.
 class ArchitectPickedContourCandidate {
   final List<Offset> points;
@@ -21,6 +47,8 @@ class ArchitectPickedContourCandidate {
   });
 }
 
+// === SECTION: [SEC-02-STATE] ARCHITECTLANDSCAPETOOL STATE & FIELDS ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_STATE] `ArchitectLandscapeTool` state fields (45 fields: `terrainState`, `terrainMode`, `terrainElevation`, `terrainDatumElevation`, `contourInterval`) ---
 /// Unified controller and geometry helper for the Landscape tool category:
 /// Terrain (`terrain`), Pathway with Automatic Curb (`pathway`),
 /// Vegetation (`vegetation`), and Site Fence / Gabion / Retaining Wall (`siteFence`).
@@ -37,6 +65,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   bool contourAutoTrace = true;
   ArchitectPickedContourCandidate? pickedContourPreview;
 
+// === SECTION: [SEC-03-COMMITS] PLACEMENT & GEOMETRY COMMIT HANDLERS ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_COMMIT_HANDLERS] Placement & Geometry Commit Handlers: `applySpeciesDefaults`, `applyFencePresetDefaults`, `canCommit`, `canCloseDraftToStart` (11 methods) ---
   /// True when the active tool/mode picks an existing/underlay contour with the lifted pointer.
   bool isPickingContour(String toolName) =>
       (toolName == 'terrain' &&
@@ -255,6 +285,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     };
   }
 
+// === SECTION: [SEC-04-TOUCH] POINTER & GESTURE DISPATCH ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_TOUCH_INPUT] Pointer & Gesture Dispatch: `handleTap` (1 methods) ---
   /// Handles a canvas tap in world coordinates.
   /// Returns an updated [ArchitectProject] when a single-tap element is placed
   /// (or when a closed boundary/pad is closed by tapping the start vertex),
@@ -393,6 +425,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     }
   }
 
+// === SECTION: [SEC-05-COMMITS] PLACEMENT & GEOMETRY COMMIT HANDLERS ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_COMMIT_DRAFT] Placement & Geometry Commit Handlers: `commitDraft` (1 methods) ---
   /// Commits the current multi-point [draftPoints] chain and clears the draft.
   ArchitectProject? commitDraft({
     required String toolName,
@@ -644,6 +678,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     }
   }
 
+// === SECTION: [SEC-06-HITS] HIT TESTING & CANDIDATE PICKING ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_HIT_TESTING] Hit Testing & Candidate Picking: `hitTestLandscapeElement`, `syncTerrainFromGeodesy`, `updateSurfaceContourInterval`, `_updateSurface` (9 methods) ---
   /// Synchronizes `existingTerrain` (and `proposedTerrain` if empty) from `project.geodeticSurvey`.
   ArchitectProject syncTerrainFromGeodesy(ArchitectProject project) {
     final survey = project.geodeticSurvey;
@@ -872,6 +908,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     return project.activeStorey.isSite && terrainStateOf(project, id) != null;
   }
 
+// === SECTION: [SEC-07-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_CORE_LOGIC] Core Operations & Helpers: `translateSelected`, `terrainStateOf`, `expandTerrainMemberIds`, `_containsTerrainElement` (4 methods) ---
   /// Expands any selected terrain boundary IDs into their full linked assemblies
   /// (contours, spots, flat pads, cutout holes) across Existing & Proposed surfaces.
   static Set<String> expandTerrainMemberIds(
@@ -1085,6 +1123,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     return updated;
   }
 
+// === SECTION: [SEC-08-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_DELETE_SELECTED] Core Operations & Helpers: `deleteSelected`, `_deleteFromSurface`, `_hitPolyline`, `buildPathwaySegment` (12 methods) ---
   static ArchitectProject deleteSelected({
     required ArchitectProject project,
     required Set<String> selectedIds,
@@ -1279,13 +1319,9 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   // 90° ORTHOGONAL & PERPENDICULAR SNAPPING
   // ===========================================================================
 
-  static ({
-    Offset point,
-    (Offset, Offset) guide,
-    bool alignsWithFirst,
-    bool horizontal,
-  })?
-  resolvePadAxisSnap({
+// === SECTION: [SEC-09-ANALYSIS] ENGINEERING ANALYSIS & VERIFICATION ===
+// --- SUBSECTION: [TAG:ARCH_TOOL_STRUCT_ANALYSIS] Engineering Analysis & Verification: `resolvePadDraftGuides`, `resolvePadVertexRightAngle`, `_padNormal` (3 methods) ---
+  static ArchitectPadGuide? resolvePadDraftGuides({
     required List<Offset> points,
     required Offset raw,
     required double tolerance,
@@ -1293,40 +1329,159 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     if (points.isEmpty) return null;
     final first = points.first;
     final last = points.last;
-    var bestDistance = tolerance;
-    ({
-      Offset point,
-      (Offset, Offset) guide,
-      bool alignsWithFirst,
-      bool horizontal,
-    })?
-    best;
+    bool within(Offset p) =>
+        (p - raw).distanceSquared <= tolerance * tolerance &&
+        (p - last).distanceSquared > 1e-8 &&
+        (p - first).distanceSquared > 1e-8;
 
+    final firstEdge = points.length >= 2 ? points[1] - first : Offset.zero;
+    Offset project(Offset origin, Offset direction) =>
+        origin +
+        direction *
+            BimLineGeometry.parameter(
+              raw,
+              origin,
+              origin + direction,
+              finite: false,
+            );
+    if (points.length >= 2) {
+      final previous = points[points.length - 2];
+      final perpendicular = _padNormal(last - previous);
+      if (perpendicular != Offset.zero) {
+        Offset? corner;
+        if (points.length >= 3) {
+          for (final axis in [firstEdge, _padNormal(firstEdge)]) {
+            final candidate = BimLineGeometry.intersection(
+              last,
+              last + perpendicular,
+              first,
+              first + axis,
+            );
+            if (candidate != null &&
+                within(candidate) &&
+                (corner == null ||
+                    (candidate - raw).distanceSquared <
+                        (corner - raw).distanceSquared)) {
+              corner = candidate;
+            }
+          }
+        }
+        if (corner != null) {
+          return (
+            point: corner,
+            guides: [(last, corner), (first, corner)],
+            degrees: 90,
+          );
+        }
+        final rightAngle = project(last, perpendicular);
+        if (within(rightAngle)) {
+          return (
+            point: rightAngle,
+            guides: [(previous, last), (last, rightAngle)],
+            degrees: 90,
+          );
+        }
+      }
+    }
+
+    ArchitectPadGuide? best;
     for (final anchor in [last, if (first != last) first]) {
-      for (final horizontal in [true, false]) {
-        final point = horizontal
-            ? Offset(raw.dx, anchor.dy)
-            : Offset(anchor.dx, raw.dy);
-        final distance = (point - raw).distance;
-        final direction = point - anchor;
-        if (distance > bestDistance ||
-            (best != null && distance == bestDistance) ||
-            direction.distanceSquared < 1e-8 ||
-            (point - last).distanceSquared < 1e-8 ||
-            (point - first).distanceSquared < 1e-8) {
+      for (final (axis, degrees) in [
+        (const Offset(1, 0), 0),
+        (const Offset(0, 1), 90),
+        if (anchor == first && first != last) ...[
+          (firstEdge, null),
+          (_padNormal(firstEdge), null),
+        ],
+      ]) {
+        if (axis.distanceSquared < 1e-8) continue;
+        final point = project(anchor, axis);
+        if (!within(point) ||
+            (best != null &&
+                (point - raw).distanceSquared >=
+                    (best.point - raw).distanceSquared)) {
           continue;
         }
-        bestDistance = distance;
+        final direction = point - anchor;
         best = (
           point: point,
-          guide: (anchor - direction * 0.2, point + direction * 0.2),
-          alignsWithFirst: anchor != last,
-          horizontal: horizontal,
+          guides: [(anchor - direction * 0.2, point + direction * 0.2)],
+          degrees: anchor == last ? degrees : null,
         );
       }
     }
     return best;
   }
+
+  static ArchitectPadGuide? resolvePadVertexRightAngle({
+    required List<Offset> polygon,
+    required int vertex,
+    required Offset raw,
+    required double tolerance,
+  }) {
+    final n = polygon.length;
+    final previous = polygon[(vertex + n - 1) % n];
+    final next = polygon[(vertex + 1) % n];
+    Offset? best;
+    void consider(Offset? point) {
+      if (point == null ||
+          (point - raw).distanceSquared > tolerance * tolerance ||
+          (point - previous).distanceSquared < 1e-8 ||
+          (point - next).distanceSquared < 1e-8 ||
+          (best != null &&
+              (point - raw).distanceSquared >= (best! - raw).distanceSquared)) {
+        return;
+      }
+      best = point;
+    }
+
+    for (final axis in [
+      const Offset(1, 0),
+      previous - polygon[(vertex + n - 2) % n],
+      polygon[(vertex + 2) % n] - next,
+    ]) {
+      final normal = _padNormal(axis);
+      consider(
+        BimLineGeometry.intersection(
+          previous,
+          previous + axis,
+          next,
+          next + normal,
+        ),
+      );
+      consider(
+        BimLineGeometry.intersection(
+          previous,
+          previous + normal,
+          next,
+          next + axis,
+        ),
+      );
+    }
+    if (best == null) {
+      // A corner is perpendicular precisely on the circle with its neighbors
+      // as diameter endpoints.
+      final center = (previous + next) / 2;
+      final radial = raw - center;
+      if (radial.distanceSquared > 1e-8) {
+        consider(
+          center +
+              radial * ((next - previous).distance / (2 * radial.distance)),
+        );
+      }
+    }
+    final point = best;
+    return point == null
+        ? null
+        : (
+            point: point,
+            guides: [(previous, point), (point, next)],
+            degrees: 90,
+          );
+  }
+
+  static Offset _padNormal(Offset direction) =>
+      Offset(-direction.dy, direction.dx);
 
   /// Calculates magnetic orthogonal ($0^\circ, 90^\circ, 180^\circ, 270^\circ$) and
   /// perpendicular ($90^\circ$ relative to previous segment) snapping guides for drafting.

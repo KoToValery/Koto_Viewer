@@ -4238,6 +4238,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         if (_wallEndpointOriginal != null) _wallEndpointOriginal!.id,
 
         if (_stairHandleOriginal != null) _stairHandleOriginal!.id,
+        if ((_isDrawingFlatPad && !_selectionContextActive) ||
+            (_polygonEditor.active && _selectedTerrainBoundary?.isFlatPad == true))
+          ..._padContourSnapExclusions(_elementMoveOriginal ?? source ?? _project),
 
       },
 
@@ -13038,6 +13041,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectSnapResult _snapElement(Offset raw, {Offset? anchor, double? tolerancePixels,
     ArchitectProject? source,
+    Set<String> excludedIds = const {},
   }) {
 
     if (_splitActive && _splitGuidePerpendicular != null) {
@@ -13089,6 +13093,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             tolerance: (tolerancePixels ?? (_touchInput ? 12 : 8)) / _currentScale,
 
             magnetic: _magnetEnabled,
+            excludedIds: excludedIds,
 
             alignment: true,
 
@@ -13117,6 +13122,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             tolerance: (tolerancePixels ?? (_touchInput ? 12 : 8)) / _currentScale,
 
             magnetic: _magnetEnabled,
+            excludedIds: excludedIds,
 
             alignment: true,
 
@@ -14048,6 +14054,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_polygonEditor.active) {
       final baseProject = _elementMoveOriginal!;
+      final editingPad = _selectedTerrainBoundary?.isFlatPad == true;
+      final excludedIds = {
+        _polygonEditor.elementId!,
+        if (editingPad) ..._padContourSnapExclusions(baseProject),
+      };
       final editingRoof = baseProject.activeStorey.roofs
           .where((r) => r.id == _polygonEditor.elementId)
           .firstOrNull;
@@ -14073,6 +14084,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         rawModel,
 
         (point) {
+          if (editingPad && !_polygonEditor.edge &&
+              _polygonAnglesLocked && _magnetEnabled) {
+            final rightAngle = ArchitectLandscapeTool.resolvePadVertexRightAngle(
+              polygon: _polygonEditor.original!,
+              vertex: _polygonEditor.index!,
+              raw: point,
+              tolerance: _padGuideTolerance(),
+            );
+            if (rightAngle != null) {
+              return ArchitectSnapResult(
+                point: rightAngle.point,
+                isSnapped: true,
+                snapLabel: '90°',
+                magneticGuides: rightAngle.guides,
+              );
+            }
+          }
 
           _updateMidpointReferences(point);
 
@@ -14097,7 +14125,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             wallCoresOnly: !baseProject.activeStorey.isSite,
 
-            excludedIds: {_polygonEditor.elementId!},
+            excludedIds: excludedIds,
 
             underlay: _currentUnderlayDoc,
 
@@ -15589,6 +15617,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _landscapeTool.terrainMode == ArchitectTerrainDraftMode.pad;
 
   // --- SUBSECTION: [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides ---
+  Set<String> _padContourSnapExclusions(ArchitectProject project) => {
+    for (final surface in [project.existingTerrain, project.proposedTerrain])
+      for (final contour in surface.contours) contour.id,
+  };
+
+  double _padGuideTolerance() =>
+      math.min((_touchInput ? 24.0 : 16.0) / _currentScale, 0.60);
+
   ({Offset point, String? snapLabel, List<(Offset, Offset)> magneticGuides})
   _resolveLandscapeDraftPoint(Offset rawModel, {double? tolerancePixels}) {
     final points = _landscapeTool.draftPoints;
@@ -15603,12 +15639,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     final anchor = points.lastOrNull;
+    if (_isDrawingFlatPad && _magnetEnabled) {
+      final guide = ArchitectLandscapeTool.resolvePadDraftGuides(
+        points: points,
+        raw: rawModel,
+        tolerance: _padGuideTolerance(),
+      );
+      if (guide != null) {
+        final degrees = guide.degrees;
+        return (
+          point: guide.point,
+          snapLabel: degrees != null
+              ? '$degrees°'
+              : context.l10n.snapAlignPoint1,
+          magneticGuides: guide.guides,
+        );
+      }
+    }
     final snap = _snapElement(
       rawModel,
       anchor: anchor,
       tolerancePixels: tolerancePixels,
+      excludedIds: _isDrawingFlatPad ? _padContourSnapExclusions(_project) : const {},
     );
-    if (anchor == null ||
+    if (_isDrawingFlatPad ||
+        anchor == null ||
         (_activeTool == ArchitectTool.terrain &&
             _landscapeTool.terrainMode ==
                 ArchitectTerrainDraftMode.boundaryRect)) {
@@ -15638,42 +15693,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
     }
 
-    final padTolerance = math.min(
-      (tolerancePixels ?? (_touchInput ? 18.0 : 12.0)) / _currentScale,
-      0.60,
-    );
     if (points.length >= 3 &&
         _landscapeTool.isClosedPolygonDraft(_activeTool.name)) {
       final closure =
           BimContourDraftingGeometry.calculatePolygonClosureOrthoSnap(
             points: points,
             raw: rawModel,
-            tolerance: _isDrawingFlatPad
-                ? padTolerance
-                : math.max(16.0 / _currentScale, 0.30),
+            tolerance: math.max(16.0 / _currentScale, 0.30),
           );
       if (closure.isSnapped) {
         return (
           point: closure.point,
           snapLabel: context.l10n.snapAlignPoint1,
           magneticGuides: closure.magneticGuides,
-        );
-      }
-    }
-
-    if (_isDrawingFlatPad) {
-      final axis = ArchitectLandscapeTool.resolvePadAxisSnap(
-        points: points,
-        raw: rawModel,
-        tolerance: padTolerance,
-      );
-      if (axis != null) {
-        return (
-          point: axis.point,
-          snapLabel: axis.alignsWithFirst
-              ? context.l10n.snapAlignPoint1
-              : (axis.horizontal ? '0°' : '90°'),
-          magneticGuides: [axis.guide],
         );
       }
     }

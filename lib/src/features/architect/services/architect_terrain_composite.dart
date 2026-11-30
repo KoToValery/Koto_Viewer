@@ -2,8 +2,10 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../dxf_3d_viewer/models/mesh_3d.dart';
 import '../models/architect_project.dart';
+import '../rendering/architect_path_solid.dart';
 import 'architect_automatic_pad_transitions.dart';
 import 'architect_terrain_tin.dart';
 
@@ -19,6 +21,8 @@ class ArchitectTerrainModificationZone {
   final bool isHoleOnly;
   final Map<int, ArchitectPadSlopeEdge> automaticSlopes;
   final Set<int> automaticLevelEdges;
+  final Set<int> manualRetainingEdges;
+  final double? padElevation;
 
   const ArchitectTerrainModificationZone({
     required this.sourceBoundaryId,
@@ -29,6 +33,8 @@ class ArchitectTerrainModificationZone {
     this.isHoleOnly = false,
     this.automaticSlopes = const {},
     this.automaticLevelEdges = const {},
+    this.manualRetainingEdges = const {},
+    this.padElevation,
   });
 
   bool get hasDaylightRing =>
@@ -37,6 +43,40 @@ class ArchitectTerrainModificationZone {
       !isHoleOnly &&
       outerPolygon.length >= 3 &&
       innerPolygon.length >= 3;
+
+  bool isRetainingPadEdge(int index) =>
+      padElevation != null &&
+      (transition == ArchitectTerrainEdgeTransition.retainingWall ||
+          (transition == ArchitectTerrainEdgeTransition.automatic &&
+              !automaticSlopes.containsKey(index) &&
+              !automaticLevelEdges.contains(index)));
+}
+
+class ArchitectTerrainWallCoping {
+  static const width = 0.20;
+  static const height = 0.12;
+  final Path footprint;
+  final double baseElevation;
+
+  const ArchitectTerrainWallCoping(this.footprint, this.baseElevation);
+
+  double get topElevation => baseElevation + height;
+
+  List<Triangle3D> mesh(Color color) =>
+      ArchitectPathSolid.extrude(
+            footprint,
+            baseElevation,
+            topElevation,
+            color,
+            preserveShortEdges: true,
+          )
+          .where(
+            (face) =>
+                face.v0.z > baseElevation ||
+                face.v1.z > baseElevation ||
+                face.v2.z > baseElevation,
+          )
+          .toList();
 }
 
 /// Result of slicing the composite (Existing + Proposed) terrain along a section
@@ -271,6 +311,102 @@ class ArchitectTerrainComposite {
       !boundary.isHole &&
       boundary.effectiveEdgeTransition == ArchitectTerrainEdgeTransition.automatic;
 
+  /// A shallow crown on the pad side of each retaining edge. Clip it to the
+  /// visible pad before the plan, profiles and mesh consume the same footprint.
+  static List<ArchitectTerrainWallCoping> retainingWallCopings(
+    List<ArchitectTerrainModificationZone> zones, {
+    List<List<Offset>> cutouts = const [],
+  }) {
+    if (!zones.any((zone) => zone.padElevation != null)) return const [];
+    final copings = <ArchitectTerrainWallCoping>[];
+    final terraceToes = [
+      for (final zone in zones)
+        for (final slope in zone.automaticSlopes.values)
+          if (slope.terraceElevation != null) slope,
+    ];
+    final occupied = [
+      for (final hole in cutouts)
+        if (hole.length >= 3) Path()..addPolygon(hole, true),
+    ];
+    for (final zone in zones.reversed) {
+      final baseElevation = zone.padElevation;
+      final polygon = zone.innerPolygon;
+      if (baseElevation == null || polygon.length < 3) continue;
+      final strip = Path();
+      for (var i = 0; i < polygon.length; i++) {
+        if (!zone.isRetainingPadEdge(i)) continue;
+        final a = polygon[i];
+        final b = polygon[(i + 1) % polygon.length];
+        final width =
+            BimPolygonGeometry.normal(polygon, i) *
+            ArchitectTerrainWallCoping.width;
+        if (width == Offset.zero) continue;
+        final continuousToes =
+            zone.transition == ArchitectTerrainEdgeTransition.automatic &&
+                !zone.manualRetainingEdges.contains(i)
+            ? terraceToes.where(
+                (slope) =>
+                    (slope.terraceElevation! - baseElevation).abs() <= 1e-3,
+              )
+            : const <ArchitectPadSlopeEdge>[];
+        _addCopingStrip(strip, a, b, width, continuousToes);
+      }
+      if (!strip.getBounds().isEmpty) {
+        var crown = Path.combine(
+          PathOperation.intersect,
+          strip,
+          Path()..addPolygon(polygon, true),
+        );
+        for (final clip in occupied) {
+          if (crown.getBounds().overlaps(clip.getBounds())) {
+            crown = Path.combine(PathOperation.difference, crown, clip);
+          }
+        }
+        if (!crown.getBounds().isEmpty) {
+          copings.add(ArchitectTerrainWallCoping(crown, baseElevation));
+        }
+      }
+      occupied.add(Path()..addPolygon(zone.outerPolygon, true));
+    }
+    return copings;
+  }
+
+  static void _addCopingStrip(
+    Path strip,
+    Offset a,
+    Offset b,
+    Offset width,
+    Iterable<ArchitectPadSlopeEdge> continuousToes,
+  ) {
+    final direction = b - a;
+    final gaps = <(double, double)>[];
+    for (final slope in continuousToes) {
+      for (var i = 1; i < slope.samples.length; i++) {
+        final first = slope.samples[i - 1].toe;
+        final last = slope.samples[i].toe;
+        if (BimLineGeometry.cross(direction, first - a).abs() >
+                1e-5 * direction.distance ||
+            BimLineGeometry.cross(direction, last - a).abs() >
+                1e-5 * direction.distance) {
+          continue;
+        }
+        final u = BimLineGeometry.parameter(first, a, b);
+        final v = BimLineGeometry.parameter(last, a, b);
+        if ((u - v).abs() > 1e-6) gaps.add((math.min(u, v), math.max(u, v)));
+      }
+    }
+    gaps.sort((a, b) => a.$1.compareTo(b.$1));
+    var start = 0.0;
+    for (final (low, high) in [...gaps, (1.0, 1.0)]) {
+      if ((low - start) * direction.distance > 1e-4) {
+        final p = a + direction * start;
+        final q = a + direction * low;
+        strip.addPolygon([p, q, q - width, p - width], true);
+      }
+      start = math.max(start, high);
+    }
+  }
+
   /// Evaluates the final composite ground elevation Z at [point] in model
   /// coordinates, honoring local proposed zones, batter slopes, retaining pads,
   /// cutout holes, and surrounding existing terrain.
@@ -322,7 +458,7 @@ class ArchitectTerrainComposite {
     ];
     if (triangles.isEmpty) return const [];
 
-    return ArchitectTerrainTin.buildSolidFromTriangles(
+    final terrain = ArchitectTerrainTin.buildSolidFromTriangles(
       triangles,
       topColor: topColor,
       sideColor: sideColor,
@@ -330,6 +466,13 @@ class ArchitectTerrainComposite {
       retainingWallColor: retainingWallColor,
       skirtDepth: skirtDepth,
     );
+    for (final coping in retainingWallCopings(plan.zones, cutouts: [
+      ...plan.proposedHolePolygons,
+      ...buildingCutouts,
+    ])) {
+      terrain.addAll(coping.mesh(retainingWallColor));
+    }
+    return terrain;
   }
 
   /// Slices the composite terrain along [start] -> [end] for Sections or
@@ -379,6 +522,9 @@ class ArchitectTerrainComposite {
       useProposed: useProp,
       buildingCutouts: const [],
     );
+    final copings = overrideFinalProfile != null && overrideFinalProfile.length >= 2
+        ? const <ArchitectTerrainWallCoping>[]
+        : retainingWallCopings(plan.zones, cutouts: plan.proposedHolePolygons);
 
     // 1. Gather all candidate station values along [0, totalLen].
     final stations = <double>{0.0, totalLen};
@@ -442,6 +588,19 @@ class ArchitectTerrainComposite {
             totalLen,
             poly[i],
             poly[(i + 1) % poly.length],
+          );
+          if (hit != null) stations.add(hit);
+        }
+      }
+    }
+    for (final coping in copings) {
+      for (final loop in ArchitectPathSolid.contours(
+        coping.footprint,
+        preserveShortEdges: true,
+      )) {
+        for (var i = 0; i < loop.length; i++) {
+          final hit = _raySegmentIntersectionStation(
+            start, dir, totalLen, loop[i], loop[(i + 1) % loop.length],
           );
           if (hit != null) stations.add(hit);
         }
@@ -559,6 +718,18 @@ class ArchitectTerrainComposite {
 
     final sorted = _dedupeSortedStations(stations);
 
+    double? evalDrawnProfile(double s) {
+      final z = evalFinalAtStation(s);
+      if (z == null) return null;
+      final point = start + dir * s;
+      for (final coping in copings) {
+        if (coping.footprint.contains(point)) {
+          return math.max(z, coping.topElevation);
+        }
+      }
+      return z;
+    }
+
     // 4. Build solid final profile segments (honoring vertical retaining steps!).
     final finalSegments = <List<Offset>>[];
     if (overrideFinalProfile != null && overrideFinalProfile.length >= 2) {
@@ -578,8 +749,8 @@ class ArchitectTerrainComposite {
           continue;
         }
         final eps = math.min(1e-4, (s1 - s0) * 0.1);
-        final z0 = evalFinalAtStation(s0 + eps);
-        final z1 = evalFinalAtStation(s1 - eps);
+        final z0 = evalDrawnProfile(s0 + eps);
+        final z1 = evalDrawnProfile(s1 - eps);
         if (z0 == null || z1 == null) {
           if (currentFinal != null && currentFinal.length >= 2) {
             finalSegments.add(currentFinal);
@@ -943,6 +1114,12 @@ class ArchitectTerrainComposite {
         slopeRatio: pad.slopeRatio,
         automaticSlopes: automatic?.slopes ?? const {},
         automaticLevelEdges: automatic?.levelEdges ?? const {},
+        manualRetainingEdges: {
+          for (final entry in pad.edgeOverrides.entries)
+            if (entry.value == ArchitectTerrainEdgeTransition.retainingWall)
+              entry.key,
+        },
+        padElevation: pad.elevation,
       );
     }
     zones.addAll(pads.map((pad) => padZones[pad]!));

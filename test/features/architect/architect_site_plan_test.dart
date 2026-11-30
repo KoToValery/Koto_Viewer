@@ -682,6 +682,13 @@ void main() {
             proposedTerrain: const ArchitectTerrainSurface(
               state: ArchitectTerrainState.proposed,
               boundaries: [host],
+              contours: [
+                ArchitectTerrainContour(
+                  id: 'grade-contour',
+                  points: [Offset(1, 2.08), Offset(7, 2.08)],
+                  elevation: -1,
+                ),
+              ],
             ),
           ),
         );
@@ -726,6 +733,7 @@ void main() {
             .singleWhere((b) => b.isFlatPad);
         expect(pad().hostBoundaryId, host.id);
         expect(pad().polygon, hasLength(4));
+        expect(pad().polygon.first.dy, closeTo(2, 1e-6));
         expect(pad().polygon[1].dy, closeTo(pad().polygon[0].dy, 1e-6));
         expect(pad().polygon[2].dx, closeTo(pad().polygon[1].dx, 1e-6));
         expect(pad().polygon[3].dx, closeTo(pad().polygon[0].dx, 1e-6));
@@ -756,6 +764,22 @@ void main() {
         model.undo();
         await tester.pumpAndSettle();
         expect(pad().polygon, beforeDrag);
+
+        final corner = await tester.startGesture(
+          workspace.screen(tester, beforeDrag.last),
+        );
+        await tester.pump(const Duration(milliseconds: 281));
+        await corner.moveTo(
+          workspace.screen(tester, const Offset(2.04, 5.04)),
+        );
+        await tester.pump();
+        expect(workspace.overlay(tester).magneticGuides, hasLength(2));
+        await corner.up();
+        await tester.pumpAndSettle();
+        expect(pad().polygon.last.dx, closeTo(2, 1e-6));
+        expect(pad().polygon.last.dy, closeTo(5, 1e-6));
+        model.undo();
+        await tester.pumpAndSettle();
 
         await workspace.wallTap(tester, const Offset(3.5, 3));
         await tester.pumpAndSettle();

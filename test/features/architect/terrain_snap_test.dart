@@ -8,12 +8,41 @@ import 'package:kotoview/src/features/architect/models/architect_wall_type.dart'
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_snap_helper.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'architect_workspace_interaction_test.dart' as workspace;
 
 void main() {
   group('Terrain & Site Plan snapping to structural and landscape elements', () {
+    test('pad guides snap rotated corners to an exact right angle', () {
+      const a = Offset.zero;
+      const b = Offset(3, 4);
+      const c = Offset(-1, 7);
+      const d = Offset(-4, 3);
+      final next = ArchitectLandscapeTool.resolvePadDraftGuides(
+        points: [a, b],
+        raw: c + const Offset(0.06, 0.08),
+        tolerance: 0.2,
+      )!;
+      expect(next.degrees, 90);
+      expect((next.point - c).distance, lessThan(1e-8));
+      final closing = ArchitectLandscapeTool.resolvePadDraftGuides(
+        points: [a, b, c],
+        raw: d + const Offset(0.06, -0.04),
+        tolerance: 0.2,
+      )!;
+      expect((closing.point - d).distance, lessThan(1e-8));
+      expect(closing.guides, hasLength(2));
+      final vertex = ArchitectLandscapeTool.resolvePadVertexRightAngle(
+        polygon: [a, b, c, d + const Offset(0.4, 0.2)],
+        vertex: 3,
+        raw: d + const Offset(0.06, 0.08),
+        tolerance: 0.2,
+      )!;
+      expect((vertex.point - d).distance, lessThan(1e-8));
+    });
+
     test(
       'Site plan snaps to exterior wall finish, slabs, columns, beams, stairs, and overhangs',
       () {

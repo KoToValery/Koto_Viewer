@@ -43,6 +43,10 @@
 
 ## 4. Method & Action Directory (31 methods indexed)
 
+For proposed pads, `drawTerrain` draws the clipped wall crown footprint
+from `ArchitectTerrainComposite.retainingWallCopings`. It replaces the dashed
+pad edge on retaining spans and shares the same footprint with profiles and 3D.
+
 | Method / Handler | Class | Section Tag | Summary / Signature |
 | :--- | :--- | :--- | :--- |
 | `ArchitectElevationPlantPaths` | `ArchitectElevationPlantPaths` | `[TAG:ARCH_PAINTER_ARCHITEC]` | const ArchitectElevationPlantPaths({ required this.canopyFill, required thi |

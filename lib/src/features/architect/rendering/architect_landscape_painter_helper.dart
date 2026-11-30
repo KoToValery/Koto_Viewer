@@ -141,6 +141,10 @@ class ArchitectLandscapePainterHelper {
         selectedIds: selectedIds,
         isProposed: true,
         palette: palette,
+        padZones: {
+          for (final zone in zones)
+            if (zone.padElevation != null) zone.sourceBoundaryId: zone,
+        },
       );
 
       // Draw daylight toe/crest rings and batter hachures for sloped boundaries/pads
@@ -156,6 +160,15 @@ class ArchitectLandscapePainterHelper {
         ..color = palette.foreground(ArchitectPaperStyle.ink)
         ..strokeWidth = ArchitectLineWeights.projection / zoomScale
         ..style = PaintingStyle.stroke;
+      for (final coping in ArchitectTerrainComposite.retainingWallCopings(
+        zones,
+        cutouts: [
+          for (final boundary in project.proposedTerrain.boundaries)
+            if (boundary.isHole) boundary.polygon,
+        ],
+      )) {
+        canvas.drawPath(coping.footprint, retainingPaint);
+      }
 
       void drawHachures(Offset aIn, Offset bIn, Offset aOut, Offset bOut) {
         final steps = ((bIn - aIn).distance / 1.2).clamp(2, 24).round();
@@ -172,14 +185,7 @@ class ArchitectLandscapePainterHelper {
         if (z.transition == ArchitectTerrainEdgeTransition.automatic) {
           for (var i = 0; i < z.innerPolygon.length; i++) {
             final slope = z.automaticSlopes[i];
-            final a = z.innerPolygon[i];
-            final b = z.innerPolygon[(i + 1) % z.innerPolygon.length];
-            if (slope == null) {
-              if (!z.automaticLevelEdges.contains(i)) {
-                canvas.drawLine(a, b, retainingPaint);
-              }
-              continue;
-            }
+            if (slope == null) continue;
             _drawDashedPath(
               canvas,
               _polygonPath(
@@ -229,6 +235,7 @@ class ArchitectLandscapePainterHelper {
     required Set<String> selectedIds,
     required bool isProposed,
     required ArchitectCanvasPalette palette,
+    Map<String, ArchitectTerrainModificationZone> padZones = const {},
   }) {
     final highlightedIds = surface.expandMemberIds(selectedIds);
     final primaryColor = isProposed
@@ -273,9 +280,21 @@ class ArchitectLandscapePainterHelper {
           borderPaint.color.withValues(alpha: 0.65),
         );
       } else {
+        final zone = padZones[boundary.id];
+        final outline = zone == null ? path : Path();
+        if (zone != null) {
+          for (var i = 0; i < boundary.polygon.length; i++) {
+            if (zone.isRetainingPadEdge(i)) continue;
+            final a = boundary.polygon[i];
+            final b = boundary.polygon[(i + 1) % boundary.polygon.length];
+            outline
+              ..moveTo(a.dx, a.dy)
+              ..lineTo(b.dx, b.dy);
+          }
+        }
         _drawDashedPath(
           canvas,
-          path,
+          outline,
           borderPaint,
           dashLength: boundary.isHole ? 0.60 : 0.45,
           gapLength: boundary.isHole ? 0.25 : 0.22,

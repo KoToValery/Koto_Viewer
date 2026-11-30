@@ -315,6 +315,42 @@ void main() {
         );
         final wallTris = retainingMesh.where((t) => t.color == wallColor).toList();
         expect(wallTris.length, greaterThanOrEqualTo(8));
+        final cap = ArchitectTerrainComposite.retainingWallCopings(
+          ArchitectTerrainComposite.resolveModificationZones(retainingProject),
+        ).single;
+        expect(cap.footprint.contains(const Offset(7.1, 10)), isTrue);
+        expect(cap.footprint.contains(const Offset(7.3, 10)), isFalse);
+        expect(
+          wallTris.any(
+            (face) =>
+                face.v0.z == cap.topElevation &&
+                face.v1.z == cap.topElevation &&
+                face.v2.z == cap.topElevation,
+          ),
+          isTrue,
+        );
+        final retainedProfile =
+            ArchitectTerrainComposite.sliceCompositeProfiles(
+              existing: existing,
+              proposed: retainingProject.proposedTerrain,
+              start: const Offset(0, 10),
+              end: const Offset(20, 10),
+            );
+        expect(
+          retainedProfile.finalSegments.single.any(
+            (p) =>
+                (p.dx - 7.2).abs() < 0.002 &&
+                (p.dy - cap.topElevation).abs() < 1e-6,
+          ),
+          isTrue,
+        );
+        expect(
+          ArchitectTerrainComposite.evaluateFinalElevationAt(
+            retainingProject,
+            const Offset(7.1, 10),
+          ),
+          closeTo(1.0, 1e-6),
+        );
 
         // Switch the same pad to batter slope 1:1.5
         final slopedProject = makeProject(
@@ -333,6 +369,7 @@ void main() {
         final zones = ArchitectTerrainComposite.resolveModificationZones(slopedProject);
         expect(zones, hasLength(1));
         expect(zones.single.hasDaylightRing, isTrue);
+        expect(ArchitectTerrainComposite.retainingWallCopings(zones), isEmpty);
 
         // Midpoint of 1.5m batter slope around x=7 (at x=6.25) should slope near +0.50m
         final zBatter = ArchitectTerrainComposite.evaluateFinalElevationAt(
@@ -509,6 +546,15 @@ void main() {
         expect(upperSlopes(before), isEmpty);
         expect(upperSlopes(after), [1]);
         expect(upperSlopes(before), isEmpty);
+        final terraceCopings = ArchitectTerrainComposite.retainingWallCopings(
+          ArchitectTerrainComposite.resolveModificationZones(after),
+        );
+        expect(
+          terraceCopings.any(
+            (cap) => cap.footprint.contains(const Offset(11.0, 9)),
+          ),
+          isFalse,
+        );
         expect(
           ArchitectTerrainComposite.evaluateFinalElevationAt(
             after,
