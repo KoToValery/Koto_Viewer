@@ -25764,6 +25764,24 @@ abstract class AppLocalizations {
   /// **'Retaining wall'**
   String get architectTerrainEdgeRetainingWall;
 
+  /// No description provided for @architectTerrainEdgeAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get architectTerrainEdgeAutomatic;
+
+  /// No description provided for @architectTerrainSelectedPadEdge.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected edge'**
+  String get architectTerrainSelectedPadEdge;
+
+  /// No description provided for @architectTerrainEdgeAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses a slope up to {height} when it fits. Select an edge in plan to override its transition.'**
+  String architectTerrainEdgeAutomaticHint(String height);
+
   /// Horizontal-to-vertical batter slope ratio parameter
   ///
   /// In en, this message translates to:

@@ -55,6 +55,7 @@ import '../services/architect_closed_contour.dart';
 import '../widgets/architect_terrain_editor.dart';
 import '../services/architect_contour_interval_predictor.dart';
 import '../services/architect_landscape_tool.dart';
+import '../services/architect_automatic_pad_transitions.dart';
 import '../services/architect_spline_contour_tracer.dart';
 import '../services/architect_underlay_contour_extractor.dart';
 import '../widgets/architect_landscape_bar.dart';
@@ -37261,12 +37262,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         '${formatArchitectNumericValue(elevUnit.toUnit(meters), decimals: 3)} ${elevUnit.symbol}';
     final initialTransition = targetBoundary?.effectiveEdgeTransition;
     final initialSlopeRatio = targetBoundary?.slopeRatio ?? 1.5;
+    final initialEdgeOverrides = targetBoundary?.edgeOverrides ??
+        const <int, ArchitectTerrainEdgeTransition>{};
+    final selectedEdge = _polygonEditId == id &&
+            (_polygonSelectedEdge ?? -1) >= 0 &&
+            _polygonSelectedEdge! < (targetBoundary?.polygon.length ?? 0)
+        ? _polygonSelectedEdge
+        : null;
 
     var selected = initial;
     var intervalMeters = initialIntervalMeters;
     var padElevation = initialPadElevation;
     var edgeTransition = initialTransition;
     var slopeRatio = initialSlopeRatio;
+    final edgeOverrides = Map<int, ArchitectTerrainEdgeTransition>.of(
+      initialEdgeOverrides,
+    );
 
     final result = await showArchitectProperties<
       ({
@@ -37274,6 +37285,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         double intervalMeters,
         double padElevation,
         ArchitectTerrainEdgeTransition? edgeTransition,
+        Map<int, ArchitectTerrainEdgeTransition> edgeOverrides,
         double slopeRatio,
       })
     >(
@@ -37284,6 +37296,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           final showEdgeTransition =
               targetBoundary != null &&
               selected == ArchitectTerrainState.proposed;
+          final automatic = edgeTransition == ArchitectTerrainEdgeTransition.automatic;
           final changed =
               selected != initial ||
               (intervalMeters - initialIntervalMeters).abs() > 1e-4 ||
@@ -37291,6 +37304,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   (padElevation - initialPadElevation).abs() > 1e-4) ||
               (showEdgeTransition &&
                   (edgeTransition != initialTransition ||
+                      !mapEquals(edgeOverrides, initialEdgeOverrides) ||
                       (slopeRatio - initialSlopeRatio).abs() > 1e-4));
           final displayInterval = elevUnit.toUnit(intervalMeters);
           final surface = selected == ArchitectTerrainState.existing
@@ -37414,19 +37428,56 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       children: [
                         for (final mode
                             in ArchitectTerrainEdgeTransition.values)
-                          ChoiceChip(
-                            key: ValueKey(
-                              'architect-terrain-edge-${mode.name}',
+                          if (mode != ArchitectTerrainEdgeTransition.automatic || isPad)
+                            ChoiceChip(
+                              key: ValueKey(
+                                'architect-terrain-edge-${mode.name}',
+                              ),
+                              tooltip: mode == ArchitectTerrainEdgeTransition.automatic
+                                  ? l.architectTerrainEdgeAutomaticHint(
+                                      displayElevation(ArchitectAutomaticPadTransitions.maxAutomaticRise),
+                                    )
+                                  : null,
+                              label: Text(mode.label(l)),
+                              selected: edgeTransition == mode,
+                              onSelected: (_) =>
+                                  update(() => edgeTransition = mode),
                             ),
-                            label: Text(mode.label(l)),
-                            selected: edgeTransition == mode,
-                            onSelected: (_) =>
-                                update(() => edgeTransition = mode),
-                          ),
                       ],
                     ),
+                    if (automatic && selectedEdge != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l.architectTerrainSelectedPadEdge),
+                        trailing: DropdownButton<ArchitectTerrainEdgeTransition>(
+                          key: const ValueKey('architect-terrain-selected-edge-transition'),
+                          value: edgeOverrides[selectedEdge] ??
+                              ArchitectTerrainEdgeTransition.automatic,
+                          items: [
+                            for (final mode in const [
+                              ArchitectTerrainEdgeTransition.automatic,
+                              ArchitectTerrainEdgeTransition.slope,
+                              ArchitectTerrainEdgeTransition.retainingWall,
+                            ])
+                              DropdownMenuItem(
+                                value: mode,
+                                child: Text(mode.label(l)),
+                              ),
+                          ],
+                          onChanged: (mode) {
+                            if (mode == null) return;
+                            update(() {
+                              if (mode == ArchitectTerrainEdgeTransition.automatic) {
+                                edgeOverrides.remove(selectedEdge);
+                              } else {
+                                edgeOverrides[selectedEdge] = mode;
+                              }
+                            });
+                          },
+                        ),
+                      ),
                     if (edgeTransition ==
-                        ArchitectTerrainEdgeTransition.slope)
+                            ArchitectTerrainEdgeTransition.slope || automatic)
                       ListTile(
                         key: const ValueKey(
                           'architect-terrain-prop-slope-ratio',
@@ -37511,6 +37562,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         intervalMeters: intervalMeters,
                         padElevation: padElevation,
                         edgeTransition: edgeTransition,
+                        edgeOverrides: edgeOverrides,
                         slopeRatio: slopeRatio,
                       )),
                 child: Text(l.applyAction),
@@ -37551,6 +37603,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         targetBoundary != null &&
         result.state == ArchitectTerrainState.proposed &&
         (result.edgeTransition != initialTransition ||
+            !mapEquals(result.edgeOverrides, initialEdgeOverrides) ||
             (result.slopeRatio - initialSlopeRatio).abs() > 1e-4);
     final updatePadElevation =
         isPad && (result.padElevation - initialPadElevation).abs() > 1e-4;
@@ -37565,6 +37618,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             b.id == finalId
                 ? b.copyWith(
                     edgeTransition: updateEdge ? result.edgeTransition : null,
+                    edgeOverrides: updateEdge ? result.edgeOverrides : null,
                     slopeRatio: updateEdge ? result.slopeRatio : null,
                     elevation: updatePadElevation ? result.padElevation : null,
                   )

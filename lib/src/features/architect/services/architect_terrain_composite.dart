@@ -4,6 +4,7 @@ import 'dart:ui';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
 import '../../dxf_3d_viewer/models/mesh_3d.dart';
 import '../models/architect_project.dart';
+import 'architect_automatic_pad_transitions.dart';
 import 'architect_terrain_tin.dart';
 
 /// Describes a single proposed terrain modification zone (outer grading region,
@@ -16,6 +17,8 @@ class ArchitectTerrainModificationZone {
   final ArchitectTerrainEdgeTransition transition;
   final double slopeRatio;
   final bool isHoleOnly;
+  final Map<int, ArchitectPadSlopeEdge> automaticSlopes;
+  final Set<int> automaticLevelEdges;
 
   const ArchitectTerrainModificationZone({
     required this.sourceBoundaryId,
@@ -24,10 +27,13 @@ class ArchitectTerrainModificationZone {
     required this.transition,
     required this.slopeRatio,
     this.isHoleOnly = false,
+    this.automaticSlopes = const {},
+    this.automaticLevelEdges = const {},
   });
 
   bool get hasDaylightRing =>
-      transition == ArchitectTerrainEdgeTransition.slope &&
+      (transition == ArchitectTerrainEdgeTransition.slope ||
+          automaticSlopes.isNotEmpty) &&
       !isHoleOnly &&
       outerPolygon.length >= 3 &&
       innerPolygon.length >= 3;
@@ -86,6 +92,7 @@ typedef _IsolatedPadDraft = ({
   ArchitectTerrainBoundary pad,
   List<Offset> outerPoly,
   ArchitectTerrainSurface surface,
+  ArchitectAutomaticPadTransitions? automatic,
 });
 
 class _CompositePlan {
@@ -197,6 +204,8 @@ class ArchitectTerrainSampler {
 /// element placement.
 class ArchitectTerrainComposite {
   static const double defaultDiffTolerance = 0.005;
+  static final _automaticPlanZones =
+      Expando<Expando<List<ArchitectTerrainModificationZone>>>();
 
   /// Creates a reusable [ArchitectTerrainSampler] so callers performing dozens
   /// or hundreds of point queries (e.g. 3D fence/pathway builders, sections)
@@ -233,13 +242,34 @@ class ArchitectTerrainComposite {
   static List<ArchitectTerrainModificationZone> resolveModificationZones(
     ArchitectProject project,
   ) {
-    if (project.proposedTerrain.isEmpty) return const [];
+    final proposed = project.proposedTerrain;
+    final existing = project.existingTerrain;
+    if (proposed.isEmpty) return const [];
+    final usesAutomatic = proposed.boundaries.any(_isAutomaticPad);
+    final cache = usesAutomatic
+        ? (_automaticPlanZones[proposed] ??=
+              Expando<List<ArchitectTerrainModificationZone>>())
+        : null;
+    final cached = cache?[existing];
+    if (cached != null) return cached;
     final layout = _resolveProposedLayout(
-      project.proposedTerrain,
-      _ExistingTerrainGeometry(project.existingTerrain, useExisting: true),
+      proposed,
+      _ExistingTerrainGeometry(existing, useExisting: true),
     );
+    if (cache != null) {
+      final zones = List<ArchitectTerrainModificationZone>.unmodifiable(
+        layout.zones,
+      );
+      cache[existing] = zones;
+      return zones;
+    }
     return layout.zones;
   }
+
+  static bool _isAutomaticPad(ArchitectTerrainBoundary boundary) =>
+      boundary.isFlatPad &&
+      !boundary.isHole &&
+      boundary.effectiveEdgeTransition == ArchitectTerrainEdgeTransition.automatic;
 
   /// Evaluates the final composite ground elevation Z at [point] in model
   /// coordinates, honoring local proposed zones, batter slopes, retaining pads,
@@ -812,14 +842,46 @@ class ArchitectTerrainComposite {
     double? evalSurroundingForPad(Offset p) =>
         baseProposedHostTin?.evaluateElevationAt(p) ?? ground.evaluateAt(p);
 
-    final isolatedPadDrafts = <_IsolatedPadDraft>[];
+    double? gradeAt(Offset p) =>
+        baseProposedHostTin?.evaluateElevationAt(p) ??
+        ground.tin?.evaluateElevationAt(p);
 
-    for (final pad in pads) {
+    final drafts = <ArchitectTerrainBoundary, _IsolatedPadDraft>{};
+    final padZones =
+        <ArchitectTerrainBoundary, ArchitectTerrainModificationZone>{};
+    final automaticPads = pads.where(_isAutomaticPad).toList()
+      ..sort((a, b) {
+        final order = b.elevation.compareTo(a.elevation);
+        return order == 0 ? a.id.compareTo(b.id) : order;
+      });
+
+    // Fit automatic slopes around explicit footprints and higher terraces first.
+    for (final pad in [
+      ...pads.where((p) => !_isAutomaticPad(p)),
+      ...automaticPads,
+    ]) {
       final transition = pad.effectiveEdgeTransition;
       final List<Offset> outerPoly;
       final ArchitectTerrainSurface padSurface;
+      ArchitectAutomaticPadTransitions? automatic;
 
-      if (transition == ArchitectTerrainEdgeTransition.slope &&
+      if (_isAutomaticPad(pad)) {
+        automatic = ArchitectAutomaticPadTransitions.resolve(
+          pad,
+          otherPads: [
+            for (final neighbor in pads)
+              if (neighbor != pad) neighbor,
+          ],
+          reservedFootprints: [
+            ...proposedHolePolys,
+            for (final neighbor in pads)
+              if (neighbor != pad)
+                drafts[neighbor]?.outerPoly ?? neighbor.polygon,
+          ],
+          gradeAt: gradeAt,
+        );
+        outerPoly = automatic.footprint;
+      } else if (transition == ArchitectTerrainEdgeTransition.slope &&
           (ground.isActive || baseProposedHostTin != null)) {
         outerPoly = computeDaylightPolygon(
           innerPolygon: pad.polygon,
@@ -827,6 +889,11 @@ class ArchitectTerrainComposite {
           existingElevationAt: evalSurroundingForPad,
           slopeRatio: pad.slopeRatio,
         );
+      } else {
+        outerPoly = pad.polygon;
+      }
+
+      if (automatic?.slopes.isNotEmpty ?? !identical(outerPoly, pad.polygon)) {
         padSurface = ArchitectTerrainSurface(
           id: '${pad.id}__sloped_surface',
           state: ArchitectTerrainState.proposed,
@@ -844,7 +911,6 @@ class ArchitectTerrainComposite {
           ],
         );
       } else {
-        outerPoly = pad.polygon;
         padSurface = ArchitectTerrainSurface(
           id: '${pad.id}__flat_surface',
           state: ArchitectTerrainState.proposed,
@@ -863,27 +929,29 @@ class ArchitectTerrainComposite {
         );
       }
 
-      isolatedPadDrafts.add((
+      drafts[pad] = (
         pad: pad,
         outerPoly: outerPoly,
         surface: padSurface,
-      ));
-      zones.add(
-        ArchitectTerrainModificationZone(
-          sourceBoundaryId: pad.id,
-          innerPolygon: pad.polygon,
-          outerPolygon: outerPoly,
-          transition: transition,
-          slopeRatio: pad.slopeRatio,
-        ),
+        automatic: automatic,
+      );
+      padZones[pad] = ArchitectTerrainModificationZone(
+        sourceBoundaryId: pad.id,
+        innerPolygon: pad.polygon,
+        outerPolygon: outerPoly,
+        transition: transition,
+        slopeRatio: pad.slopeRatio,
+        automaticSlopes: automatic?.slopes ?? const {},
+        automaticLevelEdges: automatic?.levelEdges ?? const {},
       );
     }
+    zones.addAll(pads.map((pad) => padZones[pad]!));
 
     return (
       host: rawProposedHost,
       zones: zones,
       holes: proposedHolePolys,
-      padDrafts: isolatedPadDrafts,
+      padDrafts: [for (final pad in pads) drafts[pad]!],
       evaluateSurroundingAt: evalSurroundingForPad,
     );
   }
@@ -921,11 +989,16 @@ class ArchitectTerrainComposite {
       );
     }
 
-    final layout = _resolveProposedLayout(proposed, ground);
+    // The existing grade remains a grading reference when its layer is hidden.
+    final layoutGround = !ground.isActive && proposed.boundaries.any(_isAutomaticPad)
+        ? _ExistingTerrainGeometry(existing, useExisting: true)
+        : ground;
+    final layout = _resolveProposedLayout(proposed, layoutGround);
     final rawProposedHost = layout.host;
     final zones = layout.zones;
     final proposedHolePolys = layout.holes;
     final isolatedPadDrafts = layout.padDrafts;
+    final splitAtSeamEndpoints = isolatedPadDrafts.any((d) => d.automatic != null);
 
     // Collect shared seam split segments across host, existing, and pads.
     final padSeamSplits = <({Offset a, Offset b})>[
@@ -948,6 +1021,7 @@ class ArchitectTerrainComposite {
             extraCutouts: [...modificationCutouts, ...buildingCutouts],
             cutoutElevationAt: ground.evaluateAt,
             seamSplitSegments: hostSeamSplits,
+            splitAtSeamEndpoints: splitAtSeamEndpoints,
           )
         : null;
 
@@ -958,27 +1032,47 @@ class ArchitectTerrainComposite {
               for (final draft in isolatedPadDrafts) draft.outerPoly,
               ...buildingCutouts,
             ],
-            boundaryElevationAt: ground.isActive ? ground.evaluateAt : null,
+            boundaryElevationAt: layoutGround.isActive ? layoutGround.evaluateAt : null,
             cutoutElevationAt: layout.evaluateSurroundingAt,
             seamSplitSegments: [...ground.seamSplits, ...padSeamSplits],
+            splitAtSeamEndpoints: splitAtSeamEndpoints,
           )
         : null;
 
-    final isolatedPads = <_IsolatedPadEntry>[
-      for (final d in isolatedPadDrafts)
+    final padMeshSeams = splitAtSeamEndpoints
+        ? [...surroundingSeamSplits, ...padSeamSplits]
+        : surroundingSeamSplits;
+    final isolatedPads = <_IsolatedPadEntry>[];
+    for (var i = 0; i < isolatedPadDrafts.length; i++) {
+      final draft = isolatedPadDrafts[i];
+      isolatedPads.add(
         _IsolatedPadEntry(
-          pad: d.pad,
-          outerPolygon: d.outerPoly,
-          surface: d.surface,
+          pad: draft.pad,
+          outerPolygon: draft.outerPoly,
+          surface: draft.surface,
           tin: ArchitectTerrainTin.build(
-            d.surface,
-            extraCutouts: [...proposedHolePolys, ...buildingCutouts],
-            boundaryElevationAt: layout.evaluateSurroundingAt,
-            cutoutElevationAt: (_) => d.pad.elevation,
-            seamSplitSegments: surroundingSeamSplits,
+            draft.surface,
+            extraCutouts: [
+              ...proposedHolePolys,
+              ...buildingCutouts,
+              if (splitAtSeamEndpoints)
+                for (final higherPriority in isolatedPadDrafts.skip(i + 1))
+                  if (_polygonsOverlap(
+                    draft.outerPoly,
+                    higherPriority.outerPoly,
+                  ))
+                    higherPriority.outerPoly,
+            ],
+            boundaryElevationAt: (point) =>
+                draft.automatic?.terraceElevationAt(point) ??
+                layout.evaluateSurroundingAt(point),
+            cutoutElevationAt: (_) => draft.pad.elevation,
+            seamSplitSegments: padMeshSeams,
+            splitAtSeamEndpoints: splitAtSeamEndpoints,
           ),
         ),
-    ];
+      );
+    }
 
     return _CompositePlan(
       effectiveExisting: existing,
@@ -992,6 +1086,13 @@ class ArchitectTerrainComposite {
       useExisting: ground.isActive,
       useProposed: true,
     );
+  }
+
+  static bool _polygonsOverlap(List<Offset> a, List<Offset> b) {
+    final first = Path()..addPolygon(a, true);
+    final second = Path()..addPolygon(b, true);
+    return first.getBounds().overlaps(second.getBounds()) &&
+        !Path.combine(PathOperation.intersect, first, second).getBounds().isEmpty;
   }
 
   /// Computes an outward-offset daylight ring around [innerPolygon] where a

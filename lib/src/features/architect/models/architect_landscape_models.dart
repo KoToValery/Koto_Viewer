@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/properties/bim_distance_unit.dart';
 import '../services/architect_spline_geometry.dart';
 import '../services/architect_terrain_tin.dart';
@@ -81,12 +82,16 @@ enum ArchitectTerrainEdgeTransition {
   slope,
 
   /// Vertical retaining step/wall between proposed and existing elevations along the perimeter.
-  retainingWall;
+  retainingWall,
+
+  /// Resolves each edge of a proposed flat pad against the surrounding grade.
+  automatic;
 
   String label(AppLocalizations l) => switch (this) {
     matchExisting => l.architectTerrainEdgeMatchExisting,
     slope => l.architectTerrainEdgeSlope,
     retainingWall => l.architectTerrainEdgeRetainingWall,
+    automatic => l.architectTerrainEdgeAutomatic,
   };
 }
 
@@ -100,6 +105,7 @@ class ArchitectTerrainBoundary {
   final bool isHole;
   final bool autoInterpolateElevation;
   final ArchitectTerrainEdgeTransition? edgeTransition;
+  final Map<int, ArchitectTerrainEdgeTransition> edgeOverrides;
   final double slopeRatio;
   final String? hostBoundaryId;
 
@@ -113,6 +119,7 @@ class ArchitectTerrainBoundary {
     this.isHole = false,
     this.autoInterpolateElevation = false,
     this.edgeTransition,
+    this.edgeOverrides = const {},
     this.slopeRatio = 1.5,
     this.hostBoundaryId,
   }) : isFlatPad = isCutoutPad ?? isFlatPad;
@@ -123,7 +130,9 @@ class ArchitectTerrainBoundary {
   /// default to vertical retaining step (with option to switch to batter slope),
   /// while auto-interpolated outer boundaries match existing terrain.
   ArchitectTerrainEdgeTransition get effectiveEdgeTransition =>
-      edgeTransition ??
+      (edgeTransition == ArchitectTerrainEdgeTransition.automatic && !isFlatPad
+          ? null
+          : edgeTransition) ??
       ((isFlatPad || !autoInterpolateElevation)
           ? ArchitectTerrainEdgeTransition.retainingWall
           : ArchitectTerrainEdgeTransition.matchExisting);
@@ -176,6 +185,7 @@ class ArchitectTerrainBoundary {
     bool? isHole,
     bool? autoInterpolateElevation,
     ArchitectTerrainEdgeTransition? edgeTransition,
+    Map<int, ArchitectTerrainEdgeTransition>? edgeOverrides,
     double? slopeRatio,
     String? hostBoundaryId,
     bool clearHostBoundaryId = false,
@@ -189,11 +199,37 @@ class ArchitectTerrainBoundary {
     autoInterpolateElevation:
         autoInterpolateElevation ?? this.autoInterpolateElevation,
     edgeTransition: edgeTransition ?? this.edgeTransition,
+    edgeOverrides: edgeOverrides != null
+        ? Map.unmodifiable(edgeOverrides)
+        : _remapEdgeOverrides(polygon),
     slopeRatio: slopeRatio ?? this.slopeRatio,
     hostBoundaryId: clearHostBoundaryId
         ? null
         : hostBoundaryId ?? this.hostBoundaryId,
   );
+
+  Map<int, ArchitectTerrainEdgeTransition> _remapEdgeOverrides(
+    List<Offset>? next,
+  ) {
+    if (next == null || edgeOverrides.isEmpty) return edgeOverrides;
+    if (next.length == polygon.length) return edgeOverrides;
+    bool belongsToEdge(int edge, Offset a, Offset b) {
+      if (edge < 0 || edge >= polygon.length) return false;
+      final start = polygon[edge];
+      final end = polygon[(edge + 1) % polygon.length];
+      return (BimLineGeometry.closest(a, start, end) - a).distanceSquared <
+              1e-10 &&
+          (BimLineGeometry.closest(b, start, end) - b).distanceSquared < 1e-10;
+    }
+
+    // Preserve overrides on surviving edges and on fragments of a split edge.
+    return Map.unmodifiable({
+      for (var i = 0; i < next.length; i++)
+        for (final entry in edgeOverrides.entries)
+          if (belongsToEdge(entry.key, next[i], next[(i + 1) % next.length]))
+            i: entry.value,
+    });
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -206,6 +242,11 @@ class ArchitectTerrainBoundary {
     if (isHole) 'isHole': true,
     if (autoInterpolateElevation) 'autoInterpolateElevation': true,
     if (edgeTransition != null) 'edgeTransition': edgeTransition!.name,
+    if (edgeOverrides.isNotEmpty)
+      'edgeOverrides': {
+        for (final entry in edgeOverrides.entries)
+          entry.key.toString(): entry.value.name,
+      },
     if ((slopeRatio - 1.5).abs() > 1e-4) 'slopeRatio': slopeRatio,
     if (hostBoundaryId != null) 'hostBoundaryId': hostBoundaryId,
   };
@@ -237,6 +278,16 @@ class ArchitectTerrainBoundary {
           0.1,
           20.0,
         ),
+        edgeOverrides: Map.unmodifiable({
+          for (final entry
+              in (json['edgeOverrides'] as Map? ?? const {}).entries)
+            if (int.tryParse(entry.key.toString()) case final int index)
+              if (ArchitectTerrainEdgeTransition.values.asNameMap()[entry.value]
+                  case final ArchitectTerrainEdgeTransition mode
+                  when mode == ArchitectTerrainEdgeTransition.slope ||
+                      mode == ArchitectTerrainEdgeTransition.retainingWall)
+                index: mode,
+        }),
         hostBoundaryId: json['hostBoundaryId'] as String?,
       );
 }

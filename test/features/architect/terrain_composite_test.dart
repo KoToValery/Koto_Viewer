@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -348,6 +349,252 @@ void main() {
             const Offset(4.0, 10),
           ),
           closeTo(0.0, 1e-3),
+        );
+      },
+    );
+
+    test(
+      'automatic pad slopes at 80 cm and retains overridden or taller edges',
+      () {
+        const existing = ArchitectTerrainSurface(
+          boundaries: [
+            ArchitectTerrainBoundary(
+              id: 'ground',
+              polygon: [
+                Offset.zero,
+                Offset(20, 0),
+                Offset(20, 20),
+                Offset(0, 20),
+              ],
+            ),
+          ],
+        );
+        const pad = ArchitectTerrainBoundary(
+          id: 'pad',
+          polygon: [Offset(6, 6), Offset(12, 6), Offset(12, 12), Offset(6, 12)],
+          elevation: 0.8,
+          isFlatPad: true,
+          edgeTransition: ArchitectTerrainEdgeTransition.automatic,
+          edgeOverrides: {0: ArchitectTerrainEdgeTransition.retainingWall},
+        );
+        final restored = ArchitectTerrainBoundary.fromJson(pad.toJson());
+        expect(
+          restored.effectiveEdgeTransition,
+          ArchitectTerrainEdgeTransition.automatic,
+        );
+        expect(restored.edgeOverrides, pad.edgeOverrides);
+        final split = restored.copyWith(
+          polygon: [
+            restored.polygon.first,
+            const Offset(9, 6),
+            ...restored.polygon.skip(1),
+          ],
+        );
+        expect(split.edgeOverrides, {
+          0: ArchitectTerrainEdgeTransition.retainingWall,
+          1: ArchitectTerrainEdgeTransition.retainingWall,
+        });
+        final surface = ArchitectTerrainSurface(
+          state: ArchitectTerrainState.proposed,
+          boundaries: [restored],
+        );
+        final project = makeProject(existing: existing, proposed: surface);
+        final zones = ArchitectTerrainComposite.resolveModificationZones(
+          project,
+        );
+        expect(zones.single.automaticSlopes.keys, unorderedEquals([1, 2, 3]));
+        expect(
+          ArchitectTerrainComposite.evaluateFinalElevationAt(
+            project,
+            const Offset(5.4, 9),
+          ),
+          closeTo(0.4, 0.01),
+        );
+        expect(
+          ArchitectTerrainComposite.evaluateFinalElevationAt(
+            project,
+            const Offset(9, 5.4),
+          ),
+          closeTo(0, 0.01),
+        );
+        final taller = project.copyWith(
+          proposedTerrain: surface.copyWith(
+            boundaries: [restored.copyWith(elevation: 0.81)],
+          ),
+        );
+        expect(
+          ArchitectTerrainComposite.resolveModificationZones(
+            taller,
+          ).single.automaticSlopes,
+          isEmpty,
+        );
+        final forced = taller.copyWith(
+          proposedTerrain: surface.copyWith(
+            boundaries: [
+              restored.copyWith(
+                elevation: 0.81,
+                edgeOverrides: {0: ArchitectTerrainEdgeTransition.slope},
+              ),
+            ],
+          ),
+        );
+        expect(
+          ArchitectTerrainComposite.resolveModificationZones(
+            forced,
+          ).single.automaticSlopes.keys,
+          [0],
+        );
+        final level = project.copyWith(
+          proposedTerrain: surface.copyWith(
+            boundaries: [restored.copyWith(elevation: 0, edgeOverrides: {})],
+          ),
+        );
+        final levelZone = ArchitectTerrainComposite.resolveModificationZones(
+          level,
+        ).single;
+        expect(levelZone.automaticSlopes, isEmpty);
+        expect(levelZone.automaticLevelEdges, unorderedEquals([0, 1, 2, 3]));
+      },
+    );
+
+    test(
+      'a lower terrace converts the facing retaining edge into a clean slope',
+      () {
+        const existing = ArchitectTerrainSurface(
+          boundaries: [
+            ArchitectTerrainBoundary(
+              id: 'ground',
+              polygon: [
+                Offset.zero,
+                Offset(20, 0),
+                Offset(20, 20),
+                Offset(0, 20),
+              ],
+            ),
+          ],
+        );
+        const upper = ArchitectTerrainBoundary(
+          id: 'upper',
+          polygon: [Offset(6, 6), Offset(10, 6), Offset(10, 12), Offset(6, 12)],
+          isFlatPad: true,
+          elevation: 1.2,
+          edgeTransition: ArchitectTerrainEdgeTransition.automatic,
+        );
+        const lower = ArchitectTerrainBoundary(
+          id: 'lower',
+          polygon: [
+            Offset(10.9, 5),
+            Offset(15, 5),
+            Offset(15, 13),
+            Offset(10.9, 13),
+          ],
+          isFlatPad: true,
+          elevation: 0.6,
+          edgeTransition: ArchitectTerrainEdgeTransition.automatic,
+        );
+        const proposed = ArchitectTerrainSurface(
+          state: ArchitectTerrainState.proposed,
+          boundaries: [upper],
+        );
+        final before = makeProject(existing: existing, proposed: proposed);
+        final after = before.copyWith(
+          proposedTerrain: proposed.copyWith(boundaries: [upper, lower]),
+        );
+        List<int> upperSlopes(ArchitectProject project) =>
+            ArchitectTerrainComposite.resolveModificationZones(project)
+                .firstWhere((zone) => zone.sourceBoundaryId == upper.id)
+                .automaticSlopes
+                .keys
+                .toList();
+        expect(upperSlopes(before), isEmpty);
+        expect(upperSlopes(after), [1]);
+        expect(upperSlopes(before), isEmpty);
+        expect(
+          ArchitectTerrainComposite.evaluateFinalElevationAt(
+            after,
+            const Offset(10.45, 9),
+          ),
+          closeTo(0.9, 0.01),
+        );
+        final profile = ArchitectTerrainComposite.sliceCompositeProfiles(
+          existing: existing,
+          proposed: after.proposedTerrain,
+          start: const Offset(0, 9),
+          end: const Offset(20, 9),
+        );
+        expect(profile.finalSegments, hasLength(1));
+        expect(
+          profile.finalSegments.single.any(
+            (p) => p.dx > 10 && p.dx < 10.9 && p.dy > 0.6 && p.dy < 1.2,
+          ),
+          isTrue,
+        );
+        const top = Color(0xFF00FF00);
+        const wall = Color(0xFFFF0000);
+        final mesh = ArchitectTerrainComposite.buildCompositeMesh3D(
+          after,
+          buildingCutouts: const [],
+          topColor: top,
+          sideColor: const Color(0xFF112233),
+          bottomColor: const Color(0xFF332211),
+          retainingWallColor: wall,
+        );
+        final area = mesh
+            .where((triangle) => triangle.color == top)
+            .fold<double>(0, (sum, triangle) {
+              final a = triangle.v1 - triangle.v0;
+              final b = triangle.v2 - triangle.v0;
+              return sum + (a.x * b.y - a.y * b.x).abs() / 2;
+            });
+        expect(area, closeTo(400, 1e-3));
+        expect(
+          mesh.where(
+            (triangle) =>
+                triangle.color == wall &&
+                [triangle.v0, triangle.v1, triangle.v2].every(
+                  (v) => (v.x - 10.9).abs() < 1e-4 && v.y >= 6 && v.y <= 12,
+                ),
+          ),
+          isEmpty,
+        );
+        final cramped = after.copyWith(
+          proposedTerrain: proposed.copyWith(
+            boundaries: [
+              upper,
+              lower.copyWith(
+                polygon: [
+                  for (final p in lower.polygon) p - const Offset(0.4, 0),
+                ],
+              ),
+            ],
+          ),
+        );
+        expect(upperSlopes(cramped), isEmpty);
+
+        Offset turn(Offset p) => Offset(
+          p.dx * math.cos(0.4) - p.dy * math.sin(0.4),
+          p.dx * math.sin(0.4) + p.dy * math.cos(0.4),
+        );
+        ArchitectTerrainSurface rotate(ArchitectTerrainSurface surface) =>
+            surface.copyWith(
+              boundaries: [
+                for (final boundary in surface.boundaries)
+                  boundary.copyWith(
+                    polygon: boundary.polygon.map(turn).toList(),
+                  ),
+              ],
+            );
+        final rotated = after.copyWith(
+          existingTerrain: rotate(existing),
+          proposedTerrain: rotate(after.proposedTerrain),
+        );
+        expect(upperSlopes(rotated), [1]);
+        expect(
+          ArchitectTerrainComposite.evaluateFinalElevationAt(
+            rotated,
+            turn(const Offset(10.45, 9)),
+          ),
+          closeTo(0.9, 0.01),
         );
       },
     );

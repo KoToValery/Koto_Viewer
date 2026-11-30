@@ -169,12 +169,15 @@ class ArchitectTerrainTin {
   ///   hole perimeter vertices so cutting out a region preserves exact slopes.
   /// - [seamSplitSegments]: optional cross-segments used to split boundary and
   ///   cutout edges at shared seam intersections.
+  /// - [splitAtSeamEndpoints]: also split at T-junctions and collinear seam
+  ///   subdivisions, so neighboring terrace meshes have the same edge vertices.
   static ArchitectTerrainTin? build(
     ArchitectTerrainSurface surface, {
     List<List<Offset>> extraCutouts = const [],
     double? Function(Offset)? boundaryElevationAt,
     double? Function(Offset)? cutoutElevationAt,
     List<({Offset a, Offset b})> seamSplitSegments = const [],
+    bool splitAtSeamEndpoints = false,
   }) {
     if (surface.isEmpty) return null;
 
@@ -395,19 +398,31 @@ class ArchitectTerrainTin {
           }
         }
       }
+      void addSeamSplit(double t, Offset point) {
+        final z = forcedZ ?? splitElevationAt?.call(point) ?? (za + (zb - za) * t);
+        splits.add((
+          t: t,
+          p: point,
+          z: z,
+          overwrite: forcedZ != null || splitElevationAt != null,
+        ));
+      }
+
+      final edge = b - a;
+      final lengthSquared = edge.distanceSquared;
       for (final seg in crossSegments) {
         final hit = _properSegmentIntersection(a, b, seg.a, seg.b);
         if (hit != null && hit.t > 1e-4 && hit.t < 1.0 - 1e-4) {
-          final interpZ =
-              forcedZ ??
-              splitElevationAt?.call(hit.point) ??
-              (za + (zb - za) * hit.t);
-          splits.add((
-            t: hit.t,
-            p: hit.point,
-            z: interpZ,
-            overwrite: forcedZ != null || splitElevationAt != null,
-          ));
+          addSeamSplit(hit.t, hit.point);
+        }
+        if (splitAtSeamEndpoints && lengthSquared > 1e-10) {
+          for (final endpoint in [seg.a, seg.b]) {
+            final t = BimPolygonGeometry.dot(endpoint - a, edge) / lengthSquared;
+            if (t > 1e-5 && t < 1 - 1e-5 &&
+                (a + edge * t - endpoint).distanceSquared < 1e-10) {
+              addSeamSplit(t, endpoint);
+            }
+          }
         }
       }
       splits.sort((u, v) => u.t.compareTo(v.t));

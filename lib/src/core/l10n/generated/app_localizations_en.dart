@@ -14201,6 +14201,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainEdgeRetainingWall => 'Retaining wall';
 
   @override
+  String get architectTerrainEdgeAutomatic => 'Automatic';
+
+  @override
+  String get architectTerrainSelectedPadEdge => 'Selected edge';
+
+  @override
+  String architectTerrainEdgeAutomaticHint(String height) {
+    return 'Uses a slope up to $height when it fits. Select an edge in plan to override its transition.';
+  }
+
+  @override
   String get architectTerrainSlopeRatio => 'Slope ratio (1:H)';
 
   @override

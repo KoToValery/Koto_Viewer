@@ -798,6 +798,34 @@ void main() {
         await tester.pumpAndSettle();
         expect(pad().elevation, closeTo(1.2, 1e-6));
 
+        // Select the first crest edge and set its override in the same dialog.
+        await workspace.wallTap(tester, const Offset(4, 2));
+        await tester.pumpAndSettle();
+        await tester.tap(properties);
+        await tester.pumpAndSettle();
+        final automatic = find.byKey(
+          const ValueKey('architect-terrain-edge-automatic'),
+        );
+        await tester.ensureVisible(automatic);
+        await tester.tap(automatic);
+        await tester.pumpAndSettle();
+        final edgeMode = find.byKey(
+          const ValueKey('architect-terrain-selected-edge-transition'),
+        );
+        await tester.ensureVisible(edgeMode);
+        await tester.tap(edgeMode);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.architectTerrainEdgeRetainingWall).last);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.text(l.applyAction)),
+        );
+        await tester.pumpAndSettle();
+        expect(pad().edgeTransition, ArchitectTerrainEdgeTransition.automatic);
+        expect(pad().edgeOverrides, {
+          0: ArchitectTerrainEdgeTransition.retainingWall,
+        });
+
         await tools.choose(tester, Icons.near_me_outlined);
         await workspace.wallTap(tester, const Offset(7, 0));
         await tester.pumpAndSettle();

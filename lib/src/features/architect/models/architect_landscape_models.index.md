@@ -27,6 +27,11 @@
 
 ## 3. Classes, Enums & Top-Level Declarations
 
+Proposed flat pads can store `ArchitectTerrainEdgeTransition.automatic` and
+individual `ArchitectTerrainBoundary.edgeOverrides`. `copyWith` preserves
+overrides on surviving and split edges. Resolved transitions are derived by
+`ArchitectAutomaticPadTransitions` from the current terrain and terraces.
+
 | Symbol | Kind | Members | Signature / Heritage |
 | :--- | :--- | :--- | :--- |
 | `terrainElevationUnit` | function | 0 | `BimDistanceUnit terrainElevationUnit(` |

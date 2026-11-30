@@ -14,6 +14,28 @@ import 'architect_overhang_painter_helper.dart';
 import 'architect_roof_painter_helper.dart';
 import 'architect_vector_scene.dart';
 
+// ============================================================================
+// MASTER ARCHITECT LANDSCAPE PAINTER HELPER LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_landscape_painter_helper.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-ARCHITEC] [TAG:ARCH_PAINTER_ARCHITEC] Declarations: `ArchitectElevationPlantPaths`
+// [SEC-02-STATE]   [TAG:ARCH_PAINTER_STATE] `ArchitectLandscapePainterHelper` state fields (1 fields: `Architect
+// [SEC-03-CORE]    [TAG:ARCH_PAINTER_CORE_LOGIC] Core Operations & Helpers: `drawTerrain` (1 methods)
+// [SEC-04-PAINT]   [TAG:ARCH_PAINTER_PAINT_RENDER] Canvas Painting & Geometry Rendering: `_drawTerrainSurface`, `drawPa
+// [SEC-05-CORE]    [TAG:ARCH_PAINTER_DRAW_STREETS] Core Operations & Helpers: `drawStreets`, `_drawCurbJointTicks`, `_p
+// [SEC-06-PAINT]   [TAG:ARCH_PAINTER_DRAW_SINGLE] Canvas Painting & Geometry Rendering: `_drawSingleSiteFence`, `_draw
+// [SEC-07-CORE]    [TAG:ARCH_PAINTER_DRAW_PLAN] Core Operations & Helpers: `drawPlanVegetationItem`, `drawVegetation
+// [SEC-08-PAINT]   [TAG:ARCH_PAINTER_ELEVATION_PLANT] Canvas Painting & Geometry Rendering: `buildElevationPlantPaths`, `_
+// [SEC-09-CORE]    [TAG:ARCH_PAINTER_DRAW_ACTIVE] Core Operations & Helpers: `drawActiveLandscapeDraft`, `drawPickedCo
+// [SEC-10-DIMS]    [TAG:ARCH_PAINTER_DIMS_ANNOT] Dimensions, Text & Annotations: `_drawSmallLabel`, `_starburstPath`,
+// [SEC-11-PARSE]   [TAG:ARCH_PAINTER_PARSER_IO] Parsing, Serialization & Underlays: `drawBuildingSiteUnderlay`, `_dr
+// ============================================================================
+
+
+// === SECTION: [SEC-01-ARCHITEC] CLASS ArchitectElevationPlantPaths ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_ARCHITEC] Declarations: `ArchitectElevationPlantPaths` ---
 /// Vector paths for a single vegetation item projected into 2D Section or Elevation view.
 class ArchitectElevationPlantPaths {
   final Path canopyFill;
@@ -27,6 +49,8 @@ class ArchitectElevationPlantPaths {
   });
 }
 
+// === SECTION: [SEC-02-STATE] ARCHITECTLANDSCAPEPAINTERHELPER STATE & FIELDS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_STATE] `ArchitectLandscapePainterHelper` state fields (1 fields: `ArchitectLandscapePainterHelper._`) ---
 /// Clean, print-first 2D Plan & 2D Elevation/Section vector graphics for
 /// Terrain, Pathways with Automatic Curbs, Site Fences/Gabions, and Vegetation.
 class ArchitectLandscapePainterHelper {
@@ -36,6 +60,8 @@ class ArchitectLandscapePainterHelper {
   // 1. TERRAIN SURFACE IN 2D PLAN (EXISTING & PROPOSED)
   // ===========================================================================
 
+// === SECTION: [SEC-03-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_CORE_LOGIC] Core Operations & Helpers: `drawTerrain` (1 methods) ---
   static void drawTerrain({
     required Canvas canvas,
     required ArchitectProject project,
@@ -125,7 +151,52 @@ class ArchitectLandscapePainterHelper {
         ..color = const Color(0xFF2E6B3E).withValues(alpha: 0.50)
         ..strokeWidth = 0.85 / zoomScale
         ..style = PaintingStyle.stroke;
+      final retainingPaint = Paint()
+        ..color = palette.foreground(ArchitectPaperStyle.ink)
+        ..strokeWidth = ArchitectLineWeights.projection / zoomScale
+        ..style = PaintingStyle.stroke;
+
+      void drawHachures(Offset aIn, Offset bIn, Offset aOut, Offset bOut) {
+        final steps = ((bIn - aIn).distance / 1.2).clamp(2, 24).round();
+        for (var k = 0; k < steps; k++) {
+          final t = (k + 0.5) / steps;
+          final pIn = Offset.lerp(aIn, bIn, t)!;
+          final pOut = Offset.lerp(aOut, bOut, t)!;
+          final pHalf = Offset.lerp(pIn, pOut, k.isEven ? 0.85 : 0.48)!;
+          canvas.drawLine(pIn, pHalf, tickPaint);
+        }
+      }
+
       for (final z in zones) {
+        if (z.transition == ArchitectTerrainEdgeTransition.automatic) {
+          for (var i = 0; i < z.innerPolygon.length; i++) {
+            final slope = z.automaticSlopes[i];
+            final a = z.innerPolygon[i];
+            final b = z.innerPolygon[(i + 1) % z.innerPolygon.length];
+            if (slope == null) {
+              if (!z.automaticLevelEdges.contains(i)) {
+                canvas.drawLine(a, b, retainingPaint);
+              }
+              continue;
+            }
+            _drawDashedPath(
+              canvas,
+              _polygonPath(
+                [for (final sample in slope.samples) sample.toe],
+                closed: false,
+              ),
+              slopePaint,
+              dashLength: 0.45,
+              gapLength: 0.25,
+            );
+            for (var j = 1; j < slope.samples.length; j++) {
+              final first = slope.samples[j - 1];
+              final second = slope.samples[j];
+              drawHachures(first.crest, second.crest, first.toe, second.toe);
+            }
+          }
+          continue;
+        }
         if (!z.hasDaylightRing) continue;
         _drawDashedPath(
           canvas,
@@ -136,24 +207,19 @@ class ArchitectLandscapePainterHelper {
         );
         final n = math.min(z.innerPolygon.length, z.outerPolygon.length);
         for (var i = 0; i < n; i++) {
-          final aIn = z.innerPolygon[i];
-          final bIn = z.innerPolygon[(i + 1) % n];
-          final aOut = z.outerPolygon[i];
-          final bOut = z.outerPolygon[(i + 1) % n];
-          final edgeLen = (bIn - aIn).distance;
-          final steps = (edgeLen / 1.2).clamp(2, 24).round();
-          for (var k = 0; k < steps; k++) {
-            final t = (k + 0.5) / steps;
-            final pIn = Offset.lerp(aIn, bIn, t)!;
-            final pOut = Offset.lerp(aOut, bOut, t)!;
-            final pHalf = Offset.lerp(pIn, pOut, k.isEven ? 0.85 : 0.48)!;
-            canvas.drawLine(pIn, pHalf, tickPaint);
-          }
+          drawHachures(
+            z.innerPolygon[i],
+            z.innerPolygon[(i + 1) % n],
+            z.outerPolygon[i],
+            z.outerPolygon[(i + 1) % n],
+          );
         }
       }
     }
   }
 
+// === SECTION: [SEC-04-PAINT] CANVAS PAINTING & GEOMETRY RENDERING ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_PAINT_RENDER] Canvas Painting & Geometry Rendering: `_drawTerrainSurface`, `drawPathways`, `_drawBoundaryGrassTicks` (3 methods) ---
   static void _drawTerrainSurface({
     required Canvas canvas,
     required ArchitectProject project,
@@ -516,6 +582,8 @@ class ArchitectLandscapePainterHelper {
     );
   }
 
+// === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_DRAW_STREETS] Core Operations & Helpers: `drawStreets`, `_drawCurbJointTicks`, `_pavingHatchPattern`, `_pavingFillTint` (4 methods) ---
   static void _drawCurbJointTicks({
     required Canvas canvas,
     required List<Offset> innerEdge,
@@ -737,6 +805,8 @@ class ArchitectLandscapePainterHelper {
     }
   }
 
+// === SECTION: [SEC-06-PAINT] CANVAS PAINTING & GEOMETRY RENDERING ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_DRAW_SINGLE] Canvas Painting & Geometry Rendering: `_drawSingleSiteFence`, `_drawRoadMarkings`, `drawSiteFences` (3 methods) ---
   static void _drawRoadMarkings({
     required Canvas canvas,
     required ArchitectStreet street,
@@ -1032,6 +1102,8 @@ class ArchitectLandscapePainterHelper {
   // 4. VEGETATION IN 2D PLAN & 2D ELEVATION / SECTION
   // ===========================================================================
 
+// === SECTION: [SEC-07-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_DRAW_PLAN] Core Operations & Helpers: `drawPlanVegetationItem`, `drawVegetation` (2 methods) ---
   static void drawVegetation({
     required Canvas canvas,
     required ArchitectProject project,
@@ -1297,6 +1369,8 @@ class ArchitectLandscapePainterHelper {
     canvas.restore();
   }
 
+// === SECTION: [SEC-08-PAINT] CANVAS PAINTING & GEOMETRY RENDERING ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_ELEVATION_PLANT] Canvas Painting & Geometry Rendering: `buildElevationPlantPaths`, `_drawPlanHedge` (2 methods) ---
   static void _drawPlanHedge({
     required Canvas canvas,
     required ArchitectVegetationItem item,
@@ -1581,6 +1655,8 @@ class ArchitectLandscapePainterHelper {
   // 5. ACTIVE DRAFTING PREVIEW IN 2D PLAN
   // ===========================================================================
 
+// === SECTION: [SEC-09-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_DRAW_ACTIVE] Core Operations & Helpers: `drawActiveLandscapeDraft`, `drawPickedContourPreview`, `_elevationScallopedCrown`, `_scallopedCirclePath` (5 methods) ---
   static void drawActiveLandscapeDraft({
     required Canvas canvas,
     required List<Offset> draftPoints,
@@ -1805,6 +1881,8 @@ class ArchitectLandscapePainterHelper {
     return path;
   }
 
+// === SECTION: [SEC-10-DIMS] DIMENSIONS, TEXT & ANNOTATIONS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_DIMS_ANNOT] Dimensions, Text & Annotations: `_drawSmallLabel`, `_starburstPath`, `_drawDashedPath`, `_safePathOp` (5 methods) ---
   static Path _starburstPath({
     required double outerRadius,
     required double innerRadius,
@@ -1937,6 +2015,8 @@ class ArchitectLandscapePainterHelper {
     return ArchitectRoofPainterHelper.outerPerimeterLoops(walls);
   }
 
+// === SECTION: [SEC-11-PARSE] PARSING, SERIALIZATION & UNDERLAYS ===
+// --- SUBSECTION: [TAG:ARCH_PAINTER_PARSER_IO] Parsing, Serialization & Underlays: `drawBuildingSiteUnderlay`, `_drawSiteEntranceMarker`, `_isNearOuterLoops`, `_pointToSegmentDistance` (4 methods) ---
   static List<List<Offset>> drawBuildingSiteUnderlay({
     required Canvas canvas,
     required ArchitectProject project,

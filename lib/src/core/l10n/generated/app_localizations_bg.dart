@@ -14250,6 +14250,17 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainEdgeRetainingWall => 'Подпорна стена';
 
   @override
+  String get architectTerrainEdgeAutomatic => 'Автоматично';
+
+  @override
+  String get architectTerrainSelectedPadEdge => 'Избран ръб';
+
+  @override
+  String architectTerrainEdgeAutomaticHint(String height) {
+    return 'Полага откос до $height, ако има място. Избери ръб в плана за ръчна настройка на прехода.';
+  }
+
+  @override
   String get architectTerrainSlopeRatio => 'Наклон на откоса (1:H)';
 
   @override

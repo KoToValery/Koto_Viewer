@@ -7799,6 +7799,14 @@
     "description": "Edge transition option that generates a sloped embankment or cut batter to daylight"
   },
   "architectTerrainEdgeRetainingWall": "Retaining wall",
+  "architectTerrainEdgeAutomatic": "Automatic",
+  "architectTerrainSelectedPadEdge": "Selected edge",
+  "architectTerrainEdgeAutomaticHint": "Uses a slope up to {height} when it fits. Select an edge in plan to override its transition.",
+  "@architectTerrainEdgeAutomaticHint": {
+    "placeholders": {
+      "height": { "type": "String" }
+    }
+  },
   "@architectTerrainEdgeRetainingWall": {
     "description": "Edge transition option that forms a vertical step or retaining wall along the perimeter"
   },

@@ -162,6 +162,10 @@ and the polygon closure guides. `_commitLandscapeProject` selects the new pad
 through `_applySelectionId` so it uses the terrain contour editor. The owning
 terrain lists linked pad elevations in `_showTerrainProperties`. The same
 dialog exposes the selected pad's elevation and proposed edge transition.
+For Automatic, the current polygon edge can override its transition in the
+same dialog. The pad and override changes share the existing project commit.
+`ArchitectTerrainComposite` delegates to `ArchitectAutomaticPadTransitions`
+for the terrain footprints used by plan, sections, elevations and 3D.
 
 ### Layer visibility menu
 
