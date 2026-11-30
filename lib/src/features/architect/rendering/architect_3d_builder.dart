@@ -1623,6 +1623,15 @@ class Architect3dBuilder {
           );
           mark(pathway.id, first);
         }
+        for (final cornerMesh in ArchitectPathwayGeometry.buildCornerMeshes3D(
+          storey.pathways,
+          groundZAt: (p) => groundZ(p, storey.elevation),
+          tryGroundZAt: terrainSampler.evaluateAt,
+        )) {
+          final first = allTris.length;
+          allTris.addAll(cornerMesh.tris);
+          mark(cornerMesh.sourceId, first);
+        }
 
         for (final street in storey.streets) {
           if (street.points.length < 2) continue;

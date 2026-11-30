@@ -1371,6 +1371,7 @@ class ArchitectPathway {
   final double thickness;
   final double elevationOffset;
   final ArchitectPavingMaterial material;
+  final double? slopePercent;
   final double arcBulge;
   final PathwayReferenceLine referenceLine;
   final List<ArchitectPathwayStairGroup> stairGroups;
@@ -1388,6 +1389,7 @@ class ArchitectPathway {
     this.thickness = 0.12,
     this.elevationOffset = 0.02,
     this.material = ArchitectPavingMaterial.stoneSlabs,
+    this.slopePercent,
     this.arcBulge = 0.0,
     this.referenceLine = PathwayReferenceLine.center,
     this.stairGroups = const [],
@@ -1713,6 +1715,8 @@ class ArchitectPathway {
     double? thickness,
     double? elevationOffset,
     ArchitectPavingMaterial? material,
+    double? slopePercent,
+    bool clearSlopePercent = false,
     double? arcBulge,
     PathwayReferenceLine? referenceLine,
     List<ArchitectPathwayStairGroup>? stairGroups,
@@ -1729,6 +1733,7 @@ class ArchitectPathway {
     thickness: thickness ?? this.thickness,
     elevationOffset: elevationOffset ?? this.elevationOffset,
     material: material ?? this.material,
+    slopePercent: clearSlopePercent ? null : (slopePercent ?? this.slopePercent),
     arcBulge: arcBulge ?? this.arcBulge,
     referenceLine: referenceLine ?? this.referenceLine,
     stairGroups: stairGroups ?? this.stairGroups,
@@ -1749,6 +1754,7 @@ class ArchitectPathway {
     'thickness': thickness,
     'elevationOffset': elevationOffset,
     'material': material.name,
+    if (slopePercent != null) 'slopePercent': slopePercent,
     if (arcBulge.abs() > 1e-6) 'arcBulge': arcBulge,
     if (referenceLine != PathwayReferenceLine.center)
       'referenceLine': referenceLine.name,
@@ -1783,6 +1789,7 @@ class ArchitectPathway {
           (m) => m.name == json['material'],
           orElse: () => ArchitectPavingMaterial.stoneSlabs,
         ),
+        slopePercent: (json['slopePercent'] as num?)?.toDouble(),
         arcBulge: (json['arcBulge'] as num?)?.toDouble() ?? 0.0,
         referenceLine: PathwayReferenceLine.values.firstWhere(
           (r) => r.name == json['referenceLine'],

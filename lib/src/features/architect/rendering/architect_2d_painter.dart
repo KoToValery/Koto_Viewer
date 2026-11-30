@@ -2464,6 +2464,28 @@ class Architect2dPainter extends CustomPainter {
                 referenceLine: lt.pathwayReferenceLine,
               ).centerLineOffset
             : 0.0,
+        prevChainedPathway: activeTool == ArchitectTool.pathway &&
+                !lt.pathwayClosed &&
+                lt.pathwayChained &&
+                lt.lastDraftedPathwayId != null
+            ? project.activeStorey.pathways
+                  .cast<ArchitectPathway?>()
+                  .firstWhere(
+                    (p) => p?.id == lt.lastDraftedPathwayId,
+                    orElse: () => null,
+                  )
+            : null,
+        draftArcBulge: activeTool == ArchitectTool.pathway &&
+                !lt.pathwayClosed &&
+                lt.pathwayArcMode
+            ? lt.pathwayDraftArcBulge
+            : 0.0,
+        draftReferenceLine: activeTool == ArchitectTool.pathway
+            ? lt.pathwayReferenceLine
+            : PathwayReferenceLine.center,
+        draftCurbMode: activeTool == ArchitectTool.pathway
+            ? lt.pathwayCurbMode
+            : ArchitectPathwayCurbMode.both,
         isClosedPolygon:
             activeTool == ArchitectTool.pathway && lt.pathwayClosed,
         curbWidth: activeTool == ArchitectTool.street

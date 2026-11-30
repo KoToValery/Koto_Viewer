@@ -6,6 +6,8 @@ import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart';
 import '../services/architect_landscape_tool.dart';
 
+enum _PathwayDrawMode { single, chain, arc }
+
 /// Streamlined contextual sub-bar for the Landscape (`Ландшафт`) tools:
 /// Terrain, Contour (`Авто-контур` / `Сплайн`), Pathway, Street, Vegetation, and Site Fence.
 class ArchitectLandscapeBar extends StatelessWidget {
@@ -582,6 +584,16 @@ class ArchitectLandscapeBar extends StatelessWidget {
     AppLocalizations l,
     ColorScheme colors,
   ) {
+    final drawMode = controller.pathwayArcMode
+        ? _PathwayDrawMode.arc
+        : (controller.pathwayChained
+              ? _PathwayDrawMode.chain
+              : _PathwayDrawMode.single);
+    final canFinishClosed =
+        controller.pathwayClosed &&
+        controller.draftPoints.length >= 3 &&
+        onCommitDraft != null;
+
     return [
       _popupChip<ArchitectPavingMaterial>(
         key: const ValueKey('architect-pathway-material'),
@@ -644,18 +656,42 @@ class ArchitectLandscapeBar extends StatelessWidget {
           },
         ),
       ],
-      const SizedBox(width: 6),
-      _chip(
-        colors: colors,
-        selected: controller.pathwayClosed,
-        label: l.architectPathwayClosedPad,
-        onTap: () {
-          controller.pathwayClosed = !controller.pathwayClosed;
-          controller.clearDraft();
-          _notifyChanged();
-        },
-      ),
       if (!controller.pathwayClosed) ...[
+        const SizedBox(width: 6),
+        _popupChip<_PathwayDrawMode>(
+          key: const ValueKey('architect-pathway-drawing-mode'),
+          colors: colors,
+          label: switch (drawMode) {
+            _PathwayDrawMode.single => l.architectWallSingle,
+            _PathwayDrawMode.chain => l.architectWallChained,
+            _PathwayDrawMode.arc => l.wallArcMode,
+          },
+          values: _PathwayDrawMode.values,
+          selected: drawMode,
+          itemLabel: (m) => switch (m) {
+            _PathwayDrawMode.single => l.architectWallSingle,
+            _PathwayDrawMode.chain => l.architectWallChained,
+            _PathwayDrawMode.arc => l.wallArcMode,
+          },
+          onSelected: (m) {
+            switch (m) {
+              case _PathwayDrawMode.single:
+                controller.pathwayChained = false;
+                controller.pathwayArcMode = false;
+                controller.pathwayDraftArcBulge = 0.0;
+                break;
+              case _PathwayDrawMode.chain:
+                controller.pathwayChained = true;
+                controller.pathwayArcMode = false;
+                controller.pathwayDraftArcBulge = 0.0;
+                break;
+              case _PathwayDrawMode.arc:
+                controller.pathwayArcMode = true;
+                break;
+            }
+            _notifyChanged();
+          },
+        ),
         const SizedBox(width: 6),
         _popupChip<PathwayReferenceLine>(
           key: const ValueKey('architect-pathway-reference-line'),
@@ -673,74 +709,27 @@ class ArchitectLandscapeBar extends StatelessWidget {
             }
           },
         ),
-        const SizedBox(width: 4),
-        _chip(
-          colors: colors,
-          selected: controller.pathwayChained,
-          label: l.architectPathwayChained,
-          onTap: () {
-            controller.pathwayChained = !controller.pathwayChained;
-            _notifyChanged();
-          },
-        ),
       ],
-      if (hasSelectedPathwaySegment) ...[
-        if (onFlipPathway != null) ...[
-          const SizedBox(width: 6),
-          ActionChip(
-            key: const ValueKey('architect-pathway-flip'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            avatar: Icon(Icons.swap_horiz, size: 15, color: colors.primary),
-            label: Text(
-              l.architectPathwayFlip,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-            onPressed: onFlipPathway,
-          ),
-        ],
-        if (onAutoPathwaySteps != null) ...[
-          const SizedBox(width: 6),
-          ActionChip(
-            key: const ValueKey('architect-pathway-auto-steps'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            avatar: Icon(Icons.stairs_outlined, size: 15, color: colors.primary),
-            label: Text(
-              l.architectPathwayAutoSteps,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-            onPressed: onAutoPathwaySteps,
-          ),
-        ],
-        if (onAddPathwayStepGroup != null) ...[
-          const SizedBox(width: 4),
-          ActionChip(
-            key: const ValueKey('architect-pathway-add-steps'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            avatar: Icon(Icons.add_rounded, size: 15, color: colors.primary),
-            label: Text(
-              l.architectPathwayAddSteps,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-            onPressed: onAddPathwayStepGroup,
-          ),
-        ],
-        if (hasSelectedPathwayStairs && onClearPathwaySteps != null) ...[
-          const SizedBox(width: 4),
-          ActionChip(
-            key: const ValueKey('architect-pathway-clear-steps'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            avatar: Icon(Icons.delete_outline, size: 15, color: colors.error),
-            label: Text(
-              l.architectPathwayClearSteps,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-            onPressed: onClearPathwaySteps,
-          ),
-        ],
+      const SizedBox(width: 6),
+      _chip(
+        colors: colors,
+        selected: controller.pathwayClosed,
+        label: l.architectPathwayClosedPad,
+        onTap: () {
+          controller.pathwayClosed = !controller.pathwayClosed;
+          controller.clearDraft();
+          _notifyChanged();
+        },
+      ),
+      if (canFinishClosed) ...[
+        const SizedBox(width: 4),
+        IconButton(
+          key: const ValueKey('architect-pathway-finish-plaza'),
+          tooltip: l.commandIconConfirm,
+          visualDensity: VisualDensity.compact,
+          onPressed: onCommitDraft,
+          icon: AppIcon(AppIconId.confirm, size: 17, color: colors.primary),
+        ),
       ],
     ];
   }

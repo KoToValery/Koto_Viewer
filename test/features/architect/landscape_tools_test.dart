@@ -1095,5 +1095,198 @@ void main() {
       );
       expect(tris, isNotEmpty);
     });
+
+    test(
+      'Pathway corner mitering fills outer wedges at bends for center and offset leading lines & 3D mesh',
+      () async {
+        // Test 1: 90-degree bend with center leading line
+        const seg1 = ArchitectPathway(
+          id: 'c_1',
+          points: [Offset(0, 0), Offset(5, 0)],
+          width: 1.40,
+          curbWidth: 0.12,
+          referenceLine: PathwayReferenceLine.center,
+        );
+        const seg2 = ArchitectPathway(
+          id: 'c_2',
+          points: [Offset(5, 0), Offset(5, 5)],
+          width: 1.40,
+          curbWidth: 0.12,
+          referenceLine: PathwayReferenceLine.center,
+        );
+        final cornersCenter = ArchitectPathwayNetwork.resolveCorners([
+          seg1,
+          seg2,
+        ]);
+        expect(cornersCenter.length, 1);
+        expect(cornersCenter.single.pavingCorner.getBounds().isEmpty, isFalse);
+        expect(cornersCenter.single.curbCorners, isNotEmpty);
+
+        // Without corner join, the outer quadrant around (5.4, -0.4) is empty;
+        // with corner join, it must lie inside the corner fill.
+        expect(
+          cornersCenter.single.pavingCorner.contains(const Offset(5.4, -0.4)),
+          isTrue,
+        );
+
+        // Test 2: Acute turn with Left leading line
+        const left1 = ArchitectPathway(
+          id: 'l_1',
+          points: [Offset(0, 0), Offset(6, 0)],
+          width: 1.50,
+          curbWidth: 0.12,
+          referenceLine: PathwayReferenceLine.left,
+        );
+        const left2 = ArchitectPathway(
+          id: 'l_2',
+          points: [Offset(6, 0), Offset(2, 4)],
+          width: 1.50,
+          curbWidth: 0.12,
+          referenceLine: PathwayReferenceLine.left,
+        );
+        final cornersLeft = ArchitectPathwayNetwork.resolveCorners([
+          left1,
+          left2,
+        ]);
+        expect(cornersLeft.length, 1);
+        expect(cornersLeft.single.pavingCorner.getBounds().isEmpty, isFalse);
+
+        // Verify 3D builder includes corner meshes cleanly
+        final project = ArchitectProject(
+          id: 'p_corner_3d',
+          name: 'Corner 3D Test',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+          storeys: const [
+            ArchitectStorey(
+              id: 's0',
+              name: 'Ground',
+              pathways: [seg1, seg2],
+            ),
+          ],
+          activeStoreyId: 's0',
+        );
+        final mesh = await Architect3dBuilder.buildProjectMeshAsync(project);
+        expect(mesh.triangles, isNotEmpty);
+      },
+    );
+
+    test(
+      'Pathway chained drafting applies auto-chamfer and auto-fillet when enabled',
+      () {
+        final base = ArchitectProject(
+          id: 'p_draft_corner',
+          name: 'Draft Corner Test',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+          storeys: const [ArchitectStorey(id: 's0', name: 'Ground')],
+          activeStoreyId: 's0',
+        );
+
+        // Auto-Chamfer
+        final chamferTool = ArchitectLandscapeTool()
+          ..pathwayChained = true
+          ..pathwayWidth = 1.40
+          ..pathwayCornerMode = PathwayDraftCornerMode.chamfer
+          ..pathwayDraftChamferDistance = 0.80;
+
+        chamferTool.handleTap(
+          toolName: 'pathway',
+          worldPoint: const Offset(0, 0),
+          project: base,
+        );
+        final afterFirst = chamferTool.commitPathwayDraftSegment(
+          project: base,
+          endPoint: const Offset(6, 0),
+          continueChain: true,
+        )!;
+        final afterChamfer = chamferTool.commitPathwayDraftSegment(
+          project: afterFirst,
+          endPoint: const Offset(6, 6),
+          continueChain: true,
+        )!;
+        expect(afterChamfer.activeStorey.pathways.length, 3);
+        expect(afterChamfer.activeStorey.pathways[1].isCurved, isFalse);
+
+        // Auto-Fillet
+        final filletTool = ArchitectLandscapeTool()
+          ..pathwayChained = true
+          ..pathwayWidth = 1.40
+          ..pathwayCornerMode = PathwayDraftCornerMode.fillet
+          ..pathwayDraftFilletRadius = 1.00;
+
+        filletTool.handleTap(
+          toolName: 'pathway',
+          worldPoint: const Offset(0, 0),
+          project: base,
+        );
+        final afterFillet1 = filletTool.commitPathwayDraftSegment(
+          project: base,
+          endPoint: const Offset(6, 0),
+          continueChain: true,
+        )!;
+        final afterFillet2 = filletTool.commitPathwayDraftSegment(
+          project: afterFillet1,
+          endPoint: const Offset(6, 6),
+          continueChain: true,
+        )!;
+        expect(afterFillet2.activeStorey.pathways.length, 3);
+        expect(afterFillet2.activeStorey.pathways[1].isCurved, isTrue);
+      },
+    );
+
+    test(
+      'Pathway longitudinal slopePercent override, auto-terrain calculation, and JSON serialization',
+      () {
+        const pathway = ArchitectPathway(
+          id: 'pw_slope',
+          points: [Offset(0, 0), Offset(10, 0)],
+          width: 1.50,
+          curbWidth: 0.12,
+        );
+        double terrainZ(Offset p) => 1.0 + p.dx * 0.10; // 10% natural terrain slope
+
+        // Default: null -> computes 10% terrain slope and follows terrain
+        expect(pathway.slopePercent, isNull);
+        expect(
+          ArchitectPathwayGeometry.computeTerrainSlopePercent(
+            pathway,
+            groundZAt: terrainZ,
+            tryGroundZAt: terrainZ,
+          ),
+          closeTo(10.0, 1e-4),
+        );
+
+        // Explicit 5.0% slope override -> +0.50 m rise across 10 m segment
+        final customSlope = pathway.copyWith(slopePercent: 5.0);
+        final roundTrip = ArchitectPathway.fromJson(customSlope.toJson());
+        expect(roundTrip.slopePercent, closeTo(5.0, 1e-6));
+
+        final profCustom = ArchitectPathwayGeometry.resolveProfile(
+          roundTrip,
+          groundZAt: terrainZ,
+          tryGroundZAt: terrainZ,
+        );
+        expect(
+          profCustom.stations.last.zDeck - profCustom.stations.first.zDeck,
+          closeTo(0.50, 1e-4),
+        );
+
+        // Explicit 0.0% horizontal pathway along 10% terrain
+        final flatPathway = roundTrip.copyWith(slopePercent: 0.0);
+        final profFlat = ArchitectPathwayGeometry.resolveProfile(
+          flatPathway,
+          groundZAt: terrainZ,
+          tryGroundZAt: terrainZ,
+        );
+        expect(
+          profFlat.stations.last.zDeck - profFlat.stations.first.zDeck,
+          closeTo(0.0, 1e-6),
+        );
+
+        // Resetting back to auto terrain slope
+        expect(flatPathway.copyWith(clearSlopePercent: true).slopePercent, isNull);
+      },
+    );
   });
 }

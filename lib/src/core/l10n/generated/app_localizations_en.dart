@@ -14367,4 +14367,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectWizardAddSiteOverlay => 'Add geodetic underlay';
+
+  @override
+  String get architectPathwayDraftSharp => 'Sharp';
+
+  @override
+  String get architectPathwayDraftCorner => 'Corner';
+
+  @override
+  String get architectPathwayCurveSegment => 'Curve pathway';
+
+  @override
+  String get architectPathwayFlipTooltip =>
+      'Flip pathway side across leading line';
+
+  @override
+  String get architectPathwayStopTooltip => 'Finish pathway';
+
+  @override
+  String get architectPathwaySharpCornerTooltip => 'Sharp corner at bends';
+
+  @override
+  String get architectPathwayDrawingMode => 'Pathway mode';
+
+  @override
+  String get architectPathwaySlopePercent => 'Slope (%)';
+
+  @override
+  String architectPathwaySlopeAutoHint(String slope) {
+    return 'Auto (terrain): $slope%';
+  }
+
+  @override
+  String get architectPathwaySlopeAutoReset => 'Terrain';
+
+  @override
+  String architectPathwaySlopeSummary(String length, String rise) {
+    return 'Length $length · Rise $rise';
+  }
+
+  @override
+  String get architectPathwayMaterialLabel => 'Paving material';
+
+  @override
+  String get architectPathwayThickness => 'Thickness';
+
+  @override
+  String get architectPathwayCurbHeight => 'Curb H';
+
+  @override
+  String get architectPathwayElevationOffset => 'Ground offset';
 }

@@ -6,6 +6,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.d
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_landscape_bar.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_pathway_properties_dialog.dart';
 import 'package:kotoview/src/features/bim_projects/models/bim_work_project.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'architect_elevation_ui_test.dart' as qa;
@@ -456,4 +457,136 @@ void main() {
     expect(ctrl.project.existingTerrain.contourInterval, closeTo(0.3048, 1e-4));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Pathway tool displays Wall-style top drafting bar, corner chamfer/fillet toggles, and selection actions bar',
+    (tester) async {
+      await _pumpWorkspace(tester, locale: const Locale('en'));
+      await _openLandscapeCategory(tester);
+      await _selectLandscapeTool(tester, ArchitectTool.pathway);
+      await tester.pumpAndSettle();
+
+      // Bottom sub-bar has drawing mode popup
+      expect(
+        find.byKey(const ValueKey('architect-pathway-drawing-mode')),
+        findsOneWidget,
+      );
+
+      // Top drafting bar mirrors Wall drafting menu + chamfer/fillet toggles
+      expect(
+        find.byKey(const ValueKey('pathway-draft-reference-dropdown')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('pathway-draft-flip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('pathway-draft-length')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('pathway-draft-arc')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('pathway-draft-chamfer')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('pathway-draft-fillet')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('pathway-draft-chain')), findsOneWidget);
+
+      // Tapping draft chamfer shows corner distance badge
+      final chamferBtn = find.byKey(const ValueKey('pathway-draft-chamfer'));
+      await tester.ensureVisible(chamferBtn);
+      await tester.tap(chamferBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('pathway-draft-corner-dim')),
+        findsOneWidget,
+      );
+
+      // Tapping fillet replaces chamfer with radius badge
+      final filletBtn = find.byKey(const ValueKey('pathway-draft-fillet'));
+      await tester.ensureVisible(filletBtn);
+      await tester.tap(filletBtn);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('R='), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ArchitectPathwayPropertiesDialog exposes editable slope field and reset to terrain',
+    (tester) async {
+      const pw = ArchitectPathway(
+        id: 'pw_props_1',
+        points: [Offset(0, 0), Offset(10, 0)],
+        width: 1.50,
+      );
+      final project = ArchitectProject(
+        id: 'p_pw_props',
+        name: 'Pathway Props Test',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        storeys: const [
+          ArchitectStorey(id: 's0', name: 'Ground', pathways: [pw]),
+        ],
+        activeStoreyId: 's0',
+      );
+      List<ArchitectPathway>? saved;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('bg'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ArchitectPathwayPropertiesDialog(
+              project: project,
+              pathways: const [pw],
+              terrainSlopePercent: 6.40,
+              onApply: (updated) {
+                saved = updated;
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final slopeField = find.byKey(
+        const ValueKey('architect-pathway-prop-slope'),
+      );
+      expect(slopeField, findsOneWidget);
+      expect(find.textContaining('6.40'), findsWidgets);
+
+      // Edit slope manually to 3.5%
+      await tester.enterText(slopeField, '3.5');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-pathway-prop-slope-reset')),
+        findsOneWidget,
+      );
+
+      // Reset back to terrain clears slopePercent to null
+      await tester.tap(
+        find.byKey(const ValueKey('architect-pathway-prop-slope-reset')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-pathway-prop-slope-reset')),
+        findsNothing,
+      );
+
+      // Enter 2.25% again and Apply
+      await tester.enterText(slopeField, '2.25');
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('architect-pathway-prop-apply')),
+      );
+      await tester.pumpAndSettle();
+      expect(saved, isNotNull);
+      expect(saved!.single.slopePercent, closeTo(2.25, 1e-4));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

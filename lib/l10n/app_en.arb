@@ -7963,5 +7963,72 @@
   "architectWizardAddSiteOverlay": "Add geodetic underlay",
   "@architectWizardAddSiteOverlay": {
     "description": "Button in architect wizard to attach a geodetic CAD underlay for the Site Plan"
+  },
+  "architectPathwayDraftSharp": "Sharp",
+  "@architectPathwayDraftSharp": {
+    "description": "Short label for sharp unchamfered corners while drafting pathways"
+  },
+  "architectPathwayDraftCorner": "Corner",
+  "@architectPathwayDraftCorner": {
+    "description": "Label for corner treatment mode while drafting pathways"
+  },
+  "architectPathwayCurveSegment": "Curve pathway",
+  "@architectPathwayCurveSegment": {
+    "description": "Action to bend a pathway segment into an arc"
+  },
+  "architectPathwayFlipTooltip": "Flip pathway side across leading line",
+  "@architectPathwayFlipTooltip": {
+    "description": "Tooltip for flipping pathway side across its leading line"
+  },
+  "architectPathwayStopTooltip": "Finish pathway",
+  "@architectPathwayStopTooltip": {
+    "description": "Tooltip for finishing active pathway drafting"
+  },
+  "architectPathwaySharpCornerTooltip": "Sharp corner at bends",
+  "@architectPathwaySharpCornerTooltip": {
+    "description": "Tooltip for keeping sharp corners when chaining pathways"
+  },
+  "architectPathwayDrawingMode": "Pathway mode",
+  "@architectPathwayDrawingMode": {
+    "description": "Tooltip for choosing pathway drawing mode (Single, Chain, Arc, Plaza)"
+  },
+  "architectPathwaySlopePercent": "Slope (%)",
+  "@architectPathwaySlopePercent": {
+    "description": "Editable longitudinal slope percentage field in pathway properties"
+  },
+  "architectPathwaySlopeAutoHint": "Auto (terrain): {slope}%",
+  "@architectPathwaySlopeAutoHint": {
+    "description": "Helper text indicating the pathway slope currently follows terrain automatically",
+    "placeholders": {
+      "slope": { "type": "String" }
+    }
+  },
+  "architectPathwaySlopeAutoReset": "Terrain",
+  "@architectPathwaySlopeAutoReset": {
+    "description": "Action button to reset manual pathway slope back to automatic terrain slope"
+  },
+  "architectPathwaySlopeSummary": "Length {length} · Rise {rise}",
+  "@architectPathwaySlopeSummary": {
+    "description": "Summary showing centerline length and vertical elevation change along pathway",
+    "placeholders": {
+      "length": { "type": "String" },
+      "rise": { "type": "String" }
+    }
+  },
+  "architectPathwayMaterialLabel": "Paving material",
+  "@architectPathwayMaterialLabel": {
+    "description": "Label for paving material dropdown in pathway properties"
+  },
+  "architectPathwayThickness": "Thickness",
+  "@architectPathwayThickness": {
+    "description": "Label for pathway paving slab thickness in pathway properties"
+  },
+  "architectPathwayCurbHeight": "Curb H",
+  "@architectPathwayCurbHeight": {
+    "description": "Label for curb height above pathway paving"
+  },
+  "architectPathwayElevationOffset": "Ground offset",
+  "@architectPathwayElevationOffset": {
+    "description": "Label for pathway deck vertical offset above terrain"
   }
 }

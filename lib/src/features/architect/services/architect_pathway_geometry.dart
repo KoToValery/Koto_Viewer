@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../dxf_3d_viewer/models/mesh_3d.dart';
 import '../models/architect_landscape_models.dart';
 import '../models/architect_section.dart';
+import '../rendering/architect_path_solid.dart';
 
 /// A sampled longitudinal station along a pathway centerline with transversely
 /// leveled top elevation ([zDeck]) and grounded low-side terrain elevation ([zLowTerrain]).
@@ -291,6 +293,18 @@ class ArchitectPathwayGeometry {
     }
 
     if (resolvedRanges.isEmpty) {
+      if (pathway.slopePercent != null) {
+        final z0 = rawStations.first.zHighTerrain;
+        final slope = pathway.slopePercent! / 100.0;
+        return ArchitectPathwayProfile(
+          pathway: pathway,
+          totalLength: len,
+          stations: [
+            for (final st in rawStations) st.withDeck(z0 + slope * st.s),
+          ],
+          flights: const [],
+        );
+      }
       return ArchitectPathwayProfile(
         pathway: pathway,
         totalLength: len,
@@ -301,7 +315,9 @@ class ArchitectPathwayGeometry {
 
     // Solve longitudinal leveled approaches + stair step elevations.
     final z0 = rawStations.first.zHighTerrain;
-    final zL = rawStations.last.zHighTerrain;
+    final zL = pathway.slopePercent != null
+        ? z0 + (pathway.slopePercent! / 100.0) * len
+        : rawStations.last.zHighTerrain;
     final totalRise = zL - z0;
     final totalFlightRun = resolvedRanges.fold<double>(
       0.0,
@@ -434,6 +450,25 @@ class ArchitectPathwayGeometry {
     );
   }
 
+  /// Computes the natural end-to-end terrain slope along [pathway] in percent.
+  static double computeTerrainSlopePercent(
+    ArchitectPathway pathway, {
+    required double Function(Offset p) groundZAt,
+    double? Function(Offset p)? tryGroundZAt,
+  }) {
+    if (pathway.closed || pathway.points.length < 2) return 0.0;
+    final profile = resolveProfile(
+      pathway.copyWith(stairGroups: const [], clearSlopePercent: true),
+      groundZAt: groundZAt,
+      tryGroundZAt: tryGroundZAt,
+      stepMeters: 0.40,
+    );
+    if (profile.totalLength < 1e-4 || profile.stations.length < 2) return 0.0;
+    final dz =
+        profile.stations.last.zHighTerrain - profile.stations.first.zHighTerrain;
+    return (dz / profile.totalLength) * 100.0;
+  }
+
   /// Automatically detects steep slope intervals (`> [maxSlope]`) along [pathway]
   /// and creates comfortably sized stair groups to level the pathway grade.
   static List<ArchitectPathwayStairGroup> autoGenerateStairGroups(
@@ -464,14 +499,14 @@ class ArchitectPathwayGeometry {
       final b = stations[i + 1];
       final ds = b.s - a.s;
       if (ds < 1e-4) continue;
-      final slope = (b.zHighTerrain - a.zHighTerrain).abs() / ds;
+      final slope = (b.zDeck - a.zDeck).abs() / ds;
       if (slope > maxSlope) {
         if (curStart == null) {
           curStart = a.s;
-          curStartZ = a.zHighTerrain;
+          curStartZ = a.zDeck;
         }
       } else if (curStart != null) {
-        steepSpans.add((curStart, a.s, a.zHighTerrain - curStartZ));
+        steepSpans.add((curStart, a.s, a.zDeck - curStartZ));
         curStart = null;
       }
     }
@@ -479,15 +514,14 @@ class ArchitectPathwayGeometry {
       steepSpans.add((
         curStart,
         stations.last.s,
-        stations.last.zHighTerrain - curStartZ,
+        stations.last.zDeck - curStartZ,
       ));
     }
 
     // Fallback: if overall end-to-end slope exceeds maxSlope even though local
     // intervals were noisy, place one centered group.
     if (steepSpans.isEmpty) {
-      final overallRise =
-          stations.last.zHighTerrain - stations.first.zHighTerrain;
+      final overallRise = stations.last.zDeck - stations.first.zDeck;
       if (overallRise.abs() / len > maxSlope) {
         steepSpans.add((0.0, len, overallRise));
       }
@@ -1090,5 +1124,575 @@ class ArchitectPathwayGeometry {
         ),
       );
     }
+  }
+
+  /// Builds 3D corner junction triangles for all touching/intersecting [pathways]
+  /// so turns have zero missing outer wedges in 3D.
+  static List<({String sourceId, List<Triangle3D> tris})> buildCornerMeshes3D(
+    List<ArchitectPathway> pathways, {
+    required double Function(Offset p) groundZAt,
+    double? Function(Offset p)? tryGroundZAt,
+  }) {
+    final corners = ArchitectPathwayNetwork.resolveCorners(pathways);
+    if (corners.isEmpty) return const [];
+
+    var mergedPaving = Path();
+    for (final p in pathways) {
+      if (p.pavingPolygon.length >= 3) {
+        mergedPaving = _safeOp(
+          PathOperation.union,
+          mergedPaving,
+          Path()..addPolygon(p.pavingPolygon, true),
+        );
+      }
+    }
+    for (final c in corners) {
+      mergedPaving = _safeOp(PathOperation.union, mergedPaving, c.pavingCorner);
+    }
+
+    double? endpointDeckZ(ArchitectPathway seg, Offset node) {
+      if (seg.slopePercent == null && seg.stairGroups.isEmpty) return null;
+      final prof = resolveProfile(
+        seg,
+        groundZAt: groundZAt,
+        tryGroundZAt: tryGroundZAt,
+      );
+      if (prof.stations.isEmpty) return null;
+      return (seg.startPoint - node).distance <= (seg.endPoint - node).distance
+          ? prof.stations.first.zDeck
+          : prof.stations.last.zDeck;
+    }
+
+    final result = <({String sourceId, List<Triangle3D> tris})>[];
+    for (final c in corners) {
+      final tris = <Triangle3D>[];
+      final samplePts = <Offset>[
+        c.node,
+        for (final loop in ArchitectPathSolid.contours(c.pavingCorner)) ...loop,
+      ];
+      final zs = <double>[
+        for (final pt in samplePts) tryGroundZAt?.call(pt) ?? groundZAt(pt),
+      ];
+      final deckA = endpointDeckZ(c.a, c.node);
+      final deckB = endpointDeckZ(c.b, c.node);
+      final explicitDecks = [?deckA, ?deckB];
+      final zHigh = explicitDecks.isNotEmpty
+          ? explicitDecks.reduce(math.max)
+          : (zs.isEmpty ? groundZAt(c.node) : zs.reduce(math.max));
+      final zLow = zs.isEmpty ? zHigh : zs.reduce(math.min);
+      final src = c.a;
+      final zPavTop = zHigh + src.elevationOffset;
+      final zPavBot = math.min(zPavTop - src.thickness, zLow - 0.08);
+      final pavColor = _paving3DColor(src.material);
+      if ((zPavTop - zPavBot) > 1e-4) {
+        tris.addAll(
+          ArchitectPathSolid.extrude(c.pavingCorner, zPavBot, zPavTop, pavColor),
+        );
+      }
+
+      for (final curb in c.curbCorners) {
+        final clipped = _safeOp(
+          PathOperation.difference,
+          curb.path,
+          mergedPaving,
+        );
+        if (clipped.getBounds().isEmpty) continue;
+        final zCTop = zHigh + curb.curbHeight;
+        final zCBot = math.min(zPavBot, zLow - 0.10);
+        if ((zCTop - zCBot) > 1e-4) {
+          tris.addAll(
+            ArchitectPathSolid.extrude(
+              clipped,
+              zCBot,
+              zCTop,
+              const Color(0xFFD6D3D1),
+            ),
+          );
+        }
+      }
+
+      if (tris.isNotEmpty) {
+        result.add((sourceId: src.id, tris: tris));
+      }
+    }
+    return result;
+  }
+
+  static Path _safeOp(PathOperation op, Path a, Path b) {
+    if (a.getBounds().isEmpty) return op == PathOperation.union ? b : a;
+    if (b.getBounds().isEmpty) return a;
+    try {
+      return Path.combine(op, a, b);
+    } catch (_) {
+      return a;
+    }
+  }
+}
+
+/// Resolved corner miter geometry connecting two touching/intersecting pathway
+/// segments across paving and left/right curbs.
+class ArchitectPathwayCorner {
+  final Offset node;
+  final ArchitectPathway a;
+  final ArchitectPathway b;
+  final Path pavingCorner;
+  final List<({Path path, double curbHeight})> curbCorners;
+
+  const ArchitectPathwayCorner({
+    required this.node,
+    required this.a,
+    required this.b,
+    required this.pavingCorner,
+    required this.curbCorners,
+  });
+}
+
+/// Computes seamless mitered corner & T-junction fills between pathway segments
+/// (for both 2D plan rendering, live draft preview, and 3D meshing).
+class ArchitectPathwayNetwork {
+  ArchitectPathwayNetwork._();
+
+  static List<ArchitectPathwayCorner> resolveCorners(
+    List<ArchitectPathway> pathways,
+  ) {
+    final segs = [
+      for (final p in pathways)
+        if (p.isSegment && p.chordLength >= 1e-4) p,
+    ];
+    if (segs.length < 2) return const [];
+
+    final corners = <ArchitectPathwayCorner>[];
+    for (var i = 0; i < segs.length; i++) {
+      final a = segs[i];
+      for (var j = i + 1; j < segs.length; j++) {
+        final b = segs[j];
+        final c = _cornerBetween(a, b);
+        if (c != null) corners.add(c);
+      }
+    }
+    return corners;
+  }
+
+  static ArchitectPathwayCorner? _cornerBetween(
+    ArchitectPathway a,
+    ArchitectPathway b,
+  ) {
+    if (a.isCurved || b.isCurved) {
+      return _curvedCorner(a, b);
+    }
+    final a0 = a.centerStart, a1 = a.centerEnd;
+    final b0 = b.centerStart, b1 = b.centerEnd;
+    final maxReach = 6.0 * math.max(a.totalHalfWidth, b.totalHalfWidth);
+
+    final cNode = BimLineGeometry.intersection(
+      a0,
+      a1,
+      b0,
+      b1,
+      firstFinite: false,
+      secondFinite: false,
+    );
+
+    final draftTouch = [
+      a.startPoint,
+      a.endPoint,
+    ].any(
+      (pa) => [b.startPoint, b.endPoint].any((pb) => (pa - pb).distance < 0.03),
+    );
+    final centerTouch = [
+      a0,
+      a1,
+    ].any((pa) => [b0, b1].any((pb) => (pa - pb).distance < 0.03));
+
+    if (cNode == null) {
+      if (!draftTouch && !centerTouch) return null;
+      return _parallelBridge(a, b);
+    }
+
+    final cosAngle =
+        (a.unitVector.dx * b.unitVector.dx + a.unitVector.dy * b.unitVector.dy)
+            .abs();
+    if (cosAngle > 0.999) {
+      if (!draftTouch && !centerTouch) return null;
+      return _parallelBridge(a, b);
+    }
+
+    final dA = _distToSegment(cNode, a0, a1);
+    final dB = _distToSegment(cNode, b0, b1);
+    final proximityLimit =
+        2.5 * math.max(a.totalHalfWidth, b.totalHalfWidth) + 0.05;
+    final finiteCenterHit =
+        BimLineGeometry.intersection(
+          a0,
+          a1,
+          b0,
+          b1,
+          firstFinite: true,
+          secondFinite: true,
+        ) !=
+        null;
+    final bodyContact = [
+      a.startPoint,
+      a.endPoint,
+    ].any((pt) => b.containsPoint(pt, tolerance: 0.02)) ||
+        [
+          b.startPoint,
+          b.endPoint,
+        ].any((pt) => a.containsPoint(pt, tolerance: 0.02));
+
+    if (!finiteCenterHit &&
+        !draftTouch &&
+        !centerTouch &&
+        !bodyContact &&
+        (dA > proximityLimit || dB > proximityLimit)) {
+      return null;
+    }
+    if (dA > proximityLimit * 1.5 || dB > proximityLimit * 1.5) {
+      return null;
+    }
+
+    final pavingCorner = _stripCorner(
+      a,
+      -a.width * 0.5,
+      a.width * 0.5,
+      b,
+      -b.width * 0.5,
+      b.width * 0.5,
+      cNode,
+      maxReach,
+    );
+    if (pavingCorner == null || pavingCorner.getBounds().isEmpty) return null;
+
+    // Pair active curbs when both segments terminate near the corner.
+    final curbCorners = <({Path path, double curbHeight})>[];
+    final aNearEnd = dA <= proximityLimit &&
+        math.min((cNode - a0).distance, (cNode - a1).distance) <=
+            proximityLimit;
+    final bNearEnd = dB <= proximityLimit &&
+        math.min((cNode - b0).distance, (cNode - b1).distance) <=
+            proximityLimit;
+    if (aNearEnd && bNearEnd) {
+      final uAAway = (a0 - cNode).distance < (a1 - cNode).distance
+          ? a.unitVector
+          : -a.unitVector;
+      final uBAway = (b0 - cNode).distance < (b1 - cNode).distance
+          ? b.unitVector
+          : -b.unitVector;
+
+      final aStrips = <(double low, double high, Offset outN)>[
+        if (a.curbMode.hasLeft && a.curbWidth > 1e-4)
+          (a.width * 0.5, a.width * 0.5 + a.curbWidth, a.normalVector),
+        if (a.curbMode.hasRight && a.curbWidth > 1e-4)
+          (-(a.width * 0.5 + a.curbWidth), -a.width * 0.5, -a.normalVector),
+      ];
+      final bStrips = <(double low, double high, Offset outN)>[
+        if (b.curbMode.hasLeft && b.curbWidth > 1e-4)
+          (b.width * 0.5, b.width * 0.5 + b.curbWidth, b.normalVector),
+        if (b.curbMode.hasRight && b.curbWidth > 1e-4)
+          (-(b.width * 0.5 + b.curbWidth), -b.width * 0.5, -b.normalVector),
+      ];
+
+      for (final sa in aStrips) {
+        final dotA = sa.$3.dx * uBAway.dx + sa.$3.dy * uBAway.dy;
+        for (final sb in bStrips) {
+          final dotB = sb.$3.dx * uAAway.dx + sb.$3.dy * uAAway.dy;
+          if (dotA * dotB <= 0.0) continue;
+          final cp = _stripCorner(
+            a,
+            sa.$1,
+            sa.$2,
+            b,
+            sb.$1,
+            sb.$2,
+            cNode,
+            maxReach,
+          );
+          if (cp != null && !cp.getBounds().isEmpty) {
+            curbCorners.add((
+              path: cp,
+              curbHeight: math.max(a.curbHeight, b.curbHeight),
+            ));
+          }
+        }
+      }
+    }
+
+    return ArchitectPathwayCorner(
+      node: cNode,
+      a: a,
+      b: b,
+      pavingCorner: pavingCorner,
+      curbCorners: curbCorners,
+    );
+  }
+
+  static ArchitectPathwayCorner? _parallelBridge(
+    ArchitectPathway a,
+    ArchitectPathway b,
+  ) {
+    final a0 = a.centerStart, a1 = a.centerEnd;
+    final b0 = b.centerStart, b1 = b.centerEnd;
+    final pairs = [
+      (a0, b0, true, true),
+      (a0, b1, true, false),
+      (a1, b0, false, true),
+      (a1, b1, false, false),
+    ];
+    (Offset pa, Offset pb, bool aStart, bool bStart)? best;
+    var bestDist = 0.05;
+    for (final p in pairs) {
+      final d = (p.$1 - p.$2).distance;
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    // Also bridge if drafted endpoints touch at reference line
+    if (best == null) {
+      final dPairs = [
+        (a.startPoint, b.startPoint, a0, b0, true, true),
+        (a.startPoint, b.endPoint, a0, b1, true, false),
+        (a.endPoint, b.startPoint, a1, b0, false, true),
+        (a.endPoint, b.endPoint, a1, b1, false, false),
+      ];
+      for (final dp in dPairs) {
+        if ((dp.$1 - dp.$2).distance < 0.03) {
+          best = (dp.$3, dp.$4, dp.$5, dp.$6);
+          break;
+        }
+      }
+    }
+    if (best == null) return null;
+    final capA = best.$1;
+    final capB = best.$2;
+    if ((capA - capB).distance < 1e-4 && (a.width - b.width).abs() < 1e-4) {
+      return null;
+    }
+    final poly = [
+      capA + a.normalVector * (a.width * 0.5),
+      capA - a.normalVector * (a.width * 0.5),
+      capB - b.normalVector * (b.width * 0.5),
+      capB + b.normalVector * (b.width * 0.5),
+    ];
+    return ArchitectPathwayCorner(
+      node: (capA + capB) * 0.5,
+      a: a,
+      b: b,
+      pavingCorner: Path()..addPolygon(poly, true),
+      curbCorners: const [],
+    );
+  }
+
+  static ArchitectPathwayCorner? _curvedCorner(
+    ArchitectPathway a,
+    ArchitectPathway b,
+  ) {
+    final candidates = <Offset>[
+      for (final pa in [a.startPoint, a.endPoint, a.centerStart, a.centerEnd])
+        for (final pb in [b.startPoint, b.endPoint, b.centerStart, b.centerEnd])
+          if ((pa - pb).distance < 0.05) (pa + pb) * 0.5,
+    ];
+    if (candidates.isEmpty) return null;
+    final node = candidates.first;
+    final reach = math.max(a.totalHalfWidth, b.totalHalfWidth) * 3.0;
+    Path extended(ArchitectPathway pw, double low, double high) {
+      final len = math.max(0.1, pw.centerlineLength);
+      final extra = math.min(reach / len, 0.35);
+      final arc = pw.arc;
+      if (arc != null) {
+        return Path()
+          ..addPolygon(
+            arc.face(
+              pw.centerLineOffset + low,
+              pw.centerLineOffset + high,
+              from: -extra,
+              to: 1.0 + extra,
+            ),
+            true,
+          );
+      }
+      final s = pw.centerStart - pw.unitVector * (len * extra);
+      final e = pw.centerEnd + pw.unitVector * (len * extra);
+      return Path()
+        ..addPolygon([
+          s + pw.normalVector * low,
+          e + pw.normalVector * low,
+          e + pw.normalVector * high,
+          s + pw.normalVector * high,
+        ], true);
+    }
+
+    final clipRect = Path()..addRect(Rect.fromCircle(center: node, radius: reach));
+    final pav = ArchitectPathwayGeometry._safeOp(
+      PathOperation.intersect,
+      ArchitectPathwayGeometry._safeOp(
+        PathOperation.intersect,
+        extended(a, -a.width * 0.5, a.width * 0.5),
+        extended(b, -b.width * 0.5, b.width * 0.5),
+      ),
+      clipRect,
+    );
+    if (pav.getBounds().isEmpty) return null;
+    return ArchitectPathwayCorner(
+      node: node,
+      a: a,
+      b: b,
+      pavingCorner: pav,
+      curbCorners: const [],
+    );
+  }
+
+  static Path? _stripCorner(
+    ArchitectPathway a,
+    double lowA,
+    double highA,
+    ArchitectPathway b,
+    double lowB,
+    double highB,
+    Offset cNode,
+    double maxReach,
+  ) {
+    final a0 = a.centerStart, a1 = a.centerEnd;
+    final b0 = b.centerStart, b1 = b.centerEnd;
+    final uA = a.unitVector, nA = a.normalVector;
+    final uB = b.unitVector, nB = b.normalVector;
+
+    Offset? inter(double oA, double oB) => BimLineGeometry.intersection(
+      a0 + nA * oA,
+      a1 + nA * oA,
+      b0 + nB * oB,
+      b1 + nB * oB,
+      firstFinite: false,
+      secondFinite: false,
+    );
+
+    Offset clampPt(Offset p) {
+      final d = p - cNode;
+      if (d.distance <= maxReach) return p;
+      return cNode + d * (maxReach / d.distance);
+    }
+
+    final pLL = inter(lowA, lowB);
+    final pLH = inter(lowA, highB);
+    final pHH = inter(highA, highB);
+    final pHL = inter(highA, lowB);
+    if (pLL == null || pLH == null || pHH == null || pHL == null) return null;
+
+    var combined = Path()
+      ..addPolygon([
+        clampPt(pLL),
+        clampPt(pLH),
+        clampPt(pHH),
+        clampPt(pHL),
+      ], true);
+
+    double along(Offset pt, Offset origin, Offset u) =>
+        (pt.dx - origin.dx) * u.dx + (pt.dy - origin.dy) * u.dy;
+
+    final lenA = (a1 - a0).distance;
+    final nearStartA = (a0 - cNode).distance < (a1 - cNode).distance;
+    final alA = [
+      along(pLL, a0, uA),
+      along(pLH, a0, uA),
+      along(pHH, a0, uA),
+      along(pHL, a0, uA),
+    ];
+    final minA = alA.reduce(math.min);
+    final maxA = alA.reduce(math.max);
+    if (!nearStartA && lenA < minA - 1e-4) {
+      // Connect end cap of A to the nearer B face along A
+      final useLowB = (along(pLL, a0, uA) + along(pHL, a0, uA)) <=
+          (along(pLH, a0, uA) + along(pHH, a0, uA));
+      final qLow = clampPt(useLowB ? pLL : pLH);
+      final qHigh = clampPt(useLowB ? pHL : pHH);
+      final bridge = Path()
+        ..addPolygon([
+          a1 + nA * lowA,
+          a1 + nA * highA,
+          qHigh,
+          qLow,
+        ], true);
+      combined = ArchitectPathwayGeometry._safeOp(
+        PathOperation.union,
+        combined,
+        bridge,
+      );
+    } else if (nearStartA && 0 > maxA + 1e-4) {
+      final useLowB = (along(pLL, a0, uA) + along(pHL, a0, uA)) >=
+          (along(pLH, a0, uA) + along(pHH, a0, uA));
+      final qLow = clampPt(useLowB ? pLL : pLH);
+      final qHigh = clampPt(useLowB ? pHL : pHH);
+      final bridge = Path()
+        ..addPolygon([
+          a0 + nA * lowA,
+          a0 + nA * highA,
+          qHigh,
+          qLow,
+        ], true);
+      combined = ArchitectPathwayGeometry._safeOp(
+        PathOperation.union,
+        combined,
+        bridge,
+      );
+    }
+
+    final lenB = (b1 - b0).distance;
+    final nearStartB = (b0 - cNode).distance < (b1 - cNode).distance;
+    final alB = [
+      along(pLL, b0, uB),
+      along(pLH, b0, uB),
+      along(pHH, b0, uB),
+      along(pHL, b0, uB),
+    ];
+    final minB = alB.reduce(math.min);
+    final maxB = alB.reduce(math.max);
+    if (!nearStartB && lenB < minB - 1e-4) {
+      final useLowA = (along(pLL, b0, uB) + along(pLH, b0, uB)) <=
+          (along(pHL, b0, uB) + along(pHH, b0, uB));
+      final qLow = clampPt(useLowA ? pLL : pHL);
+      final qHigh = clampPt(useLowA ? pLH : pHH);
+      final bridge = Path()
+        ..addPolygon([
+          b1 + nB * lowB,
+          b1 + nB * highB,
+          qHigh,
+          qLow,
+        ], true);
+      combined = ArchitectPathwayGeometry._safeOp(
+        PathOperation.union,
+        combined,
+        bridge,
+      );
+    } else if (nearStartB && 0 > maxB + 1e-4) {
+      final useLowA = (along(pLL, b0, uB) + along(pLH, b0, uB)) >=
+          (along(pHL, b0, uB) + along(pHH, b0, uB));
+      final qLow = clampPt(useLowA ? pLL : pHL);
+      final qHigh = clampPt(useLowA ? pLH : pHH);
+      final bridge = Path()
+        ..addPolygon([
+          b0 + nB * lowB,
+          b0 + nB * highB,
+          qHigh,
+          qLow,
+        ], true);
+      combined = ArchitectPathwayGeometry._safeOp(
+        PathOperation.union,
+        combined,
+        bridge,
+      );
+    }
+
+    return combined;
+  }
+
+  static double _distToSegment(Offset p, Offset a, Offset b) {
+    final ab = b - a;
+    final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (len2 < 1e-9) return (p - a).distance;
+    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / len2).clamp(
+      0.0,
+      1.0,
+    );
+    return (p - (a + ab * t)).distance;
   }
 }

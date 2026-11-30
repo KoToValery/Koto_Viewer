@@ -4898,5 +4898,20 @@
   "appInfoOpenJpegNotice": "JPEG 2000 DICOM декомпресия чрез OpenJPEG (2-Clause BSD)",
   "appInfoOfflinePrivateNotice": "Без облачни зависимости • 100% офлайн и поверително",
   "architectWizardSiteUnderlay": "Ситуационна подложка (Геодезист)",
-  "architectWizardAddSiteOverlay": "Добави геодезическа подложка"
+  "architectWizardAddSiteOverlay": "Добави геодезическа подложка",
+  "architectPathwayDraftSharp": "Остър ъгъл",
+  "architectPathwayDraftCorner": "Ъгъл",
+  "architectPathwayCurveSegment": "Огъни алеята",
+  "architectPathwayFlipTooltip": "Обърни страната спрямо водещата линия",
+  "architectPathwayStopTooltip": "Завърши чертането на алея",
+  "architectPathwaySharpCornerTooltip": "Остър ъгъл при завои",
+  "architectPathwayDrawingMode": "Режим на чертане",
+  "architectPathwaySlopePercent": "Наклон (%)",
+  "architectPathwaySlopeAutoHint": "Авто (по терен): {slope}%",
+  "architectPathwaySlopeAutoReset": "По терен",
+  "architectPathwaySlopeSummary": "Дължина {length} · Денивелация {rise}",
+  "architectPathwayMaterialLabel": "Настилка",
+  "architectPathwayThickness": "Дебелина",
+  "architectPathwayCurbHeight": "Височина бордюр",
+  "architectPathwayElevationOffset": "Надвишение над терен"
 }

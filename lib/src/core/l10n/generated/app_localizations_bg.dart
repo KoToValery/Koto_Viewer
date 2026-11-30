@@ -14415,4 +14415,54 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectWizardAddSiteOverlay => 'Добави геодезическа подложка';
+
+  @override
+  String get architectPathwayDraftSharp => 'Остър ъгъл';
+
+  @override
+  String get architectPathwayDraftCorner => 'Ъгъл';
+
+  @override
+  String get architectPathwayCurveSegment => 'Огъни алеята';
+
+  @override
+  String get architectPathwayFlipTooltip =>
+      'Обърни страната спрямо водещата линия';
+
+  @override
+  String get architectPathwayStopTooltip => 'Завърши чертането на алея';
+
+  @override
+  String get architectPathwaySharpCornerTooltip => 'Остър ъгъл при завои';
+
+  @override
+  String get architectPathwayDrawingMode => 'Режим на чертане';
+
+  @override
+  String get architectPathwaySlopePercent => 'Наклон (%)';
+
+  @override
+  String architectPathwaySlopeAutoHint(String slope) {
+    return 'Авто (по терен): $slope%';
+  }
+
+  @override
+  String get architectPathwaySlopeAutoReset => 'По терен';
+
+  @override
+  String architectPathwaySlopeSummary(String length, String rise) {
+    return 'Дължина $length · Денивелация $rise';
+  }
+
+  @override
+  String get architectPathwayMaterialLabel => 'Настилка';
+
+  @override
+  String get architectPathwayThickness => 'Дебелина';
+
+  @override
+  String get architectPathwayCurbHeight => 'Височина бордюр';
+
+  @override
+  String get architectPathwayElevationOffset => 'Надвишение над терен';
 }

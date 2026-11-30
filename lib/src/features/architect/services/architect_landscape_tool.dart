@@ -3,6 +3,10 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_project.dart';
+import 'architect_chamfer_fillet.dart';
+
+/// Corner treatment automatically applied at bends while chaining pathways.
+enum PathwayDraftCornerMode { none, chamfer, fillet }
 
 // ============================================================================
 // MASTER ARCHITECT LANDSCAPE TOOL LLM SEARCH INDEX & TABLE OF CONTENTS
@@ -108,6 +112,12 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   bool pathwayClosed = false;
   PathwayReferenceLine pathwayReferenceLine = PathwayReferenceLine.center;
   bool pathwayChained = true;
+  bool pathwayArcMode = false;
+  double pathwayDraftArcBulge = 0.0;
+  PathwayDraftCornerMode pathwayCornerMode = PathwayDraftCornerMode.none;
+  double pathwayDraftChamferDistance = 0.50;
+  double pathwayDraftFilletRadius = 1.00;
+  String? lastDraftedPathwayId;
 
   // --- Vegetation State ---
   ArchitectPlantSpecies plantSpecies = ArchitectPlantSpecies.deciduousCanopy;
@@ -163,6 +173,22 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   void clearDraft() {
     draftPoints.clear();
     pickedContourPreview = null;
+    lastDraftedPathwayId = null;
+    pathwayDraftArcBulge = 0.0;
+    notifyListeners();
+  }
+
+  void flipPathwayDraftSide() {
+    if (pathwayReferenceLine == PathwayReferenceLine.left) {
+      pathwayReferenceLine = PathwayReferenceLine.right;
+    } else if (pathwayReferenceLine == PathwayReferenceLine.right) {
+      pathwayReferenceLine = PathwayReferenceLine.left;
+    }
+    if (pathwayCurbMode == ArchitectPathwayCurbMode.left) {
+      pathwayCurbMode = ArchitectPathwayCurbMode.right;
+    } else if (pathwayCurbMode == ArchitectPathwayCurbMode.right) {
+      pathwayCurbMode = ArchitectPathwayCurbMode.left;
+    }
     notifyListeners();
   }
 
@@ -364,27 +390,13 @@ class ArchitectLandscapeTool extends ChangeNotifier {
         if (!pathwayClosed) {
           if (draftPoints.isEmpty) {
             draftPoints.add(worldPoint);
+            lastDraftedPathwayId = null;
             return null;
           }
-          final a = draftPoints.last;
-          if ((worldPoint - a).distance < 0.05) return null;
-          final seg = buildPathwaySegment(
-            id: 'path_$nowMicros',
-            start: a,
-            end: worldPoint,
-          );
-          final storey = project.landscapeTargetStorey;
-          if (pathwayChained) {
-            draftPoints
-              ..clear()
-              ..add(worldPoint);
-          } else {
-            draftPoints.clear();
-          }
-          notifyListeners();
-          return project.updateStorey(
-            storey.copyWith(pathways: [...storey.pathways, seg]),
-            recalculateAbove: false,
+          return commitPathwayDraftSegment(
+            project: project,
+            endPoint: worldPoint,
+            arcBulge: pathwayArcMode ? pathwayDraftArcBulge : 0.0,
           );
         }
         if (pathwayClosed &&
@@ -1284,6 +1296,77 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   // ===========================================================================
   // PROPERTY SYNCHRONIZATION WITH SELECTED ELEMENT
   // ===========================================================================
+
+  /// Commits a linear pathway segment from [draftPoints.last] to [endPoint],
+  /// optionally applying automatic corner Chamfer/Fillet with the previous
+  /// segment in the chain.
+  ArchitectProject? commitPathwayDraftSegment({
+    required ArchitectProject project,
+    required Offset endPoint,
+    bool? continueChain,
+    double arcBulge = 0.0,
+  }) {
+    if (draftPoints.isEmpty) return null;
+    final a = draftPoints.last;
+    if ((endPoint - a).distance < 0.05) return null;
+    final nowMicros = DateTime.now().microsecondsSinceEpoch;
+    final seg = buildPathwaySegment(
+      id: 'path_$nowMicros',
+      start: a,
+      end: endPoint,
+      arcBulge: arcBulge,
+    );
+    final storey = project.landscapeTargetStorey;
+    var nextPathways = <ArchitectPathway>[...storey.pathways, seg];
+    var activeSegId = seg.id;
+
+    if (lastDraftedPathwayId != null &&
+        arcBulge.abs() < 1e-4 &&
+        pathwayCornerMode != PathwayDraftCornerMode.none) {
+      final prev = storey.pathways
+          .where((p) => p.id == lastDraftedPathwayId && p.isSegment && !p.isCurved)
+          .firstOrNull;
+      if (prev != null) {
+        final res = pathwayCornerMode == PathwayDraftCornerMode.fillet
+            ? ArchitectChamferFillet.pathwayPairFillet(
+                prev,
+                seg,
+                radius: pathwayDraftFilletRadius,
+              )
+            : ArchitectChamferFillet.pathwayPairChamfer(
+                prev,
+                seg,
+                distance: pathwayDraftChamferDistance,
+              );
+        if (res != null) {
+          nextPathways = [
+            for (final p in storey.pathways)
+              p.id == prev.id ? res.pathwayA : p,
+            res.connector,
+            res.pathwayB,
+          ];
+          activeSegId = res.pathwayB.id;
+        }
+      }
+    }
+
+    final chain = continueChain ?? pathwayChained;
+    pathwayDraftArcBulge = 0.0;
+    if (chain) {
+      draftPoints
+        ..clear()
+        ..add(endPoint);
+      lastDraftedPathwayId = activeSegId;
+    } else {
+      draftPoints.clear();
+      lastDraftedPathwayId = null;
+    }
+    notifyListeners();
+    return project.updateStorey(
+      storey.copyWith(pathways: nextPathways),
+      recalculateAbove: false,
+    );
+  }
 
   ArchitectPathway buildPathwaySegment({
     required String id,

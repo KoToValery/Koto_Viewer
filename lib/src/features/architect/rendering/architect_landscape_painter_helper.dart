@@ -495,8 +495,9 @@ class ArchitectLandscapePainterHelper {
         .toList();
     if (visiblePathways.isEmpty) return;
 
-    // Build boolean union of all paving interiors so intersecting pathways
-    // merge cleanly without curb lines cutting across intersections.
+    // Build boolean union of all paving interiors + mitered corners so intersecting
+    // pathways merge cleanly without gaps or curb lines cutting across bends.
+    final corners = ArchitectPathwayNetwork.resolveCorners(visiblePathways);
     Path mergedPaving = Path();
     final pathwayPolys = <String, Path>{};
     for (final pathway in visiblePathways) {
@@ -505,6 +506,21 @@ class ArchitectLandscapePainterHelper {
       final path = _polygonPath(poly, closed: true);
       pathwayPolys[pathway.id] = path;
       mergedPaving = _safePathOp(PathOperation.union, mergedPaving, path);
+    }
+    for (final corner in corners) {
+      mergedPaving = _safePathOp(
+        PathOperation.union,
+        mergedPaving,
+        corner.pavingCorner,
+      );
+      final hostPath = pathwayPolys[corner.a.id];
+      if (hostPath != null) {
+        pathwayPolys[corner.a.id] = _safePathOp(
+          PathOperation.union,
+          hostPath,
+          corner.pavingCorner,
+        );
+      }
     }
 
     // 1. Draw Paving Fill & Material Hatch
@@ -546,50 +562,100 @@ class ArchitectLandscapePainterHelper {
       }
     }
 
-    // 2. Draw Automatic Left/Right Curbs (clipped against mergedPaving so T-junctions are clean)
+    // 2. Draw Automatic Left/Right Curbs merged with mitered corner blocks
+    Path mergedCurbs = Path();
+    Path selectedCurbs = Path();
     for (final pathway in visiblePathways) {
       final isSelected = selectedIds.contains(pathway.id);
-      final curbFillPaint = Paint()
-        ..color = isSelected
-            ? const Color(0x382563EB)
-            : const Color(0xFFD6D3D1).withValues(alpha: 0.65)
-        ..style = PaintingStyle.fill;
-      final curbStrokePaint = Paint()
-        ..color = isSelected
-            ? const Color(0xFF2563EB)
-            : const Color(0xFF334155)
-        ..strokeWidth = (isSelected ? 1.8 : 1.15) / zoomScale
-        ..style = PaintingStyle.stroke;
-
       for (final curbPoly in [
         pathway.leftCurbPolygon,
         pathway.rightCurbPolygon,
       ]) {
         if (curbPoly.length < 3) continue;
         final rawCurb = _polygonPath(curbPoly, closed: true);
-        final clippedCurb = _safePathOp(
-          PathOperation.difference,
-          rawCurb,
-          mergedPaving,
-        );
-        canvas.drawPath(clippedCurb, curbFillPaint);
-        canvas.drawPath(clippedCurb, curbStrokePaint);
-
-        // Draw perpendicular curb stone joints every 1.0 m
-        final halfLen = curbPoly.length ~/ 2;
-        if (halfLen >= 2) {
-          canvas.save();
-          canvas.clipPath(clippedCurb);
-          _drawCurbJointTicks(
-            canvas: canvas,
-            innerEdge: curbPoly.sublist(0, halfLen),
-            outerEdge: curbPoly.sublist(halfLen).reversed.toList(),
-            zoomScale: zoomScale,
-            color: curbStrokePaint.color.withValues(alpha: 0.65),
-          );
-          canvas.restore();
+        mergedCurbs = _safePathOp(PathOperation.union, mergedCurbs, rawCurb);
+        if (isSelected) {
+          selectedCurbs = _safePathOp(PathOperation.union, selectedCurbs, rawCurb);
         }
       }
+    }
+    for (final corner in corners) {
+      final selCorner =
+          selectedIds.contains(corner.a.id) || selectedIds.contains(corner.b.id);
+      for (final cc in corner.curbCorners) {
+        mergedCurbs = _safePathOp(PathOperation.union, mergedCurbs, cc.path);
+        if (selCorner) {
+          selectedCurbs = _safePathOp(
+            PathOperation.union,
+            selectedCurbs,
+            cc.path,
+          );
+        }
+      }
+    }
+
+    final clippedCurbs = _safePathOp(
+      PathOperation.difference,
+      mergedCurbs,
+      mergedPaving,
+    );
+    if (!clippedCurbs.getBounds().isEmpty) {
+      canvas.drawPath(
+        clippedCurbs,
+        Paint()
+          ..color = const Color(0xFFD6D3D1).withValues(alpha: 0.65)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        clippedCurbs,
+        Paint()
+          ..color = const Color(0xFF334155)
+          ..strokeWidth = 1.15 / zoomScale
+          ..style = PaintingStyle.stroke,
+      );
+
+      // Draw perpendicular curb stone joints every 1.0 m clipped to seamless curbs
+      canvas.save();
+      canvas.clipPath(clippedCurbs);
+      for (final pathway in visiblePathways) {
+        for (final curbPoly in [
+          pathway.leftCurbPolygon,
+          pathway.rightCurbPolygon,
+        ]) {
+          final halfLen = curbPoly.length ~/ 2;
+          if (halfLen >= 2) {
+            _drawCurbJointTicks(
+              canvas: canvas,
+              innerEdge: curbPoly.sublist(0, halfLen),
+              outerEdge: curbPoly.sublist(halfLen).reversed.toList(),
+              zoomScale: zoomScale,
+              color: const Color(0xFF334155).withValues(alpha: 0.65),
+            );
+          }
+        }
+      }
+      canvas.restore();
+    }
+
+    if (!selectedCurbs.getBounds().isEmpty) {
+      final clippedSelectedCurbs = _safePathOp(
+        PathOperation.difference,
+        selectedCurbs,
+        mergedPaving,
+      );
+      canvas.drawPath(
+        clippedSelectedCurbs,
+        Paint()
+          ..color = const Color(0x382563EB)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        clippedSelectedCurbs,
+        Paint()
+          ..color = const Color(0xFF2563EB)
+          ..strokeWidth = 1.8 / zoomScale
+          ..style = PaintingStyle.stroke,
+      );
     }
 
     // 3. Draw Merged Paving Seam Outline
@@ -1924,6 +1990,10 @@ class ArchitectLandscapePainterHelper {
     bool isSplineDraft = false,
     bool isClosedSpline = false,
     bool canSnapToStart = false,
+    ArchitectPathway? prevChainedPathway,
+    double draftArcBulge = 0.0,
+    PathwayReferenceLine draftReferenceLine = PathwayReferenceLine.center,
+    ArchitectPathwayCurbMode draftCurbMode = ArchitectPathwayCurbMode.both,
   }) {
     final pts = <Offset>[
       ...draftPoints,
@@ -1984,6 +2054,66 @@ class ArchitectLandscapePainterHelper {
               ..color = accentColor.withValues(alpha: 0.65)
               ..strokeWidth = 1.1 / zoomScale
               ..style = PaintingStyle.stroke,
+          );
+        }
+      } else if (pts.length == 2 && (draftArcBulge.abs() > 1e-4 || prevChainedPathway != null)) {
+        final liveSeg = ArchitectPathway(
+          id: 'live_draft_seg',
+          points: pts,
+          width: previewWidth,
+          curbMode: showCurbs ? draftCurbMode : ArchitectPathwayCurbMode.none,
+          curbWidth: curbWidth,
+          referenceLine: draftReferenceLine,
+          arcBulge: draftArcBulge,
+        );
+        var path = _polygonPath(liveSeg.pavingPolygon, closed: true);
+        final corners = prevChainedPathway != null
+            ? ArchitectPathwayNetwork.resolveCorners([prevChainedPathway, liveSeg])
+            : const <ArchitectPathwayCorner>[];
+        for (final c in corners) {
+          path = _safePathOp(PathOperation.union, path, c.pavingCorner);
+        }
+        canvas.drawPath(path, fillPaint);
+        canvas.drawPath(path, strokePaint);
+        if (showCurbs && curbWidth > 0.01) {
+          var curbPath = Path();
+          for (final cp in [liveSeg.leftCurbPolygon, liveSeg.rightCurbPolygon]) {
+            if (cp.length >= 3) {
+              curbPath = _safePathOp(
+                PathOperation.union,
+                curbPath,
+                _polygonPath(cp, closed: true),
+              );
+            }
+          }
+          for (final c in corners) {
+            for (final cc in c.curbCorners) {
+              curbPath = _safePathOp(PathOperation.union, curbPath, cc.path);
+            }
+          }
+          curbPath = _safePathOp(PathOperation.difference, curbPath, path);
+          if (!curbPath.getBounds().isEmpty) {
+            canvas.drawPath(
+              curbPath,
+              Paint()
+                ..color = accentColor.withValues(alpha: 0.65)
+                ..strokeWidth = 1.1 / zoomScale
+                ..style = PaintingStyle.stroke,
+            );
+          }
+        }
+        if (centerOffset.abs() > 1e-4 || draftArcBulge.abs() > 1e-4) {
+          _drawDashedPath(
+            canvas,
+            liveSeg.isCurved
+                ? liveSeg.arc!.toPath()
+                : _polygonPath(pts, closed: false),
+            Paint()
+              ..color = const Color(0xFF00E5FF)
+              ..strokeWidth = 1.8 / zoomScale
+              ..style = PaintingStyle.stroke,
+            dashLength: 0.25,
+            gapLength: 0.12,
           );
         }
       } else {

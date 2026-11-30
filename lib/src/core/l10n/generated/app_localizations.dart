@@ -26069,6 +26069,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add geodetic underlay'**
   String get architectWizardAddSiteOverlay;
+
+  /// Short label for sharp unchamfered corners while drafting pathways
+  ///
+  /// In en, this message translates to:
+  /// **'Sharp'**
+  String get architectPathwayDraftSharp;
+
+  /// Label for corner treatment mode while drafting pathways
+  ///
+  /// In en, this message translates to:
+  /// **'Corner'**
+  String get architectPathwayDraftCorner;
+
+  /// Action to bend a pathway segment into an arc
+  ///
+  /// In en, this message translates to:
+  /// **'Curve pathway'**
+  String get architectPathwayCurveSegment;
+
+  /// Tooltip for flipping pathway side across its leading line
+  ///
+  /// In en, this message translates to:
+  /// **'Flip pathway side across leading line'**
+  String get architectPathwayFlipTooltip;
+
+  /// Tooltip for finishing active pathway drafting
+  ///
+  /// In en, this message translates to:
+  /// **'Finish pathway'**
+  String get architectPathwayStopTooltip;
+
+  /// Tooltip for keeping sharp corners when chaining pathways
+  ///
+  /// In en, this message translates to:
+  /// **'Sharp corner at bends'**
+  String get architectPathwaySharpCornerTooltip;
+
+  /// Tooltip for choosing pathway drawing mode (Single, Chain, Arc, Plaza)
+  ///
+  /// In en, this message translates to:
+  /// **'Pathway mode'**
+  String get architectPathwayDrawingMode;
+
+  /// Editable longitudinal slope percentage field in pathway properties
+  ///
+  /// In en, this message translates to:
+  /// **'Slope (%)'**
+  String get architectPathwaySlopePercent;
+
+  /// Helper text indicating the pathway slope currently follows terrain automatically
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (terrain): {slope}%'**
+  String architectPathwaySlopeAutoHint(String slope);
+
+  /// Action button to reset manual pathway slope back to automatic terrain slope
+  ///
+  /// In en, this message translates to:
+  /// **'Terrain'**
+  String get architectPathwaySlopeAutoReset;
+
+  /// Summary showing centerline length and vertical elevation change along pathway
+  ///
+  /// In en, this message translates to:
+  /// **'Length {length} · Rise {rise}'**
+  String architectPathwaySlopeSummary(String length, String rise);
+
+  /// Label for paving material dropdown in pathway properties
+  ///
+  /// In en, this message translates to:
+  /// **'Paving material'**
+  String get architectPathwayMaterialLabel;
+
+  /// Label for pathway paving slab thickness in pathway properties
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get architectPathwayThickness;
+
+  /// Label for curb height above pathway paving
+  ///
+  /// In en, this message translates to:
+  /// **'Curb H'**
+  String get architectPathwayCurbHeight;
+
+  /// Label for pathway deck vertical offset above terrain
+  ///
+  /// In en, this message translates to:
+  /// **'Ground offset'**
+  String get architectPathwayElevationOffset;
 }
 
 class _AppLocalizationsDelegate

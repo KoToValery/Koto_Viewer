@@ -22,6 +22,8 @@ import '../services/architect_selection_candidates.dart';
 import '../widgets/architect_candidate_picker.dart';
 import '../widgets/architect_wall_reference_control.dart';
 import '../widgets/architect_wall_draft_controls.dart';
+import '../widgets/architect_pathway_draft_controls.dart';
+import '../widgets/architect_pathway_properties_dialog.dart';
 import '../services/architect_interaction_mode.dart';
 import '../services/architect_projection_loader.dart';
 import '../widgets/architect_projection_status.dart';
@@ -6931,6 +6933,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _downpipeRoofId = null;
 
     _resetDimensionDraft();
+    _pathwayDirectionLocked = false;
+    _pathwayDraftEnd = null;
+    _pathwayArcEnd = null;
 
     _selectionCyclePoint = null;
 
@@ -7112,6 +7117,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final nextTool = toggle && sameCommand ? ArchitectTool.pan : tool;
 
     _resetDimensionDraft();
+    _pathwayDirectionLocked = false;
+    _pathwayDraftEnd = null;
+    _pathwayArcEnd = null;
 
     _selectionCyclePoint = null;
 
@@ -7838,12 +7846,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   String? _pathwayStairGroupId;
   Offset _pathwayStairGrabOffset = Offset.zero;
   Offset _pathwayStairDisplacement = Offset.zero;
+  bool _pathwayDirectionLocked = false;
+  Offset? _pathwayDraftEnd;
+  Offset? _pathwayArcEnd;
 
   ArchitectPathway? get _selectedPathwaySegment => _effectiveSelection.length == 1
       ? _project.activeStorey.pathways
             .where((p) => p.id == _effectiveSelection.single && p.isSegment)
             .firstOrNull
       : null;
+
+  Set<String> get _selectedPathwayIds => _project.activeStorey.pathways
+      .where((p) => _effectiveSelection.contains(p.id))
+      .map((p) => p.id)
+      .toSet();
+
+  bool get _hasPathwayDistanceDraftPanel =>
+      _activeTool == ArchitectTool.pathway &&
+      !_landscapeTool.pathwayClosed &&
+      _landscapeTool.draftPoints.isNotEmpty &&
+      _pathwayDirectionLocked;
 
   ArchitectCadPrimitive? get _selectedPolyline => _effectiveSelection.length == 1
       ? _project.activeStorey.cadPrimitives.where((p) =>
@@ -15429,6 +15451,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _cursorModel = resolved.point;
         _activeSnapLabel = resolved.snapLabel;
         _activeMagneticGuides = resolved.magneticGuides;
+        if (_activeTool == ArchitectTool.pathway &&
+            !_landscapeTool.pathwayClosed &&
+            _landscapeTool.draftPoints.isNotEmpty) {
+          if (_pathwayArcEnd != null) {
+            _landscapeTool.pathwayDraftArcBulge = ArchitectWallArc.through(
+              _landscapeTool.draftPoints.last,
+              _pathwayArcEnd!,
+              resolved.point,
+            );
+          } else if (!_pathwayDirectionLocked) {
+            _pathwayDraftEnd = resolved.point;
+          }
+        }
       }
 
     } else if (_activeTool == ArchitectTool.door ||
@@ -18637,6 +18672,55 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _promptAndCommitManualContour();
         return;
       }
+      if (_activeTool == ArchitectTool.pathway &&
+          !_landscapeTool.pathwayClosed) {
+        if (_landscapeTool.draftPoints.isNotEmpty) {
+          final start = _landscapeTool.draftPoints.last;
+          if (_pathwayArcEnd != null) {
+            _landscapeTool.pathwayDraftArcBulge = ArchitectWallArc.through(
+              start,
+              _pathwayArcEnd!,
+              pt,
+            );
+            _commitCurrentPathwaySegment(
+              _pathwayArcEnd!,
+              continueChain: _landscapeTool.pathwayChained,
+            );
+            return;
+          }
+          final targetPt = _pathwayDirectionLocked && _pathwayDraftEnd != null
+              ? _pathwayDraftEnd!
+              : pt;
+          if ((targetPt - start).distance >= 0.05) {
+            if (!_pathwayDirectionLocked && _touchInput && _wallPrecisionMode) {
+              setState(() {
+                _pathwayDraftEnd = targetPt;
+                _pathwayDirectionLocked = true;
+              });
+              _repaintPreview();
+              HapticFeedback.lightImpact();
+              return;
+            }
+            if (_landscapeTool.pathwayArcMode) {
+              setState(() {
+                _pathwayArcEnd = targetPt;
+                _pathwayDirectionLocked = false;
+                if (_landscapeTool.pathwayDraftArcBulge.abs() < 1e-4) {
+                  _landscapeTool.pathwayDraftArcBulge = 0.20;
+                }
+              });
+              _repaintPreview();
+              HapticFeedback.lightImpact();
+              return;
+            }
+            _commitCurrentPathwaySegment(
+              targetPt,
+              continueChain: _landscapeTool.pathwayChained,
+            );
+            return;
+          }
+        }
+      }
       final nextProject = _landscapeTool.handleTap(
         toolName: _activeTool.name,
         worldPoint: pt,
@@ -18645,8 +18729,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
       if (nextProject != null) {
         _commitLandscapeProject(nextProject);
+        _pathwayDirectionLocked = false;
+        _pathwayArcEnd = null;
+        _pathwayDraftEnd = _landscapeTool.draftPoints.lastOrNull;
       } else {
-        setState(() {});
+        setState(() {
+          if (_activeTool == ArchitectTool.pathway &&
+              !_landscapeTool.pathwayClosed) {
+            _pathwayDirectionLocked = false;
+            _pathwayArcEnd = null;
+            _pathwayDraftEnd = _landscapeTool.draftPoints.lastOrNull ?? pt;
+          }
+        });
         _repaintPreview();
         HapticFeedback.lightImpact();
       }
@@ -28529,12 +28623,96 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _saveBiMProjectIfAttached();
   }
 
+  Future<void> _showPathwayProperties(List<ArchitectPathway> pathways) async {
+    if (pathways.isEmpty) return;
+    _discardGeometryCommand();
+    final original = _commands.documentProject;
+    final document = _modelCommands.project;
+    final sampler = ArchitectTerrainComposite.createSampler(
+      original,
+      respectLayerVisibility: true,
+    );
+    final storeyElev = original.activeStorey.elevation;
+    final refSeg = pathways.firstWhere(
+      (p) => p.isSegment,
+      orElse: () => pathways.first,
+    );
+    final terrainSlopePercent = ArchitectPathwayGeometry.computeTerrainSlopePercent(
+      refSeg,
+      groundZAt: (p) => sampler.evaluateAt(p) ?? storeyElev,
+      tryGroundZAt: sampler.evaluateAt,
+    );
+
+    ArchitectProject applyUpdatedList(
+      ArchitectProject base,
+      List<ArchitectPathway> updated,
+    ) {
+      final byId = {for (final p in updated) p.id: p};
+      final storey = base.activeStorey;
+      return base.updateActiveStorey(
+        storey.copyWith(
+          pathways: [
+            for (final p in storey.pathways) byId[p.id] ?? p,
+          ],
+        ),
+      );
+    }
+
+    await showArchitectProperties<void>(
+      context: context,
+      onInsets: _insetProperties,
+      builder: (_) => ArchitectPathwayPropertiesDialog(
+        project: original,
+        pathways: pathways,
+        terrainSlopePercent: terrainSlopePercent,
+        isCurrent: () => identical(document, _modelCommands.project),
+        onPreview: (next) {
+          _commands.editPreview = next == null
+              ? null
+              : applyUpdatedList(original, next);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {});
+              _repaintPreview();
+            }
+          });
+        },
+        onApply: (updated) {
+          if (!identical(document, _modelCommands.project)) return false;
+          _commands.editPreview = null;
+          final nextProject = applyUpdatedList(original, updated);
+          _commands.commit(nextProject, applyDraftingDefaults: true);
+          _saveBiMProjectIfAttached();
+          setState(() {});
+          _repaintPreview();
+          return true;
+        },
+      ),
+    );
+    if (_commands.editPreview != null) {
+      _commands.editPreview = null;
+      if (mounted) {
+        setState(() {});
+        _repaintPreview();
+      }
+    }
+  }
+
   void _showProperties() {
     _discardGeometryCommand();
 
     final ids = _effectiveSelection;
 
     if (ids.isEmpty) return;
+
+    final selectedPathways = _project.activeStorey.pathways
+        .where((p) => ids.contains(p.id))
+        .toList();
+    if (selectedPathways.isNotEmpty &&
+        selectedPathways.length == ids.length) {
+      _showPathwayProperties(selectedPathways);
+      return;
+    }
 
     if (ids.length == 1) {
       if (_project.activeStorey.isSite) {
@@ -28933,6 +29111,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
       return;
     }
+    final pathway = storey.pathways
+        .where((p) => p.id == id && p.isSegment)
+        .firstOrNull;
+    if (pathway != null) {
+      _initCurvingEdgeSession(
+        id: id,
+        p1: pathway.points.first,
+        p2: pathway.points.last,
+        bulge: pathway.arcBulge,
+      );
+      return;
+    }
     final prim = storey.cadPrimitives.where((p) => p.id == id).firstOrNull;
     if (prim != null) {
       if (prim.type == CadPrimitiveType.line || prim.type == CadPrimitiveType.arc) {
@@ -29031,6 +29221,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             storeyId: storey.id,
             wall: wall.copyWith(arcBulge: bulge),
           ),
+        ),
+      );
+    } else if (storey.pathways.any((p) => p.id == id && p.isSegment)) {
+      final pathway = storey.pathways.firstWhere((p) => p.id == id);
+      _commands.execute(
+        UpdateArchitectPathway(
+          storeyId: storey.id,
+          pathway: pathway.copyWith(arcBulge: bulge),
         ),
       );
     } else {
@@ -31949,6 +32147,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                     onPressed: () => setState(() {
 
                       _resetDimensionDraft();
+    _pathwayDirectionLocked = false;
+    _pathwayDraftEnd = null;
+    _pathwayArcEnd = null;
 
                       _draftStart = null;
 
@@ -38390,6 +38591,803 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _repaintPreview();
   }
 
+  void _finishPathwayDraft() {
+    setState(() {
+      _landscapeTool.clearDraft();
+      _pathwayDirectionLocked = false;
+      _pathwayDraftEnd = null;
+      _pathwayArcEnd = null;
+    });
+    _repaintPreview();
+  }
+
+  void _commitCurrentPathwaySegment(
+    Offset endPoint, {
+    required bool continueChain,
+  }) {
+    if (_landscapeTool.draftPoints.isEmpty) return;
+    final bulge = _landscapeTool.pathwayArcMode
+        ? _landscapeTool.pathwayDraftArcBulge
+        : 0.0;
+    final nextProject = _landscapeTool.commitPathwayDraftSegment(
+      project: _project,
+      endPoint: endPoint,
+      continueChain: continueChain,
+      arcBulge: bulge,
+    );
+    if (nextProject != null) {
+      _commitLandscapeProject(nextProject);
+    }
+    setState(() {
+      _pathwayDirectionLocked = false;
+      _pathwayArcEnd = null;
+      _landscapeTool.pathwayDraftArcBulge = 0.0;
+      _pathwayDraftEnd = continueChain && _landscapeTool.draftPoints.isNotEmpty
+          ? _landscapeTool.draftPoints.last
+          : null;
+    });
+    _repaintPreview();
+  }
+
+  Future<void> _editPathwayCornerDimension() async {
+    final isFillet =
+        _landscapeTool.pathwayCornerMode == PathwayDraftCornerMode.fillet;
+    if (!isFillet &&
+        _landscapeTool.pathwayCornerMode != PathwayDraftCornerMode.chamfer) {
+      return;
+    }
+    final l = context.l10n;
+    final currentMeters = isFillet
+        ? _landscapeTool.pathwayDraftFilletRadius
+        : _landscapeTool.pathwayDraftChamferDistance;
+    final res = await BimNumericKeypad.showInputDialog(
+      context,
+      title: isFillet ? l.architectFilletRadius : l.architectChamferDistance,
+      initialText: _project.units
+          .toUnit(currentMeters)
+          .toStringAsFixed(_project.distanceDecimals),
+      unitLabel: _project.units.symbol,
+      decimals: _project.distanceDecimals,
+      min: _project.units.toUnit(0.10),
+      max: _project.units.toUnit(8.0),
+    );
+    if (res == null) return;
+    final meters = _project.units.fromUnit(res).clamp(0.10, 8.0);
+    setState(() {
+      if (isFillet) {
+        _landscapeTool.pathwayDraftFilletRadius = meters;
+      } else {
+        _landscapeTool.pathwayDraftChamferDistance = meters;
+      }
+      _landscapeTool.notifyChanged();
+    });
+  }
+
+  Future<void> _editSelectedPathwaysWidth(Set<String> pathwayIds) async {
+    final storey = _project.activeStorey;
+    final current = storey.pathways
+        .where((p) => pathwayIds.contains(p.id))
+        .firstOrNull;
+    if (current == null) return;
+    final l = context.l10n;
+    final res = await BimNumericKeypad.showInputDialog(
+      context,
+      title: l.architectPathwayWidth,
+      initialText: _project.units
+          .toUnit(current.width)
+          .toStringAsFixed(_project.distanceDecimals),
+      unitLabel: _project.units.symbol,
+      decimals: _project.distanceDecimals,
+      min: _project.units.toUnit(0.40),
+      max: _project.units.toUnit(12.0),
+    );
+    if (res == null) return;
+    final meters = _project.units.fromUnit(res).clamp(0.40, 12.0);
+    _landscapeTool.pathwayWidth = meters;
+    final nextPathways = [
+      for (final p in storey.pathways)
+        if (pathwayIds.contains(p.id)) p.copyWith(width: meters) else p,
+    ];
+    _commands.commit(
+      _project.updateActiveStorey(storey.copyWith(pathways: nextPathways)),
+      applyDraftingDefaults: true,
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  void _setSelectedPathwaysReferenceLine(
+    Set<String> pathwayIds,
+    PathwayReferenceLine nextRef,
+  ) {
+    final segIds = _project.activeStorey.pathways
+        .where((p) => pathwayIds.contains(p.id) && p.isSegment)
+        .map((p) => p.id)
+        .toSet();
+    if (segIds.isEmpty) return;
+    _cancelActiveDrags();
+    _landscapeTool.pathwayReferenceLine = nextRef;
+    _commands.execute(
+      SetArchitectPathwayReferenceLine(
+        storeyId: _project.activeStoreyId,
+        pathwayIds: segIds,
+        referenceLine: nextRef,
+        preservePosition: _preserveWallPosition,
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  void _flipSelectedPathways(Set<String> pathwayIds) {
+    final storey = _project.activeStorey;
+    if (!storey.pathways.any((p) => pathwayIds.contains(p.id) && p.isSegment)) {
+      return;
+    }
+    _cancelActiveDrags();
+    final nextPathways = [
+      for (final p in storey.pathways)
+        if (pathwayIds.contains(p.id) && p.isSegment)
+          p.flippedAcrossReferenceLine()
+        else
+          p,
+    ];
+    _commands.commit(
+      _project.updateActiveStorey(storey.copyWith(pathways: nextPathways)),
+      applyDraftingDefaults: true,
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  void _setSelectedPathwaysCurbMode(
+    Set<String> pathwayIds,
+    ArchitectPathwayCurbMode mode,
+  ) {
+    final storey = _project.activeStorey;
+    if (!storey.pathways.any((p) => pathwayIds.contains(p.id))) return;
+    _cancelActiveDrags();
+    _landscapeTool.pathwayCurbMode = mode;
+    final nextPathways = [
+      for (final p in storey.pathways)
+        if (pathwayIds.contains(p.id)) p.copyWith(curbMode: mode) else p,
+    ];
+    _commands.commit(
+      _project.updateActiveStorey(storey.copyWith(pathways: nextPathways)),
+      applyDraftingDefaults: true,
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  Widget _buildPathwayDraftTopBar() {
+    final l = context.l10n;
+    final closed = _landscapeTool.pathwayClosed;
+    final hasDraft = _landscapeTool.draftPoints.isNotEmpty;
+    final cornerMode = _landscapeTool.pathwayCornerMode;
+
+    Widget cornerButton({
+      required Key key,
+      required String tooltip,
+      required AppIconId icon,
+      required PathwayDraftCornerMode mode,
+    }) {
+      final active = cornerMode == mode;
+      return IconButton(
+        key: key,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 38),
+        padding: EdgeInsets.zero,
+        tooltip: tooltip,
+        onPressed: () {
+          setState(() {
+            if (active) {
+              _landscapeTool.pathwayCornerMode = PathwayDraftCornerMode.none;
+            } else {
+              _landscapeTool.pathwayCornerMode = mode;
+              _landscapeTool.pathwayChained = true;
+            }
+            _landscapeTool.notifyChanged();
+          });
+          _repaintPreview();
+        },
+        icon: AppIcon(
+          icon,
+          size: 17,
+          color: active ? Colors.amberAccent : Colors.white70,
+        ),
+      );
+    }
+
+    return Material(
+      color: const Color(0xEE1E242C),
+      elevation: 6,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white12),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!closed) ...[
+                ArchitectPathwayReferenceControl(
+                  value: _landscapeTool.pathwayReferenceLine,
+                  onChanged: (nextRef) {
+                    setState(() {
+                      _landscapeTool.pathwayReferenceLine = nextRef;
+                      _landscapeTool.notifyChanged();
+                    });
+                    _repaintPreview();
+                  },
+                ),
+                IconButton(
+                  key: const ValueKey('pathway-draft-flip'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 31, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectPathwayFlipTooltip,
+                  onPressed: () {
+                    setState(() {
+                      _landscapeTool.flipPathwayDraftSide();
+                    });
+                    _repaintPreview();
+                  },
+                  icon: const AppIcon(
+                    AppIconId.flipHorizontal,
+                    size: 17,
+                    color: Colors.white,
+                  ),
+                ),
+                Container(width: 1, height: 22, color: Colors.white24),
+                TextButton(
+                  key: const ValueKey('pathway-draft-length'),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor:
+                        _wallPrecisionMode ? Colors.cyanAccent : Colors.white70,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _wallPrecisionMode = !_wallPrecisionMode;
+                      if (_wallPrecisionMode &&
+                          hasDraft &&
+                          !_pathwayDirectionLocked &&
+                          _pathwayDraftEnd != null &&
+                          (_pathwayDraftEnd! -
+                                      _landscapeTool.draftPoints.last)
+                                  .distance >=
+                              0.05) {
+                        _pathwayDirectionLocked = true;
+                      }
+                    });
+                    _repaintPreview();
+                  },
+                  child: Tooltip(
+                    message: l.architectWallLength,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: _wallPrecisionMode
+                                ? Colors.cyanAccent
+                                : Colors.white54,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          l.architectWallLength,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('pathway-draft-arc'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 31, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.wallArcMode,
+                  onPressed: () {
+                    setState(() {
+                      _landscapeTool.pathwayArcMode =
+                          !_landscapeTool.pathwayArcMode;
+                      if (!_landscapeTool.pathwayArcMode) {
+                        _pathwayArcEnd = null;
+                        _landscapeTool.pathwayDraftArcBulge = 0.0;
+                      }
+                      _landscapeTool.notifyChanged();
+                    });
+                    _repaintPreview();
+                  },
+                  icon: AppIcon(
+                    AppIconId.roundedCorner,
+                    size: 17,
+                    color: _landscapeTool.pathwayArcMode
+                        ? Colors.amberAccent
+                        : Colors.white70,
+                  ),
+                ),
+                Container(width: 1, height: 22, color: Colors.white24),
+                cornerButton(
+                  key: const ValueKey('pathway-draft-chamfer'),
+                  tooltip: l.architectChamfer,
+                  icon: AppIconId.chamfer,
+                  mode: PathwayDraftCornerMode.chamfer,
+                ),
+                cornerButton(
+                  key: const ValueKey('pathway-draft-fillet'),
+                  tooltip: l.architectFillet,
+                  icon: AppIconId.fillet,
+                  mode: PathwayDraftCornerMode.fillet,
+                ),
+                if (cornerMode != PathwayDraftCornerMode.none)
+                  InkWell(
+                    key: const ValueKey('pathway-draft-corner-dim'),
+                    onTap: _editPathwayCornerDimension,
+                    borderRadius: BorderRadius.circular(7),
+                    child: Container(
+                      height: 26,
+                      margin: const EdgeInsets.only(right: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.amberAccent.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: Colors.amberAccent.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Text(
+                        cornerMode == PathwayDraftCornerMode.chamfer
+                            ? 'd=${_project.units.toUnit(_landscapeTool.pathwayDraftChamferDistance).toStringAsFixed(_project.distanceDecimals)}'
+                            : 'R=${_project.units.toUnit(_landscapeTool.pathwayDraftFilletRadius).toStringAsFixed(_project.distanceDecimals)}',
+                        style: const TextStyle(
+                          color: Colors.amberAccent,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                Container(width: 1, height: 22, color: Colors.white24),
+                IconButton(
+                  key: const ValueKey('pathway-draft-chain'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 31, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectPathwayChained,
+                  onPressed: () {
+                    setState(() {
+                      _landscapeTool.pathwayChained =
+                          !_landscapeTool.pathwayChained;
+                      _landscapeTool.notifyChanged();
+                    });
+                    _repaintPreview();
+                  },
+                  icon: AppIcon(
+                    AppIconId.points,
+                    size: 18,
+                    color: _landscapeTool.pathwayChained
+                        ? Colors.cyanAccent
+                        : Colors.white70,
+                  ),
+                ),
+              ] else ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    l.architectPathwayClosedPad,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (hasDraft && _landscapeTool.draftPoints.length >= 3)
+                  IconButton(
+                    key: const ValueKey('pathway-plaza-confirm'),
+                    constraints:
+                        const BoxConstraints.tightFor(width: 36, height: 38),
+                    padding: EdgeInsets.zero,
+                    tooltip: l.commandIconConfirm,
+                    onPressed: _commitLandscapeDraft,
+                    icon: const AppIcon(
+                      AppIconId.confirm,
+                      size: 19,
+                      color: Color(0xFF00E676),
+                    ),
+                  ),
+              ],
+              if (hasDraft)
+                IconButton(
+                  key: const ValueKey('pathway-stop-drawing'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 36, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectPathwayStopTooltip,
+                  onPressed: _finishPathwayDraft,
+                  icon: const AppIcon(
+                    AppIconId.close,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPathwaySelectionActions(Set<String> pathwayIds) {
+    if (_commandPreview != null || _dragController.isActive) {
+      return const SizedBox.shrink();
+    }
+    final l = context.l10n;
+    final selectedPathways = _project.activeStorey.pathways
+        .where((p) => pathwayIds.contains(p.id))
+        .toList();
+    if (selectedPathways.isEmpty) return const SizedBox.shrink();
+
+    final segments = selectedPathways.where((p) => p.isSegment).toList();
+    final refLines = segments.map((p) => p.referenceLine).toSet();
+    final currentRefLine =
+        refLines.length == 1 ? refLines.first : PathwayReferenceLine.center;
+    final singlePathway =
+        selectedPathways.length == 1 ? selectedPathways.single : null;
+    final singleSegment = segments.length == 1 ? segments.single : null;
+    final firstWidth = selectedPathways.first.width;
+    final currentCurbMode = selectedPathways.first.curbMode;
+
+    return Material(
+      color: const Color(0xEE1E242C),
+      elevation: 6,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white12),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                key: const ValueKey('pathway-selection-width'),
+                style: TextButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => _editSelectedPathwaysWidth(pathwayIds),
+                child: Text(
+                  'b=${_project.units.toUnit(firstWidth).toStringAsFixed(_project.distanceDecimals)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (segments.isNotEmpty) ...[
+                PopupMenuButton<PathwayReferenceLine>(
+                  key: const ValueKey('pathway-selection-reference'),
+                  tooltip: l.architectWallLeadingLine,
+                  color: const Color(0xFF252D37),
+                  onSelected: (nextRef) =>
+                      _setSelectedPathwaysReferenceLine(pathwayIds, nextRef),
+                  itemBuilder: (_) => [
+                    for (final r in PathwayReferenceLine.values)
+                      PopupMenuItem<PathwayReferenceLine>(
+                        value: r,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppIcon(
+                              ArchitectPathwayReferenceControl.iconFor(r),
+                              size: 16,
+                              color: r == currentRefLine
+                                  ? Colors.amberAccent
+                                  : Colors.white70,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              r.label(l),
+                              style: TextStyle(
+                                color: r == currentRefLine
+                                    ? Colors.amberAccent
+                                    : Colors.white,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem<PathwayReferenceLine>(
+                      enabled: false,
+                      child: StatefulBuilder(
+                        builder: (context, setMenuState) => CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _preserveWallPosition,
+                          onChanged: (v) {
+                            setState(() => _preserveWallPosition = v ?? true);
+                            setMenuState(() {});
+                          },
+                          title: Text(
+                            l.architectPreserveWallPosition,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  child: Container(
+                    height: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIcon(
+                          ArchitectPathwayReferenceControl.iconFor(
+                            currentRefLine,
+                          ),
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        const Icon(
+                          Icons.arrow_drop_down,
+                          size: 16,
+                          color: Colors.white70,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('pathway-selection-flip'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 36, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectPathwayFlipTooltip,
+                  onPressed: () => _flipSelectedPathways(pathwayIds),
+                  icon: const AppIcon(
+                    AppIconId.flipHorizontal,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+              PopupMenuButton<ArchitectPathwayCurbMode>(
+                key: const ValueKey('pathway-selection-curb'),
+                tooltip: l.architectPathwayCurb,
+                color: const Color(0xFF252D37),
+                onSelected: (mode) =>
+                    _setSelectedPathwaysCurbMode(pathwayIds, mode),
+                itemBuilder: (_) => [
+                  for (final c in ArchitectPathwayCurbMode.values)
+                    CheckedPopupMenuItem<ArchitectPathwayCurbMode>(
+                      value: c,
+                      checked: c == currentCurbMode,
+                      child: Text(
+                        c.label(l),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                ],
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        currentCurbMode.label(l),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_drop_down,
+                        size: 16,
+                        color: Colors.white70,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (singleSegment != null) ...[
+                Container(width: 1, height: 22, color: Colors.white24),
+                IconButton(
+                  key: const ValueKey('pathway-selection-chamfer'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 34, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectChamfer,
+                  onPressed: _triggerChamfer,
+                  icon: const AppIcon(
+                    AppIconId.chamfer,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('pathway-selection-fillet'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 34, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectFillet,
+                  onPressed: _triggerFillet,
+                  icon: const AppIcon(
+                    AppIconId.fillet,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('pathway-selection-curve'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 34, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectPathwayCurveSegment,
+                  onPressed: () => _startEdgeCurvingSession(singleSegment.id),
+                  icon: const AppIcon(
+                    AppIconId.roundedCorner,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+              if (singlePathway != null)
+                IconButton(
+                  key: const ValueKey('pathway-selection-new-point'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 34, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.bimNewPoint,
+                  onPressed: () => _startNewPointSession(singlePathway.id),
+                  icon: const AppIcon(
+                    AppIconId.newPoint,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+              if (singleSegment != null) ...[
+                PopupMenuButton<String>(
+                  key: const ValueKey('pathway-selection-steps'),
+                  tooltip: l.architectPathwaySteps,
+                  color: const Color(0xFF252D37),
+                  onSelected: (action) {
+                    if (action == 'auto') {
+                      _autoGenerateSelectedPathwaySteps();
+                    } else if (action == 'add') {
+                      _addSelectedPathwayStepGroup();
+                    } else if (action == 'clear') {
+                      _clearSelectedPathwaySteps();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem<String>(
+                      value: 'auto',
+                      child: Text(
+                        l.architectPathwayAutoSteps,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'add',
+                      child: Text(
+                        l.architectPathwayAddSteps,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    if (singleSegment.stairGroups.isNotEmpty)
+                      PopupMenuItem<String>(
+                        value: 'clear',
+                        child: Text(
+                          l.architectPathwayClearSteps,
+                          style: const TextStyle(color: Colors.redAccent),
+                        ),
+                      ),
+                  ],
+                  child: const SizedBox(
+                    width: 36,
+                    height: 38,
+                    child: Center(
+                      child: AppIcon(
+                        AppIconId.stairs,
+                        size: 18,
+                        color: Colors.amberAccent,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('pathway-selection-chain'),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 34, height: 38),
+                  padding: EdgeInsets.zero,
+                  tooltip: l.architectPathwaySelectChain,
+                  onPressed: () =>
+                      _selectConnectedPathwayChain(singleSegment.id),
+                  icon: const AppIcon(
+                    AppIconId.polyline,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+              IconButton(
+                key: const ValueKey('pathway-selection-properties'),
+                constraints:
+                    const BoxConstraints.tightFor(width: 34, height: 38),
+                padding: EdgeInsets.zero,
+                tooltip: l.architectProperties,
+                onPressed: () => _showPathwayProperties(selectedPathways),
+                icon: const AppIcon(
+                  AppIconId.properties,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+              Container(width: 1, height: 22, color: Colors.white24),
+              IconButton(
+                key: const ValueKey('pathway-selection-delete'),
+                constraints:
+                    const BoxConstraints.tightFor(width: 36, height: 38),
+                padding: EdgeInsets.zero,
+                tooltip: l.delete,
+                onPressed: _deleteSelection,
+                icon: const AppIcon(
+                  AppIconId.delete,
+                  size: 18,
+                  color: Colors.redAccent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _updateSelectedLandscapeElement() {
     final id = _selectedElementId;
     if (id == null) return;
@@ -38632,7 +39630,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Rect? get _draftCancelRect {
 
-    if (_hasDistanceDraftPanel || !_touchInput) return null;
+    if (_hasDistanceDraftPanel ||
+        _hasPathwayDistanceDraftPanel ||
+        !_touchInput) return null;
 
     final anchor = _draftCancelAnchor;
 
@@ -39804,6 +40804,25 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         ),
 
+      if (_selectedPathwayIds.isNotEmpty &&
+          _selectedWallIds.isEmpty &&
+          _offsetOptions == null &&
+          !_mirrorActive &&
+          !_splitActive &&
+          _radialMenuScreenPosition == null &&
+          _newPointTargetId == null &&
+          _chamferFilletSourceId == null &&
+          _curvingEdgeElementId == null)
+        Positioned(
+          top: 8,
+          left: 8,
+          right: 8,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: _buildPathwaySelectionActions(_selectedPathwayIds),
+          ),
+        ),
+
       if (!_dragController.isActive) ...[
         _buildWallClearanceOverlay(),
         _buildWallArcDimensionOverlay(),
@@ -40867,6 +41886,49 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         ),
 
+      if (_activeTool == ArchitectTool.pathway &&
+          _effectiveSelection.isEmpty &&
+          _newPointTargetId == null &&
+          _radialMenuScreenPosition == null &&
+          _chamferFilletSourceId == null &&
+          _curvingEdgeElementId == null)
+        Positioned(
+          top: 8,
+          left: 8,
+          right: 8,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: _buildPathwayDraftTopBar(),
+            ),
+          ),
+        ),
+
+      if (_activeTool == ArchitectTool.pathway &&
+          !_landscapeTool.pathwayClosed &&
+          _landscapeTool.pathwayArcMode &&
+          _effectiveSelection.isEmpty)
+        Positioned(
+          top: 60,
+          left: 8,
+          right: 8,
+          child: IgnorePointer(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ArchitectCanvasHint(
+                message: _landscapeTool.draftPoints.isEmpty
+                    ? context.l10n.wallArcPickStart
+                    : _pathwayArcEnd != null
+                    ? context.l10n.wallArcPickThrough
+                    : _pathwayDirectionLocked
+                    ? context.l10n.wallArcConfirmChord
+                    : context.l10n.wallArcPickEnd,
+              ),
+            ),
+          ),
+        ),
+
       if (_linearDraftTool)
 
         AnimatedBuilder(
@@ -41035,6 +42097,170 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           },
 
+        ),
+
+      if (_hasPathwayDistanceDraftPanel)
+        AnimatedBuilder(
+          animation: Listenable.merge([_viewport, _previewRevision]),
+          builder: (context, _) {
+            if (!_hasPathwayDistanceDraftPanel ||
+                _landscapeTool.draftPoints.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            final start = _landscapeTool.draftPoints.last;
+            final end = _pathwayDraftEnd ?? start;
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final point = _viewport.toScreen((start + end) / 2);
+                final width = math.min(344.0, constraints.maxWidth - 16);
+                final phone = constraints.maxWidth < 600;
+                final left = phone
+                    ? (constraints.maxWidth - width) / 2
+                    : (point.dx + 20).clamp(
+                        8.0,
+                        math.max(8.0, constraints.maxWidth - width - 8),
+                      );
+                final top = (point.dy + 24).clamp(
+                  8.0,
+                  math.max(8.0, constraints.maxHeight - 390),
+                );
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: left.toDouble(),
+                      top: phone ? null : top.toDouble(),
+                      bottom: phone ? 8 : null,
+                      width: width,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: math.max(0, constraints.maxHeight - 16),
+                        ),
+                        child: SingleChildScrollView(
+                          child: ArchitectWallDraftingPanel(
+                            key: ValueKey((start, _pathwayDirectionLocked)),
+                            length: _project.units.toUnit(
+                              (end - start).distance,
+                            ),
+                            unit: _project.units.symbol,
+                            decimals: _project.distanceDecimals,
+                            minimumLength: _project.units.toUnit(.05),
+                            keypadInitiallyOpen: false,
+                            continuePrimary: _landscapeTool.pathwayChained,
+                            showContinue: !_landscapeTool.pathwayArcMode,
+                            title: _landscapeTool.pathwayArcMode
+                                ? context.l10n.architectEdgeDistance
+                                : null,
+                            endLabel: _landscapeTool.pathwayArcMode
+                                ? context.l10n.applyAction
+                                : null,
+                            extraControls: ArchitectPathwayDraftControls(
+                              referenceLine: _landscapeTool.pathwayReferenceLine,
+                              arcMode: _landscapeTool.pathwayArcMode,
+                              cornerMode: _landscapeTool.pathwayCornerMode,
+                              cornerChamferDistance:
+                                  _landscapeTool.pathwayDraftChamferDistance,
+                              cornerFilletRadius:
+                                  _landscapeTool.pathwayDraftFilletRadius,
+                              onReferenceLineChanged: (nextRef) {
+                                setState(() {
+                                  _landscapeTool.pathwayReferenceLine = nextRef;
+                                  _landscapeTool.notifyChanged();
+                                });
+                                _repaintPreview();
+                              },
+                              onFlipSide: () {
+                                setState(() {
+                                  _landscapeTool.flipPathwayDraftSide();
+                                });
+                                _repaintPreview();
+                              },
+                              onArcModeChanged: (arc) {
+                                setState(() {
+                                  _landscapeTool.pathwayArcMode = arc;
+                                  if (!arc) {
+                                    _pathwayArcEnd = null;
+                                    _landscapeTool.pathwayDraftArcBulge = 0.0;
+                                  }
+                                  _landscapeTool.notifyChanged();
+                                });
+                                _repaintPreview();
+                              },
+                              onCornerModeChanged: (mode) {
+                                setState(() {
+                                  _landscapeTool.pathwayCornerMode = mode;
+                                  if (mode != PathwayDraftCornerMode.none) {
+                                    _landscapeTool.pathwayChained = true;
+                                  }
+                                  _landscapeTool.notifyChanged();
+                                });
+                                _repaintPreview();
+                              },
+                              onEditCornerDimension: _editPathwayCornerDimension,
+                            ),
+                            onLength: (value) {
+                              final meters = _project.units.fromUnit(value);
+                              if (meters < .05) return;
+                              final delta = end - start;
+                              if (delta.distance < .001) return;
+                              setState(() {
+                                _pathwayDraftEnd =
+                                    start + (delta / delta.distance) * meters;
+                                _activeSnapLabel = null;
+                              });
+                              _repaintPreview();
+                            },
+                            onEnd: () {
+                              if (_landscapeTool.pathwayArcMode) {
+                                setState(() {
+                                  _pathwayArcEnd = end;
+                                  _pathwayDirectionLocked = false;
+                                  if (_landscapeTool.pathwayDraftArcBulge
+                                          .abs() <
+                                      1e-4) {
+                                    _landscapeTool.pathwayDraftArcBulge = 0.20;
+                                  }
+                                });
+                                _repaintPreview();
+                                return;
+                              }
+                              _commitCurrentPathwaySegment(
+                                end,
+                                continueChain: false,
+                              );
+                            },
+                            onContinue: () {
+                              if (_landscapeTool.pathwayArcMode) {
+                                setState(() {
+                                  _pathwayArcEnd = end;
+                                  _pathwayDirectionLocked = false;
+                                  if (_landscapeTool.pathwayDraftArcBulge
+                                          .abs() <
+                                      1e-4) {
+                                    _landscapeTool.pathwayDraftArcBulge = 0.20;
+                                  }
+                                });
+                                _repaintPreview();
+                                return;
+                              }
+                              _commitCurrentPathwaySegment(
+                                end,
+                                continueChain: true,
+                              );
+                            },
+                            onUnlock: () {
+                              setState(() => _pathwayDirectionLocked = false);
+                              _repaintPreview();
+                            },
+                            onCancel: _finishPathwayDraft,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
         ),
 
       if (!_commands.isPlan &&
@@ -42218,7 +43444,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         : _draftStart,
 
-    activeDraftEnd: _activeTool == ArchitectTool.dimension ? null : _draftEnd,
+    activeDraftEnd: _activeTool == ArchitectTool.dimension
+        ? null
+        : _activeTool == ArchitectTool.pathway
+        ? (_pathwayArcEnd ?? _pathwayDraftEnd)
+        : _draftEnd,
 
     stairPreview: _activeTool == ArchitectTool.stair && _draftStart != null
 
