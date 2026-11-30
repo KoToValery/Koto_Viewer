@@ -95,6 +95,7 @@ enum ArchitectToolCategory {
     ArchitectTool.cadUnderlay || ArchitectTool.rasterUnderlay => underlays,
     ArchitectTool.terrain ||
     ArchitectTool.contour ||
+    ArchitectTool.terrainPad ||
     ArchitectTool.pathway ||
     ArchitectTool.vegetation ||
     ArchitectTool.siteFence ||
@@ -177,6 +178,7 @@ extension ArchitectToolCatalogLabel on ArchitectTool {
     ),
     ArchitectTool.terrain => (AppIconId.terrain, l.architectToolTerrain),
     ArchitectTool.contour => (AppIconId.spline, l.architectToolContour),
+    ArchitectTool.terrainPad => (AppIconId.rectangle, l.architectTerrainModePad),
     ArchitectTool.pathway => (AppIconId.pathway, l.architectToolPathway),
     ArchitectTool.vegetation => (
       AppIconId.vegetation,

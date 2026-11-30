@@ -7125,6 +7125,7 @@
   "architectTerrainDatumDialogTitle": "Geodetic Datum for ±0.00 Level",
   "architectTerrainAbsoluteElevation": "Absolute elevation",
   "architectTerrainRelativeElevation": "Relative elevation",
+  "architectTerrainPadRelativeElevation": "Elevation from ±0.00",
   "architectPlantArtisticLowPoly": "Artistic Low-Poly tree",
   "architectTerrainContourMajor": "Major contour",
   "architectTerrainContourClosed": "Closed loop",

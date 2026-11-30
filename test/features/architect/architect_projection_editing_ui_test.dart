@@ -43,6 +43,133 @@ Future<void> enterNumber(WidgetTester tester, String value) async {
 void main() {
   setUpAll(qa.loadQaFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('section edits pad Z through either datum and a vertical drag', (
+    tester,
+  ) async {
+    const pad = ArchitectTerrainBoundary(
+      id: 'pad',
+      polygon: [Offset(5, 1), Offset(13, 1), Offset(13, 7), Offset(5, 7)],
+      elevation: 1.2,
+      isFlatPad: true,
+    );
+    final source = ArchitectCommandController(
+      ArchitectProject.starterWithCatalog(
+        name: 'Pad in section',
+        storeyCount: 1,
+      ).copyWith(
+        existingTerrain: const ArchitectTerrainSurface(
+          datumElevation: 512,
+          boundaries: [
+            ArchitectTerrainBoundary(
+              id: 'grade',
+              polygon: [
+                Offset.zero,
+                Offset(20, 0),
+                Offset(20, 8),
+                Offset(0, 8),
+              ],
+            ),
+          ],
+        ),
+        proposedTerrain: const ArchitectTerrainSurface(
+          state: ArchitectTerrainState.proposed,
+          boundaries: [pad],
+        ),
+        sections: const [
+          ArchitectSection(id: 'cut', start: Offset(0, 3), end: Offset(20, 3)),
+        ],
+      ),
+    );
+    addTearDown(source.dispose);
+    await workspace.open(tester, source);
+    await views.select(tester, 'section', 'cut');
+    await projection.settleProjection(tester);
+    final projectionFinder = find.byType(ArchitectProjectionEditor);
+    Offset screen(Offset point) =>
+        tester.getTopLeft(projectionFinder) +
+        tester
+            .widget<ArchitectProjectionEditor>(projectionFinder)
+            .toScreen(point);
+    double elevation() =>
+        source.project.proposedTerrain.boundaries.single.elevation;
+    await tester.tapAt(screen(const Offset(11, 1.2)));
+    await projection.settleProjection(tester);
+    await tester.tap(find.byKey(const ValueKey('projection-properties')));
+    await projection.settleProjection(tester);
+    final absolute = find.byKey(
+      const ValueKey('architect-terrain-prop-pad-absolute-elevation'),
+    );
+    final relative = find.byKey(
+      const ValueKey('architect-terrain-prop-pad-elevation'),
+    );
+    expect(
+      find.descendant(of: absolute, matching: find.text('513.2 m')),
+      findsOneWidget,
+    );
+    await tester.tap(absolute);
+    await projection.settleProjection(tester);
+    for (final digit in '514.5'.split('')) {
+      await tester.tap(find.byKey(ValueKey('bim-number-key-$digit')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+    await projection.settleProjection(tester);
+    expect(
+      find.descendant(of: relative, matching: find.text('2.5 m')),
+      findsOneWidget,
+    );
+    final properties = find.byKey(
+      const ValueKey('architect-terrain-properties'),
+    );
+    await tester.tap(
+      find.descendant(of: properties, matching: find.byType(FilledButton)),
+    );
+    await projection.settleProjection(tester);
+    expect(elevation(), 2.5);
+
+    // The section worker publishes a new path after the model is committed.
+    for (var i = 0; i < 100; i++) {
+      final path = tester
+          .widget<ArchitectProjectionEditor>(projectionFinder)
+          .paths['pad'];
+      if (path != null && (path.getBounds().bottom - 2.62).abs() < 1e-4) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    final start = screen(const Offset(11, 2.5));
+    final end = screen(const Offset(11, 3));
+    final editor = tester.widget<ArchitectProjectionEditor>(projectionFinder);
+    expect(editor.paths['pad']?.getBounds().bottom, closeTo(2.62, 1e-4));
+    expect(tester.getRect(projectionFinder).contains(start), isTrue);
+    expect(find.byKey(const ValueKey('projection-move-z')), findsOneWidget);
+    final drag = await tester.startGesture(start);
+    await drag.moveTo(Offset.lerp(start, end, .5)!);
+    await tester.pump();
+    await drag.moveTo(end);
+    await tester.pump();
+    expect(elevation(), 2.5);
+    await drag.up();
+    await projection.settleProjection(tester);
+    expect(
+      elevation(),
+      closeTo(3, 1e-4),
+      reason: 'Pointer moved ${(end - start).distance} pixels',
+    );
+    expect(
+      source.project.proposedTerrain.boundaries.single.polygon,
+      pad.polygon,
+    );
+    source.undo();
+    await projection.settleProjection(tester);
+    expect(elevation(), 2.5);
+    source.undo();
+    await projection.settleProjection(tester);
+    expect(elevation(), 1.2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('workspace roof drag snaps the ridge with one undo entry', (
     tester,
   ) async {

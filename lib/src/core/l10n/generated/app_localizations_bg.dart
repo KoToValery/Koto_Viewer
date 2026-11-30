@@ -13114,6 +13114,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainRelativeElevation => 'Относителна кота';
 
   @override
+  String get architectTerrainPadRelativeElevation => 'Кота спрямо ±0,00';
+
+  @override
   String get architectPlantArtisticLowPoly =>
       'Артистично нискополигонално дърво';
 

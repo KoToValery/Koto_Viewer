@@ -101,6 +101,8 @@ class ArchitectLandscapeBar extends StatelessWidget {
                   ..._buildContourControls(context, l, colors)
                 else if (activeTool == ArchitectTool.terrain)
                   ..._buildTerrainControls(context, l, colors)
+                else if (activeTool == ArchitectTool.terrainPad)
+                  _buildPadElevation(context, l, colors)
                 else if (activeTool == ArchitectTool.pathway)
                   ..._buildPathwayControls(context, l, colors)
                 else if (activeTool == ArchitectTool.street)
@@ -457,7 +459,6 @@ class ArchitectLandscapeBar extends StatelessWidget {
   ];
 
   static const List<ArchitectTerrainDraftMode> _terrainObjectModes = [
-    ArchitectTerrainDraftMode.pad,
     ArchitectTerrainDraftMode.hole,
     ArchitectTerrainDraftMode.spot,
     ArchitectTerrainDraftMode.contour,
@@ -515,42 +516,35 @@ class ArchitectLandscapeBar extends StatelessWidget {
       const SizedBox(width: 2),
       _divider(colors),
       const SizedBox(width: 6),
-      if (controller.terrainMode == ArchitectTerrainDraftMode.pad) ...[
-        Builder(
-          builder: (context) {
-            final datum = _effectiveDatum();
-            final elevUnit = _elevUnit;
-            final padAbsMeters = controller.terrainElevation + datum;
-            final padAbsDisplay = elevUnit.toUnit(padAbsMeters);
-            final padRelDisplay = elevUnit.toUnit(controller.terrainElevation);
-            final label = datum.abs() > 1e-4
-                ? '${l.architectTerrainElevationLabel} ${padAbsDisplay.toStringAsFixed(2)} ${elevUnit.symbol}'
-                : '${l.architectTerrainElevationLabel} ${_formatSignedUnit(padRelDisplay, elevUnit.symbol)}';
-            return _numericChip(
-              context: context,
-              key: const ValueKey('architect-terrain-pad-elevation'),
-              colors: colors,
-              title: l.architectTerrainElevationLabel,
-              label: label,
-              initialValue: padAbsDisplay,
-              unitLabel: elevUnit.symbol,
-              decimals: 3,
-              allowNegative: true,
-              onSubmitted: (val) {
-                final absMeters = elevUnit.fromUnit(val);
-                controller.terrainDatumElevation = datum;
-                controller.contourAbsoluteElevation = absMeters;
-                controller.terrainElevation =
-                    double.parse((absMeters - datum).toStringAsFixed(4));
-                _notifyChanged();
-              },
-            );
-          },
-        ),
-        const SizedBox(width: 6),
-      ],
       ..._buildDatumAndQuickActionsSuffix(context, l, colors),
     ];
+  }
+
+  Widget _buildPadElevation(
+    BuildContext context,
+    AppLocalizations l,
+    ColorScheme colors,
+  ) {
+    final unit = _elevUnit;
+    final value = unit.toUnit(controller.terrainElevation);
+    return _numericChip(
+      context: context,
+      key: const ValueKey('architect-terrain-pad-elevation'),
+      colors: colors,
+      title: l.architectTerrainPadRelativeElevation,
+      label:
+          '${l.architectTerrainElevationLabel} ${_formatSignedUnit(value, unit.symbol)}',
+      initialValue: value,
+      unitLabel: unit.symbol,
+      decimals: 3,
+      allowNegative: true,
+      onSubmitted: (input) {
+        final elevation = double.parse(unit.fromUnit(input).toStringAsFixed(4));
+        controller.terrainElevation = elevation;
+        controller.contourAbsoluteElevation = elevation + _effectiveDatum();
+        _notifyChanged();
+      },
+    );
   }
 
   Future<void> _promptDatumKeypad(

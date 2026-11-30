@@ -125,6 +125,7 @@ enum ArchitectTool {
   rasterUnderlay,
   terrain,
   contour,
+  terrainPad,
   pathway,
   vegetation,
   siteFence,
@@ -132,6 +133,7 @@ enum ArchitectTool {
 
   bool get isLandscapeTool =>
       this == terrain ||
+      this == terrainPad ||
       this == contour ||
       this == pathway ||
       this == vegetation ||
@@ -2425,7 +2427,7 @@ class Architect2dPainter extends CustomPainter {
         cursorWorld: activeDraftEnd ?? cursorPosition,
         zoomScale: zoomScale,
         accentColor: switch (activeTool) {
-          ArchitectTool.terrain || ArchitectTool.contour =>
+          ArchitectTool.terrain || ArchitectTool.terrainPad || ArchitectTool.contour =>
             lt.terrainState == ArchitectTerrainState.proposed
                 ? const Color(0xFF15803D)
                 : const Color(0xFF92400E),

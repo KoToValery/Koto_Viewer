@@ -32,6 +32,10 @@
 
 ## 3. Classes, Enums & Top-Level Declarations
 
+`terrainPad` uses the terrain boundary commit and host resolution for its
+polygon. `flatPadOf`, `terrainDatumFor`, and `setFlatPadElevation` share
+datum conversion and elevation updates between plan and section.
+
 | Symbol | Kind | Members | Signature / Heritage |
 | :--- | :--- | :--- | :--- |
 | `ArchitectPadGuide` | typedef | 0 | `typedef ArchitectPadGuide = (` |

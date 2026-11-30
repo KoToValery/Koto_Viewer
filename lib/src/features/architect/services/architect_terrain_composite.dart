@@ -90,10 +90,13 @@ class ArchitectCompositeProfileResult {
   /// differs from [finalSegments] (`|z_ex - z_final| > diffTolerance`) or passes
   /// through an excluded building cut / excavation hole.
   final List<List<Offset>> existingDiffSegments;
+  /// Visible flat pad portions of the section profile, keyed by model ID.
+  final Map<String, List<(Offset, Offset)>> padSegments;
 
   const ArchitectCompositeProfileResult({
     required this.finalSegments,
     required this.existingDiffSegments,
+    this.padSegments = const {},
   });
 }
 
@@ -181,6 +184,28 @@ class _CompositePlan {
       }
     }
     return false;
+  }
+
+  String? visiblePadIdAt(Offset point) {
+    if (useProposed) {
+      for (final entry in isolatedPads.reversed) {
+        if (!BimPolygonGeometry.contains(entry.outerPolygon, point)) continue;
+        if (entry.pad.containsPoint(point)) return entry.pad.id;
+        // The sloped ring can cover a pad below this modification.
+        return null;
+      }
+      if ((!useExisting || isInModificationZone(point)) &&
+          proposedHostTin?.evaluateElevationAt(point) != null) {
+        return null;
+      }
+    }
+    if (!useExisting) return null;
+    for (final boundary in effectiveExisting.boundaries.reversed) {
+      if (boundary.isFlatPad && !boundary.isHole && boundary.containsPoint(point)) {
+        return boundary.id;
+      }
+    }
+    return null;
   }
 
   double? evaluateFinal(Offset p) {
@@ -492,6 +517,7 @@ class ArchitectTerrainComposite {
     List<(double, double)> excludedIntervals = const [],
     double stationShift = 0.0,
     bool includeUnderExcluded = true,
+    bool includePadSegments = false,
     double diffTolerance = defaultDiffTolerance,
     List<Offset>? overrideFinalProfile,
   }) {
@@ -732,6 +758,10 @@ class ArchitectTerrainComposite {
 
     // 4. Build solid final profile segments (honoring vertical retaining steps!).
     final finalSegments = <List<Offset>>[];
+    final padSegments = <String, List<(Offset, Offset)>>{};
+    final trackPads = includePadSegments &&
+        (plan.isolatedPads.isNotEmpty ||
+            (useEx && existing.boundaries.any((b) => b.isFlatPad && !b.isHole)));
     if (overrideFinalProfile != null && overrideFinalProfile.length >= 2) {
       finalSegments.add(List<Offset>.of(overrideFinalProfile));
     } else {
@@ -760,6 +790,10 @@ class ArchitectTerrainComposite {
         }
         final p0 = Offset(s0 + stationShift, z0);
         final p1 = Offset(s1 + stationShift, z1);
+        if (trackPads) {
+          final padId = plan.visiblePadIdAt(start + dir * sMid);
+          if (padId != null) (padSegments[padId] ??= []).add((p0, p1));
+        }
         if (currentFinal == null) {
           currentFinal = [p0, p1];
         } else {
@@ -848,6 +882,7 @@ class ArchitectTerrainComposite {
     return ArchitectCompositeProfileResult(
       finalSegments: finalSegments,
       existingDiffSegments: existingDiffSegments,
+      padSegments: padSegments,
     );
   }
 

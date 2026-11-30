@@ -165,6 +165,7 @@ class ArchitectDraftingSeed {
       'closed',
       'isMajor',
     },
+    ArchitectTool.terrainPad: {'edgeTransition', 'slopeRatio'},
     ArchitectTool.contour: {
       'elevation',
       'rawAbsoluteElevation',
@@ -214,7 +215,14 @@ class ArchitectDraftingSeed {
       final surface = json[key] as Map<String, dynamic>?;
       if (surface != null) {
         for (final b in (surface['boundaries'] as List? ?? const [])) {
-          if (b is Map<String, dynamic>) yield (ArchitectTool.terrain, b);
+          if (b is Map<String, dynamic>) {
+            yield (
+              b['isFlatPad'] == true && b['isHole'] != true
+                  ? ArchitectTool.terrainPad
+                  : ArchitectTool.terrain,
+              b,
+            );
+          }
         }
         for (final c in (surface['contours'] as List? ?? const [])) {
           if (c is Map<String, dynamic>) yield (ArchitectTool.terrain, c);

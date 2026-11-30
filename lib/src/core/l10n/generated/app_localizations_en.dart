@@ -13067,6 +13067,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainRelativeElevation => 'Relative elevation';
 
   @override
+  String get architectTerrainPadRelativeElevation => 'Elevation from ±0.00';
+
+  @override
   String get architectPlantArtisticLowPoly => 'Artistic Low-Poly tree';
 
   @override

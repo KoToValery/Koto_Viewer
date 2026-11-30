@@ -9,6 +9,7 @@ import 'architect_selection.dart';
 import 'architect_selection_candidates.dart';
 import 'architect_slab_geometry.dart';
 import 'architect_command_controller.dart';
+import 'architect_landscape_tool.dart';
 
 enum ArchitectProjectionKind {
   door,
@@ -21,6 +22,7 @@ enum ArchitectProjectionKind {
   beam,
   slab,
   wall,
+  terrainPad,
 }
 
 enum ArchitectOpeningDistance { left, right, sill, head }
@@ -102,6 +104,11 @@ class ArchitectProjectionEditing {
         return ArchitectProjectedElement(id, s, ArchitectProjectionKind.slab);
       }
     }
+    if (ArchitectLandscapeTool.flatPadOf(p, id) != null) {
+      return ArchitectProjectedElement(
+        id, p.landscapeTargetStorey, ArchitectProjectionKind.terrainPad,
+      );
+    }
     return null;
   }
 
@@ -132,12 +139,14 @@ class ArchitectProjectionEditing {
     });
     final exact = <String>[], near = <String>[];
     for (final e in candidates) {
-      if (ArchitectSelectionCandidates.pathHit(e.value, point, 1e-7)) {
+      final filled = refs[e.key]!.kind != ArchitectProjectionKind.terrainPad;
+      if (ArchitectSelectionCandidates.pathHit(e.value, point, 1e-7, filled: filled)) {
         exact.add(e.key);
       } else if (ArchitectSelectionCandidates.pathHit(
         e.value,
         point,
         tolerance,
+        filled: filled,
       )) {
         near.add(e.key);
       }
@@ -309,6 +318,10 @@ class ArchitectProjectionEditing {
     }
     final ref = find(p, id);
     if (ref == null) throw ArgumentError('Unknown element');
+    if (ref.kind == ArchitectProjectionKind.terrainPad) {
+      final current = ArchitectLandscapeTool.flatPadOf(p, id)!.pad.elevation;
+      return ArchitectLandscapeTool.setFlatPadElevation(p, id, current + delta.dy);
+    }
     final s = ref.storey;
     final dx = (elevation || ref.isDecorative) ? delta.dx : 0.0, dz = delta.dy;
     final horizontal = right * dx;

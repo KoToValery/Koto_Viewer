@@ -75,6 +75,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
 
   /// True when tapping near the first draft point closes/commits the drafted loop.
   bool canCloseDraftToStart(String toolName) => switch (toolName) {
+    'terrainPad' => true,
     'terrain' =>
       terrainMode == ArchitectTerrainDraftMode.boundary ||
           terrainMode == ArchitectTerrainDraftMode.pad ||
@@ -88,6 +89,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
 
   /// True when drafting an orthogonal/polygonal closed boundary (not a spline contour).
   bool isClosedPolygonDraft(String toolName) => switch (toolName) {
+    'terrainPad' => true,
     'terrain' =>
       terrainMode == ArchitectTerrainDraftMode.boundary ||
           terrainMode == ArchitectTerrainDraftMode.pad ||
@@ -264,6 +266,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
 
   bool canCommit(String toolName) {
     return switch (toolName) {
+      'terrainPad' => draftPoints.length >= 3,
       'terrain' => switch (terrainMode) {
         ArchitectTerrainDraftMode.boundary ||
         ArchitectTerrainDraftMode.hole ||
@@ -298,9 +301,13 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     double closeThresholdWorld = 0.35,
   }) {
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
+    final draftMode = toolName == 'terrainPad'
+        ? ArchitectTerrainDraftMode.pad
+        : terrainMode;
     switch (toolName) {
+      case 'terrainPad':
       case 'terrain':
-        if (terrainMode == ArchitectTerrainDraftMode.spot) {
+        if (draftMode == ArchitectTerrainDraftMode.spot) {
           final spot = ArchitectTerrainSpot(
             id: 'terr_spot_$nowMicros',
             position: worldPoint,
@@ -312,7 +319,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
           );
           return _updateSurface(project, nextSurface);
         }
-        if (terrainMode == ArchitectTerrainDraftMode.boundaryRect) {
+        if (draftMode == ArchitectTerrainDraftMode.boundaryRect) {
           if (draftPoints.isEmpty) {
             draftPoints.add(worldPoint);
             return null;
@@ -325,20 +332,20 @@ class ArchitectLandscapeTool extends ChangeNotifier {
           draftPoints.add(b);
           return commitDraft(toolName: toolName, project: project);
         }
-        if ((terrainMode == ArchitectTerrainDraftMode.boundary ||
-                terrainMode == ArchitectTerrainDraftMode.pad ||
-                terrainMode == ArchitectTerrainDraftMode.hole) &&
+        if ((draftMode == ArchitectTerrainDraftMode.boundary ||
+                draftMode == ArchitectTerrainDraftMode.pad ||
+                draftMode == ArchitectTerrainDraftMode.hole) &&
             draftPoints.length >= 3 &&
             (worldPoint - draftPoints.first).distance <= closeThresholdWorld) {
           return commitDraft(toolName: toolName, project: project);
         }
-        if (terrainMode == ArchitectTerrainDraftMode.contour &&
+        if (draftMode == ArchitectTerrainDraftMode.contour &&
             draftPoints.length >= 3 &&
             (worldPoint - draftPoints.first).distance <= closeThresholdWorld) {
           contourClosed = true;
           return commitDraft(toolName: toolName, project: project);
         }
-        if (terrainMode == ArchitectTerrainDraftMode.pickContour) {
+        if (draftMode == ArchitectTerrainDraftMode.pickContour) {
           return null;
         }
         draftPoints.add(worldPoint);
@@ -436,11 +443,15 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     final pts = List<Offset>.unmodifiable(draftPoints);
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
     draftPoints.clear();
+    final draftMode = toolName == 'terrainPad'
+        ? ArchitectTerrainDraftMode.pad
+        : terrainMode;
 
     switch (toolName) {
+      case 'terrainPad':
       case 'terrain':
         final surface = _targetSurface(project);
-        if (terrainMode == ArchitectTerrainDraftMode.boundaryRect &&
+        if (draftMode == ArchitectTerrainDraftMode.boundaryRect &&
             pts.length >= 2) {
           final a = pts.first;
           final b = pts.last;
@@ -468,11 +479,11 @@ class ArchitectLandscapeTool extends ChangeNotifier {
             ).adoptingUnlinkedMembersFor(boundary),
           );
         }
-        if (terrainMode == ArchitectTerrainDraftMode.boundary ||
-            terrainMode == ArchitectTerrainDraftMode.hole ||
-            terrainMode == ArchitectTerrainDraftMode.pad) {
-          final isOuter = terrainMode == ArchitectTerrainDraftMode.boundary;
-          final isHole = terrainMode == ArchitectTerrainDraftMode.hole;
+        if (draftMode == ArchitectTerrainDraftMode.boundary ||
+            draftMode == ArchitectTerrainDraftMode.hole ||
+            draftMode == ArchitectTerrainDraftMode.pad) {
+          final isOuter = draftMode == ArchitectTerrainDraftMode.boundary;
+          final isHole = draftMode == ArchitectTerrainDraftMode.hole;
           final bndId = 'terr_bnd_$nowMicros';
           final hostId = isOuter
               ? null
@@ -488,7 +499,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
             id: bndId,
             polygon: pts,
             elevation: isOuter ? 0.0 : terrainElevation,
-            isCutoutPad: terrainMode == ArchitectTerrainDraftMode.pad,
+            isCutoutPad: draftMode == ArchitectTerrainDraftMode.pad,
             isHole: isHole,
             autoInterpolateElevation: isOuter,
             hostBoundaryId: hostId,
@@ -502,7 +513,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
             nextSurface = nextSurface.adoptingUnlinkedMembersFor(boundary);
           }
           return _updateSurface(project, nextSurface);
-        } else if (terrainMode == ArchitectTerrainDraftMode.contour) {
+        } else if (draftMode == ArchitectTerrainDraftMode.contour) {
           final datum = _resolvedDatum(project);
           final effectiveElevation = contourAbsoluteElevation != 0.0
               ? (contourAbsoluteElevation - datum)
@@ -940,6 +951,60 @@ class ArchitectLandscapeTool extends ChangeNotifier {
       return ArchitectTerrainState.proposed;
     }
     return existing ? ArchitectTerrainState.existing : null;
+  }
+
+  static ({ArchitectTerrainState state, ArchitectTerrainBoundary pad})? flatPadOf(
+    ArchitectProject project,
+    String id,
+  ) {
+    final state = terrainStateOf(project, id);
+    if (state == null) return null;
+    final surface = state == ArchitectTerrainState.proposed
+        ? project.proposedTerrain
+        : project.existingTerrain;
+    final pad = surface.boundaries.where(
+      (b) => b.id == id && b.isFlatPad && !b.isHole,
+    ).firstOrNull;
+    return pad == null ? null : (state: state, pad: pad);
+  }
+
+  /// Absolute survey elevation assigned to the building's relative ±0.00.
+  static double terrainDatumFor(
+    ArchitectProject project,
+    ArchitectTerrainState state,
+  ) {
+    final (surface, other) = state == ArchitectTerrainState.proposed
+        ? (project.proposedTerrain, project.existingTerrain)
+        : (project.existingTerrain, project.proposedTerrain);
+    return surface.datumElevation.abs() > 1e-4
+        ? surface.datumElevation
+        : other.datumElevation;
+  }
+
+  static ArchitectProject setFlatPadElevation(
+    ArchitectProject project,
+    String id,
+    double relativeElevation,
+  ) {
+    final hit = flatPadOf(project, id);
+    if (hit == null || !relativeElevation.isFinite) {
+      throw ArgumentError('Invalid flat pad elevation');
+    }
+    final elevation = double.parse(relativeElevation.toStringAsFixed(4));
+    if (elevation == hit.pad.elevation) return project;
+    final proposed = hit.state == ArchitectTerrainState.proposed;
+    final surface = proposed ? project.proposedTerrain : project.existingTerrain;
+    final next = surface.copyWith(
+      boundaries: [
+        for (final boundary in surface.boundaries)
+          boundary.id == id ? boundary.copyWith(elevation: elevation) : boundary,
+      ],
+    );
+    return project.copyWith(
+      existingTerrain: proposed ? null : next,
+      proposedTerrain: proposed ? next : null,
+      updatedAt: DateTime.now(),
+    );
   }
 
   static ({ArchitectProject project, String elementId})? changeTerrainState(

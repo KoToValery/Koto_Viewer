@@ -61,6 +61,7 @@ import '../services/architect_automatic_pad_transitions.dart';
 import '../services/architect_spline_contour_tracer.dart';
 import '../services/architect_underlay_contour_extractor.dart';
 import '../widgets/architect_landscape_bar.dart';
+import '../widgets/architect_pad_elevation_fields.dart';
 
 import '../models/architect_line_style.dart';
 
@@ -2166,6 +2167,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         storey.decorativeElements.any((d) => d.id == id),
 
       ArchitectTool.pathway => storey.pathways.any((p) => p.id == id),
+      ArchitectTool.terrainPad => ArchitectLandscapeTool.flatPadOf(_project, id) != null,
       ArchitectTool.street => storey.streets.any((s) => s.id == id),
       ArchitectTool.vegetation => storey.vegetation.any((v) => v.id == id),
       ArchitectTool.siteFence => storey.siteFences.any((f) => f.id == id),
@@ -3523,6 +3525,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _elementTool.stairWidth = stair.width;
           _elementTool.stairSteps = stair.stepCount;
           _elementTool.stairDesign = stair.design ?? _elementTool.stairDesign;
+          break;
+        case ArchitectTool.terrainPad:
+          _landscapeTool.terrainElevation =
+              ArchitectTerrainBoundary.fromJson(json).elevation;
+          _landscapeTool.notifyChanged();
           break;
         case ArchitectTool.opening:
           _elementTool.openingType = ArchitectOpening.fromJson(json).type;
@@ -7039,6 +7046,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool get _blocksElementPickOrContextMenu =>
       _landscapeTool.isDrafting ||
+      (_isDrawingFlatPad && !_selectionContextActive) ||
       _landscapeTool.isPickingContour(_activeTool.name) ||
       _isTerrainOverlaySubMode;
 
@@ -7156,6 +7164,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _commands.setPlanMode(ArchitectPlanMode.ceilingServices);
     }
     if (nextTool.isLandscapeTool) {
+      if (nextTool == ArchitectTool.terrainPad) {
+        _landscapeTool.terrainState = ArchitectTerrainState.proposed;
+      }
       if (nextTool == ArchitectTool.terrain &&
           _landscapeTool.terrainMode != ArchitectTerrainDraftMode.boundary &&
           _landscapeTool.terrainMode != ArchitectTerrainDraftMode.boundaryRect) {
@@ -15612,9 +15623,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   double get _landscapeCloseRadius =>
       ((_touchInput ? 22.0 : 16.0) / _currentScale).clamp(0.20, 1.50);
 
-  bool get _isDrawingFlatPad =>
-      _activeTool == ArchitectTool.terrain &&
-      _landscapeTool.terrainMode == ArchitectTerrainDraftMode.pad;
+  bool get _isDrawingFlatPad => _activeTool == ArchitectTool.terrainPad;
 
   // --- SUBSECTION: [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides ---
   Set<String> _padContourSnapExclusions(ArchitectProject project) => {
@@ -35572,7 +35581,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           _selectedTerrainContour != null ||
                           _selectedPathwaySegment != null)
                       ? ArchitectLandscapeBar(
-                          activeTool: (_selectedTerrainBoundary != null ||
+                          activeTool: _selectedTerrainBoundary?.isFlatPad == true
+                              ? ArchitectTool.terrainPad
+                              : (_selectedTerrainBoundary != null ||
                                   _selectedTerrainSpot != null)
                               ? ArchitectTool.terrain
                               : (_selectedTerrainContour != null
@@ -37768,43 +37779,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         title: Text(l.architectTerrainPadHost),
                         trailing: Text(l.architectTerrainModeBoundary),
                       ),
-                    ListTile(
-                      key: const ValueKey(
-                        'architect-terrain-prop-pad-elevation',
-                      ),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        datum.abs() > 1e-4
-                            ? l.architectTerrainAbsoluteElevation
-                            : l.architectTerrainRelativeElevation,
-                      ),
-                      trailing: Text(
-                        displayElevation(padElevation + datum),
-                      ),
-                      onTap: () async {
-                        final picked =
-                            await BimNumericKeypad.showInputDialog(
-                              context,
-                              title: datum.abs() > 1e-4
-                                  ? l.architectTerrainAbsoluteElevation
-                                  : l.architectTerrainRelativeElevation,
-                              initialText: formatArchitectNumericValue(
-                                elevUnit.toUnit(padElevation + datum),
-                                decimals: 3,
-                              ),
-                              unitLabel: elevUnit.symbol,
-                              decimals: 3,
-                              allowNegative: true,
-                            );
-                        if (context.mounted && picked != null) {
-                          update(
-                            () => padElevation = double.parse(
-                              (elevUnit.fromUnit(picked) - datum)
-                                  .toStringAsFixed(4),
-                            ),
-                          );
-                        }
-                      },
+                    ArchitectPadElevationFields(
+                      unit: elevUnit,
+                      datum: ArchitectLandscapeTool.terrainDatumFor(document, selected),
+                      elevation: padElevation,
+                      onChanged: (value) => update(() => padElevation = value),
                     ),
                   ],
                   if (linkedPads.isNotEmpty)
@@ -38017,7 +37996,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             (result.slopeRatio - initialSlopeRatio).abs() > 1e-4);
     final updatePadElevation =
         isPad && (result.padElevation - initialPadElevation).abs() > 1e-4;
-    if (updateEdge || updatePadElevation) {
+    if (updateEdge) {
       final isProposed = result.state == ArchitectTerrainState.proposed;
       final surface = isProposed
           ? updatedProject.proposedTerrain
@@ -38027,10 +38006,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           for (final b in surface.boundaries)
             b.id == finalId
                 ? b.copyWith(
-                    edgeTransition: updateEdge ? result.edgeTransition : null,
-                    edgeOverrides: updateEdge ? result.edgeOverrides : null,
-                    slopeRatio: updateEdge ? result.slopeRatio : null,
-                    elevation: updatePadElevation ? result.padElevation : null,
+                    edgeTransition: result.edgeTransition,
+                    edgeOverrides: result.edgeOverrides,
+                    slopeRatio: result.slopeRatio,
                   )
                 : b,
         ],
@@ -38039,6 +38017,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         existingTerrain: isProposed ? null : nextSurface,
         proposedTerrain: isProposed ? nextSurface : null,
         updatedAt: DateTime.now(),
+      );
+    }
+    if (updatePadElevation) {
+      updatedProject = ArchitectLandscapeTool.setFlatPadElevation(
+        updatedProject, finalId, result.padElevation,
       );
     }
     setState(() {

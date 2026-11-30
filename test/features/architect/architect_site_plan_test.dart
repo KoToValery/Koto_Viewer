@@ -681,6 +681,7 @@ void main() {
             activeStoreyId: starter.siteStorey!.id,
             proposedTerrain: const ArchitectTerrainSurface(
               state: ArchitectTerrainState.proposed,
+              datumElevation: 100,
               boundaries: [host],
               contours: [
                 ArchitectTerrainContour(
@@ -698,15 +699,19 @@ void main() {
             .camera(tester)
             .fit(const Rect.fromLTWH(0, 0, 14, 12), padding: 110);
         await tester.pumpAndSettle();
-        await tools.choose(tester, Icons.near_me_outlined);
-        await workspace.wallTap(tester, const Offset(7, 0));
-        await tester.pumpAndSettle();
-
         final l = lookupAppLocalizations(const Locale('en'));
-        final padChip = find.text(l.architectTerrainModePad);
-        await tester.ensureVisible(padChip);
-        await tester.tap(padChip);
+        await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
         await tester.pumpAndSettle();
+        final landscape = find.byKey(const ValueKey('architect-category-landscape'));
+        await tester.ensureVisible(landscape);
+        await tester.tap(landscape);
+        await tester.pumpAndSettle();
+        final padTool = find.byKey(const ValueKey('architect-tool-terrainPad'));
+        await tester.ensureVisible(padTool);
+        await tester.tap(padTool);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('architect-terrain-pad-elevation')), findsOneWidget);
+        expect(find.byKey(const ValueKey('architect-terrain-datum')), findsNothing);
 
         await workspace.wallTap(tester, const Offset(2, 2));
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -797,6 +802,10 @@ void main() {
         final elevation = find.byKey(
           const ValueKey('architect-terrain-prop-pad-elevation'),
         );
+        final absolute = find.byKey(
+          const ValueKey('architect-terrain-prop-pad-absolute-elevation'),
+        );
+        expect(find.descendant(of: absolute, matching: find.text('100 m')), findsOneWidget);
         await tester.tap(elevation);
         await tester.pumpAndSettle();
         for (final key in ['1', '.', '2']) {
@@ -807,6 +816,7 @@ void main() {
           find.byKey(const ValueKey('bim-numeric-dialog-apply')),
         );
         await tester.pumpAndSettle();
+        expect(find.descendant(of: absolute, matching: find.text('101.2 m')), findsOneWidget);
         final dialog = find.byKey(
           const ValueKey('architect-terrain-properties'),
         );
@@ -996,7 +1006,7 @@ void main() {
           find.byKey(const ValueKey('architect-terrain-create-proposed')),
           findsOneWidget,
         );
-        expect(find.text(l.architectTerrainModePad), findsOneWidget);
+        expect(find.byKey(const ValueKey('architect-terrain-pad-elevation')), findsNothing);
         expect(find.text(l.architectTerrainModeHole), findsOneWidget);
         expect(find.text(l.architectTerrainModeSpot), findsOneWidget);
         expect(find.text(l.architectTerrainModeContour), findsOneWidget);
@@ -1004,16 +1014,12 @@ void main() {
         expect(find.text(l.architectTerrainModeBoundary), findsNothing);
         expect(find.text(l.architectTerrainModeBoundaryRect), findsNothing);
 
-        // Choosing Pad starts Pad sub-mode without altering the placed boundary type
-        final padChip = find.text(l.architectTerrainModePad);
-        await tester.ensureVisible(padChip);
-        await tester.tap(padChip);
+        await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('architect-terrain-pad-elevation')),
-          findsOneWidget,
-        );
-        expect(model.project.existingTerrain.boundaries.single.isFlatPad, isFalse);
+        final landscape = find.byKey(const ValueKey('architect-category-landscape'));
+        await tester.ensureVisible(landscape);
+        await tester.tap(landscape);
+        await tester.pumpAndSettle();
 
         // Switching to another landscape tool and back to Terrain resets to draw-only commands
         await tester.tap(find.byKey(const ValueKey('architect-tool-contour')));
@@ -1024,7 +1030,7 @@ void main() {
         expect(find.text(l.architectTerrainStateProposed), findsOneWidget);
         expect(find.text(l.architectTerrainModeBoundary), findsOneWidget);
         expect(find.text(l.architectTerrainModeBoundaryRect), findsOneWidget);
-        expect(find.text(l.architectTerrainModePad), findsNothing);
+        expect(find.byKey(const ValueKey('architect-terrain-pad-elevation')), findsNothing);
         expect(find.byKey(const ValueKey('architect-terrain-datum')), findsNothing);
         expect(tester.takeException(), isNull);
       },

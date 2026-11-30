@@ -4460,6 +4460,7 @@
   "architectTerrainDatumDialogTitle": "Абсолютна геодезическа кота за кота ±0.00",
   "architectTerrainAbsoluteElevation": "Абсолютна кота",
   "architectTerrainRelativeElevation": "Относителна кота",
+  "architectTerrainPadRelativeElevation": "Кота спрямо ±0,00",
   "architectPlantArtisticLowPoly": "Артистично нискополигонално дърво",
   "architectTerrainContourMajor": "Главен хоризонтал",
   "architectTerrainContourClosed": "Затворен контур",

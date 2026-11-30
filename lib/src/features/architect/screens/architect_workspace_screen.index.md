@@ -156,7 +156,9 @@ Site Plan selection uses `ArchitectLandscapeTool.terrainStateOf`. Properties
 and the landscape bar call `_setTerrainState`, which moves the selected terrain
 element between surfaces through a single project history entry.
 
-Flat pads use `[TAG:TERRAIN_PAD_SNAPPING]` and `_resolveLandscapeDraftPoint`
+The Landscape catalog exposes `ArchitectTool.terrainPad` beside Pathway.
+It starts in Proposed terrain, with a relative elevation control in the
+landscape bar. Flat pads use `[TAG:TERRAIN_PAD_SNAPPING]` and `_resolveLandscapeDraftPoint`
 for both preview and placement. `ArchitectLandscapeTool.resolvePadDraftGuides`
 prioritizes perpendicular and closing guides over object snaps.
 Vertex drags use `resolvePadVertexRightAngle` when angles are locked. Drafting
@@ -165,6 +167,9 @@ and handle editing exclude modeled terrain contours from object snaps.
 through `_applySelectionId` so it uses the terrain contour editor. The owning
 terrain lists linked pad elevations in `_showTerrainProperties`. The same
 dialog exposes the selected pad's elevation and proposed edge transition.
+Plan and section share `ArchitectPadElevationFields` for absolute and
+building-relative elevation. Section uses its ordinary projection editor and
+the open pad paths described by `[TAG:SECTION_PAD_PROFILES]`.
 For Automatic, the current polygon edge can override its transition in the
 same dialog. The pad and override changes share the existing project commit.
 `ArchitectTerrainComposite` delegates to `ArchitectAutomaticPadTransitions`

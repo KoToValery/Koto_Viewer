@@ -45,6 +45,22 @@ import 'component_library_service.dart';
 import 'architect_service_geometry.dart';
 import 'architect_decorative_geometry.dart';
 
+// ============================================================================
+// MASTER ARCHITECT BUILDING SECTION LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_building_section.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-00-TOC]     [TAG:SECTION_DRAWING_REGIONS] Material contours and cut lineweights
+//   ↳ [SUB]        [TAG:SPANDREL_INFILL] Window Spandrel Aerated Concrete Infill
+//   ↳ [SUB]        [TAG:TIE_BEAMS] Intermediate RC Tie Beams on Tall Masonry Walls
+//   ↳ [SUB]        [TAG:SECTION_DRAWING_REGIONS] Material contours and cut lineweights
+//   ↳ [SUB]        [TAG:SPANDREL_INFILL] Continuous Drop Beams, RC Lintels & Aerated Concrete Infill
+//   ↳ [SUB]        [TAG:TIE_BEAMS] Intermediate RC Tie Beams on Tall Masonry Walls (Eurocode 6 / 8: H >
+//   ↳ [SUB]        [TAG:SECTION_PAD_PROFILES] Pickable flat pad profiles
+// ============================================================================
+
+
 class ArchitectSectionRegion {
   final String sourceId;
   String get slabId => sourceId;
@@ -104,6 +120,7 @@ class ArchitectBuildingSection {
   final Path? existingTerrainLine;
   final Path? proposedTerrainLine;
   final Path? proposedTerrainHatchBand;
+  final Map<String, Path> padProfiles;
   const ArchitectBuildingSection(
     this.regions,
     this.bounds, {
@@ -113,6 +130,7 @@ class ArchitectBuildingSection {
     this.existingTerrainLine,
     this.proposedTerrainLine,
     this.proposedTerrainHatchBand,
+    this.padProfiles = const {},
   });
 
   /// The model keeps legacy station coordinates. Only the view is reflected,
@@ -171,6 +189,9 @@ class ArchitectBuildingSection {
       viewCoordinates: true,
       roofProfiles: {
         for (final e in roofProfiles.entries) e.key: path(e.value),
+      },
+      padProfiles: {
+        for (final e in padProfiles.entries) e.key: path(e.value),
       },
       background: bg == null
           ? null
@@ -261,6 +282,7 @@ class ArchitectBuildingSection {
     return Map.unmodifiable({
       for (final entry in operands.entries)
         entry.key: ArchitectMeshSection.unionPaths(entry.value),
+      ...padProfiles,
     });
   }
 
@@ -328,6 +350,7 @@ class ArchitectBuildingSection {
       final existingTerrainCombined = Path();
       final proposedTerrainCombined = Path();
       final proposedHatchCombined = Path();
+      final padProfiles = <String, Path>{};
       Rect? bounds;
       for (final s in cut.segments) {
         final depth = cut.viewDepth == null ? null : cut.viewDepth! - s.offset;
@@ -351,6 +374,9 @@ class ArchitectBuildingSection {
         }
         if (part.proposedTerrainHatchBand != null) {
           proposedHatchCombined.addPath(part.proposedTerrainHatchBand!, shift);
+        }
+        for (final e in part.padProfiles.entries) {
+          (padProfiles[e.key] ??= Path()).addPath(e.value, shift);
         }
         for (final r in part.regions) {
           regions.add(
@@ -410,6 +436,7 @@ class ArchitectBuildingSection {
         existingTerrainLine: existingTerrainCombined,
         proposedTerrainLine: proposedTerrainCombined,
         proposedTerrainHatchBand: proposedHatchCombined,
+        padProfiles: padProfiles,
       );
     }
     final visibility = cut.visibility.resolved(project.sectionVisibility);
@@ -1798,7 +1825,19 @@ class ArchitectBuildingSection {
       ),
       excludedIntervals: buildingIntervals,
       includeUnderExcluded: true,
+      includePadSegments: true,
     );
+    // --- SUBSECTION: [TAG:SECTION_PAD_PROFILES] Pickable flat pad profiles ---
+    // Open paths preserve gaps between separately visible spans of one pad.
+    final padProfiles = <String, Path>{};
+    for (final entry in terrainProfile.padSegments.entries) {
+      final path = padProfiles[entry.key] = Path();
+      for (final (a, b) in entry.value) {
+        path
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(b.dx, b.dy);
+      }
+    }
 
     for (final seg in terrainProfile.existingDiffSegments) {
       if (seg.length < 2) continue;
@@ -1871,6 +1910,7 @@ class ArchitectBuildingSection {
         existingTerrainLine: existingTerrainPath,
         proposedTerrainLine: proposedTerrainPath,
         proposedTerrainHatchBand: proposedHatchBand,
+        padProfiles: padProfiles,
       );
       _projectionRequests[partial] = (
         masks: cutMasks,
@@ -1900,6 +1940,7 @@ class ArchitectBuildingSection {
       existingTerrainLine: existingTerrainPath,
       proposedTerrainLine: proposedTerrainPath,
       proposedTerrainHatchBand: proposedHatchBand,
+      padProfiles: padProfiles,
     );
   }
 
@@ -2066,6 +2107,7 @@ class ArchitectBuildingSection {
       final existingTerrainCombined = Path();
       final proposedTerrainCombined = Path();
       final proposedHatchCombined = Path();
+      final padProfiles = <String, Path>{};
       Rect? bounds;
       for (final segment in cut.segments) {
         final depth = cut.viewDepth == null
@@ -2091,6 +2133,9 @@ class ArchitectBuildingSection {
         }
         if (part.proposedTerrainHatchBand != null) {
           proposedHatchCombined.addPath(part.proposedTerrainHatchBand!, shift);
+        }
+        for (final e in part.padProfiles.entries) {
+          (padProfiles[e.key] ??= Path()).addPath(e.value, shift);
         }
         regions.addAll([
           for (final r in part.regions)
@@ -2149,6 +2194,7 @@ class ArchitectBuildingSection {
         existingTerrainLine: existingTerrainCombined,
         proposedTerrainLine: proposedTerrainCombined,
         proposedTerrainHatchBand: proposedHatchCombined,
+        padProfiles: padProfiles,
       );
     }
     for (final floor in project.storeys) {
@@ -2194,6 +2240,7 @@ class ArchitectBuildingSection {
       existingTerrainLine: partial.existingTerrainLine,
       proposedTerrainLine: partial.proposedTerrainLine,
       proposedTerrainHatchBand: partial.proposedTerrainHatchBand,
+      padProfiles: partial.padProfiles,
     );
   }
 
@@ -2206,6 +2253,7 @@ class ArchitectBuildingSection {
     Path? existingTerrainLine,
     Path? proposedTerrainLine,
     Path? proposedTerrainHatchBand,
+    Map<String, Path> padProfiles = const {},
   }) {
     final shift = Offset(
       cut.length / 2,
@@ -2267,6 +2315,7 @@ class ArchitectBuildingSection {
       existingTerrainLine: existingTerrainLine,
       proposedTerrainLine: proposedTerrainLine,
       proposedTerrainHatchBand: proposedTerrainHatchBand,
+      padProfiles: padProfiles,
     );
   }
 

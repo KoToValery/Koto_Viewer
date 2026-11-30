@@ -23784,6 +23784,12 @@ abstract class AppLocalizations {
   /// **'Relative elevation'**
   String get architectTerrainRelativeElevation;
 
+  /// No description provided for @architectTerrainPadRelativeElevation.
+  ///
+  /// In en, this message translates to:
+  /// **'Elevation from ±0.00'**
+  String get architectTerrainPadRelativeElevation;
+
   /// No description provided for @architectPlantArtisticLowPoly.
   ///
   /// In en, this message translates to:

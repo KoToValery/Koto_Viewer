@@ -17,6 +17,9 @@ import '../services/architect_projection_snap.dart';
 import 'architect_ceiling_properties_dialog.dart';
 import 'architect_element_properties_dialog.dart';
 import 'architect_properties_shell.dart';
+import 'architect_dialog.dart';
+import 'architect_pad_elevation_fields.dart';
+import '../services/architect_landscape_tool.dart';
 import 'architect_roof_layers_dialog.dart';
 import 'architect_slab_layers_dialog.dart';
 import 'architect_stair_properties_dialog.dart';
@@ -293,6 +296,41 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     final ref = selected;
     if (ref == null) return;
     final document = project;
+    if (ref.kind == ArchitectProjectionKind.terrainPad) {
+      final hit = ArchitectLandscapeTool.flatPadOf(document, ref.id)!;
+      var elevation = hit.pad.elevation;
+      final corrected = await showArchitectProperties<double>(
+        context: context,
+        builder: (_) => StatefulBuilder(
+          builder: (context, update) => architectAlertDialog(
+            key: const ValueKey('architect-terrain-properties'),
+            title: Text(context.l10n.architectTerrainModePad),
+            content: ArchitectPadElevationFields(
+              unit: terrainElevationUnit(document.units, document.levelUnits),
+              datum: ArchitectLandscapeTool.terrainDatumFor(document, hit.state),
+              elevation: elevation,
+              onChanged: (value) => update(() => elevation = value),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: elevation == hit.pad.elevation
+                    ? null
+                    : () => Navigator.pop(context, elevation),
+                child: Text(context.l10n.applyAction),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (mounted && identical(project, document) && id == ref.id && corrected != null) {
+        apply(() => ArchitectLandscapeTool.setFlatPadElevation(project, ref.id, corrected));
+      }
+      return;
+    }
     final local = project.copyWith(activeStoreyId: ref.storey.id);
     if (ref.kind == ArchitectProjectionKind.roof) {
       final roof = ref.storey.roofs.firstWhere((r) => r.id == ref.id);
