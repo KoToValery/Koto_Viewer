@@ -20,6 +20,7 @@ import '../../core/l10n/l10n_extensions.dart';
 import 'widgets/share_options_sheet.dart';
 import 'widgets/app_info_dialog.dart';
 import 'widgets/local_network_receive_dialog.dart';
+import 'widgets/module_picker.dart';
 import '../bim_projects/screens/structural_studio_tab.dart';
 import '../architect/screens/architect_studio_tab.dart';
 
@@ -36,7 +37,7 @@ import '../architect/screens/architect_studio_tab.dart';
 // [SEC-05-ACTIONS] [TAG:HOME_ACTIONS] File opening actions & viewer navigation
 // [SEC-06-DIALOGS] [TAG:HOME_DIALOGS] Settings, coordinate system & app info dialogs
 // [SEC-07-HEADER] [TAG:HOME_HEADER] Top header, search bar & category filters
-// [SEC-08-BUILD] [TAG:HOME_BUILD] 3-Tab Shell (AIO Viewer, Architect, Structural) & build
+// [SEC-08-BUILD] [TAG:HOME_BUILD] Startup module picker and 3-tab shell
 // ============================================================================
 
 // === SECTION: [SEC-01-ICONS] FILE TYPE ICONS & BADGES ===
@@ -1655,6 +1656,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  bool _showModulePicker = true;
   List<PdfItem> _pdfFiles = [];
   List<PdfItem> _filteredFiles = [];
   Map<FileCategory, int> _categoryCounts = {};
@@ -1671,7 +1673,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: HomeModule.values.length, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -2764,7 +2766,17 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // === SECTION: MAIN BUILD & FILE LIST VIEW ===
+  // === SECTION: [SEC-08-BUILD] STARTUP MODULE PICKER & TAB SHELL ===
+  // --- SUBSECTION: [TAG:HOME_BUILD] Startup module picker and 3-tab shell ---
+
+  void _openModule(HomeModule module) {
+    _tabController.index = module.index;
+    setState(() => _showModulePicker = false);
+  }
+
+  void _returnToModulePicker() {
+    setState(() => _showModulePicker = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2772,8 +2784,15 @@ class _HomeScreenState extends State<HomeScreen>
     final l10n = context.l10n;
     final dateFormat = DateFormat('MMM dd, yyyy • HH:mm');
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: AppBar(
+        leading: _showModulePicker
+            ? null
+            : IconButton(
+                icon: const AppIcon(AppIconId.back),
+                tooltip: l10n.homeModules,
+                onPressed: _returnToModulePicker,
+              ),
         titleSpacing: 12,
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2787,11 +2806,11 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
             const SizedBox(width: 8),
-            const Flexible(
+            Flexible(
               child: Text(
-                'KoToViewer',
+                l10n.appTitle,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -2903,39 +2922,43 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          indicatorColor: _tabController.index == 1
-              ? const Color(0xFFFFB300)
-              : const Color(0xFF00E5FF),
-          tabs: [
-            Tab(
-              icon: const AppIcon(AppIconId.folder, size: 20),
-              text: l10n.moduleAioViewer,
-            ),
-            Tab(
-              icon: const AppIcon(AppIconId.measureAngle, size: 20),
-              text: l10n.moduleArchitectStudio,
-            ),
-            Tab(
-              icon: const AppIcon(AppIconId.building, size: 20),
-              text: l10n.moduleStructuralBim,
-            ),
-          ],
-        ),
+        bottom: _showModulePicker
+            ? null
+            : TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                indicatorColor: _tabController.index == HomeModule.architect.index
+                    ? const Color(0xFFFFB300)
+                    : const Color(0xFF00E5FF),
+                tabs: [
+                  for (final module in HomeModule.values)
+                    Tab(
+                      icon: AppIcon(module.icon, size: 20),
+                      text: module.label(l10n),
+                    ),
+                ],
+              ),
       ),
       body: SafeArea(
-        child: TabBarView(
-          controller: _tabController,
-          children: [
-            _buildViewerTab(dateFormat, l10n, theme),
-            const ArchitectStudioTab(),
-            const StructuralStudioTab(),
-          ],
-        ),
+        child: _showModulePicker
+            ? ModulePicker(onSelected: _openModule)
+            : TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildViewerTab(dateFormat, l10n, theme),
+                  const ArchitectStudioTab(),
+                  const StructuralStudioTab(),
+                ],
+              ),
       ),
+    );
+    return PopScope(
+      canPop: _showModulePicker,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_showModulePicker) _returnToModulePicker();
+      },
+      child: scaffold,
     );
   }
 

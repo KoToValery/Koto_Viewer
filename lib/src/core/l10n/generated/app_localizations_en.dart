@@ -13112,13 +13112,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLayerStreets => 'Streets & Sidewalks';
 
   @override
-  String get moduleAioViewer => 'AIO Viewer';
+  String get homeModules => 'Modules';
 
   @override
-  String get moduleArchitectStudio => 'Architect Studio';
+  String get moduleAioViewer => 'Viewer';
 
   @override
-  String get moduleStructuralBim => 'Construction BIM';
+  String get moduleArchitectStudio => 'Architect';
+
+  @override
+  String get moduleStructuralBim => 'Structure';
 
   @override
   String get architectBlankWorkspace => 'Blank Canvas';

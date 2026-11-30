@@ -7,6 +7,7 @@ import 'package:kotoview/src/features/bim_projects/models/bim_work_project.dart'
 import 'package:kotoview/src/features/bim_projects/screens/structural_studio_tab.dart';
 import 'package:kotoview/src/features/bim_projects/services/bim_project_library_service.dart';
 import 'package:kotoview/src/features/home/home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockLibraryService extends BimProjectLibraryService {
   final List<BimWorkProject> projects;
@@ -26,31 +27,81 @@ Widget testApp(Widget home, {Locale locale = const Locale('bg')}) {
 }
 
 void main() {
-  testWidgets('HomeScreen displays 3 module tabs at startup (bg & en)', (tester) async {
-    for (final locale in ['bg', 'en']) {
+  for (final locale in [const Locale('bg'), const Locale('en')]) {
+    testWidgets('HomeScreen opens modules from startup cards in ${locale.languageCode}', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(380, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         testApp(
           HomeScreen(
             onToggleTheme: (_) {},
             isDarkMode: false,
           ),
-          locale: Locale(locale),
+          locale: locale,
         ),
       );
-      await tester.pump();
       await tester.pump(const Duration(seconds: 4));
 
-      final l10n = await AppLocalizations.delegate.load(Locale(locale));
-
-      // Verify the 3 tabs exist in TabBar
-      expect(find.text(l10n.moduleAioViewer), findsOneWidget);
-      expect(find.text(l10n.moduleArchitectStudio), findsOneWidget);
-      expect(find.text(l10n.moduleStructuralBim), findsOneWidget);
-
-      // Verify the heart button (support developer) is gone
+      final l10n = await AppLocalizations.delegate.load(locale);
+      final moduleCards = [
+        find.widgetWithText(OutlinedButton, l10n.moduleAioViewer),
+        find.widgetWithText(OutlinedButton, l10n.moduleArchitectStudio),
+        find.widgetWithText(OutlinedButton, l10n.moduleStructuralBim),
+      ];
+      expect(find.byType(TabBar), findsNothing);
       expect(find.byTooltip(l10n.supportDeveloper), findsNothing);
-    }
-  });
+      for (final card in moduleCards) {
+        expect(card.hitTestable(), findsOneWidget);
+      }
+      expect(
+        tester.getCenter(moduleCards.first).dy,
+        lessThan(tester.getCenter(moduleCards.last).dy),
+      );
+
+      await tester.binding.setSurfaceSize(const Size(1100, 700));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(moduleCards.first).dy,
+        tester.getCenter(moduleCards.last).dy,
+      );
+      expect(
+        tester.getCenter(moduleCards.first).dx,
+        lessThan(tester.getCenter(moduleCards.last).dx),
+      );
+
+      await tester.binding.setSurfaceSize(const Size(380, 760));
+      await tester.pumpAndSettle();
+      for (var index = 0; index < moduleCards.length; index++) {
+        await tester.tap(moduleCards[index]);
+        await tester.pump();
+        // The project libraries load asynchronously from platform storage.
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+        expect(tabBar.controller!.index, index);
+        switch (index) {
+          case 0:
+            expect(find.text(l10n.browseFiles), findsOneWidget);
+          case 1:
+            expect(find.byType(ArchitectStudioTab), findsOneWidget);
+          case 2:
+            expect(find.byType(StructuralStudioTab), findsOneWidget);
+        }
+
+        if (index == 1) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byTooltip(l10n.homeModules));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(TabBar), findsNothing);
+        expect(moduleCards[index].hitTestable(), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('ArchitectStudioTab does not show alignment buttons or status', (tester) async {
     final now = DateTime.now();

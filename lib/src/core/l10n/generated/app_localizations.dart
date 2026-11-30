@@ -23874,22 +23874,28 @@ abstract class AppLocalizations {
   /// **'Streets & Sidewalks'**
   String get architectLayerStreets;
 
-  /// Tab title for All-in-One file viewer
+  /// Tooltip for returning to the startup module picker
   ///
   /// In en, this message translates to:
-  /// **'AIO Viewer'**
+  /// **'Modules'**
+  String get homeModules;
+
+  /// Name of the file viewer module
+  ///
+  /// In en, this message translates to:
+  /// **'Viewer'**
   String get moduleAioViewer;
 
-  /// Tab title for Architect Studio module
+  /// Name of the architectural design module
   ///
   /// In en, this message translates to:
-  /// **'Architect Studio'**
+  /// **'Architect'**
   String get moduleArchitectStudio;
 
-  /// Tab title for Structural / Construction BIM module
+  /// Name of the structural design module
   ///
   /// In en, this message translates to:
-  /// **'Construction BIM'**
+  /// **'Structure'**
   String get moduleStructuralBim;
 
   /// Button to open blank architectural workspace

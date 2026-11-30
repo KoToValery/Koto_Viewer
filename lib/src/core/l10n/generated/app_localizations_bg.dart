@@ -13160,7 +13160,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLayerStreets => 'Улици и тротоари';
 
   @override
-  String get moduleAioViewer => 'AIO Преглед';
+  String get homeModules => 'Модули';
+
+  @override
+  String get moduleAioViewer => 'Преглед';
 
   @override
   String get moduleArchitectStudio => 'Архитектура';
