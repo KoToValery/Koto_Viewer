@@ -12961,7 +12961,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectPathwayNoSteepSlope =>
-      'Slope is under 8%; no automatic steps needed';
+      'Slope is under 5%; no automatic steps needed';
 
   @override
   String get architectPlantDeciduousCanopy => 'Deciduous tree (branched)';
@@ -14417,4 +14417,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectPathwayElevationOffset => 'Ground offset';
+
+  @override
+  String get architectTextures => 'Textures';
+
+  @override
+  String get architectTextureInterior => 'Interior';
+
+  @override
+  String get architectTextureDefault => 'Default';
+
+  @override
+  String get architectTexturePlaster => 'Plaster';
+
+  @override
+  String get architectTextureBrick => 'Brick';
+
+  @override
+  String get architectTextureConcrete => 'Concrete';
+
+  @override
+  String get architectTextureOak => 'Oak';
+
+  @override
+  String get architectTextureCeramic => 'Ceramic tile';
+
+  @override
+  String get architectTextureStone => 'Stone';
+
+  @override
+  String get architectTextureClayTiles => 'Clay tiles';
+
+  @override
+  String get architectTextureSlate => 'Slate';
+
+  @override
+  String get architectTextureSeam => 'Standing seam';
 }

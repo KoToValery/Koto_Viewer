@@ -39,6 +39,12 @@ class ApplyArchitectRoofSettings extends ArchitectModelCommand {
     bool target,
   ) {
     final s = settings, c = s.changes, old = roof.drainage;
+    final texture = c.contains(ArchitectRoofSetting.surfaceTexture)
+        ? s.surfaceTexture
+        : null;
+    if (texture != null && c.length == 1) {
+      return roof.copyWith(surfaceTexture: texture);
+    }
     final drainage = old.copyWith(
       position:c.contains(ArchitectRoofSetting.gutterPosition)?s.drainage.position:null,
       showGutter: c.contains(ArchitectRoofSetting.gutterVisible)
@@ -107,6 +113,7 @@ class ApplyArchitectRoofSettings extends ArchitectModelCommand {
           : null,
       drainage: drainage,
       parapet: c.contains(ArchitectRoofSetting.parapet) ? s.parapet : null,
+      surfaceTexture: texture,
     );
     if (!next.slopeDegrees.isFinite ||
         next.slopeDegrees < 0 ||

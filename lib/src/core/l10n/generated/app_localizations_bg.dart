@@ -13008,7 +13008,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectPathwayNoSteepSlope =>
-      'Наклонът е под 8% и не изисква автоматични стъпала';
+      'Наклонът е под 5% и не изисква автоматични стъпала';
 
   @override
   String get architectPlantDeciduousCanopy => 'Широколистно дърво (с клони)';
@@ -14465,4 +14465,40 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectPathwayElevationOffset => 'Надвишение над терен';
+
+  @override
+  String get architectTextures => 'Текстури';
+
+  @override
+  String get architectTextureInterior => 'Вътрешна';
+
+  @override
+  String get architectTextureDefault => 'Стандартна';
+
+  @override
+  String get architectTexturePlaster => 'Мазилка';
+
+  @override
+  String get architectTextureBrick => 'Тухла';
+
+  @override
+  String get architectTextureConcrete => 'Бетон';
+
+  @override
+  String get architectTextureOak => 'Дъб';
+
+  @override
+  String get architectTextureCeramic => 'Керамика';
+
+  @override
+  String get architectTextureStone => 'Камък';
+
+  @override
+  String get architectTextureClayTiles => 'Керемиди';
+
+  @override
+  String get architectTextureSlate => 'Шисти';
+
+  @override
+  String get architectTextureSeam => 'Фалцова ламарина';
 }

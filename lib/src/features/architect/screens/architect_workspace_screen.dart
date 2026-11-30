@@ -14384,6 +14384,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         storeyId: _project.activeStoreyId,
         pathwayId: original.id,
         stairGroups: clamped,
+        autoStairs: false,
       ).apply(base);
       _repaintPreview();
       return;
@@ -16641,11 +16642,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ? Set<String>.of(_groupDragIds)
                 : {_draggingElementId!})
           : const <String>{};
+      final wasPathwayStairDrag = _pathwayStairOriginal != null;
       final sourceBeforeDrag = _elementMoveOriginal;
       final movedDelta = _elementMoveDelta;
       final undoBeforeCommit = _modelCommands.undoCount;
 
-      final preview = _finishElementMove(
+      var preview = _finishElementMove(
 
         changed:
 
@@ -16666,6 +16668,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
 
       _cancelActiveDrags();
+
+      if (preview != null && !wasPathwayStairDrag && sourceBeforeDrag != null) {
+        final beforeMap = {
+          for (final p in sourceBeforeDrag.activeStorey.pathways) p.id: p,
+        };
+        final modifiedPathways = {
+          for (final p in preview.activeStorey.pathways)
+            if (p.isSegment &&
+                p.autoStairs &&
+                (beforeMap[p.id]?.startPoint != p.startPoint ||
+                    beforeMap[p.id]?.endPoint != p.endPoint ||
+                    beforeMap[p.id]?.arcBulge != p.arcBulge ||
+                    beforeMap[p.id]?.referenceLine != p.referenceLine))
+              p.id,
+        };
+        if (modifiedPathways.isNotEmpty) {
+          preview = _withAutoPathwayStairs(
+            preview,
+            targetIds: modifiedPathways,
+          );
+        }
+      }
 
       if (preview != null) {
 
@@ -18728,7 +18752,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         closeThresholdWorld: closeRadius,
       );
       if (nextProject != null) {
-        _commitLandscapeProject(nextProject);
+        final resolvedProject = _activeTool == ArchitectTool.pathway
+            ? _withAutoPathwayStairs(nextProject, baseline: _project)
+            : nextProject;
+        _commitLandscapeProject(resolvedProject);
         _pathwayDirectionLocked = false;
         _pathwayArcEnd = null;
         _pathwayDraftEnd = _landscapeTool.draftPoints.lastOrNull;
@@ -28649,13 +28676,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     ) {
       final byId = {for (final p in updated) p.id: p};
       final storey = base.activeStorey;
-      return base.updateActiveStorey(
-        storey.copyWith(
-          pathways: [
-            for (final p in storey.pathways) byId[p.id] ?? p,
-          ],
-        ),
-      );
+      final resolved = [
+        for (final p in storey.pathways)
+          if (byId[p.id] case final edited?)
+            edited.isSegment && edited.autoStairs
+                ? edited.copyWith(
+                    stairGroups: ArchitectPathwayGeometry.autoGenerateStairGroups(
+                      edited,
+                      groundZAt: (pt) => sampler.evaluateAt(pt) ?? storeyElev,
+                      tryGroundZAt: sampler.evaluateAt,
+                    ),
+                  )
+                : (!edited.autoStairs && p.autoStairs
+                      ? edited.copyWith(stairGroups: const [])
+                      : edited)
+          else
+            p,
+      ];
+      return base.updateActiveStorey(storey.copyWith(pathways: resolved));
     }
 
     await showArchitectProperties<void>(
@@ -38525,6 +38563,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         storeyId: _project.activeStoreyId,
         pathwayId: seg.id,
         stairGroups: generated,
+        autoStairs: true,
       ),
     );
     _saveBiMProjectIfAttached();
@@ -38568,6 +38607,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         storeyId: _project.activeStoreyId,
         pathwayId: current.id,
         stairGroups: nextGroups,
+        autoStairs: false,
       ),
     );
     _saveBiMProjectIfAttached();
@@ -38577,18 +38617,65 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _clearSelectedPathwaySteps() {
     final seg = _selectedPathwaySegment;
-    if (seg == null || seg.stairGroups.isEmpty) return;
+    if (seg == null || (seg.stairGroups.isEmpty && !seg.autoStairs)) return;
     _cancelActiveDrags();
     _commands.execute(
       UpdateArchitectPathwayStairGroups(
         storeyId: _project.activeStoreyId,
         pathwayId: seg.id,
         stairGroups: const [],
+        autoStairs: false,
       ),
     );
     _saveBiMProjectIfAttached();
     setState(() {});
     _repaintPreview();
+  }
+
+  ArchitectProject _withAutoPathwayStairs(
+    ArchitectProject candidate, {
+    Set<String>? targetIds,
+    ArchitectProject? baseline,
+  }) {
+    final beforeById = baseline == null
+        ? null
+        : {for (final p in baseline.activeStorey.pathways) p.id: p};
+    final storey = candidate.activeStorey;
+
+    bool shouldResolve(ArchitectPathway p) {
+      if (!p.isSegment || !p.autoStairs) return false;
+      if (targetIds != null && targetIds.contains(p.id)) return true;
+      if (beforeById == null) return false;
+      final prev = beforeById[p.id];
+      if (prev == null) return true;
+      return prev.startPoint != p.startPoint ||
+          prev.endPoint != p.endPoint ||
+          prev.arcBulge != p.arcBulge ||
+          prev.referenceLine != p.referenceLine;
+    }
+
+    if (!storey.pathways.any(shouldResolve)) return candidate;
+    final sampler = ArchitectTerrainComposite.createSampler(
+      candidate,
+      respectLayerVisibility: true,
+    );
+    final storeyElev = storey.elevation;
+    final nextPathways = [
+      for (final p in storey.pathways)
+        if (shouldResolve(p))
+          p.copyWith(
+            stairGroups: ArchitectPathwayGeometry.autoGenerateStairGroups(
+              p,
+              groundZAt: (pt) => sampler.evaluateAt(pt) ?? storeyElev,
+              tryGroundZAt: sampler.evaluateAt,
+            ),
+          )
+        else
+          p,
+    ];
+    return candidate.updateActiveStorey(
+      storey.copyWith(pathways: nextPathways),
+    );
   }
 
   void _finishPathwayDraft() {
@@ -38616,7 +38703,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       arcBulge: bulge,
     );
     if (nextProject != null) {
-      _commitLandscapeProject(nextProject);
+      _commitLandscapeProject(
+        _withAutoPathwayStairs(nextProject, baseline: _project),
+      );
     }
     setState(() {
       _pathwayDirectionLocked = false;

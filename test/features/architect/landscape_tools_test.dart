@@ -1044,7 +1044,7 @@ void main() {
     });
 
     test('Pathway auto stair groups & movable leader-line handle', () {
-      // 10m pathway climbing 1.80m (18% slope > 8%)
+      // 10m pathway climbing 1.80m (18% slope > 5%)
       const pathway = ArchitectPathway(
         id: 'pw_stairs',
         points: [Offset(0, 0), Offset(10, 0)],
@@ -1286,6 +1286,110 @@ void main() {
 
         // Resetting back to auto terrain slope
         expect(flatPathway.copyWith(clearSlopePercent: true).slopePercent, isNull);
+      },
+    );
+
+    test(
+      'Auto stairs default threshold > 5% and distributed placement keeps deck close to terrain',
+      () {
+        // Default autoStairs flag is true and round-trips through JSON.
+        const pwBase = ArchitectPathway(
+          id: 'pw_thresh',
+          points: [Offset(0, 0), Offset(10, 0)],
+          width: 1.40,
+        );
+        expect(pwBase.autoStairs, isTrue);
+        final pwManual = pwBase.copyWith(autoStairs: false);
+        expect(ArchitectPathway.fromJson(pwManual.toJson()).autoStairs, isFalse);
+
+        // 4.5% slope -> <= 5% default threshold -> NO stairs generated
+        final under5 = ArchitectPathwayGeometry.autoGenerateStairGroups(
+          pwBase,
+          groundZAt: (p) => p.dx * 0.045,
+          tryGroundZAt: (p) => p.dx * 0.045,
+        );
+        expect(under5, isEmpty);
+
+        // 6.5% slope -> > 5% default threshold -> stairs automatically generated
+        final over5 = ArchitectPathwayGeometry.autoGenerateStairGroups(
+          pwBase,
+          groundZAt: (p) => p.dx * 0.065,
+          tryGroundZAt: (p) => p.dx * 0.065,
+        );
+        expect(over5, isNotEmpty);
+
+        // 18% uniform slope over 10m -> steps distributed in multiple groups so
+        // deck NEVER sinks deep underground; deviation stays tight around terrain
+        double steepZ(Offset p) => p.dx * 0.18;
+        final distGroups = ArchitectPathwayGeometry.autoGenerateStairGroups(
+          pwBase,
+          groundZAt: steepZ,
+          tryGroundZAt: steepZ,
+        );
+        expect(distGroups.length, greaterThanOrEqualTo(3));
+        final prof18 = ArchitectPathwayGeometry.resolveProfile(
+          pwBase.copyWith(stairGroups: distGroups),
+          groundZAt: steepZ,
+          tryGroundZAt: steepZ,
+          stepMeters: 0.20,
+        );
+        final maxDev18 = prof18.stations
+            .map((s) => (s.zDeck - s.zHighTerrain).abs())
+            .reduce(math.max);
+        expect(maxDev18, lessThanOrEqualTo(0.14));
+
+        // Non-uniform 0% -> 25% embankment -> 0% over 12m: flat sections stay on
+        // terrain (0.0 deviation) and stairs hug the steep bank cleanly.
+        const pwMixed = ArchitectPathway(
+          id: 'pw_mixed',
+          points: [Offset(0, 0), Offset(12, 0)],
+          width: 1.40,
+        );
+        double mixedZ(Offset p) {
+          if (p.dx <= 4.0) return 0.0;
+          if (p.dx >= 8.0) return 1.0;
+          return (p.dx - 4.0) * 0.25;
+        }
+
+        final mixedGroups = ArchitectPathwayGeometry.autoGenerateStairGroups(
+          pwMixed,
+          groundZAt: mixedZ,
+          tryGroundZAt: mixedZ,
+        );
+        expect(mixedGroups, isNotEmpty);
+        final profMixed = ArchitectPathwayGeometry.resolveProfile(
+          pwMixed.copyWith(stairGroups: mixedGroups),
+          groundZAt: mixedZ,
+          tryGroundZAt: mixedZ,
+          stepMeters: 0.20,
+        );
+        final maxDevMixed = profMixed.stations
+            .map((s) => (s.zDeck - s.zHighTerrain).abs())
+            .reduce(math.max);
+        expect(maxDevMixed, lessThanOrEqualTo(0.14));
+        // Flat start & flat end sit on terrain (0.0 and 1.0)
+        expect(profMixed.deckZAt(1.0), closeTo(0.0, 1e-4));
+        expect(profMixed.deckZAt(11.0), closeTo(1.0, 1e-4));
+
+        // Downhill -16% slope -> negative risers & tight terrain adherence
+        double downZ(Offset p) => 2.0 - p.dx * 0.16;
+        final downGroups = ArchitectPathwayGeometry.autoGenerateStairGroups(
+          pwBase,
+          groundZAt: downZ,
+          tryGroundZAt: downZ,
+        );
+        expect(downGroups, isNotEmpty);
+        final profDown = ArchitectPathwayGeometry.resolveProfile(
+          pwBase.copyWith(stairGroups: downGroups),
+          groundZAt: downZ,
+          tryGroundZAt: downZ,
+          stepMeters: 0.20,
+        );
+        expect(profDown.flights.every((f) => f.riserHeight < 0), isTrue);
+        final maxDevDown = profDown.stations
+            .map((s) => (s.zDeck - s.zHighTerrain).abs())
+            .reduce(math.max);
+        expect(maxDevDown, lessThanOrEqualTo(0.14));
       },
     );
   });

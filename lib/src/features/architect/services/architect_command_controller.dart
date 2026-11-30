@@ -3917,10 +3917,12 @@ class UpdateArchitectPathwayStairGroups extends ArchitectModelCommand {
   final String storeyId;
   final String pathwayId;
   final List<ArchitectPathwayStairGroup> stairGroups;
+  final bool? autoStairs;
   const UpdateArchitectPathwayStairGroups({
     required this.storeyId,
     required this.pathwayId,
     required this.stairGroups,
+    this.autoStairs,
   });
 
   @override
@@ -3932,7 +3934,7 @@ class UpdateArchitectPathwayStairGroups extends ArchitectModelCommand {
         pathways: [
           for (final p in floor.pathways)
             if (p.id == pathwayId)
-              p.copyWith(stairGroups: stairGroups)
+              p.copyWith(stairGroups: stairGroups, autoStairs: autoStairs)
             else
               p,
         ],

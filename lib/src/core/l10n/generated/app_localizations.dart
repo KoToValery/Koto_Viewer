@@ -23577,7 +23577,7 @@ abstract class AppLocalizations {
   /// No description provided for @architectPathwayNoSteepSlope.
   ///
   /// In en, this message translates to:
-  /// **'Slope is under 8%; no automatic steps needed'**
+  /// **'Slope is under 5%; no automatic steps needed'**
   String get architectPathwayNoSteepSlope;
 
   /// No description provided for @architectPlantDeciduousCanopy.
@@ -26159,6 +26159,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ground offset'**
   String get architectPathwayElevationOffset;
+
+  /// No description provided for @architectTextures.
+  ///
+  /// In en, this message translates to:
+  /// **'Textures'**
+  String get architectTextures;
+
+  /// No description provided for @architectTextureInterior.
+  ///
+  /// In en, this message translates to:
+  /// **'Interior'**
+  String get architectTextureInterior;
+
+  /// No description provided for @architectTextureDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get architectTextureDefault;
+
+  /// No description provided for @architectTexturePlaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Plaster'**
+  String get architectTexturePlaster;
+
+  /// No description provided for @architectTextureBrick.
+  ///
+  /// In en, this message translates to:
+  /// **'Brick'**
+  String get architectTextureBrick;
+
+  /// No description provided for @architectTextureConcrete.
+  ///
+  /// In en, this message translates to:
+  /// **'Concrete'**
+  String get architectTextureConcrete;
+
+  /// No description provided for @architectTextureOak.
+  ///
+  /// In en, this message translates to:
+  /// **'Oak'**
+  String get architectTextureOak;
+
+  /// No description provided for @architectTextureCeramic.
+  ///
+  /// In en, this message translates to:
+  /// **'Ceramic tile'**
+  String get architectTextureCeramic;
+
+  /// No description provided for @architectTextureStone.
+  ///
+  /// In en, this message translates to:
+  /// **'Stone'**
+  String get architectTextureStone;
+
+  /// No description provided for @architectTextureClayTiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Clay tiles'**
+  String get architectTextureClayTiles;
+
+  /// No description provided for @architectTextureSlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Slate'**
+  String get architectTextureSlate;
+
+  /// No description provided for @architectTextureSeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing seam'**
+  String get architectTextureSeam;
 }
 
 class _AppLocalizationsDelegate

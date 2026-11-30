@@ -34,6 +34,8 @@ import 'architect_wall_composition_editor.dart';
 import 'architect_wall_type_label.dart';
 import 'architect_wall_type_picker.dart';
 import 'architect_component_library_dialog.dart';
+import '../models/architect_surface_texture.dart';
+import 'architect_texture_choices.dart';
 
 // ============================================================================
 // MASTER ARCHITECT ELEMENT PROPERTIES DIALOG LLM SEARCH INDEX & TABLE OF CONTENTS
@@ -675,6 +677,7 @@ class _ArchitectElementPropertiesDialogState
   String _initialText(String key) => _initialTexts[key] ?? (_common(key)?.toString() ?? "");
   Timer? _timer;
   int _tab = 0;
+  ArchitectSurfaceTexture? _exteriorTexture, _interiorTexture;
   int _typeVersion = 0;
   String? _error;
   ArchitectWallType? _composition;
@@ -726,6 +729,8 @@ class _ArchitectElementPropertiesDialogState
   bool _inputDirty = false;
   bool get _dirty =>
       _flipMixed ||
+      _exteriorTexture != null ||
+      _interiorTexture != null ||
       (_compositionHandle.isDirty?.call() ?? false) ||
       _inputDirty ||
       _paperTextMm != null ||
@@ -748,14 +753,32 @@ class _ArchitectElementPropertiesDialogState
   // === SECTION: [SEC-06-CORE] CORE OPERATIONS & HELPERS ===
   // --- SUBSECTION: [TAG:ARCH_PROPS_CORE_LOGIC] Core Operations & Helpers: `_candidate`, `_save`, `_textField`, `_wallType` (9 methods) ---
   ArchitectProject _candidate() {
-    var next = SetArchitectElementProperties(
-      storeyId: widget.project.activeStoreyId,
-      elementIds: widget.elementIds,
-      values: values,
-      clearValues: _cleared,
-      textValues: _patch,
-      preserveWallPosition: _preserveWallPosition,
-    ).apply(widget.project);
+    final patch = _patch;
+    var next = values.isEmpty && _cleared.isEmpty && patch.isEmpty
+        ? widget.project
+        : SetArchitectElementProperties(
+            storeyId: widget.project.activeStoreyId,
+            elementIds: widget.elementIds,
+            values: values,
+            clearValues: _cleared,
+            textValues: patch,
+            preserveWallPosition: _preserveWallPosition,
+          ).apply(widget.project);
+    if (_exteriorTexture != null || _interiorTexture != null) {
+      final storey = next.activeStorey;
+      next = next.updateActiveStorey(
+        storey.copyWith(walls: [
+          for (final wall in storey.walls)
+            if (widget.elementIds.contains(wall.id))
+              wall.copyWith(
+                exteriorTexture: _exteriorTexture,
+                interiorTexture: _interiorTexture,
+              )
+            else
+              wall,
+        ]),
+      );
+    }
     if (_composition != null) {
       final originalWall = widget.project.activeStorey.walls.firstWhere(
         (wall) => widget.elementIds.contains(wall.id),
@@ -2190,6 +2213,35 @@ class _ArchitectElementPropertiesDialogState
         ]),
       );
     }
+    // [TAG:ARCH_WALL_TEXTURES] The texture tab uses the same draft and save path.
+    if (walls && _tab == 3) {
+      final selected = widget.project.activeStorey.walls
+          .where((wall) => widget.elementIds.contains(wall.id));
+      final exterior = selected.map((wall) => wall.exteriorTexture).toSet();
+      final interior = selected.map((wall) => wall.interiorTexture).toSet();
+      final oldExterior = exterior.length == 1 ? exterior.single : null;
+      final oldInterior = interior.length == 1 ? interior.single : null;
+      pages.add(_scroll([
+        ArchitectTextureChoices(
+          label: l.architectWallExterior,
+          options: ArchitectSurfaceTexture.wall,
+          selected: _exteriorTexture ?? oldExterior,
+          onSelected: (value) => setState(() {
+            _exteriorTexture = value == oldExterior ? null : value;
+          }),
+        ),
+        ArchitectTextureChoices(
+          label: l.architectTextureInterior,
+          options: ArchitectSurfaceTexture.wall,
+          selected: _interiorTexture ?? oldInterior,
+          onSelected: (value) => setState(() {
+            _interiorTexture = value == oldInterior ? null : value;
+          }),
+        ),
+      ]));
+    } else if (walls) {
+      pages.add(const SizedBox.shrink());
+    }
     return ArchitectPropertiesShell(
       key: _shell,
       title: _title(l),
@@ -2202,7 +2254,7 @@ class _ArchitectElementPropertiesDialogState
                   48 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 2),
               child: Row(
                 children: [
-                  for (var i = 0; i < 3; i++)
+                  for (var i = 0; i < pages.length; i++)
                     Expanded(
                       child: TextButton(
                         key: ValueKey('properties-tab-$i'),
@@ -2211,6 +2263,7 @@ class _ArchitectElementPropertiesDialogState
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.onSurfaceVariant,
                           shape: const RoundedRectangleBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
                         ),
                         onPressed: () => setState(() {
                           _tab = i;
@@ -2233,7 +2286,9 @@ class _ArchitectElementPropertiesDialogState
                               l.propertiesBasic,
                               l.roofUiAssembly,
                               l.propertiesMore,
+                              l.architectTextures,
                             ][i],
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       ),

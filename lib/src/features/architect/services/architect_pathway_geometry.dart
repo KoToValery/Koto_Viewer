@@ -174,7 +174,7 @@ class PathwayStairGroupHandle {
 class ArchitectPathwayGeometry {
   ArchitectPathwayGeometry._();
 
-  static const double defaultMaxComfortableSlope = 0.08; // 8%
+  static const double defaultMaxComfortableSlope = 0.05; // 5%
   static const double defaultTargetRiser = 0.15;
   static const double defaultTreadDepth = 0.32;
 
@@ -313,66 +313,89 @@ class ArchitectPathwayGeometry {
       );
     }
 
-    // Solve longitudinal leveled approaches + stair step elevations.
+    // Solve longitudinal terrain-hugging approaches + stair step elevations.
     final z0 = rawStations.first.zHighTerrain;
     final zL = pathway.slopePercent != null
         ? z0 + (pathway.slopePercent! / 100.0) * len
         : rawStations.last.zHighTerrain;
-    final totalRise = zL - z0;
-    final totalFlightRun = resolvedRanges.fold<double>(
-      0.0,
-      (sum, r) => sum + (r.sEnd - r.sStart),
-    );
-    final remRun = math.max(0.05, len - totalFlightRun);
 
-    // Determine how much vertical rise each flight absorbs.
-    final desiredApproachSlope =
-        (totalRise.abs() / len) <= 0.05 ? totalRise / len : totalRise.sign * 0.035;
-    final remainingApproachRise = desiredApproachSlope * remRun;
-    final totalFlightRise = totalRise - remainingApproachRise;
-    final totalSteps = resolvedRanges.fold<int>(
-      0,
-      (sum, r) => sum + math.max(1, r.group.stepCount),
-    );
-
-    final flightRises = <double>[];
-    for (final r in resolvedRanges) {
-      double dh;
-      if (r.group.riserHeight != null) {
-        final dir = totalRise.abs() > 1e-3
-            ? totalRise.sign
-            : _localSlopeSign(rawStations, r.sStart, r.sEnd);
-        dh = dir * r.group.stepCount * r.group.riserHeight!.abs();
-      } else if (totalRise.abs() > 0.04) {
-        dh = totalFlightRise * (r.group.stepCount / math.max(1, totalSteps));
-      } else {
-        final za = _interpHighTerrain(rawStations, r.sStart);
-        final zb = _interpHighTerrain(rawStations, r.sEnd);
-        dh = zb - za;
+    double evalTarget(double s) {
+      if (pathway.slopePercent != null) {
+        return z0 + (pathway.slopePercent! / 100.0) * s;
       }
-      flightRises.add(dh);
+      return _interpHighTerrain(rawStations, s);
     }
 
-    // Distribute residual rise proportionally along the approach segments.
-    final actualFlightSum = flightRises.fold<double>(0.0, (a, b) => a + b);
-    final residualRise = totalRise - actualFlightSum;
-    final approachSlope = residualRise / remRun;
+    final flightCount = resolvedRanges.length;
+    final appStarts = List<double>.filled(flightCount + 1, 0.0);
+    final appEnds = List<double>.filled(flightCount + 1, 0.0);
+    final appStartZ = List<double>.filled(flightCount + 1, z0);
+    final appEndZ = List<double>.filled(flightCount + 1, zL);
+    final appGentle = List<bool>.filled(flightCount + 1, true);
+
+    for (var m = 0; m <= flightCount; m++) {
+      final a = m == 0 ? 0.0 : resolvedRanges[m - 1].sEnd;
+      final b = m == flightCount ? len : resolvedRanges[m].sStart;
+      appStarts[m] = a;
+      appEnds[m] = b;
+      final w = b - a;
+      final zA = evalTarget(a);
+      final zB = evalTarget(b);
+      if (w < 1e-4) {
+        appStartZ[m] = zA;
+        appEndZ[m] = zA;
+        appGentle[m] = true;
+        continue;
+      }
+      final natSlope = (zB - zA) / w;
+      if (natSlope.abs() <= defaultMaxComfortableSlope) {
+        appStartZ[m] = zA;
+        appEndZ[m] = zB;
+        appGentle[m] = true;
+      } else {
+        final rampSlope = natSlope.sign * 0.035;
+        if (m == 0) {
+          appStartZ[m] = zA;
+          appEndZ[m] = zA + rampSlope * w;
+        } else if (m == flightCount) {
+          appEndZ[m] = zB;
+          appStartZ[m] = zB - rampSlope * w;
+        } else {
+          final zMid = evalTarget((a + b) * 0.5);
+          appStartZ[m] = zMid - rampSlope * (w * 0.5);
+          appEndZ[m] = zMid + rampSlope * (w * 0.5);
+        }
+        appGentle[m] = false;
+      }
+    }
 
     final flights = <ArchitectPathwayStairFlight>[];
-    var cursorS = 0.0;
-    var cursorZ = z0;
-
-    // Anchor elevation knots across approaches and flight boundaries.
-    final knots = <({double s, double z})>[(s: 0.0, z: z0)];
-    for (var i = 0; i < resolvedRanges.length; i++) {
+    for (var i = 0; i < flightCount; i++) {
       final r = resolvedRanges[i];
-      final approachLen = math.max(0.0, r.sStart - cursorS);
-      final zStart = cursorZ + approachSlope * approachLen;
-      final zEnd = zStart + flightRises[i];
-      knots.add((s: r.sStart, z: zStart));
-      knots.add((s: r.sEnd, z: zEnd));
-
+      var zStart = appEndZ[i];
+      var zEnd = appStartZ[i + 1];
       final count = math.max(1, r.group.stepCount);
+
+      if (r.group.riserHeight != null) {
+        final dir = _localSlopeSign(rawStations, r.sStart, r.sEnd);
+        final mid = (zStart + zEnd) * 0.5;
+        final dh = dir * count * r.group.riserHeight!.abs();
+        zStart = mid - dh * 0.5;
+        zEnd = mid + dh * 0.5;
+        appEndZ[i] = zStart;
+        appStartZ[i + 1] = zEnd;
+      } else {
+        final targetDh = evalTarget(r.sEnd) - evalTarget(r.sStart);
+        if (targetDh.abs() > 0.02 && ((zEnd - zStart) * targetDh) < 0) {
+          // Prevent stair flights from stepping opposite to local terrain grade
+          // when manual placement causes adjacent ramps to overlap in height.
+          zStart = evalTarget(r.sStart);
+          zEnd = evalTarget(r.sEnd);
+          appEndZ[i] = zStart;
+          appStartZ[i + 1] = zEnd;
+        }
+      }
+
       final riser = (zEnd - zStart) / count;
       final steps = <ArchitectPathwayStep>[];
       for (var k = 0; k < count; k++) {
@@ -410,10 +433,7 @@ class ArchitectPathwayGeometry {
           steps: steps,
         ),
       );
-      cursorS = r.sEnd;
-      cursorZ = zEnd;
     }
-    knots.add((s: len, z: zL));
 
     double evalDeckAt(double s) {
       for (final f in flights) {
@@ -425,14 +445,23 @@ class ArchitectPathwayGeometry {
           }
         }
       }
-      for (var i = 0; i + 1 < knots.length; i++) {
-        final a = knots[i];
-        final b = knots[i + 1];
-        if (s >= a.s - 1e-6 && s <= b.s + 1e-6) {
-          final span = b.s - a.s;
-          if (span < 1e-6) return a.z;
-          final t = ((s - a.s) / span).clamp(0.0, 1.0);
-          return a.z + (b.z - a.z) * t;
+      for (var m = 0; m <= flightCount; m++) {
+        final a = appStarts[m];
+        final b = appEnds[m];
+        if (s >= a - 1e-6 && s <= b + 1e-6) {
+          final span = b - a;
+          if (span < 1e-6) return appStartZ[m];
+          if (appGentle[m]) {
+            final tZ = evalTarget(s);
+            final zA = evalTarget(a);
+            final zB = evalTarget(b);
+            if ((appStartZ[m] - zA).abs() < 1e-5 &&
+                (appEndZ[m] - zB).abs() < 1e-5) {
+              return tZ;
+            }
+          }
+          final t = ((s - a) / span).clamp(0.0, 1.0);
+          return appStartZ[m] + (appEndZ[m] - appStartZ[m]) * t;
         }
       }
       return zL;
@@ -469,8 +498,9 @@ class ArchitectPathwayGeometry {
     return (dz / profile.totalLength) * 100.0;
   }
 
-  /// Automatically detects steep slope intervals (`> [maxSlope]`) along [pathway]
-  /// and creates comfortably sized stair groups to level the pathway grade.
+  /// Automatically detects steep slope intervals (`> [maxSlope]`, default 5%)
+  /// along [pathway] and distributes stair groups evenly across steep grades so
+  /// approach ramps stay comfortable while the pathway tracks close to terrain.
   static List<ArchitectPathwayStairGroup> autoGenerateStairGroups(
     ArchitectPathway pathway, {
     required double Function(Offset p) groundZAt,
@@ -484,82 +514,184 @@ class ArchitectPathwayGeometry {
       pathway.copyWith(stairGroups: const []),
       groundZAt: groundZAt,
       tryGroundZAt: tryGroundZAt,
-      stepMeters: 0.40,
+      stepMeters: 0.25,
     );
     final len = baseProfile.totalLength;
     final stations = baseProfile.stations;
-    if (len < treadDepth * 2 || stations.length < 2) return const [];
+    if (len < treadDepth || stations.length < 2) return const [];
 
-    // Identify contiguous steep spans along the centerline.
-    final steepSpans = <(double s0, double s1, double dz)>[];
+    // Identify contiguous same-direction steep spans along the centerline.
+    final steepSpans = <({double s0, double s1, double dz, int sign})>[];
     double? curStart;
     double curStartZ = 0.0;
+    var curSign = 0;
     for (var i = 0; i + 1 < stations.length; i++) {
       final a = stations[i];
       final b = stations[i + 1];
       final ds = b.s - a.s;
       if (ds < 1e-4) continue;
-      final slope = (b.zDeck - a.zDeck).abs() / ds;
-      if (slope > maxSlope) {
+      final dzLocal = b.zDeck - a.zDeck;
+      final slope = dzLocal / ds;
+      final stepSign = slope >= 0 ? 1 : -1;
+      if (slope.abs() > maxSlope) {
         if (curStart == null) {
           curStart = a.s;
           curStartZ = a.zDeck;
+          curSign = stepSign;
+        } else if (stepSign != curSign) {
+          steepSpans.add((
+            s0: curStart,
+            s1: a.s,
+            dz: a.zDeck - curStartZ,
+            sign: curSign,
+          ));
+          curStart = a.s;
+          curStartZ = a.zDeck;
+          curSign = stepSign;
         }
       } else if (curStart != null) {
-        steepSpans.add((curStart, a.s, a.zDeck - curStartZ));
+        steepSpans.add((
+          s0: curStart,
+          s1: a.s,
+          dz: a.zDeck - curStartZ,
+          sign: curSign,
+        ));
         curStart = null;
+        curSign = 0;
       }
     }
     if (curStart != null) {
       steepSpans.add((
-        curStart,
-        stations.last.s,
-        stations.last.zDeck - curStartZ,
+        s0: curStart,
+        s1: stations.last.s,
+        dz: stations.last.zDeck - curStartZ,
+        sign: curSign,
       ));
     }
 
-    // Fallback: if overall end-to-end slope exceeds maxSlope even though local
-    // intervals were noisy, place one centered group.
+    // Fallback: check overall end-to-end slope if local diffs fell below threshold.
     if (steepSpans.isEmpty) {
       final overallRise = stations.last.zDeck - stations.first.zDeck;
       if (overallRise.abs() / len > maxSlope) {
-        steepSpans.add((0.0, len, overallRise));
+        steepSpans.add((
+          s0: 0.0,
+          s1: len,
+          dz: overallRise,
+          sign: overallRise >= 0 ? 1 : -1,
+        ));
       }
     }
     if (steepSpans.isEmpty) return const [];
 
-    // Merge spans separated by less than 1.2 m.
-    final merged = <(double s0, double s1, double dz)>[];
+    // Merge same-sign steep spans separated by less than 0.80 m.
+    final merged = <({double s0, double s1, double dz, int sign})>[];
     for (final span in steepSpans) {
-      if (merged.isNotEmpty && span.$1 - merged.last.$2 < 1.20) {
+      if (merged.isNotEmpty &&
+          merged.last.sign == span.sign &&
+          span.s0 - merged.last.s1 < 0.80) {
         final prev = merged.removeLast();
-        merged.add((prev.$1, span.$2, prev.$3 + span.$3));
+        merged.add((
+          s0: prev.s0,
+          s1: span.s1,
+          dz: baseProfile.deckZAt(span.s1) - baseProfile.deckZAt(prev.s0),
+          sign: prev.sign,
+        ));
       } else {
         merged.add(span);
       }
     }
 
+    const comfortRamp = 0.035;
+    const maxDeviation = 0.11;
+    final netRisePerStep = math.max(
+      0.05,
+      targetRiser - comfortRamp * treadDepth,
+    );
     final now = DateTime.now().microsecondsSinceEpoch;
     final groups = <ArchitectPathwayStairGroup>[];
     var idx = 0;
-    for (final (s0, s1, dz) in merged) {
-      final spanLen = math.max(treadDepth * 2, s1 - s0);
-      final excessRise = math.max(0.0, dz.abs() - spanLen * 0.03);
-      final rawSteps = (math.max(dz.abs(), excessRise) / targetRiser).round();
-      final maxFitSteps = math.max(2, ((len * 0.85) / treadDepth).floor());
-      final stepCount = rawSteps.clamp(2, math.min(16, maxFitSteps)).toInt();
-      final centerS = ((s0 + s1) * 0.5).clamp(
-        stepCount * treadDepth * 0.5,
-        math.max(stepCount * treadDepth * 0.5, len - stepCount * treadDepth * 0.5),
+
+    for (final span in merged) {
+      final spanLen = span.s1 - span.s0;
+      if (spanLen < treadDepth) continue;
+      final excessRise = math.max(0.0, span.dz.abs() - comfortRamp * spanLen);
+      if (excessRise < 0.03) continue;
+
+      final maxFitSteps = math.max(1, ((spanLen - 0.10) / treadDepth).floor());
+      var totalSteps = (excessRise / netRisePerStep).round().clamp(
+        1,
+        maxFitSteps,
       );
-      groups.add(
-        ArchitectPathwayStairGroup(
-          id: 'pstep_${now}_${idx++}',
-          centerRatio: (centerS / len).clamp(0.05, 0.95),
-          stepCount: stepCount,
-          treadDepth: treadDepth,
-        ),
-      );
+
+      final avgSlope = span.dz.abs() / spanLen;
+      final excessSlope = math.max(0.0, avgSlope - comfortRamp);
+      final rampRun = math.max(0.0, spanLen - totalSteps * treadDepth);
+      final rawG = excessSlope > 1e-4 && rampRun > 1e-4
+          ? (excessSlope * rampRun / (2.0 * maxDeviation)).ceil()
+          : 1;
+      final maxGroups = math.max(1, (spanLen / (treadDepth + 0.30)).floor());
+      final groupCount = rawG
+          .clamp(1, math.min(totalSteps, math.min(12, maxGroups)))
+          .toInt();
+
+      // Upgrade 1-step tails to balanced 2+ step flights where comfortable risers hold.
+      if (groupCount >= 2 &&
+          totalSteps < groupCount * 2 &&
+          excessRise / (groupCount * 2) >= 0.085) {
+        totalSteps = math.min(maxFitSteps, groupCount * 2);
+      }
+
+      // Build cumulative absolute elevation progress across [s0, s1] so groups
+      // naturally sit where the terrain change actually happens.
+      final fineCount = math.max(4, (spanLen / 0.10).ceil());
+      final sSamples = <double>[];
+      final cumDz = <double>[0.0];
+      var prevZ = baseProfile.deckZAt(span.s0);
+      sSamples.add(span.s0);
+      for (var k = 1; k <= fineCount; k++) {
+        final sk = span.s0 + spanLen * (k / fineCount);
+        final zk = baseProfile.deckZAt(sk);
+        sSamples.add(sk);
+        cumDz.add(cumDz.last + (zk - prevZ).abs());
+        prevZ = zk;
+      }
+      final totalCumDz = cumDz.last;
+
+      double stationAtFraction(double frac) {
+        if (totalCumDz < 1e-4) {
+          return span.s0 + spanLen * frac;
+        }
+        final target = frac * totalCumDz;
+        for (var k = 0; k + 1 < cumDz.length; k++) {
+          if (target <= cumDz[k + 1] + 1e-9) {
+            final spanDz = cumDz[k + 1] - cumDz[k];
+            if (spanDz < 1e-9) return sSamples[k];
+            final t = ((target - cumDz[k]) / spanDz).clamp(0.0, 1.0);
+            return sSamples[k] + (sSamples[k + 1] - sSamples[k]) * t;
+          }
+        }
+        return span.s1;
+      }
+
+      final basePerGroup = totalSteps ~/ groupCount;
+      final rem = totalSteps % groupCount;
+      for (var j = 0; j < groupCount; j++) {
+        final stepCount = basePerGroup + (j < rem ? 1 : 0);
+        final halfRun = stepCount * treadDepth * 0.5;
+        final rawCenter = stationAtFraction((j + 0.5) / groupCount);
+        final centerS = rawCenter.clamp(
+          span.s0 + halfRun,
+          math.max(span.s0 + halfRun, span.s1 - halfRun),
+        );
+        groups.add(
+          ArchitectPathwayStairGroup(
+            id: 'pstep_${now}_${idx++}',
+            centerRatio: (centerS / len).clamp(0.02, 0.98),
+            stepCount: stepCount,
+            treadDepth: treadDepth,
+          ),
+        );
+      }
     }
     return clampStairGroups(groups, len);
   }

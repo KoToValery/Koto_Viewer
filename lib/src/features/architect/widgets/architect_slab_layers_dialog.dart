@@ -16,6 +16,8 @@ import '../services/architect_slab_geometry.dart';
 import 'architect_slab_labels.dart';
 import 'architect_composition_controls.dart';
 import 'architect_numeric_keypad.dart';
+import '../models/architect_surface_texture.dart';
+import 'architect_texture_choices.dart';
 
 class ArchitectSlabLayersDialog extends StatefulWidget {
   final ValueChanged<ArchitectProject>? onPreview;
@@ -45,6 +47,8 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   bool setDirection = false;
   bool lower = false;
   bool details = false;
+  bool _showTextures = false;
+  late ArchitectSurfaceTexture _texture = widget.slab.surfaceTexture;
   bool _compositionModified = false;
   SlabUsage? filter;
   String? error;
@@ -204,25 +208,37 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
     direction,
     onlyThis,
   ]);
+  bool get _textureChanged => _texture != widget.slab.surfaceTexture;
+  bool get _dirty => _fingerprint != _baseline || _textureChanged;
+
   ArchitectProject _candidate() {
-    named.validate();
-    final t = number(thickness.text), o = number(offset.text);
-    if (t == null ||
-        t <= 0 ||
-        o == null ||
-        (draft.hasSlope && direction == null)) {
-      throw ArgumentError('Invalid slab');
+    var project = widget.project;
+    if (_fingerprint != _baseline) {
+      named.validate();
+      final t = number(thickness.text), o = number(offset.text);
+      if (t == null ||
+          t <= 0 ||
+          o == null ||
+          (draft.hasSlope && direction == null)) {
+        throw ArgumentError('Invalid slab');
+      }
+      project = ArchitectSlabAssemblies.assign(
+        project,
+        storey.id,
+        widget.slab.id,
+        named.copyWith(id: onlyThis ? _instanceId : draft.id),
+        onlyThis: onlyThis,
+        thickness: distance(thickness, widget.slab.thickness),
+        coreTopOffset: distance(offset, widget.slab.coreTopOffset),
+        direction: direction,
+      );
     }
-    return ArchitectSlabAssemblies.assign(
-      widget.project,
-      storey.id,
-      widget.slab.id,
-      named.copyWith(id: onlyThis ? _instanceId : draft.id),
-      onlyThis: onlyThis,
-      thickness: distance(thickness, widget.slab.thickness),
-      coreTopOffset: distance(offset, widget.slab.coreTopOffset),
-      direction: direction,
-    );
+    if (!_textureChanged) return project;
+    final current = project.activeStorey;
+    return project.updateActiveStorey(current.copyWith(slabs: [
+      for (final slab in current.slabs)
+        slab.id == widget.slab.id ? slab.copyWith(surfaceTexture: _texture) : slab,
+    ]));
   }
 
   @override
@@ -232,9 +248,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
     _previewTimer = Timer(const Duration(milliseconds: 200), () {
       if (mounted && widget.onPreview != null) {
         try {
-          widget.onPreview!(
-            _fingerprint == _baseline ? widget.project : _candidate(),
-          );
+          widget.onPreview!(_candidate());
         } on ArgumentError {
           /* Incomplete input. */
         }
@@ -243,11 +257,12 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   }
 
   void save() {
-    if (_fingerprint == _baseline) {
+    if (!_dirty) {
       Navigator.pop(context);
       return;
     }
-    if (!valid()) return;
+    final assemblyChanged = _fingerprint != _baseline;
+    if (assemblyChanged && !valid()) return;
     if (widget.isCurrent?.call() == false) {
       setState(() => error = context.l10n.propertiesStale);
       return;
@@ -263,7 +278,8 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
         final savedAssembly = updatedSlab == null
             ? null
             : ArchitectSlabAssemblies.of(project, updatedSlab);
-        if (savedAssembly != null &&
+        if (assemblyChanged &&
+            savedAssembly != null &&
             !savedAssembly.isFactoryPreset &&
             (savedAssembly.customName.isNotEmpty ||
                 _compositionModified ||
@@ -360,7 +376,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
       subtitle: storey.name,
       initiallyExpanded: true,
       onSave: save,
-      isDirty: () => _fingerprint != _baseline,
+      isDirty: () => _dirty,
       content: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
@@ -406,18 +422,36 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
                 ChoiceChip(
                   key: const ValueKey('slab-composition-tab'),
                   label: Text(l.compositionTab),
-                  selected: !details,
-                  onSelected: (_) => setState(() => details = false),
+                  selected: !_showTextures && !details,
+                  onSelected: (_) => setState(() {
+                    _showTextures = false;
+                    details = false;
+                  }),
                 ),
                 ChoiceChip(
                   key: const ValueKey('slab-details-tab'),
                   label: Text(l.compositionDetails),
-                  selected: details,
-                  onSelected: (_) => setState(() => details = true),
+                  selected: !_showTextures && details,
+                  onSelected: (_) => setState(() {
+                    _showTextures = false;
+                    details = true;
+                  }),
+                ),
+                ChoiceChip(
+                  key: const ValueKey('slab-textures-tab'),
+                  label: Text(l.architectTextures),
+                  selected: _showTextures,
+                  onSelected: (_) => setState(() => _showTextures = true),
                 ),
               ],
             ),
-            if (details) ...[
+            if (_showTextures)
+              ArchitectTextureChoices(
+                options: ArchitectSurfaceTexture.floor,
+                selected: _texture,
+                onSelected: (value) => setState(() => _texture = value),
+              )
+            else if (details) ...[
               Row(
                 children: [
                   Expanded(

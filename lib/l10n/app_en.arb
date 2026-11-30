@@ -7084,7 +7084,7 @@
   "architectPathwayTreadDepth": "Tread depth",
   "architectPathwayClearSteps": "Remove steps",
   "architectPathwaySelectChain": "Select chain",
-  "architectPathwayNoSteepSlope": "Slope is under 8%; no automatic steps needed",
+  "architectPathwayNoSteepSlope": "Slope is under 5%; no automatic steps needed",
   "architectPlantDeciduousCanopy": "Deciduous tree (branched)",
   "architectPlantDeciduousMinimal": "Deciduous tree (minimal)",
   "architectPlantConiferPine": "Conifer / Pine / Spruce",
@@ -8030,5 +8030,17 @@
   "architectPathwayElevationOffset": "Ground offset",
   "@architectPathwayElevationOffset": {
     "description": "Label for pathway deck vertical offset above terrain"
-  }
+  },
+  "architectTextures": "Textures",
+  "architectTextureInterior": "Interior",
+  "architectTextureDefault": "Default",
+  "architectTexturePlaster": "Plaster",
+  "architectTextureBrick": "Brick",
+  "architectTextureConcrete": "Concrete",
+  "architectTextureOak": "Oak",
+  "architectTextureCeramic": "Ceramic tile",
+  "architectTextureStone": "Stone",
+  "architectTextureClayTiles": "Clay tiles",
+  "architectTextureSlate": "Slate",
+  "architectTextureSeam": "Standing seam"
 }

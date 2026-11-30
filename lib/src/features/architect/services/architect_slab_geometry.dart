@@ -202,11 +202,14 @@ class ArchitectSlabGeometry {
   static List<Triangle3D> mesh(
     ArchitectProject project,
     ArchitectStorey storey,
-    ArchitectSlab slab,
-  ) {
+    ArchitectSlab slab, {
+    Triangle3D Function(Triangle3D)? finishTop,
+  }) {
     final result = <Triangle3D>[];
     final pieces = footprint(storey, slab, project: project);
-    for (final surface in surfaces(project, storey, slab)) {
+    final layers = surfaces(project, storey, slab);
+    for (final surface in layers) {
+      final exposedTop = identical(surface, layers.first);
       final color = materialColor(surface.layer.material);
       for (final p in pieces) {
         Vector3 v(int i, bool top) => Vector3(
@@ -214,11 +217,18 @@ class ArchitectSlabGeometry {
           p[i].dy,
           top ? surface.topAt(p[i]) : surface.bottomAt(p[i]),
         );
-        void face(Vector3 a, Vector3 b, Vector3 c) => result.add(
-          Triangle3D(v0: a, v1: b, v2: c, color: color, isDoubleSided: true),
-        );
+        void face(Vector3 a, Vector3 b, Vector3 c, {bool top = false}) {
+          final triangle = Triangle3D(
+            v0: a,
+            v1: b,
+            v2: c,
+            color: color,
+            isDoubleSided: true,
+          );
+          result.add(top && finishTop != null ? finishTop(triangle) : triangle);
+        }
         for (var i = 1; i < p.length - 1; i++) {
-          face(v(0, true), v(i, true), v(i + 1, true));
+          face(v(0, true), v(i, true), v(i + 1, true), top: exposedTop);
           face(v(0, false), v(i + 1, false), v(i, false));
         }
         for (var i = 0; i < p.length; i++) {

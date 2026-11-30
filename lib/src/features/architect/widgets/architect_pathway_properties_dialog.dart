@@ -39,6 +39,7 @@ class _ArchitectPathwayPropertiesDialogState
   late ArchitectPathwayCurbMode _curbMode = _first.curbMode;
   late PathwayReferenceLine _referenceLine = _first.referenceLine;
   late double? _slopePercent = _first.slopePercent;
+  late bool _autoStairs = _first.autoStairs;
   late double _widthMeters = _first.width;
   late double _thicknessMeters = _first.thickness;
   late double _elevationOffsetMeters = _first.elevationOffset;
@@ -102,6 +103,7 @@ class _ArchitectPathwayPropertiesDialogState
             curbHeight: _curbHeightMeters,
             slopePercent: _slopePercent,
             clearSlopePercent: _slopePercent == null,
+            autoStairs: _autoStairs,
           );
           if (next.isSegment && next.referenceLine != _referenceLine) {
             next = next.withReferenceLine(
@@ -287,7 +289,20 @@ class _ArchitectPathwayPropertiesDialogState
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 12),
+                SwitchListTile.adaptive(
+                  key: const ValueKey('architect-pathway-prop-auto-stairs'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text('${l.architectPathwayAutoSteps} (>5%)'),
+                  value: _autoStairs,
+                  onChanged: (v) {
+                    setState(() {
+                      _autoStairs = v;
+                      _emitPreview();
+                    });
+                  },
+                ),
+                const SizedBox(height: 6),
               ],
               DropdownButtonFormField<ArchitectPavingMaterial>(
                 key: const ValueKey('architect-pathway-prop-material'),

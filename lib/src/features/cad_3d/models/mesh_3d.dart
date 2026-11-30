@@ -103,6 +103,9 @@ class MeshTexture {
   final int? magFilter;
   final int? minFilter;
 
+  /// Keep a representative face color in the compatibility renderers.
+  final bool gpuOnly;
+
   const MeshTexture({
     required this.bytes,
     this.mimeType,
@@ -110,6 +113,7 @@ class MeshTexture {
     this.wrapT = 10497,
     this.magFilter,
     this.minFilter,
+    this.gpuOnly = false,
   });
 }
 

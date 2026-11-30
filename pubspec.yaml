@@ -140,6 +140,7 @@ flutter:
     - assets/icons/
     - assets/icons/commands/
     - assets/fonts/
+    - assets/architect_textures/
 
   fonts:
     - family: ArchitectNoto

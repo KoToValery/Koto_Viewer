@@ -13,6 +13,8 @@ import 'architect_roof_drainage_editor.dart';
 import 'architect_roof_number_field.dart';
 import 'architect_roof_layer_editor.dart';
 import 'architect_roof_construction_preview.dart';
+import '../models/architect_surface_texture.dart';
+import 'architect_texture_choices.dart';
 import 'architect_roof_panel_fields.dart';
 import '../services/architect_roof_assemblies.dart';
 import 'architect_composition_controls.dart';
@@ -70,7 +72,7 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
     with SingleTickerProviderStateMixin {
   final _form = GlobalKey<FormState>();
   late final TabController _tabs = TabController(
-    length: 3,
+    length: widget.roof == null ? 3 : 4,
     vsync: this,
     initialIndex: widget.initialTab,
   );
@@ -103,6 +105,8 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
       widget.initialManualSupportDistance ?? widget.initialEavesOverhang;
   late ArchitectRoofDrainage _drainage = widget.initialDrainage;
   late ArchitectParapet _parapet = widget.roof?.parapet ?? widget.initialParapet;
+  late ArchitectSurfaceTexture _texture =
+      widget.roof?.surfaceTexture ?? ArchitectSurfaceTexture.standard;
   bool _applyGroup = false, _saveDefaults = false;
   String? _error;
   final _detailControllers = <String, ExpansibleController>{};
@@ -523,6 +527,11 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
       jsonEncode(initialP.toJson()),
       jsonEncode(_parapet.toJson()),
     );
+    check(
+      ArchitectRoofSetting.surfaceTexture,
+      widget.roof?.surfaceTexture ?? ArchitectSurfaceTexture.standard,
+      _texture,
+    );
     return result;
   }
 
@@ -537,6 +546,7 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
         manualSupportDistance: _manualSupport ? _supportDistance : null,
         drainage: _drainage,
         parapet: _parapet,
+        surfaceTexture: _texture,
         pickDownpipe: pickDownpipe,
         upperSlopeDegrees: _upperSlope,
         breakDistance: _breakDistance,
@@ -603,7 +613,9 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
         _assembly.preset == ArchitectRoofPreset.custom ||
         _assembly.customName.trim().isNotEmpty ||
         _library.any((a) => a.id == _assembly.id);
-    if (isCustomAssembly) {
+    final textureOnly = result.changes.length == 1 &&
+        result.changes.contains(ArchitectRoofSetting.surfaceTexture);
+    if (isCustomAssembly && !textureOnly) {
       final customToSave = _assembly.copyWith(
         id: ArchitectRoofAssembly.isFactoryId(_assembly.id)
             ? ArchitectElementId.next('roof_assembly')
@@ -668,12 +680,14 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
               ],
             ),
           ),
+          // [TAG:ARCH_ROOF_TEXTURES] Scope and save are shared with roof settings.
           TabBar(
             controller: _tabs,
             tabs: [
               Tab(text: l.roofUiShape),
               Tab(text: l.roofUiAssembly),
               Tab(text: l.roofUiDetails),
+              if (widget.roof != null) Tab(text: l.architectTextures),
             ],
           ),
           _preview(),
@@ -688,6 +702,15 @@ class _ArchitectRoofLayersDialogState extends State<ArchitectRoofLayersDialog>
                 _RoofKeepAlive(
                   child: _RoofTabScope(index: 2, child: _details()),
                 ),
+                if (widget.roof != null)
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ArchitectTextureChoices(
+                      options: ArchitectSurfaceTexture.roof,
+                      selected: _texture,
+                      onSelected: (value) => setState(() => _texture = value),
+                    ),
+                  ),
               ],
             ),
           ),

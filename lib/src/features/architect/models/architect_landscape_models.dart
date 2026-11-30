@@ -1375,6 +1375,7 @@ class ArchitectPathway {
   final double arcBulge;
   final PathwayReferenceLine referenceLine;
   final List<ArchitectPathwayStairGroup> stairGroups;
+  final bool autoStairs;
   final bool connectStart;
   final bool connectEnd;
 
@@ -1393,6 +1394,7 @@ class ArchitectPathway {
     this.arcBulge = 0.0,
     this.referenceLine = PathwayReferenceLine.center,
     this.stairGroups = const [],
+    this.autoStairs = true,
     this.connectStart = true,
     this.connectEnd = true,
   });
@@ -1720,6 +1722,7 @@ class ArchitectPathway {
     double? arcBulge,
     PathwayReferenceLine? referenceLine,
     List<ArchitectPathwayStairGroup>? stairGroups,
+    bool? autoStairs,
     bool? connectStart,
     bool? connectEnd,
   }) => ArchitectPathway(
@@ -1737,6 +1740,7 @@ class ArchitectPathway {
     arcBulge: arcBulge ?? this.arcBulge,
     referenceLine: referenceLine ?? this.referenceLine,
     stairGroups: stairGroups ?? this.stairGroups,
+    autoStairs: autoStairs ?? this.autoStairs,
     connectStart: connectStart ?? this.connectStart,
     connectEnd: connectEnd ?? this.connectEnd,
   );
@@ -1760,6 +1764,7 @@ class ArchitectPathway {
       'referenceLine': referenceLine.name,
     if (stairGroups.isNotEmpty)
       'stairGroups': stairGroups.map((g) => g.toJson()).toList(),
+    if (!autoStairs) 'autoStairs': false,
     if (!connectStart) 'connectStart': false,
     if (!connectEnd) 'connectEnd': false,
   };
@@ -1800,6 +1805,7 @@ class ArchitectPathway {
             if (g is Map)
               ArchitectPathwayStairGroup.fromJson(Map<String, dynamic>.from(g)),
         ],
+        autoStairs: json['autoStairs'] as bool? ?? true,
         connectStart: json['connectStart'] as bool? ?? true,
         connectEnd: json['connectEnd'] as bool? ?? true,
       );

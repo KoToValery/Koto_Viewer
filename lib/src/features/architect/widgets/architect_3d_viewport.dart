@@ -1,14 +1,17 @@
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../cad_3d/cad_3d_controller.dart';
 import '../../cad_3d/models/mesh_3d.dart';
 import '../../cad_3d/rendering/cad_3d_backend.dart';
 import '../../cad_3d/rendering/cad_3d_labels.dart';
 import '../../cad_3d/rendering/cad_3d_mesh_painter.dart';
+import '../../cad_3d/rendering/cad_3d_gpu_platform.dart';
 import '../../cad_3d/widgets/cad_3d_viewport.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_3d_builder.dart';
+import '../rendering/architect_3d_finishes.dart';
 import '../services/architect_projection_loader.dart';
 import 'architect_projection_status.dart';
 
@@ -36,26 +39,46 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
       });
   Cad3DShadingMode _shading = Cad3DShadingMode.smoothShaded;
   bool _nativeDepth = true;
+  bool _showTextures = defaultTargetPlatform != TargetPlatform.android;
+  bool _loadedDisplayPreference = false;
+
+  Object get _texturePreferenceKey => (Architect3dViewport, widget.project.id);
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedDisplayPreference) return;
+    _loadedDisplayPreference = true;
+    final preference = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: _texturePreferenceKey);
+    if (preference is bool) _showTextures = preference;
     _rebuild();
   }
 
   void _rebuild() {
-    if (!widget.project.storeys.any(
-      (s) => s.walls.any((w) => w.system.isSpecial),
-    )) {
+    final project = widget.project;
+    final presets = _showTextures && _nativeDepth && cad3dTextureSupported
+        ? Architect3dFinishes.usedBy(project)
+        : null;
+    if ((presets == null || presets.isEmpty) &&
+        !project.storeys.any((s) => s.walls.any((w) => w.system.isSpecial))) {
       _loader.invalidate();
-      _mesh = Architect3dBuilder.buildProjectMesh(widget.project);
+      _mesh = Architect3dBuilder.buildProjectMesh(
+        project,
+        finishes: const Architect3dFinishes(),
+      );
       return;
     }
-    final project = widget.project;
     _loader.ensure(
       project,
-      'scene',
-      () => Architect3dBuilder.buildProjectMeshAsync(project),
+      presets?.isNotEmpty == true,
+      () async => Architect3dBuilder.buildProjectMeshAsync(
+        project,
+        finishes: presets == null || presets.isEmpty
+            ? const Architect3dFinishes()
+            : await Architect3dFinishes.load(presets),
+      ),
     );
   }
 
@@ -127,8 +150,17 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
               onSelected: (value) => setState(() {
                 if (value is Cad3DShadingMode) {
                   _shading = value;
+                } else if (value == 'textures') {
+                  _showTextures = !_showTextures;
+                  PageStorage.maybeOf(context)?.writeState(
+                    context,
+                    _showTextures,
+                    identifier: _texturePreferenceKey,
+                  );
+                  _rebuild();
                 } else {
                   _nativeDepth = !_nativeDepth;
+                  _rebuild();
                 }
               }),
               itemBuilder: (_) => [
@@ -149,9 +181,15 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                     child: AppMenuLabel(
                       icon: AppIconId.layers,
                       child: Text(l10n.cad3dNativeDepthOn),
-                  ),
+                    ),
                   ),
                 ],
+                if (cad3dTextureSupported && _nativeDepth)
+                  CheckedPopupMenuItem(
+                    value: 'textures',
+                    checked: _showTextures,
+                    child: Text(l10n.architectTextures),
+                  ),
               ],
             ),
           ),

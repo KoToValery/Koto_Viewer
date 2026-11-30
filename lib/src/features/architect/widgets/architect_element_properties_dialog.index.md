@@ -27,6 +27,9 @@
 | `[SEC-07-CORE]` | `[TAG:ARCH_PROPS_TEXT_FIELDS]` | Core Operations & Helpers: `_textFields`, `_levelFields`, `_title` (3 methods) |
 | `[SEC-08-BUILD]` | `[TAG:ARCH_PROPS_BUILD_LAYOUT]` | Widget Build & HUD Layout: `build` (1 methods) |
 
+`[TAG:ARCH_WALL_TEXTURES]` adds the wall finish tab to the shared properties
+shell. The surface choices use the same draft and save path as wall properties.
+
 ---
 
 ## 3. Classes, Enums & Top-Level Declarations

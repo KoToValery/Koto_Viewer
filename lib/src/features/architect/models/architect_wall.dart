@@ -9,6 +9,7 @@ import 'architect_elements.dart'
 import 'architect_wall_type.dart';
 import 'architect_window.dart';
 import 'architect_wall_arc.dart';
+import 'architect_surface_texture.dart';
 import '../rendering/architect_path_solid.dart';
 import '../rendering/architect_railing_geometry.dart';
 export 'architect_wall_arc.dart';
@@ -115,6 +116,7 @@ class ArchitectWall {
   final ArchitectCutDisplayMode cutDisplayMode;
   final List<ArchitectDoor> doors;
   final List<ArchitectWindow> windows;
+  final ArchitectSurfaceTexture exteriorTexture, interiorTexture;
 
   const ArchitectWall({
     this.system = const ArchitectWallSystem(),
@@ -151,6 +153,8 @@ class ArchitectWall {
     this.cutDisplayMode = ArchitectCutDisplayMode.auto,
     this.doors = const [],
     this.windows = const [],
+    this.exteriorTexture = ArchitectSurfaceTexture.standard,
+    this.interiorTexture = ArchitectSurfaceTexture.standard,
   });
 
   bool get isParapet =>
@@ -562,6 +566,8 @@ class ArchitectWall {
     WallInsulationMaterial? insulationMaterial,
     WallReferenceLine? referenceLine,
     WallExteriorSide? exteriorSide,
+    ArchitectSurfaceTexture? exteriorTexture,
+    ArchitectSurfaceTexture? interiorTexture,
     double? insulationThicknessOverride,
     bool? connectStart,
     bool? connectEnd,
@@ -598,6 +604,8 @@ class ArchitectWall {
     insulationMaterial: insulationMaterial ?? this.insulationMaterial,
     referenceLine: referenceLine ?? this.referenceLine,
     exteriorSide: exteriorSide ?? this.exteriorSide,
+    exteriorTexture: exteriorTexture ?? this.exteriorTexture,
+    interiorTexture: interiorTexture ?? this.interiorTexture,
     insulationThicknessOverride:
         insulationThicknessOverride ?? this.insulationThicknessOverride,
     connectStart: connectStart ?? this.connectStart,
@@ -734,6 +742,10 @@ class ArchitectWall {
     'insulationMaterial': insulationMaterial.name,
     'referenceLine': referenceLine.name,
     'exteriorSide': exteriorSide.name,
+    if (exteriorTexture != ArchitectSurfaceTexture.standard)
+      'exteriorTexture': exteriorTexture.name,
+    if (interiorTexture != ArchitectSurfaceTexture.standard)
+      'interiorTexture': interiorTexture.name,
     'insulationThicknessOverride': insulationThicknessOverride,
     'connectStart': connectStart,
     'connectEnd': connectEnd,
@@ -813,6 +825,8 @@ class ArchitectWall {
       (value) => value.name == json['exteriorSide'],
       orElse: () => WallExteriorSide.left,
     ),
+    exteriorTexture: ArchitectSurfaceTexture.read(json['exteriorTexture']),
+    interiorTexture: ArchitectSurfaceTexture.read(json['interiorTexture']),
     insulationThicknessOverride: (json['insulationThicknessOverride'] as num?)
         ?.toDouble(),
     connectStart: json['connectStart'] as bool? ?? true,

@@ -1,4 +1,5 @@
 import 'architect_roof.dart';
+import 'architect_surface_texture.dart';
 
 enum ArchitectRoofSetting {
   assembly,
@@ -19,6 +20,7 @@ enum ArchitectRoofSetting {
   gutterDepth,
   pipes,
   parapet,
+  surfaceTexture,
 }
 
 /// A settings snapshot plus the fields explicitly changed by the editor.
@@ -30,6 +32,7 @@ class ArchitectRoofLayersResult {
   final bool attachToWalls, pickDownpipe, applyToGroup, saveForNewRoofs;
   final ArchitectRoofDrainage drainage;
   final ArchitectParapet parapet;
+  final ArchitectSurfaceTexture surfaceTexture;
   final Set<ArchitectRoofSetting> changes;
   const ArchitectRoofLayersResult({
     required this.assembly,
@@ -41,6 +44,7 @@ class ArchitectRoofLayersResult {
     this.manualSupportDistance,
     this.drainage = const ArchitectRoofDrainage(),
     this.parapet = const ArchitectParapet(),
+    this.surfaceTexture = ArchitectSurfaceTexture.standard,
     this.pickDownpipe = false,
     this.applyToGroup = false,
     this.saveForNewRoofs = false,

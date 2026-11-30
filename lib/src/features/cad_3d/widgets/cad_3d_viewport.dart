@@ -127,8 +127,8 @@ class _Cad3DViewportState extends State<Cad3DViewport>
     _textureImages.clear();
     final textures = <MeshTexture>{
       for (final t in widget.mesh.triangles)
-        if (t.material?.baseColorTexture != null)
-          t.material!.baseColorTexture!.texture,
+        if (t.material?.baseColorTexture case final binding?)
+          if (!binding.texture.gpuOnly) binding.texture,
     };
     _hasBaseColorTextures = textures.isNotEmpty;
     for (final texture in textures) {

@@ -32,9 +32,11 @@ import '../services/architect_decorative_geometry.dart';
 import '../services/architect_terrain_composite.dart';
 import '../services/architect_pathway_geometry.dart';
 import 'architect_fence_3d_mesh.dart';
+import 'architect_3d_finishes.dart';
+import '../models/architect_surface_texture.dart';
 
 // TOC: buildProjectMesh, [TAG:ROOF_DIAGONAL_TIMBER], buildRoofBody,
-// _buildRoofMesh, _appendLandscape3D
+// _buildRoofMesh, [TAG:ARCH_3D_FINISHES], _appendLandscape3D
 
 /// Real-time 3D solid mesh builder for architectural projects.
 class Architect3dBuilder {
@@ -50,6 +52,7 @@ class Architect3dBuilder {
     ArchitectSectionVisibility? sectionVisibility,
     Set<String> suppressedOpeningIds = const {},
     Map<String, FenestrationElevationDetail> openingDetailLevels = const {},
+    Architect3dFinishes? finishes,
   }) async {
     for (final storey in project.storeys) {
       if (!storey.walls.any((w) => w.system.isSpecial)) continue;
@@ -70,6 +73,7 @@ class Architect3dBuilder {
       sectionVisibility: sectionVisibility,
       suppressedOpeningIds: suppressedOpeningIds,
       openingDetailLevels: openingDetailLevels,
+      finishes: finishes,
     );
   }
 
@@ -84,7 +88,10 @@ class Architect3dBuilder {
     ArchitectSectionVisibility? sectionVisibility,
     Set<String> suppressedOpeningIds = const {},
     Map<String, FenestrationElevationDetail> openingDetailLevels = const {},
+    Architect3dFinishes? finishes,
   }) {
+    // [TAG:ARCH_3D_FINISHES] Only the interactive viewport supplies finishes.
+    final appearance = previewGeometry ? finishes : null;
     final List<Triangle3D> allTris = [];
     final roofSolids = <(String, List<Triangle3D>, String?)>[];
     var joinedRoofs = false;
@@ -152,14 +159,28 @@ class Architect3dBuilder {
               ? ordinaryShell[ordinaryIndex++]
               : constructionShell[constructionIndex++],
       ];
+      final finishedWalls = {
+        if (appearance != null)
+          for (final wall in walls)
+            if (wall.exteriorTexture != ArchitectSurfaceTexture.standard ||
+                wall.interiorTexture != ArchitectSurfaceTexture.standard)
+              wall.id: wall,
+      };
       for (var i = 0; i < wallSolids.length; i++) {
         final first = allTris.length;
-        allTris.addAll(shell[i]);
+        final wall = finishedWalls[wallSolids[i].$1];
+        allTris.addAll(
+          wall == null
+              ? shell[i]
+              : shell[i].map(
+                  (face) => appearance!.wallFace(face, wall, storey.elevation),
+                ),
+        );
         mark(wallSolids[i].$1, first);
         final group = wallSolids[i].$3;
         if (group != null && silhouetteGroups != null) {
-          for (final triangle in shell[i]) {
-            silhouetteGroups[triangle] = group;
+          for (var j = first; j < allTris.length; j++) {
+            silhouetteGroups[allTris[j]] = group;
           }
         }
       }
@@ -336,7 +357,13 @@ class Architect3dBuilder {
 
       for (final slab in storey.slabs) {
         final first = allTris.length;
-        allTris.addAll(ArchitectSlabGeometry.mesh(project, storey, slab));
+        allTris.addAll(ArchitectSlabGeometry.mesh(
+          project, storey, slab,
+          finishTop: appearance == null ||
+                  slab.surfaceTexture == ArchitectSurfaceTexture.standard
+              ? null
+              : (face) => appearance.slabTop(face, slab.surfaceTexture),
+        ));
         mark(slab.id, first);
       }
 
@@ -369,6 +396,7 @@ class Architect3dBuilder {
               storey,
               roof,
               detailed: previewGeometry,
+              finishes: appearance,
               framing: framing,
               ridgeSeats: ridgeBeams,
               wallPlates: wallPlates.where((p) => p.roofId == roof.id).toList(),
@@ -414,9 +442,16 @@ class Architect3dBuilder {
                       ),
                   ]
                 : component.triangles;
+            final outerSkin = component.id.startsWith(
+              roof.assembly.panels!.membrane ? 'membrane_' : 'weather_',
+            );
             roofSolids.add((
               roof.id,
-              display,
+              appearance != null &&
+                      outerSkin &&
+                      roof.surfaceTexture != ArchitectSurfaceTexture.standard
+                  ? [for (final face in display) appearance.roofTop(face, roof)]
+                  : display,
               'construction:roof:${roof.id}:${component.id}',
             ));
           }
@@ -680,6 +715,7 @@ class Architect3dBuilder {
     ArchitectStorey storey,
     ArchitectRoofPlane roof, {
     bool detailed = true,
+    Architect3dFinishes? finishes,
     ArchitectRoofFraming? framing,
     List<ArchitectRoofRidgeBeam> ridgeSeats = const [],
     List<ArchitectRoofWallPlate> wallPlates = const [],
@@ -698,6 +734,14 @@ class Architect3dBuilder {
       _ => const Color(0xFFC85A32),
     };
     const fasciaColor = Color(0xFFCFA16B);
+    List<Triangle3D> finishCover(List<Triangle3D> mesh) =>
+        finishes == null ||
+                roof.surfaceTexture == ArchitectSurfaceTexture.standard
+            ? mesh
+            : [
+                for (final face in mesh)
+                  face.color == topColor ? finishes.roofTop(face, roof) : face,
+              ];
 
     if (!detailed ||
         !roof.assembly.timber.hasRafters ||
@@ -710,12 +754,12 @@ class Architect3dBuilder {
         footprint: footprint,
         wallPlates: wallPlates,
       );
-      if (wallPlates.isEmpty) return mesh;
+      if (wallPlates.isEmpty) return finishCover(mesh);
       // Vertical clipping partitions the roof around its seats. Remove the
       // internal cap faces so they cannot become projection lines in batten gaps.
-      return ArchitectMeshBoolean.exposedSurfaces([
+      return finishCover(ArchitectMeshBoolean.exposedSurfaces([
         [...mesh, for (final plate in wallPlates) ...plate.mesh()],
-      ]).single;
+      ]).single);
     }
 
     final tris = <Triangle3D>[];
@@ -745,13 +789,13 @@ class Architect3dBuilder {
     final spanS = maxS - minS;
     final spanD = maxD - minD;
     if (spanS < 0.05 || spanD < 0.05) {
-      return _buildSimpleRoofPrism(
+      return finishCover(_buildSimpleRoofPrism(
         storey,
         roof,
         topColor,
         fasciaColor,
         footprint: footprint,
-      );
+      ));
     }
 
     final timber = roof.assembly.timber;
@@ -1114,7 +1158,7 @@ class Architect3dBuilder {
       }
     }
 
-    return tris;
+    return finishCover(tris);
   }
 
   static List<Triangle3D> _buildSimpleRoofPrism(

@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import 'architect_roof_drainage.dart';
+import 'architect_surface_texture.dart';
 export 'architect_roof_drainage.dart';
 import 'architect_roof_panel.dart';
 export 'architect_roof_panel.dart';
@@ -884,6 +885,7 @@ class ArchitectRoofPlane {
 
   /// User-placed slope arrows on this roof plane.
   final List<ArchitectRoofSlopeArrow> slopeArrows;
+  final ArchitectSurfaceTexture surfaceTexture;
 
   ArchitectRoofPlane({
     required this.id,
@@ -908,6 +910,7 @@ class ArchitectRoofPlane {
     this.upperSlopeDegrees = 25.0,
     this.breakDistance,
     this.slopeArrows = const [],
+    this.surfaceTexture = ArchitectSurfaceTexture.standard,
   }) : assembly =
            assembly ??
            ArchitectRoofAssembly.fromPreset(ArchitectRoofPreset.pitchedTiles);
@@ -1232,6 +1235,7 @@ class ArchitectRoofPlane {
     double? breakDistance,
     bool clearBreakDistance = false,
     List<ArchitectRoofSlopeArrow>? slopeArrows,
+    ArchitectSurfaceTexture? surfaceTexture,
   }) => ArchitectRoofPlane(
     id: id ?? this.id,
     holes: holes ?? this.holes,
@@ -1259,6 +1263,7 @@ class ArchitectRoofPlane {
         ? null
         : (breakDistance ?? this.breakDistance),
     slopeArrows: slopeArrows ?? this.slopeArrows,
+    surfaceTexture: surfaceTexture ?? this.surfaceTexture,
   );
 
   ArchitectRoofPlane clone() => copyWith();
@@ -1288,6 +1293,8 @@ class ArchitectRoofPlane {
     if (breakDistance != null) 'breakDistance': breakDistance,
     if (slopeArrows.isNotEmpty)
       'slopeArrows': slopeArrows.map((a) => a.toJson()).toList(),
+    if (surfaceTexture != ArchitectSurfaceTexture.standard)
+      'surfaceTexture': surfaceTexture.name,
   };
 
   factory ArchitectRoofPlane.fromJson(Map<String, dynamic> json) {
@@ -1328,6 +1335,7 @@ class ArchitectRoofPlane {
       upperSlopeDegrees:
           (json['upperSlopeDegrees'] as num?)?.toDouble() ?? 25.0,
       breakDistance: (json['breakDistance'] as num?)?.toDouble(),
+      surfaceTexture: ArchitectSurfaceTexture.read(json['surfaceTexture']),
       slopeArrows: (json['slopeArrows'] as List?)
               ?.map((a) => ArchitectRoofSlopeArrow.fromJson(a as Map<String, dynamic>))
               .toList() ??

@@ -6,6 +6,7 @@ import 'architect_line_style.dart';
 import 'architect_hatch_pattern.dart';
 import 'architect_drawing_color.dart';
 import 'architect_wall_arc.dart';
+import 'architect_surface_texture.dart';
 export 'architect_wall_arc.dart';
 // === SECTION: ARCHITECTURAL ELEMENT MODELS ===
 import 'dart:math' as math;
@@ -235,6 +236,7 @@ class ArchitectSlab {
   final String? assemblyId;
   final double coreTopOffset;
   final double? slopeDirection; // radians; arrow points downhill
+  final ArchitectSurfaceTexture surfaceTexture;
 
   const ArchitectSlab({
     required this.id,
@@ -246,6 +248,7 @@ class ArchitectSlab {
     this.assemblyId,
     this.coreTopOffset = 0,
     this.slopeDirection,
+    this.surfaceTexture = ArchitectSurfaceTexture.standard,
   });
 
   List<Offset> get tessellatedPolygon => ArchitectContour.tessellate(polygon, bulges);
@@ -284,6 +287,7 @@ class ArchitectSlab {
     bool clearAssembly = false,
     double? coreTopOffset,
     double? slopeDirection,
+    ArchitectSurfaceTexture? surfaceTexture,
   }) => ArchitectSlab(
     id: id ?? this.id,
     holes: holes ?? this.holes,
@@ -294,6 +298,7 @@ class ArchitectSlab {
     assemblyId: clearAssembly ? null : assemblyId ?? this.assemblyId,
     coreTopOffset: coreTopOffset ?? this.coreTopOffset,
     slopeDirection: slopeDirection ?? this.slopeDirection,
+    surfaceTexture: surfaceTexture ?? this.surfaceTexture,
   );
 
   Map<String, dynamic> toJson() => {
@@ -306,6 +311,8 @@ class ArchitectSlab {
     'assemblyId': assemblyId,
     'coreTopOffset': coreTopOffset,
     'slopeDirection': slopeDirection,
+    if (surfaceTexture != ArchitectSurfaceTexture.standard)
+      'surfaceTexture': surfaceTexture.name,
   };
 
   factory ArchitectSlab.fromJson(Map<String, dynamic> json) => ArchitectSlab(
@@ -329,6 +336,7 @@ class ArchitectSlab {
     assemblyId: json['assemblyId'] as String?,
     coreTopOffset: (json['coreTopOffset'] as num?)?.toDouble() ?? 0,
     slopeDirection: (json['slopeDirection'] as num?)?.toDouble(),
+    surfaceTexture: ArchitectSurfaceTexture.read(json['surfaceTexture']),
   );
 
   bool containsPoint(Offset pt) {

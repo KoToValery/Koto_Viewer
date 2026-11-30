@@ -117,6 +117,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   PathwayDraftCornerMode pathwayCornerMode = PathwayDraftCornerMode.none;
   double pathwayDraftChamferDistance = 0.50;
   double pathwayDraftFilletRadius = 1.00;
+  bool pathwayAutoStairs = true;
   String? lastDraftedPathwayId;
 
   // --- Vegetation State ---
@@ -1383,6 +1384,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     material: pathwayMaterial,
     referenceLine: pathwayReferenceLine,
     arcBulge: arcBulge,
+    autoStairs: pathwayAutoStairs,
     closed: false,
   );
 
@@ -1394,6 +1396,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     pathwayMaterial = pathway.material;
     pathwayClosed = pathway.closed;
     pathwayReferenceLine = pathway.referenceLine;
+    pathwayAutoStairs = pathway.autoStairs;
     notifyListeners();
   }
 

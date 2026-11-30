@@ -4425,7 +4425,7 @@
   "architectPathwayTreadDepth": "Ширина стъпало",
   "architectPathwayClearSteps": "Премахни стъпала",
   "architectPathwaySelectChain": "Избери верига",
-  "architectPathwayNoSteepSlope": "Наклонът е под 8% и не изисква автоматични стъпала",
+  "architectPathwayNoSteepSlope": "Наклонът е под 5% и не изисква автоматични стъпала",
   "architectPlantDeciduousCanopy": "Широколистно дърво (с клони)",
   "architectPlantDeciduousMinimal": "Широколистно дърво (контур)",
   "architectPlantConiferPine": "Иглолистно (Бор / Смърч)",
@@ -4913,5 +4913,17 @@
   "architectPathwayMaterialLabel": "Настилка",
   "architectPathwayThickness": "Дебелина",
   "architectPathwayCurbHeight": "Височина бордюр",
-  "architectPathwayElevationOffset": "Надвишение над терен"
+  "architectPathwayElevationOffset": "Надвишение над терен",
+  "architectTextures": "Текстури",
+  "architectTextureInterior": "Вътрешна",
+  "architectTextureDefault": "Стандартна",
+  "architectTexturePlaster": "Мазилка",
+  "architectTextureBrick": "Тухла",
+  "architectTextureConcrete": "Бетон",
+  "architectTextureOak": "Дъб",
+  "architectTextureCeramic": "Керамика",
+  "architectTextureStone": "Камък",
+  "architectTextureClayTiles": "Керемиди",
+  "architectTextureSlate": "Шисти",
+  "architectTextureSeam": "Фалцова ламарина"
 }
