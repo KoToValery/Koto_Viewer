@@ -1764,7 +1764,19 @@ class MoveArchitectElements extends ArchitectModelCommand {
         ),
       );
     }
-    for (final id in elementIds.difference({...carried, ...translatedTerrainIds})) {
+    final resultPathway = _moveConnectedPathways(storey, elementIds, delta);
+    if (resultPathway != null) {
+      result = ArchitectModelCommand.replace(result, resultPathway);
+    }
+    final movedPathwayIds = {
+      for (final p in storey.pathways)
+        if (elementIds.contains(p.id) && p.isSegment) p.id,
+    };
+    for (final id in elementIds.difference({
+      ...carried,
+      ...translatedTerrainIds,
+      ...movedPathwayIds,
+    })) {
       result = MoveArchitectElement(
         storeyId: storeyId,
         elementId: id,
@@ -1772,6 +1784,101 @@ class MoveArchitectElements extends ArchitectModelCommand {
       ).apply(result);
     }
     return result;
+  }
+
+  ArchitectStorey? _moveConnectedPathways(
+    ArchitectStorey storey,
+    Set<String> ids,
+    Offset delta,
+  ) {
+    final movedSegs = storey.pathways
+        .where((p) => ids.contains(p.id) && p.isSegment)
+        .toList();
+    if (movedSegs.isEmpty) return null;
+
+    final nextMap = <String, ArchitectPathway>{
+      for (final p in storey.pathways) p.id: p,
+    };
+
+    for (final seg in movedSegs) {
+      var moved = seg.copyWith(
+        points: [seg.startPoint + delta, seg.endPoint + delta],
+      );
+      Offset supported(Offset oldPt, Offset translated, bool connected) {
+        if (!connected || seg.isDetached) return translated;
+        for (final sup in storey.pathways) {
+          if (ids.contains(sup.id) ||
+              !sup.isSegment ||
+              sup.isCurved ||
+              sup.isDetached) {
+            continue;
+          }
+          final nearStart = (sup.startPoint - oldPt).distance < 1e-3;
+          final nearEnd = (sup.endPoint - oldPt).distance < 1e-3;
+          if (!nearStart && !nearEnd) continue;
+          final inter = BimLineGeometry.intersection(
+            moved.startPoint,
+            moved.endPoint,
+            sup.startPoint,
+            sup.endPoint,
+            firstFinite: false,
+            secondFinite: false,
+          );
+          if (inter != null) {
+            final curSup = nextMap[sup.id]!;
+            nextMap[sup.id] = curSup.copyWith(
+              points: [
+                nearStart ? inter : curSup.startPoint,
+                nearEnd ? inter : curSup.endPoint,
+              ],
+            );
+            return inter;
+          }
+        }
+        return translated;
+      }
+
+      if (!moved.isCurved) {
+        final nextS = supported(seg.startPoint, moved.startPoint, seg.connectStart);
+        final nextE = supported(seg.endPoint, moved.endPoint, seg.connectEnd);
+        moved = moved.copyWith(points: [nextS, nextE]);
+      }
+      nextMap[seg.id] = moved;
+    }
+
+    for (final seg in movedSegs) {
+      final moved = nextMap[seg.id]!;
+      for (final (oldPt, newPt, conn) in [
+        (seg.startPoint, moved.startPoint, seg.connectStart),
+        (seg.endPoint, moved.endPoint, seg.connectEnd),
+      ]) {
+        if (!conn || (newPt - oldPt).distance < 1e-6) continue;
+        for (final other in storey.pathways) {
+          if (ids.contains(other.id) || !other.isSegment || other.isDetached) {
+            continue;
+          }
+          final cur = nextMap[other.id]!;
+          final tStart =
+              other.connectStart && (other.startPoint - oldPt).distance < 1e-3;
+          final tEnd =
+              other.connectEnd && (other.endPoint - oldPt).distance < 1e-3;
+          if (!tStart && !tEnd) continue;
+          if ((tStart && (cur.startPoint - other.startPoint).distance < 1e-6) ||
+              (tEnd && (cur.endPoint - other.endPoint).distance < 1e-6)) {
+            nextMap[other.id] = cur.copyWith(
+              points: [
+                tStart ? newPt : cur.startPoint,
+                tEnd ? newPt : cur.endPoint,
+              ],
+            );
+          }
+        }
+      }
+    }
+
+    return storey.copyWith(
+      pathways: [for (final p in storey.pathways) nextMap[p.id]!],
+    );
   }
 }
 
@@ -3097,6 +3204,15 @@ class InsertArchitectElementPoint extends ArchitectModelCommand {
         return (points: [d.lineStart, d.lineEnd], closed: false, width: 0);
       }
     }
+    for (final p in storey.pathways) {
+      if (p.id == id && p.points.length >= 2) {
+        return (
+          points: p.points,
+          closed: p.closed,
+          width: p.closed ? 0 : p.width,
+        );
+      }
+    }
     if (storey.isSite &&
         id == ArchitectSiteParcel.elementId &&
         storey.siteParcel != null &&
@@ -3253,6 +3369,67 @@ class InsertArchitectElementPoint extends ArchitectModelCommand {
                 wall.endPoint,
               ),
       ).apply(project);
+    }
+    if (storey.pathways.any((p) => p.id == elementId && !p.closed)) {
+      final pw = storey.pathways.firstWhere((p) => p.id == elementId);
+      final ratio = pw.isCurved
+          ? hit.ratio
+          : BimLineGeometry.parameter(insertion, pw.startPoint, pw.endPoint)
+                .clamp(0.01, 0.99);
+      double firstBulge = 0.0;
+      double secondBulge = 0.0;
+      if (pw.isCurved) {
+        final sweep = pw.arc!.sweep;
+        firstBulge = math.tan((sweep * ratio) / 4);
+        secondBulge = math.tan((sweep * (1.0 - ratio)) / 4);
+      }
+      final firstStairs = <ArchitectPathwayStairGroup>[];
+      final secondStairs = <ArchitectPathwayStairGroup>[];
+      for (final g in pw.stairGroups) {
+        if (g.centerRatio <= ratio) {
+          firstStairs.add(
+            g.copyWith(centerRatio: (g.centerRatio / ratio).clamp(0.05, 0.95)),
+          );
+        } else {
+          secondStairs.add(
+            g.copyWith(
+              centerRatio: ((g.centerRatio - ratio) / (1.0 - ratio)).clamp(
+                0.05,
+                0.95,
+              ),
+            ),
+          );
+        }
+      }
+      final firstHalf = pw.copyWith(
+        points: [pw.startPoint, insertion],
+        arcBulge: firstBulge,
+        stairGroups: firstStairs,
+      );
+      final secondHalf = pw.copyWith(
+        id: newElementId,
+        points: [insertion, pw.endPoint],
+        arcBulge: secondBulge,
+        stairGroups: secondStairs,
+      );
+      return ArchitectModelCommand.replace(
+        project,
+        storey.copyWith(
+          groups: [
+            for (final g in storey.groups)
+              g.elementIds.contains(elementId)
+                  ? ArchitectElementGroup(
+                      id: g.id,
+                      elementIds: {...g.elementIds, newElementId},
+                    )
+                  : g,
+          ],
+          pathways: [
+            for (final p in storey.pathways)
+              if (p.id == elementId) ...[firstHalf, secondHalf] else p,
+          ],
+        ),
+      );
     }
     return ArchitectModelCommand.replace(
       project,
@@ -3661,6 +3838,140 @@ class UpdateArchitectLandscapeProject extends ArchitectModelCommand {
 
   @override
   ArchitectProject apply(ArchitectProject project) => nextProject;
+}
+
+class CreateArchitectPathway extends ArchitectModelCommand {
+  final String storeyId;
+  final ArchitectPathway pathway;
+  const CreateArchitectPathway({
+    required this.storeyId,
+    required this.pathway,
+  });
+
+  @override
+  ArchitectProject apply(ArchitectProject project) {
+    ArchitectModelCommand.newId(project, pathway.id);
+    for (final p in pathway.points) {
+      ArchitectModelCommand.point(p);
+    }
+    final floor = ArchitectModelCommand.storey(project, storeyId);
+    return ArchitectModelCommand.replace(
+      project,
+      floor.copyWith(pathways: [...floor.pathways, pathway]),
+    );
+  }
+}
+
+class UpdateArchitectPathway extends ArchitectModelCommand {
+  final String storeyId;
+  final ArchitectPathway pathway;
+  const UpdateArchitectPathway({
+    required this.storeyId,
+    required this.pathway,
+  });
+
+  @override
+  ArchitectProject apply(ArchitectProject project) {
+    final floor = ArchitectModelCommand.storey(project, storeyId);
+    if (!floor.pathways.any((p) => p.id == pathway.id)) {
+      throw ArgumentError('Pathway not found');
+    }
+    return ArchitectModelCommand.replace(
+      project,
+      floor.copyWith(
+        pathways: [
+          for (final p in floor.pathways) p.id == pathway.id ? pathway : p,
+        ],
+      ),
+    );
+  }
+}
+
+class UpdateArchitectPathwayEndpoints extends ArchitectModelCommand {
+  final String storeyId;
+  final Map<String, ({Offset start, Offset end})> updates;
+  const UpdateArchitectPathwayEndpoints({
+    required this.storeyId,
+    required this.updates,
+  });
+
+  @override
+  ArchitectProject apply(ArchitectProject project) {
+    final floor = ArchitectModelCommand.storey(project, storeyId);
+    return ArchitectModelCommand.replace(
+      project,
+      floor.copyWith(
+        pathways: [
+          for (final p in floor.pathways)
+            if (updates.containsKey(p.id) && p.isSegment)
+              p.copyWith(points: [updates[p.id]!.start, updates[p.id]!.end])
+            else
+              p,
+        ],
+      ),
+    );
+  }
+}
+
+class UpdateArchitectPathwayStairGroups extends ArchitectModelCommand {
+  final String storeyId;
+  final String pathwayId;
+  final List<ArchitectPathwayStairGroup> stairGroups;
+  const UpdateArchitectPathwayStairGroups({
+    required this.storeyId,
+    required this.pathwayId,
+    required this.stairGroups,
+  });
+
+  @override
+  ArchitectProject apply(ArchitectProject project) {
+    final floor = ArchitectModelCommand.storey(project, storeyId);
+    return ArchitectModelCommand.replace(
+      project,
+      floor.copyWith(
+        pathways: [
+          for (final p in floor.pathways)
+            if (p.id == pathwayId)
+              p.copyWith(stairGroups: stairGroups)
+            else
+              p,
+        ],
+      ),
+    );
+  }
+}
+
+class SetArchitectPathwayReferenceLine extends ArchitectModelCommand {
+  final String storeyId;
+  final Set<String> pathwayIds;
+  final PathwayReferenceLine referenceLine;
+  final bool preservePosition;
+  const SetArchitectPathwayReferenceLine({
+    required this.storeyId,
+    required this.pathwayIds,
+    required this.referenceLine,
+    this.preservePosition = true,
+  });
+
+  @override
+  ArchitectProject apply(ArchitectProject project) {
+    final floor = ArchitectModelCommand.storey(project, storeyId);
+    return ArchitectModelCommand.replace(
+      project,
+      floor.copyWith(
+        pathways: [
+          for (final p in floor.pathways)
+            if (pathwayIds.contains(p.id) && !p.closed)
+              p.withReferenceLine(
+                referenceLine,
+                preservePosition: preservePosition,
+              )
+            else
+              p,
+        ],
+      ),
+    );
+  }
 }
 
 /// Atomic undoable command aligning site orientation (survey underlay, terrain,

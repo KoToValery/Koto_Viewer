@@ -34,6 +34,7 @@ import '../rendering/architect_wall_solids.dart';
 import '../rendering/architect_railing_geometry.dart';
 import 'architect_roof_geometry.dart';
 import 'architect_terrain_composite.dart';
+import 'architect_pathway_geometry.dart';
 import 'architect_slab_geometry.dart';
 import 'architect_ceiling_geometry.dart';
 import 'architect_stair_section.dart';
@@ -2286,7 +2287,7 @@ class ArchitectBuildingSection {
 
     for (final floor in project.storeys) {
       if (floor.isRoof) continue;
-      // 1. Pathways & Automatic Curbs
+      // 1. Pathways & Automatic Curbs (transversely leveled & stair-stepped)
       for (final pathway in floor.pathways) {
         if (!project.isElementVisible(
           pathway.id,
@@ -2294,19 +2295,14 @@ class ArchitectBuildingSection {
         )) {
           continue;
         }
-        for (final (s0, s1) in _polygonCutIntervals(
-          pathway.pavingPolygon,
+        final sectionPaths = ArchitectPathwayGeometry.buildSectionPaths(
+          pathway,
           cut,
-        )) {
-          final z0 = groundZAt(s0, floor.elevation);
-          final z1 = groundZAt(s1, floor.elevation);
-          final bed = Path()
-            ..addPolygon([
-              Offset(s0, z0),
-              Offset(s1, z1),
-              Offset(s1, z1 - 0.10),
-              Offset(s0, z0 - 0.10),
-            ], true);
+          groundZAt: (pt) => terrainSampler.evaluateAt(pt) ?? floor.elevation,
+          tryGroundZAt: terrainSampler.evaluateAt,
+          cutIntervals: _polygonCutIntervals,
+        );
+        for (final bed in sectionPaths.pavingBeds) {
           regions.add(
             ArchitectSectionRegion(
               pathway.id,
@@ -2317,32 +2313,16 @@ class ArchitectBuildingSection {
             ),
           );
         }
-        for (final curbPoly in [
-          pathway.leftCurbPolygon,
-          pathway.rightCurbPolygon,
-        ]) {
-          if (curbPoly.length < 3) continue;
-          for (final (s0, s1) in _polygonCutIntervals(curbPoly, cut)) {
-            final zMid = groundZAt((s0 + s1) * 0.5, floor.elevation);
-            final curbRect = Path()
-              ..addRect(
-                Rect.fromLTRB(
-                  s0,
-                  zMid - 0.12,
-                  s1,
-                  zMid + pathway.curbHeight,
-                ),
-              );
-            regions.add(
-              ArchitectSectionRegion(
-                pathway.id,
-                SlabMaterial.concrete,
-                curbRect,
-                drawHatch: false,
-                mergeOutline: false,
-              ),
-            );
-          }
+        for (final curbRect in sectionPaths.curbs) {
+          regions.add(
+            ArchitectSectionRegion(
+              pathway.id,
+              SlabMaterial.concrete,
+              curbRect,
+              drawHatch: false,
+              mergeOutline: false,
+            ),
+          );
         }
       }
 

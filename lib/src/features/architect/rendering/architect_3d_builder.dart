@@ -30,6 +30,7 @@ import '../services/component_library_service.dart';
 import '../services/architect_service_geometry.dart';
 import '../services/architect_decorative_geometry.dart';
 import '../services/architect_terrain_composite.dart';
+import '../services/architect_pathway_geometry.dart';
 import 'architect_fence_3d_mesh.dart';
 
 // TOC: buildProjectMesh, [TAG:ROOF_DIAGONAL_TIMBER], buildRoofBody,
@@ -1611,43 +1612,15 @@ class Architect3dBuilder {
 
       if (project.isLayerVisible(ArchitectLayer.pathwayLayerId)) {
         for (final pathway in storey.pathways) {
-          if (pathway.pavingPolygon.length < 3) continue;
+          if (pathway.points.length < 2) continue;
           final first = allTris.length;
-          final pavPath = Path()..addPolygon(pathway.pavingPolygon, true);
-          final pavColor = switch (pathway.material) {
-            ArchitectPavingMaterial.stoneSlabs => const Color(0xFFB8C0C8),
-            ArchitectPavingMaterial.cobblePavers => const Color(0xFF9E968E),
-            ArchitectPavingMaterial.timberDecking => const Color(0xFFB5835A),
-            ArchitectPavingMaterial.gravel => const Color(0xFFC2BDB6),
-            ArchitectPavingMaterial.asphalt => const Color(0xFF525860),
-            ArchitectPavingMaterial.grassGrid => const Color(0xFF6B9E62),
-          };
           allTris.addAll(
-            _extrude(
-              pavPath,
-              (p) => groundZ(p, storey.elevation) - 0.04,
-              (p) => groundZ(p, storey.elevation) + 0.02,
-              pavColor,
-              const Color(0xFF78716C),
-              const Color(0xFF78716C),
+            ArchitectPathwayGeometry.buildMesh3D(
+              pathway,
+              groundZAt: (p) => groundZ(p, storey.elevation),
+              tryGroundZAt: terrainSampler.evaluateAt,
             ),
           );
-          for (final curbPoly in [
-            pathway.leftCurbPolygon,
-            pathway.rightCurbPolygon,
-          ]) {
-            if (curbPoly.length < 3) continue;
-            allTris.addAll(
-              _extrude(
-                Path()..addPolygon(curbPoly, true),
-                (p) => groundZ(p, storey.elevation) - 0.04,
-                (p) => groundZ(p, storey.elevation) + pathway.curbHeight,
-                const Color(0xFFD6D3D1),
-                const Color(0xFFA8A29E),
-                const Color(0xFFA8A29E),
-              ),
-            );
-          }
           mark(pathway.id, first);
         }
 

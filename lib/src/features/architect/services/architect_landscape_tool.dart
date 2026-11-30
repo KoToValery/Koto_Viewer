@@ -74,6 +74,8 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   double pathwayCurbHeight = 0.12;
   ArchitectPavingMaterial pathwayMaterial = ArchitectPavingMaterial.stoneSlabs;
   bool pathwayClosed = false;
+  PathwayReferenceLine pathwayReferenceLine = PathwayReferenceLine.center;
+  bool pathwayChained = true;
 
   // --- Vegetation State ---
   ArchitectPlantSpecies plantSpecies = ArchitectPlantSpecies.deciduousCanopy;
@@ -320,6 +322,32 @@ class ArchitectLandscapeTool extends ChangeNotifier {
         return null;
 
       case 'pathway':
+        if (!pathwayClosed) {
+          if (draftPoints.isEmpty) {
+            draftPoints.add(worldPoint);
+            return null;
+          }
+          final a = draftPoints.last;
+          if ((worldPoint - a).distance < 0.05) return null;
+          final seg = buildPathwaySegment(
+            id: 'path_$nowMicros',
+            start: a,
+            end: worldPoint,
+          );
+          final storey = project.landscapeTargetStorey;
+          if (pathwayChained) {
+            draftPoints
+              ..clear()
+              ..add(worldPoint);
+          } else {
+            draftPoints.clear();
+          }
+          notifyListeners();
+          return project.updateStorey(
+            storey.copyWith(pathways: [...storey.pathways, seg]),
+            recalculateAbove: false,
+          );
+        }
         if (pathwayClosed &&
             draftPoints.length >= 3 &&
             (worldPoint - draftPoints.first).distance <= closeThresholdWorld) {
@@ -494,19 +522,33 @@ class ArchitectLandscapeTool extends ChangeNotifier {
         );
 
       case 'pathway':
-        final pathway = ArchitectPathway(
-          id: 'path_$nowMicros',
-          points: pts,
-          width: pathwayWidth,
-          curbMode: pathwayCurbMode,
-          curbWidth: pathwayCurbWidth,
-          curbHeight: pathwayCurbHeight,
-          material: pathwayMaterial,
-          closed: pathwayClosed,
-        );
         final storey = project.landscapeTargetStorey;
+        if (pathwayClosed) {
+          final pathway = ArchitectPathway(
+            id: 'path_$nowMicros',
+            points: pts,
+            width: pathwayWidth,
+            curbMode: pathwayCurbMode,
+            curbWidth: pathwayCurbWidth,
+            curbHeight: pathwayCurbHeight,
+            material: pathwayMaterial,
+            closed: true,
+          );
+          return project.updateStorey(
+            storey.copyWith(pathways: [...storey.pathways, pathway]),
+            recalculateAbove: false,
+          );
+        }
+        final segs = <ArchitectPathway>[
+          for (var i = 0; i < pts.length - 1; i++)
+            buildPathwaySegment(
+              id: i == 0 ? 'path_$nowMicros' : 'path_${nowMicros}_$i',
+              start: pts[i],
+              end: pts[i + 1],
+            ),
+        ];
         return project.updateStorey(
-          storey.copyWith(pathways: [...storey.pathways, pathway]),
+          storey.copyWith(pathways: [...storey.pathways, ...segs]),
           recalculateAbove: false,
         );
 
@@ -1138,6 +1180,24 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   // PROPERTY SYNCHRONIZATION WITH SELECTED ELEMENT
   // ===========================================================================
 
+  ArchitectPathway buildPathwaySegment({
+    required String id,
+    required Offset start,
+    required Offset end,
+    double arcBulge = 0.0,
+  }) => ArchitectPathway(
+    id: id,
+    points: [start, end],
+    width: pathwayWidth,
+    curbMode: pathwayCurbMode,
+    curbWidth: pathwayCurbWidth,
+    curbHeight: pathwayCurbHeight,
+    material: pathwayMaterial,
+    referenceLine: pathwayReferenceLine,
+    arcBulge: arcBulge,
+    closed: false,
+  );
+
   void loadFromPathway(ArchitectPathway pathway) {
     pathwayWidth = pathway.width;
     pathwayCurbMode = pathway.curbMode;
@@ -1145,6 +1205,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     pathwayCurbHeight = pathway.curbHeight;
     pathwayMaterial = pathway.material;
     pathwayClosed = pathway.closed;
+    pathwayReferenceLine = pathway.referenceLine;
     notifyListeners();
   }
 

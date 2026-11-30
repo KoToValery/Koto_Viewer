@@ -7,6 +7,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_landscape_pa
 import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.dart';
 import 'package:kotoview/src/features/architect/services/architect_building_section.dart';
 import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
+import 'package:kotoview/src/features/architect/services/architect_pathway_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_chamfer_fillet.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 
@@ -817,6 +818,282 @@ void main() {
       final minZ = zValues.reduce(math.min);
       expect(maxZ, greaterThan(0.10)); // Curb / sidewalk elevation
       expect(minZ, lessThan(0.0)); // Base embedding
+    });
+
+    test('Wall-style Pathway drafting, outer-curb reference line, and legacy migration', () {
+      final tool = ArchitectLandscapeTool()
+        ..pathwayWidth = 1.60
+        ..pathwayCurbMode = ArchitectPathwayCurbMode.both
+        ..pathwayCurbWidth = 0.15
+        ..pathwayReferenceLine = PathwayReferenceLine.left
+        ..pathwayChained = true;
+
+      final base = ArchitectProject(
+        id: 'p_ref',
+        name: 'Ref Test',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        storeys: const [ArchitectStorey(id: 's0', name: 'Ground')],
+        activeStoreyId: 's0',
+      );
+
+      // Tap 1: start
+      expect(
+        tool.handleTap(
+          toolName: 'pathway',
+          worldPoint: const Offset(0, 0),
+          project: base,
+        ),
+        isNull,
+      );
+      // Tap 2: commits first segment and keeps anchor at (5, 0)
+      final afterSeg1 = tool.handleTap(
+        toolName: 'pathway',
+        worldPoint: const Offset(5, 0),
+        project: base,
+      );
+      expect(afterSeg1, isNotNull);
+      expect(afterSeg1!.activeStorey.pathways.length, 1);
+      expect(tool.draftPoints, [const Offset(5, 0)]);
+
+      final seg1 = afterSeg1.activeStorey.pathways.single;
+      // Left leading line aligns outer left curb edge at y = 0.0 -> centerline at y = -(0.80 + 0.15) = -0.95
+      expect(seg1.centerStart.dy, closeTo(-0.95, 1e-6));
+      final leftCurb = seg1.leftCurbPolygon;
+      final maxY = leftCurb.map((p) => p.dy).reduce(math.max);
+      expect(maxY, closeTo(0.0, 1e-6));
+
+      // Preserving physical position when switching reference line to center
+      final reanchored = seg1.withReferenceLine(
+        PathwayReferenceLine.center,
+        preservePosition: true,
+      );
+      expect(reanchored.centerStart.dy, closeTo(seg1.centerStart.dy, 1e-6));
+      expect(reanchored.startPoint.dy, closeTo(-0.95, 1e-6));
+
+      // Legacy open polyline migration splits into individual connected segments
+      final legacyStorey = ArchitectStorey.fromJson({
+        'id': 's_leg',
+        'name': 'Legacy',
+        'pathways': [
+          {
+            'id': 'leg_1',
+            'points': [
+              {'x': 0.0, 'y': 0.0},
+              {'x': 4.0, 'y': 0.0},
+              {'x': 4.0, 'y': 4.0},
+            ],
+            'width': 1.4,
+          },
+        ],
+      });
+      expect(legacyStorey.pathways.length, 2);
+      expect(legacyStorey.pathways[0].startPoint, const Offset(0, 0));
+      expect(legacyStorey.pathways[0].endPoint, const Offset(4, 0));
+      expect(legacyStorey.pathways[1].startPoint, const Offset(4, 0));
+      expect(legacyStorey.pathways[1].endPoint, const Offset(4, 4));
+    });
+
+    test('Pathway segment split (New Point), connected Move, and Chamfer/Fillet', () {
+      const segA = ArchitectPathway(
+        id: 'pw_a',
+        points: [Offset(0, 0), Offset(6, 0)],
+        width: 1.40,
+        stairGroups: [
+          ArchitectPathwayStairGroup(id: 'sg1', centerRatio: 0.75, stepCount: 3),
+        ],
+      );
+      const segB = ArchitectPathway(
+        id: 'pw_b',
+        points: [Offset(6, 0), Offset(6, 6)],
+        width: 1.40,
+      );
+      final project = ArchitectProject(
+        id: 'p_edit',
+        name: 'Edit Test',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        storeys: const [
+          ArchitectStorey(id: 's0', name: 'Ground', pathways: [segA, segB]),
+        ],
+        activeStoreyId: 's0',
+      );
+
+      // 1. Insert new point splits segA at midpoint & carries stair group to second half
+      final splitProj = const InsertArchitectElementPoint(
+        storeyId: 's0',
+        elementId: 'pw_a',
+        point: Offset(3, 0),
+        newElementId: 'pw_a2',
+      ).apply(project);
+      expect(splitProj.activeStorey.pathways.length, 3);
+      final firstHalf = splitProj.activeStorey.pathways[0];
+      final secondHalf = splitProj.activeStorey.pathways[1];
+      expect(firstHalf.endPoint, const Offset(3, 0));
+      expect(firstHalf.stairGroups, isEmpty);
+      expect(secondHalf.startPoint, const Offset(3, 0));
+      expect(secondHalf.stairGroups.single.centerRatio, closeTo(0.5, 1e-6));
+
+      // 2. Transverse move of segA keeps connected segB attached at corner
+      final movedProj = const MoveArchitectElements(
+        storeyId: 's0',
+        elementIds: {'pw_a'},
+        delta: Offset(0, 2),
+      ).apply(project);
+      final movedA = movedProj.activeStorey.pathways.firstWhere((p) => p.id == 'pw_a');
+      final attachedB = movedProj.activeStorey.pathways.firstWhere((p) => p.id == 'pw_b');
+      expect(movedA.endPoint, const Offset(6, 2));
+      expect(attachedB.startPoint, const Offset(6, 2));
+
+      // 3. Pathway pair Chamfer & Fillet
+      final chamferRes = ArchitectChamferFillet.pathwayPairChamfer(
+        segA,
+        segB,
+        distance: 1.0,
+      );
+      expect(chamferRes, isNotNull);
+      expect(chamferRes!.pathwayA.endPoint, const Offset(5, 0));
+      expect(chamferRes.pathwayB.startPoint, const Offset(6, 1));
+      expect(chamferRes.connector.isCurved, isFalse);
+
+      final filletRes = ArchitectChamferFillet.pathwayPairFillet(
+        segA,
+        segB,
+        radius: 1.5,
+      );
+      expect(filletRes, isNotNull);
+      expect(filletRes!.pathwayA.endPoint.dx, closeTo(4.5, 1e-4));
+      expect(filletRes.pathwayB.startPoint.dy, closeTo(1.5, 1e-4));
+      expect(filletRes.connector.isCurved, isTrue);
+    });
+
+    test('Cross-slope leveling in 3D and Section eliminates transverse tilt', () {
+      // Terrain slopes steeply along X: z = 0.4 * x
+      // Boundary covering [-5..15, -5..15] with spots defining plane z = 0.4 * x
+      const terrain = ArchitectTerrainSurface(
+        id: 'terr_slope',
+        state: ArchitectTerrainState.proposed,
+        boundaries: [
+          ArchitectTerrainBoundary(
+            id: 'b1',
+            polygon: [
+              Offset(-5, -5),
+              Offset(15, -5),
+              Offset(15, 15),
+              Offset(-5, 15),
+            ],
+            autoInterpolateElevation: true,
+          ),
+        ],
+        spots: [
+          ArchitectTerrainSpot(id: 's1', position: Offset(0, 0), elevation: 0.0),
+          ArchitectTerrainSpot(id: 's2', position: Offset(10, 0), elevation: 4.0),
+          ArchitectTerrainSpot(id: 's3', position: Offset(0, 10), elevation: 0.0),
+          ArchitectTerrainSpot(id: 's4', position: Offset(10, 10), elevation: 4.0),
+        ],
+      );
+
+      // Pathway runs along Y at x = 5.0 (width 2.0m -> x in [4.0, 6.0], curb 0.15m -> [3.85, 6.15])
+      const pathway = ArchitectPathway(
+        id: 'pw_cross',
+        points: [Offset(5, -2), Offset(5, 12)],
+        width: 2.0,
+        curbMode: ArchitectPathwayCurbMode.both,
+        curbWidth: 0.15,
+        curbHeight: 0.12,
+      );
+
+      const section = ArchitectSection(
+        id: 'sec_cross',
+        name: 'A-A',
+        start: Offset(0, 5),
+        end: Offset(10, 5),
+      );
+
+      final project = ArchitectProject(
+        id: 'p_level',
+        name: 'Cross Slope Level',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        storeys: const [
+          ArchitectStorey(id: 's0', name: 'Site', pathways: [pathway]),
+        ],
+        activeStoreyId: 's0',
+        sections: const [section],
+        proposedTerrain: terrain,
+      );
+
+      final secGeom = ArchitectBuildingSection.build(project, section);
+      final pathwayRegions =
+          secGeom.regions.where((r) => r.sourceId == 'pw_cross').toList();
+      expect(pathwayRegions.length, 3); // 1 paving bed + 2 curbs
+
+      final bedBounds = pathwayRegions.first.path.getBounds();
+      // Uphill outer curb at x = 6.15 has ground Z = 0.4 * 6.15 = 2.46 m.
+      // In section (Z-up), Path.getBounds().bottom is max Z (top surface) and .top is min Z (bottom).
+      // Paving top must be flat at 2.46 + 0.02 = 2.48 m across the entire width!
+      expect(bedBounds.bottom, closeTo(2.48, 0.05));
+      expect(bedBounds.height, closeTo(pathway.thickness, 0.02));
+
+      // Both left and right curbs must share the exact same flat top elevation!
+      final curbTops = pathwayRegions.skip(1).map((r) => r.path.getBounds().bottom).toList();
+      expect(curbTops[0], closeTo(curbTops[1], 1e-4));
+      // Downhill curb extends deeper (smaller min Z = .top) into lower terrain than uphill curb
+      final curbBots = pathwayRegions.skip(1).map((r) => r.path.getBounds().top).toList();
+      expect(curbBots[0] < bedBounds.top || curbBots[1] < bedBounds.top, isTrue);
+    });
+
+    test('Pathway auto stair groups & movable leader-line handle', () {
+      // 10m pathway climbing 1.80m (18% slope > 8%)
+      const pathway = ArchitectPathway(
+        id: 'pw_stairs',
+        points: [Offset(0, 0), Offset(10, 0)],
+        width: 1.50,
+        curbWidth: 0.12,
+      );
+      double groundZ(Offset p) => p.dx * 0.18;
+
+      final autoGroups = ArchitectPathwayGeometry.autoGenerateStairGroups(
+        pathway,
+        groundZAt: groundZ,
+        tryGroundZAt: groundZ,
+      );
+      expect(autoGroups, isNotEmpty);
+
+      final withStairs = pathway.copyWith(stairGroups: autoGroups);
+      final profile = ArchitectPathwayGeometry.resolveProfile(
+        withStairs,
+        groundZAt: groundZ,
+        tryGroundZAt: groundZ,
+      );
+      expect(profile.flights, isNotEmpty);
+      expect(profile.flights.first.steps.length, autoGroups.first.stepCount);
+
+      // Leader-line handle sits outside the pathway body and hit-tests cleanly
+      final handle = ArchitectPathwayGeometry.stairGroupHandle(
+        withStairs,
+        autoGroups.first,
+        50.0,
+        offsetLengthPx: 50.0,
+      );
+      expect((handle.handle - handle.anchor).distance, closeTo(1.0, 1e-4));
+      final hit = ArchitectPathwayGeometry.hitTestStairGroup(
+        withStairs,
+        handle.handle,
+        50.0,
+        offsetLengthPx: 50.0,
+      );
+      expect(hit, isNotNull);
+      expect(hit!.isOffset, isTrue);
+      expect(hit.handle.group.id, autoGroups.first.id);
+
+      // Build 3D mesh with stairs
+      final tris = ArchitectPathwayGeometry.buildMesh3D(
+        withStairs,
+        groundZAt: groundZ,
+        tryGroundZAt: groundZ,
+      );
+      expect(tris, isNotEmpty);
     });
   });
 }

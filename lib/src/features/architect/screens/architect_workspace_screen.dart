@@ -55,6 +55,8 @@ import '../services/architect_closed_contour.dart';
 import '../widgets/architect_terrain_editor.dart';
 import '../services/architect_contour_interval_predictor.dart';
 import '../services/architect_landscape_tool.dart';
+import '../services/architect_pathway_geometry.dart';
+import '../services/architect_terrain_composite.dart';
 import '../services/architect_automatic_pad_transitions.dart';
 import '../services/architect_spline_contour_tracer.dart';
 import '../services/architect_underlay_contour_extractor.dart';
@@ -7810,6 +7812,25 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   int? _polylineVertexIndex;
   bool _polylineEdgeDrag = false;
 
+  ArchitectPathway? _pathwayEndpointOriginal;
+  bool _pathwayEndpointAtStart = false;
+  bool _pathwayEndpointIsOffset = false;
+  Offset _pathwayEndpointGrabOffset = Offset.zero;
+  Offset _pathwayEndpointDisplacement = Offset.zero;
+  ArchitectPathway? _pathwayEdgePullOriginal;
+  Offset _pathwayEdgePullGrabOffset = Offset.zero;
+  Offset _pathwayEdgePullDisplacement = Offset.zero;
+  ArchitectPathway? _pathwayStairOriginal;
+  String? _pathwayStairGroupId;
+  Offset _pathwayStairGrabOffset = Offset.zero;
+  Offset _pathwayStairDisplacement = Offset.zero;
+
+  ArchitectPathway? get _selectedPathwaySegment => _effectiveSelection.length == 1
+      ? _project.activeStorey.pathways
+            .where((p) => p.id == _effectiveSelection.single && p.isSegment)
+            .firstOrNull
+      : null;
+
   ArchitectCadPrimitive? get _selectedPolyline => _effectiveSelection.length == 1
       ? _project.activeStorey.cadPrimitives.where((p) =>
           p.id == _effectiveSelection.single &&
@@ -8046,6 +8067,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (line != null) {
       final center = (line.startPoint + line.endPoint) / 2;
       final target = _chamferFilletPointer ?? center;
+      return (center, target);
+    }
+    final pathway = _project.activeStorey.pathways
+        .where((p) => p.id == _chamferFilletSourceId && p.isSegment)
+        .firstOrNull;
+    if (pathway != null) {
+      final center = pathway.centerPointAt(0.5);
+      final target =
+          _chamferFilletPointer ??
+          (center + pathway.normalVector * (pathway.width * 0.5 + 0.6));
       return (center, target);
     }
     return null;
@@ -10654,6 +10685,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _wallEndpointOriginal != null ||
 
+      _pathwayEndpointOriginal != null ||
+
+      _pathwayEdgePullOriginal != null ||
+
+      _pathwayStairOriginal != null ||
+
       _drainDragOriginal != null ||
 
       _stairHandleOriginal != null ||
@@ -11834,6 +11871,107 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
 
+
+    final selectedPathwaySeg = _selectedPathwaySegment;
+    if (selectedPathwaySeg != null &&
+        !_moveSelection &&
+        !_mirrorActive &&
+        _offsetOptions == null &&
+        _chamferFilletSourceId == null &&
+        !_splitActive &&
+        _newPointTargetId == null) {
+      final stairHit = ArchitectPathwayGeometry.hitTestStairGroup(
+        selectedPathwaySeg,
+        rawModel,
+        _currentScale,
+        offsetLengthPx: _handleOffsetLength,
+      );
+      if (stairHit != null) {
+        final grabPt = stairHit.isOffset
+            ? stairHit.handle.handle
+            : stairHit.handle.anchor;
+        _pathwayStairOriginal = selectedPathwaySeg;
+        _pathwayStairGroupId = stairHit.handle.group.id;
+        _pathwayStairGrabOffset = grabPt - rawModel;
+        _pathwayStairDisplacement = stairHit.isOffset
+            ? (stairHit.handle.handle - stairHit.handle.anchor)
+            : Offset.zero;
+        _wallEndpointLeaderLine = stairHit.isOffset
+            ? (stairHit.handle.anchor, stairHit.handle.handle)
+            : null;
+        _elementMoveOriginal = _project;
+        _elementMovePreview = _project;
+        _isHandleEngaged = true;
+        HapticFeedback.selectionClick();
+        return;
+      }
+
+      final clearance =
+          (_handleOffsetLength > 0 ? _handleOffsetLength : 50.0) / _currentScale;
+      final offsetTol = math.max(28.0 / _currentScale, 0.35);
+      final directTol = math.max(18.0 / _currentScale, 0.25);
+
+      final midSample = ArchitectPathwayGeometry.sampleAtRatio(
+        selectedPathwaySeg,
+        0.5,
+      );
+      final edgeAnchor =
+          midSample.center + midSample.normal * selectedPathwaySeg.leftExtent;
+      final edgeHandle =
+          midSample.center +
+          midSample.normal * (selectedPathwaySeg.leftExtent + clearance);
+      if (_handleOffsetLength > 0 &&
+          (rawModel - edgeHandle).distance <= offsetTol) {
+        _pathwayEdgePullOriginal = selectedPathwaySeg;
+        _pathwayEdgePullGrabOffset = edgeHandle - rawModel;
+        _pathwayEdgePullDisplacement = edgeHandle - edgeAnchor;
+        _wallEndpointLeaderLine = (edgeAnchor, edgeHandle);
+        _elementMoveOriginal = _project;
+        _elementMovePreview = _project;
+        _isHandleEngaged = true;
+        HapticFeedback.selectionClick();
+        return;
+      }
+
+      final uStart = selectedPathwaySeg.tangentAt(0.0);
+      final uEnd = selectedPathwaySeg.tangentAt(1.0);
+      final startHandle = selectedPathwaySeg.startPoint - uStart * clearance;
+      final endHandle = selectedPathwaySeg.endPoint + uEnd * clearance;
+      final dStartH = (rawModel - startHandle).distance;
+      final dEndH = (rawModel - endHandle).distance;
+      final hitOffStart = _handleOffsetLength > 0 && dStartH <= offsetTol;
+      final hitOffEnd = _handleOffsetLength > 0 && dEndH <= offsetTol;
+      final hitDirStart =
+          (rawModel - selectedPathwaySeg.startPoint).distance <= directTol;
+      final hitDirEnd =
+          (rawModel - selectedPathwaySeg.endPoint).distance <= directTol;
+      if (hitOffStart || hitOffEnd || hitDirStart || hitDirEnd) {
+        final bool isOffset = hitOffStart || hitOffEnd;
+        final bool atStart = isOffset
+            ? (hitOffStart && hitOffEnd ? dStartH <= dEndH : hitOffStart)
+            : (hitDirStart && hitDirEnd
+                  ? (rawModel - selectedPathwaySeg.startPoint).distance <=
+                        (rawModel - selectedPathwaySeg.endPoint).distance
+                  : hitDirStart);
+        final anchorPt = atStart
+            ? selectedPathwaySeg.startPoint
+            : selectedPathwaySeg.endPoint;
+        final handlePt = isOffset
+            ? (atStart ? startHandle : endHandle)
+            : anchorPt;
+        _pathwayEndpointOriginal = selectedPathwaySeg;
+        _pathwayEndpointAtStart = atStart;
+        _pathwayEndpointIsOffset = isOffset;
+        _pathwayEndpointGrabOffset = handlePt - rawModel;
+        _pathwayEndpointDisplacement = handlePt - anchorPt;
+        _wallEndpointLeaderLine = isOffset ? (anchorPt, handlePt) : null;
+        _elementMoveOriginal = _project;
+        _elementMovePreview = _project;
+        _isHandleEngaged = true;
+        HapticFeedback.selectionClick();
+        return;
+      }
+    }
 
     final polyline = _selectedPolyline ?? _selectedSpline;
     final openContour =
@@ -13650,7 +13788,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     for (final pathway in _project.activeStorey.pathways) {
-      if (pathway.id == id) return pathway.points;
+      if (pathway.id == id && pathway.closed) return pathway.points;
     }
 
     for (final street in _project.activeStorey.streets) {
@@ -14146,6 +14284,149 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       return;
 
+    }
+
+    if (_pathwayStairOriginal != null &&
+        _pathwayStairGroupId != null &&
+        _elementMoveOriginal != null) {
+      final original = _pathwayStairOriginal!;
+      final base = _elementMoveOriginal!;
+      final target =
+          rawModel + _pathwayStairGrabOffset - _pathwayStairDisplacement;
+      final (ratio, _) = original.projectPoint(target);
+      final len = math.max(1e-4, original.centerlineLength);
+      final nextRaw = [
+        for (final g in original.stairGroups)
+          if (g.id == _pathwayStairGroupId)
+            g.copyWith(centerRatio: ratio.clamp(0.02, 0.98))
+          else
+            g,
+      ];
+      final clamped = ArchitectPathwayGeometry.clampStairGroups(nextRaw, len);
+      final movedGroup =
+          clamped.where((g) => g.id == _pathwayStairGroupId).firstOrNull;
+      if (movedGroup != null) {
+        final handle = ArchitectPathwayGeometry.stairGroupHandle(
+          original,
+          movedGroup,
+          _currentScale,
+          offsetLengthPx: _handleOffsetLength,
+        );
+        _wallEndpointLeaderLine = (
+          handle.anchor,
+          rawModel + _pathwayStairGrabOffset,
+        );
+        _activeSnapLabel =
+            '${(movedGroup.centerRatio * len).toStringAsFixed(2)} m · ${movedGroup.stepCount}×';
+      }
+      _elementMovePreview = UpdateArchitectPathwayStairGroups(
+        storeyId: _project.activeStoreyId,
+        pathwayId: original.id,
+        stairGroups: clamped,
+      ).apply(base);
+      _repaintPreview();
+      return;
+    }
+
+    if (_pathwayEdgePullOriginal != null && _elementMoveOriginal != null) {
+      final original = _pathwayEdgePullOriginal!;
+      final base = _elementMoveOriginal!;
+      final target =
+          rawModel + _pathwayEdgePullGrabOffset - _pathwayEdgePullDisplacement;
+      final midSample = ArchitectPathwayGeometry.sampleAtRatio(original, 0.5);
+      final origEdgeMid =
+          midSample.center + midSample.normal * original.leftExtent;
+      final snap = _snapElement(target, anchor: origEdgeMid);
+      final deltaVec = snap.point - origEdgeMid;
+      final perpDist =
+          deltaVec.dx * midSample.normal.dx + deltaVec.dy * midSample.normal.dy;
+      final delta = midSample.normal * perpDist;
+      _wallEndpointLeaderLine = (
+        origEdgeMid + delta,
+        rawModel + _pathwayEdgePullGrabOffset,
+      );
+      _activeSnapLabel =
+          '${perpDist >= 0 ? "+" : ""}${perpDist.toStringAsFixed(2)} m';
+      _activeMagneticGuides = snap.magneticGuides;
+      try {
+        _elementMovePreview = MoveArchitectElements(
+          storeyId: _project.activeStoreyId,
+          elementIds: {original.id},
+          delta: delta,
+        ).apply(base);
+      } on ArgumentError {
+        /* Keep last valid preview */
+      }
+      _repaintPreview();
+      return;
+    }
+
+    if (_pathwayEndpointOriginal != null && _elementMoveOriginal != null) {
+      final original = _pathwayEndpointOriginal!;
+      final base = _elementMoveOriginal!;
+      final otherEnd = _pathwayEndpointAtStart
+          ? original.endPoint
+          : original.startPoint;
+      final oldPt = _pathwayEndpointAtStart
+          ? original.startPoint
+          : original.endPoint;
+      final rawTarget =
+          rawModel + _pathwayEndpointGrabOffset - _pathwayEndpointDisplacement;
+      final snap = _snapElement(
+        rawTarget,
+        anchor: otherEnd,
+        source: base.updateActiveStorey(
+          base.activeStorey.copyWith(
+            pathways: base.activeStorey.pathways
+                .where((p) => p.id != original.id)
+                .toList(),
+          ),
+        ),
+      );
+      final nextPt = snap.point;
+      if ((nextPt - otherEnd).distance >= 0.05) {
+        final updates = <String, ({Offset start, Offset end})>{
+          original.id: (
+            start: _pathwayEndpointAtStart ? nextPt : original.startPoint,
+            end: _pathwayEndpointAtStart ? original.endPoint : nextPt,
+          ),
+        };
+        if (!original.isDetached &&
+            (_pathwayEndpointAtStart
+                ? original.connectStart
+                : original.connectEnd)) {
+          for (final other in base.activeStorey.pathways) {
+            if (other.id == original.id || !other.isSegment || other.isDetached) {
+              continue;
+            }
+            final tStart =
+                other.connectStart &&
+                (other.startPoint - oldPt).distance < 1e-3;
+            final tEnd =
+                other.connectEnd && (other.endPoint - oldPt).distance < 1e-3;
+            if (!tStart && !tEnd) continue;
+            final candStart = tStart ? nextPt : other.startPoint;
+            final candEnd = tEnd ? nextPt : other.endPoint;
+            if ((candEnd - candStart).distance >= 0.05) {
+              updates[other.id] = (start: candStart, end: candEnd);
+            }
+          }
+        }
+        _elementMovePreview = UpdateArchitectPathwayEndpoints(
+          storeyId: _project.activeStoreyId,
+          updates: updates,
+        ).apply(base);
+      }
+      if (_pathwayEndpointIsOffset) {
+        _wallEndpointLeaderLine = (
+          nextPt,
+          rawModel + _pathwayEndpointGrabOffset,
+        );
+      }
+      _activeSnapLabel = snap.snapLabel;
+      _activeMagneticGuides = snap.magneticGuides;
+      _repaintPreview();
+      return;
     }
 
     if (_wallEndpointOriginal != null && _elementMoveOriginal != null) {
@@ -15912,6 +16193,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _wallEndpointOriginal = null;
 
+    _pathwayEndpointOriginal = null;
+    _pathwayEndpointAtStart = false;
+    _pathwayEndpointIsOffset = false;
+    _pathwayEndpointGrabOffset = Offset.zero;
+    _pathwayEndpointDisplacement = Offset.zero;
+    _pathwayEdgePullOriginal = null;
+    _pathwayEdgePullGrabOffset = Offset.zero;
+    _pathwayEdgePullDisplacement = Offset.zero;
+    _pathwayStairOriginal = null;
+    _pathwayStairGroupId = null;
+    _pathwayStairGrabOffset = Offset.zero;
+    _pathwayStairDisplacement = Offset.zero;
+
     _polylineVertexIndex = null;
     _polylineEdgeDrag = false;
 
@@ -16246,6 +16540,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _wallEndpointOriginal != null ||
 
+        _pathwayEndpointOriginal != null ||
+
+        _pathwayEdgePullOriginal != null ||
+
+        _pathwayStairOriginal != null ||
+
         _drainDragOriginal != null ||
 
         _stairHandleOriginal != null ||
@@ -16254,6 +16554,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       final hadWholeElementDrag =
           _wallEndpointOriginal == null &&
+          _pathwayEndpointOriginal == null &&
+          _pathwayEdgePullOriginal == null &&
+          _pathwayStairOriginal == null &&
           _drainDragOriginal == null &&
           _stairHandleOriginal == null &&
           (_groupDragIds.isNotEmpty || _draggingElementId != null);
@@ -16271,6 +16574,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         changed:
 
             _wallEndpointOriginal != null ||
+
+            _pathwayEndpointOriginal != null ||
+
+            _pathwayEdgePullOriginal != null ||
+
+            _pathwayStairOriginal != null ||
 
             _drainDragOriginal != null ||
 
@@ -16928,8 +17237,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                (rawModel - BimLineGeometry.closest(rawModel, p.startPoint, p.endPoint)).distance <= math.max(24.0 / _currentScale, 0.4)))
           .firstOrNull;
 
+      final hitPathway = storey.pathways
+          .where((p) =>
+              p.id != sourceId &&
+              p.isSegment &&
+              (p.id == hit ||
+               p.containsPoint(rawModel, tolerance: math.max(24.0 / _currentScale, 0.4))))
+          .firstOrNull;
+
       final targetId = storey.walls.any((w) => w.id == sourceId)
           ? hitWall?.id
+          : storey.pathways.any((p) => p.id == sourceId && p.isSegment)
+          ? hitPathway?.id
           : hitLine?.id;
       if (targetId == null) return;
       setState(() {
@@ -32169,7 +32488,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final storey = _project.activeStorey;
     if (ids.length == 1 &&
         (storey.walls.any((w) => w.id == ids.single) ||
-         storey.cadPrimitives.any((p) => p.id == ids.single && p.type == CadPrimitiveType.line))) {
+         storey.cadPrimitives.any((p) => p.id == ids.single && p.type == CadPrimitiveType.line) ||
+         storey.pathways.any((p) => p.id == ids.single && p.isSegment))) {
       _beginGeometryCommand(isFillet ? ArchitectRadialAction.fillet : ArchitectRadialAction.chamfer);
       setState(() {
         _chamferFilletSourceId = ids.single;
@@ -32278,7 +32598,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     storey = storey.copyWith(cadPrimitives: updatedPrimitives);
 
     final updatedPathways = storey.pathways.map((p) {
-      if (!ids.contains(p.id)) return p;
+      if (!ids.contains(p.id) || !p.closed) return p;
       final newPts = options.isFillet
           ? ArchitectChamferFillet.polygonFillet(
               p.points,
@@ -32499,6 +32819,35 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(context.l10n.architectChamferFilletInvalid),
         ));
+        return;
+      }
+    }
+
+    final selectedPathwaySegs = storey.pathways
+        .where((p) => ids.contains(p.id) && p.isSegment)
+        .toList();
+    if (selectedPathwaySegs.length == 2) {
+      final pA = selectedPathwaySegs[0];
+      final pB = selectedPathwaySegs[1];
+      final res = options.isFillet
+          ? ArchitectChamferFillet.pathwayPairFillet(pA, pB, radius: options.value)
+          : ArchitectChamferFillet.pathwayPairChamfer(
+              pA,
+              pB,
+              distance: options.value,
+            );
+      if (res != null) {
+        final nextPathways = storey.pathways.map((p) {
+          if (p.id == pA.id) return res.pathwayA;
+          if (p.id == pB.id) return res.pathwayB;
+          return p;
+        }).toList()..add(res.connector);
+        storey = storey.copyWith(pathways: nextPathways);
+        changed = true;
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.architectChamferFilletInvalid)),
+        );
         return;
       }
     }
@@ -33387,6 +33736,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               graphic: AppIcon(AppIconId.fillet, size: 20, color: accent),
             ),
           ],
+        ),
+      );
+    }
+
+    if (ids.length == 1 &&
+        storey.pathways.any((p) => p.id == ids.single && p.isSegment)) {
+      actions.add(
+        action(
+          'architect-pathway-select-chain',
+          l.architectPathwaySelectChain,
+          Icons.timeline,
+          () => _selectConnectedPathwayChain(ids.single),
+          color: accent,
+          commandId: 'selectPathwayChain',
         ),
       );
     }
@@ -35174,14 +35537,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   landscapeBar: (_activeTool.isLandscapeTool ||
                           _selectedTerrainBoundary != null ||
                           _selectedTerrainSpot != null ||
-                          _selectedTerrainContour != null)
+                          _selectedTerrainContour != null ||
+                          _selectedPathwaySegment != null)
                       ? ArchitectLandscapeBar(
                           activeTool: (_selectedTerrainBoundary != null ||
                                   _selectedTerrainSpot != null)
                               ? ArchitectTool.terrain
                               : (_selectedTerrainContour != null
                                   ? ArchitectTool.contour
-                                  : _activeTool),
+                                  : (_selectedPathwaySegment != null &&
+                                          !_activeTool.isLandscapeTool
+                                      ? ArchitectTool.pathway
+                                      : _activeTool)),
                           landscapeTool: _landscapeTool,
                           project: _project,
                           onChanged: () {
@@ -35213,6 +35580,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           onOrientBuilding: _project.activeStorey.isSite
                               ? _startSiteOrientation
                               : null,
+                          hasSelectedPathwaySegment:
+                              _selectedPathwaySegment != null,
+                          hasSelectedPathwayStairs:
+                              _selectedPathwaySegment?.stairGroups.isNotEmpty ==
+                              true,
+                          onPathwayReferenceLineChanged:
+                              _setPathwayReferenceLine,
+                          onFlipPathway: _flipSelectedPathway,
+                          onAutoPathwaySteps: _autoGenerateSelectedPathwaySteps,
+                          onAddPathwayStepGroup: _addSelectedPathwayStepGroup,
+                          onClearPathwaySteps: _clearSelectedPathwaySteps,
                         )
                       : null,
 
@@ -37837,6 +38215,166 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
+  void _selectConnectedPathwayChain(String seedId) {
+    final segs = _project.activeStorey.pathways
+        .where((p) => p.isSegment)
+        .toList();
+    final seed = segs.where((p) => p.id == seedId).firstOrNull;
+    if (seed == null) return;
+    final chainIds = <String>{seed.id};
+    final queue = <ArchitectPathway>[seed];
+    while (queue.isNotEmpty) {
+      final cur = queue.removeLast();
+      for (final other in segs) {
+        if (chainIds.contains(other.id)) continue;
+        final touches =
+            (other.startPoint - cur.startPoint).distance < 1e-3 ||
+            (other.startPoint - cur.endPoint).distance < 1e-3 ||
+            (other.endPoint - cur.startPoint).distance < 1e-3 ||
+            (other.endPoint - cur.endPoint).distance < 1e-3;
+        if (touches) {
+          chainIds.add(other.id);
+          queue.add(other);
+        }
+      }
+    }
+    setState(() {
+      _selectionIds
+        ..clear()
+        ..addAll(chainIds);
+      _selectedElementId = chainIds.length == 1 ? chainIds.single : null;
+      _selectedZoneId = null;
+    });
+    _repaintPreview();
+  }
+
+  void _setPathwayReferenceLine(PathwayReferenceLine nextRef) {
+    final seg = _selectedPathwaySegment;
+    if (seg == null) return;
+    _cancelActiveDrags();
+    _commands.execute(
+      SetArchitectPathwayReferenceLine(
+        storeyId: _project.activeStoreyId,
+        pathwayIds: {seg.id},
+        referenceLine: nextRef,
+        preservePosition: true,
+      ),
+    );
+    _landscapeTool.pathwayReferenceLine = nextRef;
+    _landscapeTool.notifyChanged();
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  void _flipSelectedPathway() {
+    final seg = _selectedPathwaySegment;
+    if (seg == null) return;
+    _cancelActiveDrags();
+    final flipped = seg.flippedAcrossReferenceLine();
+    _commands.execute(
+      UpdateArchitectPathway(
+        storeyId: _project.activeStoreyId,
+        pathway: flipped,
+      ),
+    );
+    _landscapeTool.loadFromPathway(flipped);
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  void _autoGenerateSelectedPathwaySteps() {
+    final seg = _selectedPathwaySegment;
+    if (seg == null) return;
+    _cancelActiveDrags();
+    final sampler = ArchitectTerrainComposite.createSampler(
+      _project,
+      respectLayerVisibility: true,
+    );
+    final storeyElev = _project.activeStorey.elevation;
+    final generated = ArchitectPathwayGeometry.autoGenerateStairGroups(
+      seg,
+      groundZAt: (p) => sampler.evaluateAt(p) ?? storeyElev,
+      tryGroundZAt: sampler.evaluateAt,
+    );
+    if (generated.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.architectPathwayNoSteepSlope)),
+      );
+      return;
+    }
+    _commands.execute(
+      UpdateArchitectPathwayStairGroups(
+        storeyId: _project.activeStoreyId,
+        pathwayId: seg.id,
+        stairGroups: generated,
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  Future<void> _addSelectedPathwayStepGroup() async {
+    final seg = _selectedPathwaySegment;
+    if (seg == null) return;
+    final l = context.l10n;
+    final stepsInput = await BimNumericKeypad.showInputDialog(
+      context,
+      title: l.architectPathwayStepCount,
+      initialText: '4',
+      unitLabel: '',
+      decimals: 0,
+      min: 1,
+      max: 30,
+      allowNegative: false,
+    );
+    if (!mounted || stepsInput == null) return;
+    final current = _selectedPathwaySegment;
+    if (current == null || current.id != seg.id) return;
+    final count = stepsInput.round().clamp(1, 30);
+    final len = math.max(1e-4, current.centerlineLength);
+    final candidate = ArchitectPathwayStairGroup(
+      id: 'pstep_${DateTime.now().microsecondsSinceEpoch}',
+      centerRatio: current.stairGroups.isEmpty
+          ? 0.5
+          : ((current.stairGroups.last.centerRatio + 0.25).clamp(0.10, 0.90)),
+      stepCount: count,
+      treadDepth: ArchitectPathwayGeometry.defaultTreadDepth,
+    );
+    final nextGroups = ArchitectPathwayGeometry.clampStairGroups([
+      ...current.stairGroups,
+      candidate,
+    ], len);
+    _commands.execute(
+      UpdateArchitectPathwayStairGroups(
+        storeyId: _project.activeStoreyId,
+        pathwayId: current.id,
+        stairGroups: nextGroups,
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
+  void _clearSelectedPathwaySteps() {
+    final seg = _selectedPathwaySegment;
+    if (seg == null || seg.stairGroups.isEmpty) return;
+    _cancelActiveDrags();
+    _commands.execute(
+      UpdateArchitectPathwayStairGroups(
+        storeyId: _project.activeStoreyId,
+        pathwayId: seg.id,
+        stairGroups: const [],
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
   void _updateSelectedLandscapeElement() {
     final id = _selectedElementId;
     if (id == null) return;
@@ -37854,7 +38392,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               curbWidth: _landscapeTool.pathwayCurbWidth,
               curbHeight: _landscapeTool.pathwayCurbHeight,
               material: _landscapeTool.pathwayMaterial,
-              closed: _landscapeTool.pathwayClosed,
+              closed: p.isSegment ? false : _landscapeTool.pathwayClosed,
             );
           }()
         else

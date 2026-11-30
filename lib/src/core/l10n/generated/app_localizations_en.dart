@@ -12927,6 +12927,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPathwayClosedPad => 'Plaza';
 
   @override
+  String get architectPathwayRefLeft => 'Left edge';
+
+  @override
+  String get architectPathwayRefRight => 'Right edge';
+
+  @override
+  String get architectPathwayChained => 'Chain';
+
+  @override
+  String get architectPathwayFlip => 'Flip side';
+
+  @override
+  String get architectPathwaySteps => 'Steps';
+
+  @override
+  String get architectPathwayAutoSteps => 'Auto steps';
+
+  @override
+  String get architectPathwayAddSteps => 'Add steps';
+
+  @override
+  String get architectPathwayStepCount => 'Step count';
+
+  @override
+  String get architectPathwayTreadDepth => 'Tread depth';
+
+  @override
+  String get architectPathwayClearSteps => 'Remove steps';
+
+  @override
+  String get architectPathwaySelectChain => 'Select chain';
+
+  @override
+  String get architectPathwayNoSteepSlope =>
+      'Slope is under 8%; no automatic steps needed';
+
+  @override
   String get architectPlantDeciduousCanopy => 'Deciduous tree (branched)';
 
   @override

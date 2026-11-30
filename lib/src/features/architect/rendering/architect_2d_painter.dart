@@ -1496,6 +1496,11 @@ class Architect2dPainter extends CustomPainter {
     for (final drain in _project.activeStorey.floorDrains) {
       if (drain.id == targetId) { polygon = drain.polygon; holes = drain.holes; }
     }
+    for (final pathway in _project.activeStorey.pathways) {
+      if (pathway.id == targetId && pathway.closed && pathway.points.length >= 3) {
+        polygon = pathway.points;
+      }
+    }
     if (polygon == null && _project.activeStorey.isSite) {
       if (targetId == ArchitectSiteParcel.elementId &&
           _project.activeStorey.siteParcel != null &&
@@ -1546,6 +1551,19 @@ class Architect2dPainter extends CustomPainter {
     if (targetId == null) return;
     final (polygon, holes) = _editablePolygonContours(targetId);
     if (polygon == null) {
+      final selectedPathway = _project.activeStorey.pathways
+          .where((p) => p.id == targetId && p.isSegment)
+          .firstOrNull;
+      if (selectedPathway != null && newPointCandidate == null) {
+        ArchitectLandscapePainterHelper.drawSelectedPathwayHandles(
+          canvas: canvas,
+          pathway: selectedPathway,
+          zoomScale: zoomScale,
+          handleOffsetLength: handleOffsetLength,
+          activeLeaderLine: wallEndpointLeaderLine,
+        );
+        return;
+      }
       final openContour = _openEditableTerrainContour(targetId);
       if (openContour != null && newPointCandidate == null) {
         final scale = math.max(zoomScale, 80.0);
@@ -2430,6 +2448,22 @@ class Architect2dPainter extends CustomPainter {
             (activeTool == ArchitectTool.pathway &&
                 lt.pathwayCurbMode != ArchitectPathwayCurbMode.none) ||
             activeTool == ArchitectTool.street,
+        showLeftCurb: activeTool != ArchitectTool.pathway ||
+            lt.pathwayCurbMode.hasLeft,
+        showRightCurb: activeTool != ArchitectTool.pathway ||
+            lt.pathwayCurbMode.hasRight,
+        centerOffset: activeTool == ArchitectTool.pathway && !lt.pathwayClosed
+            ? ArchitectPathway(
+                id: 'draft',
+                points: const [Offset.zero, Offset(1, 0)],
+                width: lt.pathwayWidth,
+                curbMode: lt.pathwayCurbMode,
+                curbWidth: lt.pathwayCurbWidth,
+                referenceLine: lt.pathwayReferenceLine,
+              ).centerLineOffset
+            : 0.0,
+        isClosedPolygon:
+            activeTool == ArchitectTool.pathway && lt.pathwayClosed,
         curbWidth: activeTool == ArchitectTool.street
             ? lt.streetCurbWidth
             : lt.pathwayCurbWidth,

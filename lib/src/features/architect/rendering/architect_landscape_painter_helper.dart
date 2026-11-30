@@ -6,6 +6,7 @@ import '../models/architect_material_layer.dart';
 import '../models/architect_project.dart';
 import '../services/architect_landscape_tool.dart';
 import '../services/architect_overhang_detector.dart';
+import '../services/architect_pathway_geometry.dart';
 import '../services/architect_spline_geometry.dart';
 import '../services/architect_terrain_composite.dart';
 import 'architect_canvas_palette.dart';
@@ -580,6 +581,235 @@ class ArchitectLandscapePainterHelper {
         ..strokeWidth = 1.1 / zoomScale
         ..style = PaintingStyle.stroke,
     );
+
+    // 4. Draw Pathway Stair Groups (treads & uphill arrow) and Selected Leading Lines
+    final hasStairs = visiblePathways.any((p) => p.stairGroups.isNotEmpty);
+    final terrainSampler = hasStairs
+        ? ArchitectTerrainComposite.createSampler(
+            project,
+            respectLayerVisibility: true,
+          )
+        : null;
+    for (final pathway in visiblePathways) {
+      final isSelected = selectedIds.contains(pathway.id);
+      if (pathway.stairGroups.isNotEmpty && !pathway.closed) {
+        final polyPath = pathwayPolys[pathway.id];
+        if (polyPath != null) {
+          _drawPathwayStairGroups(
+            canvas: canvas,
+            pathway: pathway,
+            pavingPath: polyPath,
+            zoomScale: zoomScale,
+            isSelected: isSelected,
+            terrainSampler: terrainSampler,
+          );
+        }
+      }
+      if (isSelected && pathway.isSegment) {
+        final refPaint = Paint()
+          ..color = const Color(0xFF00E5FF)
+          ..strokeWidth = 2.0 / zoomScale
+          ..style = PaintingStyle.stroke;
+        if (pathway.isCurved) {
+          canvas.drawPath(pathway.arc!.toPath(), refPaint);
+        } else {
+          _drawDashedPath(
+            canvas,
+            Path()
+              ..moveTo(pathway.startPoint.dx, pathway.startPoint.dy)
+              ..lineTo(pathway.endPoint.dx, pathway.endPoint.dy),
+            refPaint,
+            dashLength: 0.28,
+            gapLength: 0.14,
+          );
+        }
+      }
+    }
+  }
+
+  static void _drawPathwayStairGroups({
+    required Canvas canvas,
+    required ArchitectPathway pathway,
+    required Path pavingPath,
+    required double zoomScale,
+    required bool isSelected,
+    required ArchitectTerrainSampler? terrainSampler,
+  }) {
+    final profile = ArchitectPathwayGeometry.resolveProfile(
+      pathway,
+      groundZAt: (p) => terrainSampler?.evaluateAt(p) ?? 0.0,
+      tryGroundZAt: terrainSampler?.evaluateAt,
+      stepMeters: 0.50,
+    );
+    if (profile.flights.isEmpty) return;
+
+    final treadPaint = Paint()
+      ..color = isSelected ? const Color(0xFF1D4ED8) : const Color(0xFF1E293B)
+      ..strokeWidth = 1.15 / zoomScale
+      ..style = PaintingStyle.stroke;
+    final fillPaint = Paint()
+      ..color = isSelected
+          ? const Color(0x1E2563EB)
+          : const Color(0x140F172A)
+      ..style = PaintingStyle.fill;
+    final arrowPaint = Paint()
+      ..color = isSelected ? const Color(0xFF0284C7) : const Color(0xFF334155)
+      ..strokeWidth = 1.35 / zoomScale
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final halfW = pathway.width * 0.5;
+    final len = math.max(1e-4, profile.totalLength);
+
+    canvas.save();
+    canvas.clipPath(pavingPath);
+    for (final flight in profile.flights) {
+      if (flight.steps.isEmpty) continue;
+      final first = flight.steps.first;
+      final last = flight.steps.last;
+      final flightPoly = Path()
+        ..addPolygon([
+          first.p0Center + first.normal0 * halfW,
+          last.p1Center + last.normal1 * halfW,
+          last.p1Center - last.normal1 * halfW,
+          first.p0Center - first.normal0 * halfW,
+        ], true);
+      canvas.drawPath(flightPoly, fillPaint);
+
+      // Step nosing lines
+      for (var i = 0; i <= flight.steps.length; i++) {
+        final sEdge = i < flight.steps.length
+            ? flight.steps[i].s0
+            : flight.steps.last.s1;
+        final sample = ArchitectPathwayGeometry.sampleAtRatio(
+          pathway,
+          (sEdge / len).clamp(0.0, 1.0),
+        );
+        canvas.drawLine(
+          sample.center + sample.normal * halfW,
+          sample.center - sample.normal * halfW,
+          treadPaint,
+        );
+      }
+
+      // Centered uphill arrow
+      final sA = flight.ascending ? flight.sStart : flight.sEnd;
+      final sB = flight.ascending ? flight.sEnd : flight.sStart;
+      final midS = (sA + sB) * 0.5;
+      final midSample = ArchitectPathwayGeometry.sampleAtRatio(
+        pathway,
+        (midS / len).clamp(0.0, 1.0),
+      );
+      final dir = flight.ascending ? midSample.tangent : -midSample.tangent;
+      final arrowHalf = math.min(flight.sEnd - flight.sStart, 1.2) * 0.35;
+      final tail = midSample.center - dir * arrowHalf;
+      final tip = midSample.center + dir * arrowHalf;
+      canvas.drawLine(tail, tip, arrowPaint);
+      final headLen = math.min(0.16, arrowHalf * 0.55);
+      final perp = Offset(-dir.dy, dir.dx);
+      canvas.drawLine(tip, tip - dir * headLen + perp * (headLen * 0.65), arrowPaint);
+      canvas.drawLine(tip, tip - dir * headLen - perp * (headLen * 0.65), arrowPaint);
+    }
+    canvas.restore();
+  }
+
+  /// Draws endpoint leader handles, perpendicular edge-pull leader handle,
+  /// and stair-group sliding leader handles for a selected pathway segment.
+  static void drawSelectedPathwayHandles({
+    required Canvas canvas,
+    required ArchitectPathway pathway,
+    required double zoomScale,
+    required double handleOffsetLength,
+    (Offset, Offset)? activeLeaderLine,
+  }) {
+    if (!pathway.isSegment) return;
+    final draftingScale = math.max(zoomScale, 80.0);
+    const endpointColor = Color(0xFF00BCD4);
+    const edgeColor = Color(0xFFFF9800);
+    const stairColor = Color(0xFF14B8A6);
+
+    for (final pt in [pathway.startPoint, pathway.endPoint]) {
+      canvas.drawCircle(pt, 3.5 / draftingScale, Paint()..color = endpointColor);
+    }
+
+    final clearance = (handleOffsetLength > 0 ? handleOffsetLength : 50.0) / zoomScale;
+
+    void drawGrip(Offset anchor, Offset grip, Color color) {
+      final bg = Paint()
+        ..color = const Color(0x66000000)
+        ..strokeWidth = 2.6 / draftingScale
+        ..style = PaintingStyle.stroke;
+      final fg = Paint()
+        ..color = color
+        ..strokeWidth = 1.6 / draftingScale
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(anchor, grip, bg);
+      canvas.drawLine(anchor, grip, fg);
+      canvas.drawCircle(
+        grip,
+        5.5 / draftingScale,
+        Paint()..color = const Color(0xFF1E1E26),
+      );
+      canvas.drawCircle(
+        grip,
+        5.5 / draftingScale,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 / draftingScale,
+      );
+      canvas.drawCircle(grip, 2.5 / draftingScale, Paint()..color = color);
+    }
+
+    if (handleOffsetLength > 0) {
+      // 1. Endpoint leader grips
+      final uStart = pathway.tangentAt(0.0);
+      final uEnd = pathway.tangentAt(1.0);
+      drawGrip(pathway.startPoint, pathway.startPoint - uStart * clearance, endpointColor);
+      drawGrip(pathway.endPoint, pathway.endPoint + uEnd * clearance, endpointColor);
+
+      // 2. Perpendicular edge-pull leader grip (on left side clear of curb)
+      final midSample = ArchitectPathwayGeometry.sampleAtRatio(pathway, 0.5);
+      final edgeAnchor = midSample.center + midSample.normal * pathway.leftExtent;
+      final edgeGrip =
+          midSample.center + midSample.normal * (pathway.leftExtent + clearance);
+      canvas.drawCircle(edgeAnchor, 3.0 / draftingScale, Paint()..color = edgeColor);
+      drawGrip(edgeAnchor, edgeGrip, edgeColor);
+
+      // 3. Stair-group leader grips (on right side clear of curb)
+      for (final g in pathway.stairGroups) {
+        final h = ArchitectPathwayGeometry.stairGroupHandle(
+          pathway,
+          g,
+          zoomScale,
+          offsetLengthPx: handleOffsetLength,
+        );
+        canvas.drawCircle(h.anchor, 3.0 / draftingScale, Paint()..color = stairColor);
+        drawGrip(h.anchor, h.handle, stairColor);
+      }
+    }
+
+    if (activeLeaderLine != null) {
+      final (from, to) = activeLeaderLine;
+      canvas.drawLine(
+        from,
+        to,
+        Paint()
+          ..color = const Color(0xFF00E5FF)
+          ..strokeWidth = 1.8 / draftingScale
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawCircle(from, 3.5 / draftingScale, Paint()..color = const Color(0xFF00E5FF));
+      canvas.drawCircle(to, 8.0 / draftingScale, Paint()..color = const Color(0x3300E5FF));
+      canvas.drawCircle(
+        to,
+        5.5 / draftingScale,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8 / draftingScale,
+      );
+      canvas.drawCircle(to, 3.0 / draftingScale, Paint()..color = const Color(0xFF00E5FF));
+    }
   }
 
 // === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
@@ -1665,6 +1895,10 @@ class ArchitectLandscapePainterHelper {
     required Color accentColor,
     double previewWidth = 0.0,
     bool showCurbs = false,
+    bool showLeftCurb = true,
+    bool showRightCurb = true,
+    double centerOffset = 0.0,
+    bool isClosedPolygon = false,
     double curbWidth = 0.15,
     double? previewRadius,
     bool isRectangleDraft = false,
@@ -1719,26 +1953,64 @@ class ArchitectLandscapePainterHelper {
     }
 
     if (pts.length >= 2 && previewWidth > 0.05) {
-      final halfW = previewWidth * 0.5;
-      final left = ArchitectPathway.offsetChain(pts, halfW);
-      final right = ArchitectPathway.offsetChain(pts, -halfW);
-      final poly = <Offset>[...left, ...right.reversed];
-      final path = _polygonPath(poly, closed: true);
-      canvas.drawPath(path, fillPaint);
-      canvas.drawPath(path, strokePaint);
+      if (isClosedPolygon && pts.length >= 3) {
+        final polyPath = _polygonPath(pts, closed: true);
+        canvas.drawPath(polyPath, fillPaint);
+        canvas.drawPath(polyPath, strokePaint);
+        if (showCurbs && curbWidth > 0.01) {
+          final outer = ArchitectPathway.offsetChain(pts, curbWidth, closed: true);
+          canvas.drawPath(
+            _polygonPath(outer, closed: true),
+            Paint()
+              ..color = accentColor.withValues(alpha: 0.65)
+              ..strokeWidth = 1.1 / zoomScale
+              ..style = PaintingStyle.stroke,
+          );
+        }
+      } else {
+        final centerPts = centerOffset.abs() > 1e-6
+            ? ArchitectPathway.offsetChain(pts, centerOffset)
+            : pts;
+        final halfW = previewWidth * 0.5;
+        final left = ArchitectPathway.offsetChain(centerPts, halfW);
+        final right = ArchitectPathway.offsetChain(centerPts, -halfW);
+        final poly = <Offset>[...left, ...right.reversed];
+        final path = _polygonPath(poly, closed: true);
+        canvas.drawPath(path, fillPaint);
+        canvas.drawPath(path, strokePaint);
 
-      if (showCurbs && curbWidth > 0.01) {
-        final leftOuter = ArchitectPathway.offsetChain(pts, halfW + curbWidth);
-        final rightOuter = ArchitectPathway.offsetChain(
-          pts,
-          -(halfW + curbWidth),
-        );
-        final curbPaint = Paint()
-          ..color = accentColor.withValues(alpha: 0.65)
-          ..strokeWidth = 1.1 / zoomScale
-          ..style = PaintingStyle.stroke;
-        canvas.drawPath(_polygonPath(leftOuter, closed: false), curbPaint);
-        canvas.drawPath(_polygonPath(rightOuter, closed: false), curbPaint);
+        if (showCurbs && curbWidth > 0.01) {
+          final curbPaint = Paint()
+            ..color = accentColor.withValues(alpha: 0.65)
+            ..strokeWidth = 1.1 / zoomScale
+            ..style = PaintingStyle.stroke;
+          if (showLeftCurb) {
+            final leftOuter = ArchitectPathway.offsetChain(
+              centerPts,
+              halfW + curbWidth,
+            );
+            canvas.drawPath(_polygonPath(leftOuter, closed: false), curbPaint);
+          }
+          if (showRightCurb) {
+            final rightOuter = ArchitectPathway.offsetChain(
+              centerPts,
+              -(halfW + curbWidth),
+            );
+            canvas.drawPath(_polygonPath(rightOuter, closed: false), curbPaint);
+          }
+        }
+        if (centerOffset.abs() > 1e-4) {
+          _drawDashedPath(
+            canvas,
+            _polygonPath(pts, closed: false),
+            Paint()
+              ..color = const Color(0xFF00E5FF)
+              ..strokeWidth = 1.8 / zoomScale
+              ..style = PaintingStyle.stroke,
+            dashLength: 0.25,
+            gapLength: 0.12,
+          );
+        }
       }
     } else if (pts.length >= 2) {
       final path = (isSplineDraft && pts.length >= 3)

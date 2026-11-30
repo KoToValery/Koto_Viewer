@@ -12974,6 +12974,43 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPathwayClosedPad => 'Площадка';
 
   @override
+  String get architectPathwayRefLeft => 'Ляв ръб';
+
+  @override
+  String get architectPathwayRefRight => 'Десен ръб';
+
+  @override
+  String get architectPathwayChained => 'Верига';
+
+  @override
+  String get architectPathwayFlip => 'Обърни страна';
+
+  @override
+  String get architectPathwaySteps => 'Стъпала';
+
+  @override
+  String get architectPathwayAutoSteps => 'Авто стъпала';
+
+  @override
+  String get architectPathwayAddSteps => 'Добави стъпала';
+
+  @override
+  String get architectPathwayStepCount => 'Брой стъпала';
+
+  @override
+  String get architectPathwayTreadDepth => 'Ширина стъпало';
+
+  @override
+  String get architectPathwayClearSteps => 'Премахни стъпала';
+
+  @override
+  String get architectPathwaySelectChain => 'Избери верига';
+
+  @override
+  String get architectPathwayNoSteepSlope =>
+      'Наклонът е под 8% и не изисква автоматични стъпала';
+
+  @override
   String get architectPlantDeciduousCanopy => 'Широколистно дърво (с клони)';
 
   @override

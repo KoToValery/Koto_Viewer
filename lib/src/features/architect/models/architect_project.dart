@@ -427,8 +427,21 @@ class ArchitectStorey {
           ArchitectDecorativeElement.fromJson(Map<String, dynamic>.from(d)),
     ],
     pathways: [
-      for (final p in json['pathways'] as List? ?? const [])
-        if (p is Map) ArchitectPathway.fromJson(Map<String, dynamic>.from(p)),
+      for (final raw in json['pathways'] as List? ?? const [])
+        if (raw is Map)
+          ...() {
+            final p = ArchitectPathway.fromJson(Map<String, dynamic>.from(raw));
+            if (!p.closed && p.points.length > 2) {
+              return [
+                for (var i = 0; i < p.points.length - 1; i++)
+                  p.copyWith(
+                    id: i == 0 ? p.id : '${p.id}_seg_$i',
+                    points: [p.points[i], p.points[i + 1]],
+                  ),
+              ];
+            }
+            return [p];
+          }(),
     ],
     vegetation: [
       for (final v in json['vegetation'] as List? ?? const [])

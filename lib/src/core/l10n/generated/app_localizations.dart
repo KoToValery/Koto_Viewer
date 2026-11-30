@@ -23508,6 +23508,78 @@ abstract class AppLocalizations {
   /// **'Plaza'**
   String get architectPathwayClosedPad;
 
+  /// No description provided for @architectPathwayRefLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left edge'**
+  String get architectPathwayRefLeft;
+
+  /// No description provided for @architectPathwayRefRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right edge'**
+  String get architectPathwayRefRight;
+
+  /// No description provided for @architectPathwayChained.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain'**
+  String get architectPathwayChained;
+
+  /// No description provided for @architectPathwayFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip side'**
+  String get architectPathwayFlip;
+
+  /// No description provided for @architectPathwaySteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get architectPathwaySteps;
+
+  /// No description provided for @architectPathwayAutoSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto steps'**
+  String get architectPathwayAutoSteps;
+
+  /// No description provided for @architectPathwayAddSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Add steps'**
+  String get architectPathwayAddSteps;
+
+  /// No description provided for @architectPathwayStepCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Step count'**
+  String get architectPathwayStepCount;
+
+  /// No description provided for @architectPathwayTreadDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Tread depth'**
+  String get architectPathwayTreadDepth;
+
+  /// No description provided for @architectPathwayClearSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove steps'**
+  String get architectPathwayClearSteps;
+
+  /// No description provided for @architectPathwaySelectChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Select chain'**
+  String get architectPathwaySelectChain;
+
+  /// No description provided for @architectPathwayNoSteepSlope.
+  ///
+  /// In en, this message translates to:
+  /// **'Slope is under 8%; no automatic steps needed'**
+  String get architectPathwayNoSteepSlope;
+
   /// No description provided for @architectPlantDeciduousCanopy.
   ///
   /// In en, this message translates to:

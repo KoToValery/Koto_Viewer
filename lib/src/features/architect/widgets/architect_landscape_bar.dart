@@ -29,6 +29,13 @@ class ArchitectLandscapeBar extends StatelessWidget {
   final VoidCallback? onTriggerChamfer;
   final VoidCallback? onTriggerFillet;
   final VoidCallback? onOrientBuilding;
+  final bool hasSelectedPathwaySegment;
+  final bool hasSelectedPathwayStairs;
+  final ValueChanged<PathwayReferenceLine>? onPathwayReferenceLineChanged;
+  final VoidCallback? onFlipPathway;
+  final VoidCallback? onAutoPathwaySteps;
+  final VoidCallback? onAddPathwayStepGroup;
+  final VoidCallback? onClearPathwaySteps;
 
   const ArchitectLandscapeBar({
     super.key,
@@ -52,6 +59,13 @@ class ArchitectLandscapeBar extends StatelessWidget {
     this.onTriggerChamfer,
     this.onTriggerFillet,
     this.onOrientBuilding,
+    this.hasSelectedPathwaySegment = false,
+    this.hasSelectedPathwayStairs = false,
+    this.onPathwayReferenceLineChanged,
+    this.onFlipPathway,
+    this.onAutoPathwaySteps,
+    this.onAddPathwayStepGroup,
+    this.onClearPathwaySteps,
   });
 
   ArchitectLandscapeTool get controller => landscapeTool;
@@ -643,9 +657,97 @@ class ArchitectLandscapeBar extends StatelessWidget {
         label: l.architectPathwayClosedPad,
         onTap: () {
           controller.pathwayClosed = !controller.pathwayClosed;
+          controller.clearDraft();
           _notifyChanged();
         },
       ),
+      if (!controller.pathwayClosed) ...[
+        const SizedBox(width: 6),
+        _popupChip<PathwayReferenceLine>(
+          key: const ValueKey('architect-pathway-reference-line'),
+          colors: colors,
+          label: controller.pathwayReferenceLine.label(l),
+          values: PathwayReferenceLine.values,
+          selected: controller.pathwayReferenceLine,
+          itemLabel: (r) => r.label(l),
+          onSelected: (r) {
+            if (hasSelectedPathwaySegment && onPathwayReferenceLineChanged != null) {
+              onPathwayReferenceLineChanged!(r);
+            } else {
+              controller.pathwayReferenceLine = r;
+              _notifyChanged();
+            }
+          },
+        ),
+        const SizedBox(width: 4),
+        _chip(
+          colors: colors,
+          selected: controller.pathwayChained,
+          label: l.architectPathwayChained,
+          onTap: () {
+            controller.pathwayChained = !controller.pathwayChained;
+            _notifyChanged();
+          },
+        ),
+      ],
+      if (hasSelectedPathwaySegment) ...[
+        if (onFlipPathway != null) ...[
+          const SizedBox(width: 6),
+          ActionChip(
+            key: const ValueKey('architect-pathway-flip'),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            avatar: Icon(Icons.swap_horiz, size: 15, color: colors.primary),
+            label: Text(
+              l.architectPathwayFlip,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+            onPressed: onFlipPathway,
+          ),
+        ],
+        if (onAutoPathwaySteps != null) ...[
+          const SizedBox(width: 6),
+          ActionChip(
+            key: const ValueKey('architect-pathway-auto-steps'),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            avatar: Icon(Icons.stairs_outlined, size: 15, color: colors.primary),
+            label: Text(
+              l.architectPathwayAutoSteps,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+            onPressed: onAutoPathwaySteps,
+          ),
+        ],
+        if (onAddPathwayStepGroup != null) ...[
+          const SizedBox(width: 4),
+          ActionChip(
+            key: const ValueKey('architect-pathway-add-steps'),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            avatar: Icon(Icons.add_rounded, size: 15, color: colors.primary),
+            label: Text(
+              l.architectPathwayAddSteps,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+            onPressed: onAddPathwayStepGroup,
+          ),
+        ],
+        if (hasSelectedPathwayStairs && onClearPathwaySteps != null) ...[
+          const SizedBox(width: 4),
+          ActionChip(
+            key: const ValueKey('architect-pathway-clear-steps'),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            avatar: Icon(Icons.delete_outline, size: 15, color: colors.error),
+            label: Text(
+              l.architectPathwayClearSteps,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+            onPressed: onClearPathwaySteps,
+          ),
+        ],
+      ],
     ];
   }
 

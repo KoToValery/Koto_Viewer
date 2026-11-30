@@ -8,6 +8,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 import '../models/architect_elements.dart';
+import '../models/architect_landscape_models.dart';
 import '../models/architect_wall.dart';
 import 'architect_wall_operation_axis.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
@@ -472,5 +473,132 @@ class ArchitectChamferFillet {
     );
 
     return (lineA: newLineA, lineB: newLineB, connector: connector);
+  }
+
+  // === SECTION: 5. PATHWAY PAIR CHAMFER & FILLET ===
+
+  static ({
+    ArchitectPathway pathwayA,
+    ArchitectPathway pathwayB,
+    ArchitectPathway connector,
+  })?
+  pathwayPairChamfer(
+    ArchitectPathway pathwayA,
+    ArchitectPathway pathwayB, {
+    required double distance,
+  }) => _pathwayPair(pathwayA, pathwayB, distance, fillet: false);
+
+  static ({
+    ArchitectPathway pathwayA,
+    ArchitectPathway pathwayB,
+    ArchitectPathway connector,
+  })?
+  pathwayPairFillet(
+    ArchitectPathway pathwayA,
+    ArchitectPathway pathwayB, {
+    required double radius,
+  }) => _pathwayPair(pathwayA, pathwayB, radius, fillet: true);
+
+  static ({
+    ArchitectPathway pathwayA,
+    ArchitectPathway pathwayB,
+    ArchitectPathway connector,
+  })?
+  _pathwayPair(
+    ArchitectPathway pathwayA,
+    ArchitectPathway pathwayB,
+    double value, {
+    required bool fillet,
+  }) {
+    if (!pathwayA.isSegment ||
+        !pathwayB.isSegment ||
+        pathwayA.isCurved ||
+        pathwayB.isCurved ||
+        !value.isFinite ||
+        value <= 1e-6) {
+      return null;
+    }
+    final a0 = pathwayA.centerStart, a1 = pathwayA.centerEnd;
+    final b0 = pathwayB.centerStart, b1 = pathwayB.centerEnd;
+    final v = lineIntersection(a0, a1, b0, b1);
+    if (v == null) return null;
+    final aNearStart = (a0 - v).distance < (a1 - v).distance;
+    final bNearStart = (b0 - v).distance < (b1 - v).distance;
+    final aFar = aNearStart ? a1 : a0;
+    final bFar = bNearStart ? b1 : b0;
+    final lenA = (aFar - v).distance, lenB = (bFar - v).distance;
+    if (lenA < .001 || lenB < .001) return null;
+    final uA = (aFar - v) / lenA, uB = (bFar - v) / lenB;
+    final cosine = (uA.dx * uB.dx + uA.dy * uB.dy).clamp(-1.0, 1.0);
+    if (cosine.abs() > .9999) return null;
+    final alpha = math.acos(cosine) / 2;
+    final setback = fillet ? value / math.tan(alpha) : value;
+    if (setback >= lenA - .001 || setback >= lenB - .001) return null;
+    final pA = v + uA * setback, pB = v + uB * setback;
+    var bulge = 0.0;
+    if (fillet) {
+      final bisector = uA + uB;
+      final center =
+          v + bisector / bisector.distance * (value / math.sin(alpha));
+      final phiA = math.atan2(pA.dy - center.dy, pA.dx - center.dx);
+      final phiB = math.atan2(pB.dy - center.dy, pB.dx - center.dx);
+      var sweep = phiB - phiA;
+      while (sweep > math.pi) {
+        sweep -= 2 * math.pi;
+      }
+      while (sweep < -math.pi) {
+        sweep += 2 * math.pi;
+      }
+      bulge = math.tan(sweep / 4);
+    }
+
+    ArchitectPathway trimmed(
+      ArchitectPathway orig,
+      Offset newCenterStart,
+      Offset newCenterEnd,
+    ) {
+      final centered = orig.copyWith(
+        points: [newCenterStart, newCenterEnd],
+        referenceLine: PathwayReferenceLine.center,
+      );
+      return centered.withReferenceLine(
+        orig.referenceLine,
+        preservePosition: true,
+      );
+    }
+
+    final nextA = trimmed(
+      pathwayA,
+      aNearStart ? pA : a0,
+      aNearStart ? a1 : pA,
+    );
+    final nextB = trimmed(
+      pathwayB,
+      bNearStart ? pB : b0,
+      bNearStart ? b1 : pB,
+    );
+
+    final reverseCurb =
+        pathwayA.unitVector.dx * (-uA.dx) + pathwayA.unitVector.dy * (-uA.dy) <
+        0;
+    final connCurb = !reverseCurb
+        ? pathwayA.curbMode
+        : switch (pathwayA.curbMode) {
+            ArchitectPathwayCurbMode.left => ArchitectPathwayCurbMode.right,
+            ArchitectPathwayCurbMode.right => ArchitectPathwayCurbMode.left,
+            _ => pathwayA.curbMode,
+          };
+
+    final connector = pathwayA.copyWith(
+      id: '${fillet ? 'fillet' : 'chamfer'}_path_${DateTime.now().microsecondsSinceEpoch}',
+      points: [pA, pB],
+      arcBulge: bulge,
+      referenceLine: PathwayReferenceLine.center,
+      curbMode: connCurb,
+      stairGroups: const [],
+      connectStart: true,
+      connectEnd: true,
+    );
+    return (pathwayA: nextA, pathwayB: nextB, connector: connector);
   }
 }

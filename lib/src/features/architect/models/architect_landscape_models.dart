@@ -9,6 +9,7 @@ import '../../bim_editing/properties/bim_distance_unit.dart';
 import '../services/architect_spline_geometry.dart';
 import '../services/architect_terrain_tin.dart';
 import 'architect_underlay_models.dart';
+import 'architect_wall_arc.dart';
 
 // ============================================================================
 // MASTER ARCHITECT LANDSCAPE MODELS LLM SEARCH INDEX & TABLE OF CONTENTS
@@ -1286,7 +1287,79 @@ enum ArchitectPavingMaterial {
   };
 }
 
-/// Garden / site pathway or paved plaza with automatic geometric left/right curbs.
+/// Leading / reference line along which a pathway segment is drafted and anchored.
+/// Left and right align to the outer edge of the assembly (outer curb if present,
+/// otherwise the paving edge).
+enum PathwayReferenceLine {
+  center,
+  left,
+  right;
+
+  String label(AppLocalizations l) => switch (this) {
+    center => l.architectWallReferenceCenter,
+    left => l.architectPathwayRefLeft,
+    right => l.architectPathwayRefRight,
+  };
+}
+
+/// Movable flight of steps placed along a sloped pathway segment to level the grade.
+class ArchitectPathwayStairGroup {
+  final String id;
+  final double centerRatio;
+  final int stepCount;
+  final double treadDepth;
+  final double? riserHeight;
+
+  const ArchitectPathwayStairGroup({
+    required this.id,
+    required this.centerRatio,
+    this.stepCount = 4,
+    this.treadDepth = 0.32,
+    this.riserHeight,
+  });
+
+  double get runLength => math.max(1, stepCount) * treadDepth.clamp(0.20, 0.80);
+
+  ArchitectPathwayStairGroup copyWith({
+    String? id,
+    double? centerRatio,
+    int? stepCount,
+    double? treadDepth,
+    double? riserHeight,
+    bool clearRiserHeight = false,
+  }) => ArchitectPathwayStairGroup(
+    id: id ?? this.id,
+    centerRatio: centerRatio ?? this.centerRatio,
+    stepCount: stepCount ?? this.stepCount,
+    treadDepth: treadDepth ?? this.treadDepth,
+    riserHeight: clearRiserHeight ? null : (riserHeight ?? this.riserHeight),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'centerRatio': centerRatio,
+    'stepCount': stepCount,
+    'treadDepth': treadDepth,
+    if (riserHeight != null) 'riserHeight': riserHeight,
+  };
+
+  factory ArchitectPathwayStairGroup.fromJson(Map<String, dynamic> json) =>
+      ArchitectPathwayStairGroup(
+        id: json['id'] as String? ?? 'pstep_0',
+        centerRatio: ((json['centerRatio'] as num?)?.toDouble() ?? 0.5).clamp(
+          0.02,
+          0.98,
+        ),
+        stepCount: ((json['stepCount'] as num?)?.toInt() ?? 4).clamp(1, 60),
+        treadDepth: ((json['treadDepth'] as num?)?.toDouble() ?? 0.32).clamp(
+          0.20,
+          0.80,
+        ),
+        riserHeight: (json['riserHeight'] as num?)?.toDouble(),
+      );
+}
+
+/// Garden / site pathway segment or closed paved plaza with automatic geometric curbs.
 class ArchitectPathway {
   final String id;
   final List<Offset> points;
@@ -1298,6 +1371,11 @@ class ArchitectPathway {
   final double thickness;
   final double elevationOffset;
   final ArchitectPavingMaterial material;
+  final double arcBulge;
+  final PathwayReferenceLine referenceLine;
+  final List<ArchitectPathwayStairGroup> stairGroups;
+  final bool connectStart;
+  final bool connectEnd;
 
   const ArchitectPathway({
     required this.id,
@@ -1310,7 +1388,179 @@ class ArchitectPathway {
     this.thickness = 0.12,
     this.elevationOffset = 0.02,
     this.material = ArchitectPavingMaterial.stoneSlabs,
+    this.arcBulge = 0.0,
+    this.referenceLine = PathwayReferenceLine.center,
+    this.stairGroups = const [],
+    this.connectStart = true,
+    this.connectEnd = true,
   });
+
+  bool get isSegment => !closed && points.length == 2;
+  Offset get startPoint => points.isNotEmpty ? points.first : Offset.zero;
+  Offset get endPoint => points.length >= 2 ? points.last : startPoint;
+  double get chordLength => (endPoint - startPoint).distance;
+  bool get isCurved => isSegment && arcBulge.abs() > 1e-4 && chordLength > 1e-4;
+  ArchitectWallArc? get arc =>
+      isCurved ? ArchitectWallArc(startPoint, endPoint, arcBulge) : null;
+  bool get isDetached => !connectStart && !connectEnd;
+
+  double get leftExtent =>
+      width / 2.0 + (curbMode.hasLeft ? curbWidth : 0.0);
+  double get rightExtent =>
+      width / 2.0 + (curbMode.hasRight ? curbWidth : 0.0);
+
+  /// Signed offset from the drafted reference line to the paving centerline
+  /// along [normalVector] (positive = left of travel direction).
+  double get centerLineOffset => switch (referenceLine) {
+    PathwayReferenceLine.center => 0.0,
+    PathwayReferenceLine.left => -leftExtent,
+    PathwayReferenceLine.right => rightExtent,
+  };
+
+  Offset get unitVector {
+    final len = chordLength;
+    if (len < 1e-6) return const Offset(1, 0);
+    return (endPoint - startPoint) / len;
+  }
+
+  Offset get normalVector {
+    final u = unitVector;
+    return Offset(-u.dy, u.dx);
+  }
+
+  Offset tangentAt(double ratio) {
+    final a = arc;
+    if (a != null) return a.tangentAt(ratio.clamp(0.0, 1.0));
+    return unitVector;
+  }
+
+  Offset normalAt(double ratio) {
+    final t = tangentAt(ratio);
+    return Offset(-t.dy, t.dx);
+  }
+
+  Offset referencePointAt(double ratio) {
+    final r = ratio.clamp(0.0, 1.0);
+    final a = arc;
+    if (a != null) return a.pointAt(r);
+    return Offset.lerp(startPoint, endPoint, r)!;
+  }
+
+  Offset centerPointAt(double ratio) {
+    final r = ratio.clamp(0.0, 1.0);
+    final a = arc;
+    if (a != null) return a.pointAt(r, leftOffset: centerLineOffset);
+    return referencePointAt(r) + normalVector * centerLineOffset;
+  }
+
+  Offset get centerStart => centerPointAt(0.0);
+  Offset get centerEnd => centerPointAt(1.0);
+
+  double get centerlineLength {
+    if (closed || points.length < 2) {
+      var sum = 0.0;
+      for (var i = 0; i < points.length; i++) {
+        if (!closed && i + 1 >= points.length) break;
+        sum += (points[(i + 1) % points.length] - points[i]).distance;
+      }
+      return sum;
+    }
+    final a = arc;
+    if (a != null) {
+      final r = (a.radius - arcBulge.sign * centerLineOffset).abs();
+      return r * a.sweep.abs();
+    }
+    return chordLength;
+  }
+
+  bool connectsAt(Offset point, {double tolerance = 1e-3}) {
+    if (isDetached || !isSegment) return false;
+    final (ratio, dist) = projectPoint(point);
+    final allowStart = connectStart || ratio > 1e-4;
+    final allowEnd = connectEnd || ratio < 1.0 - 1e-4;
+    return dist <= totalHalfWidth + tolerance &&
+        ratio >= -tolerance / math.max(0.1, chordLength) &&
+        ratio <= 1.0 + tolerance / math.max(0.1, chordLength) &&
+        allowStart &&
+        allowEnd;
+  }
+
+  (double ratio, double dist) projectPoint(Offset point) {
+    final a = arc;
+    if (a != null) {
+      final r = a.parameter(point);
+      final clamped = r.clamp(0.0, 1.0);
+      return (r, (point - centerPointAt(clamped)).distance);
+    }
+    if (points.length < 2) return (0.0, (point - startPoint).distance);
+    final cs = centerStart;
+    final ce = centerEnd;
+    final len = (ce - cs).distance;
+    if (len < 1e-6) return (0.0, (point - cs).distance);
+    final r = BimLineGeometry.parameter(point, cs, ce);
+    final closest = BimLineGeometry.closest(point, cs, ce);
+    return (r, (point - closest).distance);
+  }
+
+  /// Returns the paving centerline polyline (arc-sampled for curved segments,
+  /// offset-shifted for straight segments with non-center reference lines).
+  List<Offset> get centerlinePoints {
+    if (closed || points.length < 2) return points;
+    if (isCurved) {
+      final a = arc!;
+      final count = (a.sweep.abs() / (math.pi / 16)).ceil().clamp(8, 36);
+      return [
+        for (var i = 0; i <= count; i++)
+          a.pointAt(i / count, leftOffset: centerLineOffset),
+      ];
+    }
+    if (centerLineOffset.abs() < 1e-6) return points;
+    return offsetChain(points, centerLineOffset, closed: false);
+  }
+
+  /// Returns a copy with [referenceLine] updated; when [preservePosition] is
+  /// true, shifts [points] so the physical paving and curbs remain in place.
+  ArchitectPathway withReferenceLine(
+    PathwayReferenceLine nextRef, {
+    bool preservePosition = true,
+  }) {
+    if (nextRef == referenceLine) return this;
+    final nextTemp = copyWith(referenceLine: nextRef);
+    if (!preservePosition || closed || points.length < 2) {
+      return nextTemp;
+    }
+    final deltaOffset = centerLineOffset - nextTemp.centerLineOffset;
+    if (deltaOffset.abs() < 1e-6) return nextTemp;
+    final a = arc;
+    if (a != null) {
+      final newStart = a.pointAt(0.0, leftOffset: deltaOffset);
+      final newEnd = a.pointAt(1.0, leftOffset: deltaOffset);
+      final newMid = a.pointAt(0.5, leftOffset: deltaOffset);
+      return nextTemp.copyWith(
+        points: [newStart, newEnd],
+        arcBulge: ArchitectWallArc.through(newStart, newEnd, newMid),
+      );
+    }
+    return nextTemp.copyWith(
+      points: offsetChain(points, deltaOffset, closed: false),
+    );
+  }
+
+  /// Flips the pathway across its leading reference line (or flips single-side
+  /// curb when centered).
+  ArchitectPathway flippedAcrossReferenceLine() {
+    final nextCurb = switch (curbMode) {
+      ArchitectPathwayCurbMode.left => ArchitectPathwayCurbMode.right,
+      ArchitectPathwayCurbMode.right => ArchitectPathwayCurbMode.left,
+      _ => curbMode,
+    };
+    final nextRef = switch (referenceLine) {
+      PathwayReferenceLine.left => PathwayReferenceLine.right,
+      PathwayReferenceLine.right => PathwayReferenceLine.left,
+      PathwayReferenceLine.center => PathwayReferenceLine.center,
+    };
+    return copyWith(referenceLine: nextRef, curbMode: nextCurb);
+  }
 
   /// Computes the offset polyline at signed perpendicular distance [offset]
   /// (positive = left of travel direction, negative = right of travel direction).
@@ -1366,8 +1616,13 @@ class ArchitectPathway {
     if (closed) return points;
     if (points.length < 2) return const [];
     final halfW = width / 2.0;
-    final left = offsetChain(points, halfW, closed: closed);
-    final right = offsetChain(points, -halfW, closed: closed);
+    final a = arc;
+    if (a != null) {
+      return a.face(centerLineOffset - halfW, centerLineOffset + halfW);
+    }
+    final center = centerlinePoints;
+    final left = offsetChain(center, halfW, closed: false);
+    final right = offsetChain(center, -halfW, closed: false);
     return [...left, ...right.reversed];
   }
 
@@ -1380,8 +1635,16 @@ class ArchitectPathway {
       final outer = offsetChain(points, curbWidth, closed: true);
       return [...outer, ...points.reversed];
     }
-    final innerLeft = offsetChain(points, width / 2.0);
-    final outerLeft = offsetChain(points, width / 2.0 + curbWidth);
+    final a = arc;
+    if (a != null) {
+      return a.face(
+        centerLineOffset + width / 2.0,
+        centerLineOffset + width / 2.0 + curbWidth,
+      );
+    }
+    final center = centerlinePoints;
+    final innerLeft = offsetChain(center, width / 2.0);
+    final outerLeft = offsetChain(center, width / 2.0 + curbWidth);
     return [...outerLeft, ...innerLeft.reversed];
   }
 
@@ -1390,8 +1653,16 @@ class ArchitectPathway {
     if (closed || !curbMode.hasRight || curbWidth <= 1e-4 || points.length < 2) {
       return const [];
     }
-    final innerRight = offsetChain(points, -width / 2.0);
-    final outerRight = offsetChain(points, -(width / 2.0 + curbWidth));
+    final a = arc;
+    if (a != null) {
+      return a.face(
+        centerLineOffset - (width / 2.0 + curbWidth),
+        centerLineOffset - width / 2.0,
+      );
+    }
+    final center = centerlinePoints;
+    final innerRight = offsetChain(center, -width / 2.0);
+    final outerRight = offsetChain(center, -(width / 2.0 + curbWidth));
     return [...innerRight, ...outerRight.reversed];
   }
 
@@ -1409,11 +1680,18 @@ class ArchitectPathway {
       final path = Path()..addPolygon(points, true);
       if (path.contains(point)) return true;
     }
-    final maxDist = (closed ? curbWidth : totalHalfWidth) + tolerance;
-    final segCount = closed ? points.length : points.length - 1;
+    if (isCurved) {
+      final (ratio, dist) = projectPoint(point);
+      final maxDist = math.max(leftExtent, rightExtent) + tolerance;
+      final rTol = tolerance / math.max(0.1, centerlineLength);
+      return dist <= maxDist && ratio >= -rTol && ratio <= 1.0 + rTol;
+    }
+    final segs = centerlinePoints;
+    final maxDist = (closed ? curbWidth : math.max(leftExtent, rightExtent)) + tolerance;
+    final segCount = closed ? segs.length : segs.length - 1;
     for (var i = 0; i < segCount; i++) {
-      final a = points[i];
-      final b = points[(i + 1) % points.length];
+      final a = segs[i];
+      final b = segs[(i + 1) % segs.length];
       final closest = ArchitectTerrainSurface._closestPointOnSegment(
         point,
         a,
@@ -1435,6 +1713,11 @@ class ArchitectPathway {
     double? thickness,
     double? elevationOffset,
     ArchitectPavingMaterial? material,
+    double? arcBulge,
+    PathwayReferenceLine? referenceLine,
+    List<ArchitectPathwayStairGroup>? stairGroups,
+    bool? connectStart,
+    bool? connectEnd,
   }) => ArchitectPathway(
     id: id ?? this.id,
     points: points ?? this.points,
@@ -1446,6 +1729,11 @@ class ArchitectPathway {
     thickness: thickness ?? this.thickness,
     elevationOffset: elevationOffset ?? this.elevationOffset,
     material: material ?? this.material,
+    arcBulge: arcBulge ?? this.arcBulge,
+    referenceLine: referenceLine ?? this.referenceLine,
+    stairGroups: stairGroups ?? this.stairGroups,
+    connectStart: connectStart ?? this.connectStart,
+    connectEnd: connectEnd ?? this.connectEnd,
   );
 
   Map<String, dynamic> toJson() => {
@@ -1461,6 +1749,13 @@ class ArchitectPathway {
     'thickness': thickness,
     'elevationOffset': elevationOffset,
     'material': material.name,
+    if (arcBulge.abs() > 1e-6) 'arcBulge': arcBulge,
+    if (referenceLine != PathwayReferenceLine.center)
+      'referenceLine': referenceLine.name,
+    if (stairGroups.isNotEmpty)
+      'stairGroups': stairGroups.map((g) => g.toJson()).toList(),
+    if (!connectStart) 'connectStart': false,
+    if (!connectEnd) 'connectEnd': false,
   };
 
   factory ArchitectPathway.fromJson(Map<String, dynamic> json) =>
@@ -1488,6 +1783,18 @@ class ArchitectPathway {
           (m) => m.name == json['material'],
           orElse: () => ArchitectPavingMaterial.stoneSlabs,
         ),
+        arcBulge: (json['arcBulge'] as num?)?.toDouble() ?? 0.0,
+        referenceLine: PathwayReferenceLine.values.firstWhere(
+          (r) => r.name == json['referenceLine'],
+          orElse: () => PathwayReferenceLine.center,
+        ),
+        stairGroups: [
+          for (final g in json['stairGroups'] as List? ?? const [])
+            if (g is Map)
+              ArchitectPathwayStairGroup.fromJson(Map<String, dynamic>.from(g)),
+        ],
+        connectStart: json['connectStart'] as bool? ?? true,
+        connectEnd: json['connectEnd'] as bool? ?? true,
       );
 }
 
