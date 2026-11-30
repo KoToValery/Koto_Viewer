@@ -6326,32 +6326,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return northAngle.abs() > 1e-4 || underlayAngle.abs() > 1e-4;
   }
 
-  Future<bool?> _confirmRotateBuildingIfNeeded() async {
-    if (!ArchitectSiteOrientation.hasBuildingGeometry(_project)) return false;
-    final l = context.l10n;
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l.architectSiteOrientExistingBuildingTitle),
-        content: Text(l.architectSiteOrientExistingBuildingBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.cancel),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.architectSiteOrientSiteOnly),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l.architectSiteOrientWithBuilding),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _resetGeodeticOrientation({
     required bool isCad,
     String? rasterId,
@@ -6387,15 +6361,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (northAngle.abs() > 1e-4) {
-      final rotateBuilding = await _confirmRotateBuildingIfNeeded();
-      if (!mounted || rotateBuilding == null) return;
       final pivotScreen = _viewport.toScreen(pivot);
       var aligned = ArchitectSiteOrientation.align(
         project: _project,
         pivot: pivot,
         deltaRad: -northAngle,
         fallbackFrame: fallback,
-        rotateBuilding: rotateBuilding,
       );
       if (isCad) {
         final afterCad = aligned.cadUnderlays[cad!.storeyId];
@@ -6457,10 +6428,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Future<void> _applySiteOrientation(Offset pivot, double deltaRad) async {
-    final source = _commands.documentProject;
-    final rotateBuilding = await _confirmRotateBuildingIfNeeded();
-    if (!mounted || rotateBuilding == null || !_siteOrientationActive ||
-        !identical(source, _commands.documentProject)) return;
+    if (!_siteOrientationActive) return;
 
     final pivotScreen = _viewport.toScreen(pivot);
     final fallback = _restoredUnderlayFrame ?? widget.underlayFrame;
@@ -6469,7 +6437,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       pivot: pivot,
       deltaRad: deltaRad,
       fallbackFrame: fallback,
-      rotateBuilding: rotateBuilding,
     );
     if (!identical(aligned, _project)) {
       _modelCommands.execute(AlignArchitectSiteOrientation(aligned));

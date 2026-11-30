@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_elevation.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart'
     show ArchitectTool;
 import 'package:kotoview/src/features/architect/rendering/architect_ghost_storey_painter.dart';
@@ -624,6 +625,93 @@ void main() {
         model.project.rasterUnderlays.single.rotationRad.abs(),
         lessThan(1e-6),
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'aligning and resetting site underlay with existing building rotates only site level without prompting',
+    (tester) async {
+      final starter = ArchitectProject.starterWithCatalog(
+        name: 'AlignSiteOnly',
+        storeyCount: 1,
+      );
+      final siteId = starter.siteStorey!.id;
+      final ground = starter.storeys.firstWhere((s) => !s.isSite);
+      final doc = _cadDoc();
+      const initialAngle = 0.4;
+      final cadCfg = ArchitectCadUnderlayConfig(
+        id: 'cad-site-only',
+        storeyId: siteId,
+        fileName: 'survey.dxf',
+        internalCopyPath: '',
+        unitsPerMeter: 1.0,
+        rotationRad: initialAngle,
+        lockOrigin: true,
+      );
+      const wall = ArchitectWall(
+        id: 'b-wall-1',
+        startPoint: Offset(1, 1),
+        endPoint: Offset(5, 1),
+      );
+      final project = starter
+          .copyWith(
+            activeStoreyId: siteId,
+            storeys: [
+              for (final s in starter.storeys)
+                if (s.id == ground.id) s.copyWith(walls: const [wall]) else s,
+            ],
+          )
+          .withCadUnderlayAdded(cadCfg);
+      final controller = ArchitectCommandController(project);
+      addTearDown(controller.dispose);
+
+      await workspace.open(tester, controller, underlays: {siteId: doc});
+      await tester.pumpAndSettle();
+      workspace
+          .camera(tester)
+          .fit(const Rect.fromLTWH(-4, -3, 12, 10), padding: 60);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('architect-site-action-align')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ArchitectSiteOrientationOverlay), findsOneWidget);
+
+      final frame = cadCfg.frame(const BimCoordinateFrame());
+      await tester.tapAt(workspace.screen(tester, frame.toModel(const Offset(3, 0))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-site-orientation-apply')));
+      await tester.pumpAndSettle();
+
+      // No building-rotation confirmation dialog is shown; only site rotates.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ArchitectSiteOrientationOverlay), findsNothing);
+      expect(
+        controller.project.cadUnderlays[siteId]!.rotationRad.abs(),
+        lessThan(1e-6),
+      );
+      final afterGroundWall = controller.project.storeys
+          .firstWhere((s) => s.id == ground.id)
+          .walls
+          .single;
+      expect(afterGroundWall.startPoint, const Offset(1, 1));
+      expect(afterGroundWall.endPoint, const Offset(5, 1));
+
+      // Reset orientation also leaves building walls untouched without prompting.
+      await tester.tapAt(workspace.screen(tester, const Offset(3, 2)));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('architect-underlay-reset-orientation')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(controller.project.northSymbol!.angle.abs(), lessThan(1e-6));
+      final resetGroundWall = controller.project.storeys
+          .firstWhere((s) => s.id == ground.id)
+          .walls
+          .single;
+      expect(resetGroundWall.startPoint, const Offset(1, 1));
+      expect(resetGroundWall.endPoint, const Offset(5, 1));
       expect(tester.takeException(), isNull);
     },
   );

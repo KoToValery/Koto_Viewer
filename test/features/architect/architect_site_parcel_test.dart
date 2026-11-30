@@ -591,19 +591,22 @@ void main() {
         find.byKey(const ValueKey('architect-site-quick-bar')),
         findsOneWidget,
       );
-      for (final action in [
+      final orderedActions = [
         'underlay',
         'align',
-        'cadVisibility',
         'parcel',
         'setback',
+        'cadVisibility',
         'terrain',
         'contours',
-      ]) {
-        expect(
-          find.byKey(ValueKey('architect-site-action-$action')),
-          findsOneWidget,
-        );
+      ];
+      double? previousX;
+      for (final action in orderedActions) {
+        final button = find.byKey(ValueKey('architect-site-action-$action'));
+        expect(button, findsOneWidget);
+        final x = tester.getCenter(button).dx;
+        if (previousX != null) expect(x, greaterThan(previousX));
+        previousX = x;
       }
 
       // Tapping the drawn parcel boundary selects site_parcel and opens standard editing controls.

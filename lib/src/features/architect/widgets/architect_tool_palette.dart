@@ -51,7 +51,7 @@ export 'architect_tool_catalog.dart' show ArchitectToolCategory;
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATIONS & PUBLIC API ===
 // --- SUBSECTION: [TAG:ARCH_PALETTE_WIDGET] Declarations: `ArchitectToolPalette` ---
-enum ArchitectSiteAction { underlay, align, cadVisibility, parcel, setback, terrain, contours }
+enum ArchitectSiteAction { underlay, align, parcel, setback, cadVisibility, terrain, contours }
 
 /// Responsive bottom bar for architectural drafting tools and contextual sub-options.
 class ArchitectToolPalette extends StatefulWidget {
@@ -460,13 +460,6 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         selected: false,
       ),
       (
-        action: ArchitectSiteAction.cadVisibility,
-        icon: Icons.visibility_off_outlined,
-        label: l.architectSiteHideFromPlan,
-        enabled: widget.canEditSiteCadVisibility,
-        selected: false,
-      ),
-      (
         action: ArchitectSiteAction.parcel,
         icon: Icons.crop_free,
         label: l.architectSiteParcel,
@@ -478,6 +471,13 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         icon: Icons.border_inner,
         label: l.architectSiteSetback,
         enabled: widget.hasSiteParcel,
+        selected: false,
+      ),
+      (
+        action: ArchitectSiteAction.cadVisibility,
+        icon: Icons.visibility_off_outlined,
+        label: l.architectSiteHideFromPlan,
+        enabled: widget.canEditSiteCadVisibility,
         selected: false,
       ),
       (

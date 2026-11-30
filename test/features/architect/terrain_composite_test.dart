@@ -10,6 +10,24 @@ import 'package:kotoview/src/features/architect/services/architect_building_sect
 import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_terrain_composite.dart';
 
+class _TrackedContour extends ArchitectTerrainContour {
+  _TrackedContour()
+    : super(
+        id: 'contour',
+        points: [Offset(1, 5), Offset(5, 6), Offset(9, 5)],
+        elevation: 0.5,
+        isSpline: true,
+      );
+
+  int polylineCalls = 0;
+
+  @override
+  List<Offset> resolvedPolyline({int samplesPerSpan = 10}) {
+    polylineCalls++;
+    return super.resolvedPolyline(samplesPerSpan: samplesPerSpan);
+  }
+}
+
 void main() {
   group('ArchitectTerrainComposite — Local Grading, 3D Cutout & Filtered Profiles', () {
     ArchitectProject makeProject({
@@ -39,6 +57,45 @@ void main() {
         proposedTerrain: proposed,
       );
     }
+
+    test('Site Plan resolves flat terrain zones without sampling contours', () {
+      const outer = ArchitectTerrainBoundary(
+        id: 'outer',
+        polygon: [Offset(0, 0), Offset(10, 0), Offset(10, 10), Offset(0, 10)],
+        autoInterpolateElevation: true,
+      );
+      const pad = ArchitectTerrainBoundary(
+        id: 'pad',
+        polygon: [Offset(2, 2), Offset(4, 2), Offset(4, 4), Offset(2, 4)],
+        isFlatPad: true,
+      );
+      final existingContour = _TrackedContour();
+      final proposedContour = _TrackedContour();
+      final project = makeProject(
+        existing: ArchitectTerrainSurface(
+          boundaries: [outer],
+          contours: [existingContour],
+        ),
+        proposed: ArchitectTerrainSurface(
+          state: ArchitectTerrainState.proposed,
+          boundaries: [outer.copyWith(id: 'proposed_outer'), pad],
+          contours: [proposedContour],
+        ),
+      );
+
+      final zones = ArchitectTerrainComposite.resolveModificationZones(project);
+
+      expect(zones.map((zone) => zone.sourceBoundaryId), [
+        'proposed_outer',
+        'pad',
+      ]);
+      expect(zones.map((zone) => zone.outerPolygon), [
+        outer.polygon,
+        pad.polygon,
+      ]);
+      expect(existingContour.polylineCalls, 0);
+      expect(proposedContour.polylineCalls, 0);
+    });
 
     test('boundary edgeTransition defaults and JSON roundtrip', () {
       const autoOuter = ArchitectTerrainBoundary(

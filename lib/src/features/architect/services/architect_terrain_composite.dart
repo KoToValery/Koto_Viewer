@@ -65,6 +65,29 @@ class _IsolatedPadEntry {
   });
 }
 
+class _ExistingTerrainGeometry {
+  final ArchitectTerrainSurface surface;
+  final bool isActive;
+
+  _ExistingTerrainGeometry(this.surface, {required bool useExisting})
+    : isActive = useExisting && surface.isNotEmpty;
+
+  late final tin = isActive ? ArchitectTerrainTin.of(surface) : null;
+  late final seamSplits = isActive
+      ? ArchitectTerrainComposite._extractSurfaceSegments(surface)
+      : const <({Offset a, Offset b})>[];
+
+  double? evaluateAt(Offset p) =>
+      tin?.evaluateElevationAt(p) ??
+      (isActive ? surface.evaluateElevationAt(p) : null);
+}
+
+typedef _IsolatedPadDraft = ({
+  ArchitectTerrainBoundary pad,
+  List<Offset> outerPoly,
+  ArchitectTerrainSurface surface,
+});
+
 class _CompositePlan {
   final ArchitectTerrainSurface effectiveExisting;
   final ArchitectTerrainSurface effectiveProposedHost;
@@ -206,20 +229,16 @@ class ArchitectTerrainComposite {
     return ArchitectTerrainSampler._(plan: plan);
   }
 
-  /// Resolves all active proposed modification zones for [project] (used by 2D
-  /// Site Plan clipping/daylight rendering, 3D meshing, and profile slicing).
+  /// Resolves proposed footprints and daylight rings for the 2D Site Plan.
   static List<ArchitectTerrainModificationZone> resolveModificationZones(
     ArchitectProject project,
   ) {
     if (project.proposedTerrain.isEmpty) return const [];
-    final plan = _buildPlan(
-      existing: project.existingTerrain,
-      proposed: project.proposedTerrain,
-      useExisting: project.existingTerrain.isNotEmpty,
-      useProposed: true,
-      buildingCutouts: const [],
+    final layout = _resolveProposedLayout(
+      project.proposedTerrain,
+      _ExistingTerrainGeometry(project.existingTerrain, useExisting: true),
     );
-    return plan.zones;
+    return layout.zones;
   }
 
   /// Evaluates the final composite ground elevation Z at [point] in model
@@ -635,45 +654,17 @@ class ArchitectTerrainComposite {
   // INTERNAL COMPOSITE PLANNING & DAYLIGHT BATTER GEOMETRY
   // ===========================================================================
 
-  static _CompositePlan _buildPlan({
-    required ArchitectTerrainSurface existing,
-    required ArchitectTerrainSurface proposed,
-    required bool useExisting,
-    required bool useProposed,
-    required List<List<Offset>> buildingCutouts,
-  }) {
-    final baseExistingTin =
-        useExisting && existing.isNotEmpty ? ArchitectTerrainTin.of(existing) : null;
-    double? evalExisting(Offset p) =>
-        baseExistingTin?.evaluateElevationAt(p) ??
-        (useExisting && existing.isNotEmpty
-            ? existing.evaluateElevationAt(p)
-            : null);
-
-    if (!useProposed || proposed.isEmpty) {
-      final exTin = !useExisting || existing.isEmpty
-          ? null
-          : (buildingCutouts.isEmpty
-                ? baseExistingTin
-                : ArchitectTerrainTin.build(
-                    existing,
-                    extraCutouts: buildingCutouts,
-                    cutoutElevationAt: evalExisting,
-                  ));
-      return _CompositePlan(
-        effectiveExisting: existing,
-        effectiveProposedHost: proposed,
-        zones: const [],
-        proposedHolePolygons: const [],
-        baseExistingTin: baseExistingTin,
-        existingOutTin: exTin,
-        proposedHostTin: null,
-        isolatedPads: const [],
-        useExisting: useExisting && existing.isNotEmpty,
-        useProposed: false,
-      );
-    }
-
+  static ({
+    ArchitectTerrainSurface host,
+    List<ArchitectTerrainModificationZone> zones,
+    List<List<Offset>> holes,
+    List<_IsolatedPadDraft> padDrafts,
+    double? Function(Offset) evaluateSurroundingAt,
+  })
+  _resolveProposedLayout(
+    ArchitectTerrainSurface proposed,
+    _ExistingTerrainGeometry ground,
+  ) {
     final explicitOuters = [
       for (final b in proposed.boundaries)
         if (!b.isHole && !b.isFlatPad && b.polygon.length >= 3) b,
@@ -688,7 +679,7 @@ class ArchitectTerrainComposite {
     ];
     final proposedHolePolys = [for (final h in holes) h.polygon];
 
-    // Step A: Build the proposed host surface (everything in Proposed EXCEPT
+    // Assemble the proposed host surface (everything in Proposed EXCEPT
     // flat pads, which are isolated so retaining walls / batter slopes never
     // distort the surrounding TIN out to distant site corners).
     final hostBoundaries = <ArchitectTerrainBoundary>[];
@@ -698,12 +689,11 @@ class ArchitectTerrainComposite {
     for (final bnd in explicitOuters) {
       final transition = bnd.effectiveEdgeTransition;
       if (transition == ArchitectTerrainEdgeTransition.slope &&
-          useExisting &&
-          existing.isNotEmpty) {
+          ground.isActive) {
         final daylight = computeDaylightPolygon(
           innerPolygon: bnd.polygon,
           proposedElevationAtVertex: (i) => bnd.vertexElevationAt(i),
-          existingElevationAt: evalExisting,
+          existingElevationAt: ground.evaluateAt,
           slopeRatio: bnd.slopeRatio,
         );
         hostBoundaries.add(
@@ -809,32 +799,20 @@ class ArchitectTerrainComposite {
         ? proposed.copyWith(boundaries: hostBoundaries, spots: hostSpots)
         : const ArchitectTerrainSurface(state: ArchitectTerrainState.proposed);
 
-    final existingSeamSplits = useExisting && existing.isNotEmpty
-        ? _extractSurfaceSegments(existing)
-        : const <({Offset a, Offset b})>[];
-
-    // Base host TIN (before pad cutouts) used to evaluate exact surrounding
-    // ground elevation along pad perimeters / daylight slopes.
-    final baseProposedHostTin = rawProposedHost.isNotEmpty
+    // A sloped pad needs surrounding elevations to locate its daylight ring.
+    // Flat footprints can be resolved without ever sampling the host.
+    late final baseProposedHostTin = rawProposedHost.isNotEmpty
         ? ArchitectTerrainTin.build(
             rawProposedHost,
-            boundaryElevationAt: useExisting ? evalExisting : null,
-            seamSplitSegments: existingSeamSplits,
+            boundaryElevationAt: ground.isActive ? ground.evaluateAt : null,
+            seamSplitSegments: ground.seamSplits,
           )
         : null;
 
     double? evalSurroundingForPad(Offset p) =>
-        baseProposedHostTin?.evaluateElevationAt(p) ?? evalExisting(p);
+        baseProposedHostTin?.evaluateElevationAt(p) ?? ground.evaluateAt(p);
 
-    // Step B: Resolve each Flat pad as its own isolated retaining or sloped surface
-    // and collect its outer cutout polygon to subtract from host + existing.
-    final padCutouts = <List<Offset>>[];
-    final isolatedPadDrafts =
-        <({
-          ArchitectTerrainBoundary pad,
-          List<Offset> outerPoly,
-          ArchitectTerrainSurface surface,
-        })>[];
+    final isolatedPadDrafts = <_IsolatedPadDraft>[];
 
     for (final pad in pads) {
       final transition = pad.effectiveEdgeTransition;
@@ -842,7 +820,7 @@ class ArchitectTerrainComposite {
       final ArchitectTerrainSurface padSurface;
 
       if (transition == ArchitectTerrainEdgeTransition.slope &&
-          (baseProposedHostTin != null || (useExisting && existing.isNotEmpty))) {
+          (ground.isActive || baseProposedHostTin != null)) {
         outerPoly = computeDaylightPolygon(
           innerPolygon: pad.polygon,
           proposedElevationAtVertex: (_) => pad.elevation,
@@ -885,7 +863,6 @@ class ArchitectTerrainComposite {
         );
       }
 
-      padCutouts.add(outerPoly);
       isolatedPadDrafts.add((
         pad: pad,
         outerPoly: outerPoly,
@@ -902,30 +879,74 @@ class ArchitectTerrainComposite {
       );
     }
 
+    return (
+      host: rawProposedHost,
+      zones: zones,
+      holes: proposedHolePolys,
+      padDrafts: isolatedPadDrafts,
+      evaluateSurroundingAt: evalSurroundingForPad,
+    );
+  }
+
+  static _CompositePlan _buildPlan({
+    required ArchitectTerrainSurface existing,
+    required ArchitectTerrainSurface proposed,
+    required bool useExisting,
+    required bool useProposed,
+    required List<List<Offset>> buildingCutouts,
+  }) {
+    final ground = _ExistingTerrainGeometry(existing, useExisting: useExisting);
+
+    if (!useProposed || proposed.isEmpty) {
+      final exTin = !ground.isActive
+          ? null
+          : (buildingCutouts.isEmpty
+                ? ground.tin
+                : ArchitectTerrainTin.build(
+                    existing,
+                    extraCutouts: buildingCutouts,
+                    cutoutElevationAt: ground.evaluateAt,
+                  ));
+      return _CompositePlan(
+        effectiveExisting: existing,
+        effectiveProposedHost: proposed,
+        zones: const [],
+        proposedHolePolygons: const [],
+        baseExistingTin: ground.tin,
+        existingOutTin: exTin,
+        proposedHostTin: null,
+        isolatedPads: const [],
+        useExisting: ground.isActive,
+        useProposed: false,
+      );
+    }
+
+    final layout = _resolveProposedLayout(proposed, ground);
+    final rawProposedHost = layout.host;
+    final zones = layout.zones;
+    final proposedHolePolys = layout.holes;
+    final isolatedPadDrafts = layout.padDrafts;
+
     // Collect shared seam split segments across host, existing, and pads.
     final padSeamSplits = <({Offset a, Offset b})>[
       for (final d in isolatedPadDrafts) ..._extractSurfaceSegments(d.surface),
     ];
-    final hostSeamSplits = <({Offset a, Offset b})>[
-      if (rawProposedHost.isNotEmpty) ..._extractSurfaceSegments(rawProposedHost),
-      ...padSeamSplits,
-    ];
-    final surroundingSeamSplits = <({Offset a, Offset b})>[
-      ...existingSeamSplits,
-      if (rawProposedHost.isNotEmpty) ..._extractSurfaceSegments(rawProposedHost),
-    ];
+    final proposedSeamSplits = rawProposedHost.isNotEmpty
+        ? _extractSurfaceSegments(rawProposedHost)
+        : const <({Offset a, Offset b})>[];
+    final hostSeamSplits = [...proposedSeamSplits, ...padSeamSplits];
+    final surroundingSeamSplits = [...ground.seamSplits, ...proposedSeamSplits];
 
-    // Step C: Build final TINs with exact cutouts so ZERO XY triangles overlap!
     final modificationCutouts = [
       for (final z in zones)
         if (z.outerPolygon.length >= 3) z.outerPolygon,
     ];
 
-    final existingOutTin = useExisting && existing.isNotEmpty
+    final existingOutTin = ground.isActive
         ? ArchitectTerrainTin.build(
             existing,
             extraCutouts: [...modificationCutouts, ...buildingCutouts],
-            cutoutElevationAt: evalExisting,
+            cutoutElevationAt: ground.evaluateAt,
             seamSplitSegments: hostSeamSplits,
           )
         : null;
@@ -933,10 +954,13 @@ class ArchitectTerrainComposite {
     final proposedHostTin = rawProposedHost.isNotEmpty
         ? ArchitectTerrainTin.build(
             rawProposedHost,
-            extraCutouts: [...padCutouts, ...buildingCutouts],
-            boundaryElevationAt: useExisting ? evalExisting : null,
-            cutoutElevationAt: evalSurroundingForPad,
-            seamSplitSegments: [...existingSeamSplits, ...padSeamSplits],
+            extraCutouts: [
+              for (final draft in isolatedPadDrafts) draft.outerPoly,
+              ...buildingCutouts,
+            ],
+            boundaryElevationAt: ground.isActive ? ground.evaluateAt : null,
+            cutoutElevationAt: layout.evaluateSurroundingAt,
+            seamSplitSegments: [...ground.seamSplits, ...padSeamSplits],
           )
         : null;
 
@@ -949,7 +973,7 @@ class ArchitectTerrainComposite {
           tin: ArchitectTerrainTin.build(
             d.surface,
             extraCutouts: [...proposedHolePolys, ...buildingCutouts],
-            boundaryElevationAt: evalSurroundingForPad,
+            boundaryElevationAt: layout.evaluateSurroundingAt,
             cutoutElevationAt: (_) => d.pad.elevation,
             seamSplitSegments: surroundingSeamSplits,
           ),
@@ -961,11 +985,11 @@ class ArchitectTerrainComposite {
       effectiveProposedHost: rawProposedHost,
       zones: zones,
       proposedHolePolygons: proposedHolePolys,
-      baseExistingTin: baseExistingTin,
+      baseExistingTin: ground.tin,
       existingOutTin: existingOutTin,
       proposedHostTin: proposedHostTin,
       isolatedPads: isolatedPads,
-      useExisting: useExisting && existing.isNotEmpty,
+      useExisting: ground.isActive,
       useProposed: true,
     );
   }
