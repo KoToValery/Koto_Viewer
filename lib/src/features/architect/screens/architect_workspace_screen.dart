@@ -21205,13 +21205,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         if (building.isEmpty) return const SizedBox.shrink();
         final scale = _viewport.scale;
         if (!scale.isFinite || scale <= 0) return const SizedBox.shrink();
-        final badges = ArchitectSiteParcelPainter.layoutClearances(
-          parcel: parcel,
-          building: building,
-          formatLength: project.formatLength,
-          l10n: context.l10n,
-          scale: scale,
+        final scope = ArchitectTextScope(
+          project.document,
+          _workspaceViewKey,
+          _publicationScale,
+          scale,
+          units: project.units,
+          decimals: project.distanceDecimals,
+          levelUnits: project.levelUnits,
+          levelDecimals: project.levelDecimals,
           viewRotationRad: _viewport.rotation,
+        );
+        final badges = scope.run(
+          () => ArchitectSiteParcelPainter.layoutClearances(
+            parcel: parcel,
+            building: building,
+            formatLength: scope.length,
+            l10n: context.l10n,
+            scale: scale,
+            viewRotationRad: _viewport.rotation,
+          ),
         );
         if (badges.isEmpty) return const SizedBox.shrink();
         final size = _viewport.size;
@@ -21221,35 +21234,51 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               Builder(
                 builder: (context) {
                   final center = _viewport.toScreen(badge.labelCenterModel);
-                  final w = math.max(badge.sizeModel.width * scale + 12, 48.0);
-                  final h = math.max(badge.sizeModel.height * scale + 10, 32.0);
+                  final textW = badge.sizeModel.width * scale;
+                  final textH = badge.sizeModel.height * scale;
+                  final padX = (textH * 0.22).clamp(2.0, 4.0);
+                  final padY = (textH * 0.16).clamp(1.5, 3.0);
+                  final w = textW + padX * 2;
+                  final h = textH + padY * 2;
+                  final tapW = math.max(w, 28.0);
+                  final tapH = math.max(h, 24.0);
                   if (!size.isEmpty &&
-                      (center.dx < -w ||
-                          center.dx > size.width + w ||
-                          center.dy < -h ||
-                          center.dy > size.height + h)) {
+                      (center.dx < -tapW ||
+                          center.dx > size.width + tapW ||
+                          center.dy < -tapH ||
+                          center.dy > size.height + tapH)) {
                     return const SizedBox.shrink();
                   }
+                  final borderColor = badge.isOutside
+                      ? _canvasPalette
+                            .foreground(const Color(0xFFC62828))
+                            .withValues(alpha: 0.8)
+                      : const Color(0xFF78818A).withValues(alpha: 0.45);
                   return Positioned(
-                    left: center.dx - w / 2,
-                    top: center.dy - h / 2,
-                    width: w,
-                    height: h,
+                    left: center.dx - tapW / 2,
+                    top: center.dy - tapH / 2,
+                    width: tapW,
+                    height: tapH,
                     child: Tooltip(
                       message: context.l10n.architectSiteClearanceEditHint,
-                      child: Material(
-                        color: Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                          side: BorderSide(
-                            color: const Color(0xFF78818A).withValues(alpha: 0.45),
-                            width: 0.8,
+                      child: GestureDetector(
+                        key: ValueKey('site-clearance-${badge.clearance.sideIndex}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _editSiteClearance(badge.clearance),
+                        child: Center(
+                          child: SizedBox(
+                            width: w,
+                            height: h,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(3),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 0.8,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        child: InkWell(
-                          key: ValueKey('site-clearance-${badge.clearance.sideIndex}'),
-                          borderRadius: BorderRadius.circular(4),
-                          onTap: () => _editSiteClearance(badge.clearance),
                         ),
                       ),
                     ),
@@ -21786,7 +21815,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final site = source.siteStorey;
     if (site == null || !site.isSite || site.siteParcel == null) return;
     final unit = source.units;
-    final currentMeters = clearance.distance;
+    final currentMeters = clearance.signedDistance.abs() < 1e-5
+        ? 0.0
+        : clearance.signedDistance;
     var enteredMeters = currentMeters;
     var delta = Offset.zero;
     ArchitectProject? previewProject;
@@ -21799,7 +21830,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           builder: (dialogContext, dialogSetState) {
             final canSave =
                 enteredMeters.isFinite &&
-                enteredMeters >= 0 &&
                 identical(source, _project);
             return Dialog(
               alignment: Alignment.bottomCenter,
@@ -21818,12 +21848,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   ],
                   unit: unit.symbol,
                   decimals: source.distanceDecimals,
-                  minimum: 0,
-                  signed: false,
+                  minimum: -1e6,
+                  signed: true,
                   canSave: canSave,
                   onChanged: (_, value) {
                     final meters = unit.fromUnit(value);
-                    if (!meters.isFinite || meters < 0) {
+                    if (!meters.isFinite) {
                       enteredMeters = double.nan;
                       previewProject = null;
                       setState(() {

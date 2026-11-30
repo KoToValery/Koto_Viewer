@@ -29,9 +29,55 @@ class ArchitectSiteClearanceBadge {
   });
 
   bool get hasLeader => (labelCenterModel - anchorModel).distance > 1e-6;
+  bool get isOutside => clearance.isOutside;
 }
 
 abstract final class ArchitectSiteParcelPainter {
+  static ({
+    ArchitectTextPainter painter,
+    double width,
+    double visualHeight,
+    double glyphCenterY,
+  })
+  _measureLabel({
+    required String value,
+    required String roleId,
+    required ArchitectAnnotationRole annotationRole,
+    required double fallbackFontSize,
+    required Color color,
+    required FontWeight fontWeight,
+  }) {
+    final scope = ArchitectTextScope.current;
+    final tp = ArchitectTextPainter(
+      elementId: scope == null ? null : roleId,
+      modelScale: scope == null ? null : 1,
+      role: annotationRole,
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: value,
+        style: TextStyle(
+          color: color,
+          fontSize: fallbackFontSize,
+          fontWeight: fontWeight,
+          height: 1.0,
+        ),
+      ),
+    )..layout();
+    final visualHeight = scope != null
+        ? scope.height(roleId, annotationRole)
+        : tp.height * ArchitectDrawingScale.fontCapRatio;
+    final metrics = tp.computeLineMetrics();
+    final glyphCenterY = metrics.isNotEmpty
+        ? metrics.first.baseline - visualHeight / 2
+        : tp.height / 2;
+    return (
+      painter: tp,
+      width: tp.width,
+      visualHeight: visualHeight,
+      glyphCenterY: glyphCenterY,
+    );
+  }
+
   static List<ArchitectSiteClearanceBadge> layoutClearances({
     required ArchitectSiteParcel parcel,
     required List<List<Offset>> building,
@@ -51,21 +97,21 @@ abstract final class ArchitectSiteParcelPainter {
 
     ({Offset centerModel, Size sizeModel, Rect rotRect}) reserve(
       String value,
-      Offset anchor, {
-      bool strong = false,
+      Offset anchor,
+      String roleId, {
+      ArchitectAnnotationRole annotationRole = ArchitectAnnotationRole.ordinary,
+      FontWeight fontWeight = FontWeight.normal,
     }) {
-      final tp = TextPainter(
-        textDirection: TextDirection.ltr,
-        text: TextSpan(
-          text: value,
-          style: TextStyle(
-            fontSize: 12 / scale,
-            fontWeight: strong ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      )..layout();
+      final measured = _measureLabel(
+        value: value,
+        roleId: roleId,
+        annotationRole: annotationRole,
+        fallbackFontSize: 12 / scale,
+        color: ArchitectPaperStyle.ink,
+        fontWeight: fontWeight,
+      );
       final target = rotation(anchor);
-      final size = tp.size;
+      final size = Size(measured.width, measured.visualHeight);
       var center = target;
       Rect bounds() => Rect.fromCenter(
         center: center,
@@ -91,7 +137,8 @@ abstract final class ArchitectSiteParcelPainter {
           ).format(parcel.area),
         ),
         areaPosition,
-        strong: true,
+        'siteParcelArea',
+        fontWeight: FontWeight.w600,
       );
     }
 
@@ -103,8 +150,15 @@ abstract final class ArchitectSiteParcelPainter {
           ? unrotate(const Offset(0, -1))
           : Offset(a.dy - b.dy, b.dx - a.dx) / length;
       final anchor = (a + b) / 2 + perpendicular * (effTick * 3);
-      final text = formatLength(length);
-      final placed = reserve(text, anchor);
+      final signed = c.signedDistance.abs() < 1e-5 ? 0.0 : c.signedDistance;
+      final text = formatLength(signed);
+      final placed = reserve(
+        text,
+        anchor,
+        'siteClearance',
+        annotationRole: ArchitectAnnotationRole.axis,
+        fontWeight: FontWeight.bold,
+      );
       badges.add(
         ArchitectSiteClearanceBadge(
           clearance: c,
@@ -194,29 +248,30 @@ abstract final class ArchitectSiteParcelPainter {
     final dimension = Paint()
       ..color = palette.foreground(ArchitectPaperStyle.rule)
       ..strokeWidth = pen(.18, 1);
+    final violation = Paint()
+      ..color = palette.foreground(const Color(0xFFC62828))
+      ..strokeWidth = dimension.strokeWidth;
 
     void label(
       String value,
       Offset anchor,
       String role, {
-      bool strong = false,
+      ArchitectAnnotationRole annotationRole = ArchitectAnnotationRole.ordinary,
+      FontWeight fontWeight = FontWeight.normal,
+      Color? color,
+      Paint? leaderPaint,
     }) {
-      final text = ArchitectTextPainter(
-        elementId: role,
-        modelScale: 1,
-        role: ArchitectAnnotationRole.ordinary,
-        textDirection: TextDirection.ltr,
-        text: TextSpan(
-          text: value,
-          style: TextStyle(
-            color: ink,
-            fontSize: 12 / scale,
-            fontWeight: strong ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      )..layout();
+      final textColor = color ?? ink;
+      final measured = _measureLabel(
+        value: value,
+        roleId: role,
+        annotationRole: annotationRole,
+        fallbackFontSize: 12 / scale,
+        color: textColor,
+        fontWeight: fontWeight,
+      );
       final target = rotation(anchor);
-      final size = text.size;
+      final size = Size(measured.width, measured.visualHeight);
       final pad = tick / 3;
       var center = target;
       Rect bounds() => Rect.fromCenter(
@@ -232,7 +287,11 @@ abstract final class ArchitectSiteParcelPainter {
       labels.add(rect);
       architectDrawingSources(canvas, const [], role);
       if (center != target) {
-        canvas.drawLine(anchor, unrotate(rect.bottomCenter), dimension);
+        canvas.drawLine(
+          anchor,
+          unrotate(rect.bottomCenter),
+          leaderPaint ?? dimension,
+        );
       }
       canvas.save();
       canvas.translate(unrotate(center).dx, unrotate(center).dy);
@@ -242,13 +301,16 @@ abstract final class ArchitectSiteParcelPainter {
         Path()..addRect(
           Rect.fromCenter(
             center: Offset.zero,
-            width: size.width + pad,
-            height: size.height + pad,
+            width: size.width + pad * 2,
+            height: size.height + pad * 2,
           ),
         ),
         scope.publication ? ArchitectPaperStyle.paper : palette.background,
       );
-      text.paint(canvas, Offset(-size.width / 2, -size.height / 2));
+      measured.painter.paint(
+        canvas,
+        Offset(-measured.width / 2, -measured.glyphCenterY),
+      );
       canvas.restore();
     }
 
@@ -263,7 +325,7 @@ abstract final class ArchitectSiteParcelPainter {
         ),
         areaPosition,
         'siteParcelArea',
-        strong: true,
+        fontWeight: FontWeight.w600,
       );
     }
     final clearances = layoutClearances(
@@ -290,16 +352,18 @@ abstract final class ArchitectSiteParcelPainter {
       }
       final length = c.distance;
       final perpendicular = badge.perpendicular;
+      final isOutside = badge.isOutside;
+      final linePaint = isOutside ? violation : dimension;
       architectDrawingSources(canvas, const [], 'siteClearance');
       if (length < 1e-8) {
-        canvas.drawCircle(a, tick / 2, dimension);
+        canvas.drawCircle(a, tick / 2, linePaint);
       } else {
-        canvas.drawLine(a, b, dimension);
+        canvas.drawLine(a, b, linePaint);
         for (final p in [a, b]) {
           canvas.drawLine(
             p - perpendicular * tick,
             p + perpendicular * tick,
-            dimension,
+            linePaint,
           );
         }
       }
@@ -307,6 +371,10 @@ abstract final class ArchitectSiteParcelPainter {
         badge.labelText,
         badge.anchorModel,
         'siteClearance',
+        annotationRole: ArchitectAnnotationRole.axis,
+        fontWeight: FontWeight.bold,
+        color: isOutside ? violation.color : ink,
+        leaderPaint: linePaint,
       );
     }
     if (l10n != null && parcel.buildingOutside(building)) {
@@ -314,7 +382,7 @@ abstract final class ArchitectSiteParcelPainter {
         l10n.architectSiteBuildingOutside,
         areaPosition + unrotate(Offset(0, tick * 5)),
         'siteClearance',
-        strong: true,
+        fontWeight: FontWeight.w600,
       );
     }
   }

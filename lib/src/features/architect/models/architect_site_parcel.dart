@@ -27,6 +27,13 @@ class ArchitectSiteClearance {
 
   double get distance => (buildingPoint - linePoint).distance;
 
+  /// Signed perpendicular clearance from the boundary/setback line to the
+  /// building: positive inside the envelope, negative when protruding outside.
+  double get signedDistance =>
+      BimLineGeometry.dot(buildingPoint - linePoint, -outwardNormal);
+
+  bool get isOutside => signedDistance < -1e-5;
+
   /// Rigid translation vector to move the parcel (and underlay) so that this
   /// line lies at [targetDistance] on the outward side of [buildingPoint].
   Offset translationForDistance(double targetDistance) =>
@@ -457,13 +464,25 @@ class ArchitectSiteParcel {
       if (targets.isEmpty) continue;
 
       final outward = BimPolygonGeometry.normal(vertices, i);
+      final inward = -outward;
       ArchitectSiteClearance? best;
-      var bestDistSq = double.infinity;
+      var bestSigned = double.infinity;
+      var bestIsMidpoint = false;
 
-      void consider(Offset onLine, Offset onBuilding) {
-        final dSq = (onBuilding - onLine).distanceSquared;
-        if (dSq < bestDistSq) {
-          bestDistSq = dSq;
+      void consider(
+        Offset onLine,
+        Offset onBuilding, {
+        bool preferMidpoint = false,
+      }) {
+        final signed = BimLineGeometry.dot(onBuilding - onLine, inward);
+        final strictlySmaller = signed < bestSigned - 1e-6;
+        final tiedPreferMid =
+            preferMidpoint &&
+            !bestIsMidpoint &&
+            (signed - bestSigned).abs() <= 1e-6;
+        if (strictlySmaller || tiedPreferMid) {
+          bestSigned = signed;
+          bestIsMidpoint = preferMidpoint;
           best = ArchitectSiteClearance(
             sideIndex: i,
             fromSetback: hasSetback,
@@ -495,23 +514,44 @@ class ArchitectSiteParcel {
 
             final pq = q - p;
             final pqLen = pq.distance;
+            final tp = BimLineGeometry.dot(p - s1, u);
+            final tq = BimLineGeometry.dot(q - s1, u);
             if (pqLen > 1e-8 &&
                 BimLineGeometry.cross(u, pq / pqLen).abs() < 1e-4) {
-              final tp = BimLineGeometry.dot(p - s1, u);
-              final tq = BimLineGeometry.dot(q - s1, u);
               final lo = math.max(0.0, math.min(tp, tq));
               final hi = math.min(segLen, math.max(tp, tq));
               if (hi - lo >= 1e-4) {
                 final midOnLine = s1 + u * ((lo + hi) / 2);
                 final orthoOffset = p - s1 - u * tp;
-                consider(midOnLine, midOnLine + orthoOffset);
+                consider(
+                  midOnLine,
+                  midOnLine + orthoOffset,
+                  preferMidpoint: true,
+                );
               }
             }
 
-            for (final v in [p, q]) {
-              final t = BimLineGeometry.dot(v - s1, u);
-              if (t >= -1e-6 && t <= segLen + 1e-6) {
-                consider(s1 + u * t.clamp(0.0, segLen), v);
+            final dt = tq - tp;
+            if (dt.abs() <= 1e-8) {
+              if (tp >= -1e-6 && tp <= segLen + 1e-6) {
+                final onLine = s1 + u * tp.clamp(0.0, segLen);
+                consider(onLine, p);
+                consider(onLine, q);
+              }
+            } else {
+              final s0 = (0.0 - tp) / dt;
+              final s1Param = (segLen - tp) / dt;
+              final sLo = math.max(0.0, math.min(s0, s1Param));
+              final sHi = math.min(1.0, math.max(s0, s1Param));
+              if (sLo <= sHi + 1e-8) {
+                for (final s in [sLo.clamp(0.0, 1.0), sHi.clamp(0.0, 1.0)]) {
+                  final pt = p + pq * s;
+                  final t = BimLineGeometry.dot(
+                    pt - s1,
+                    u,
+                  ).clamp(0.0, segLen);
+                  consider(s1 + u * t, pt);
+                }
               }
             }
           }

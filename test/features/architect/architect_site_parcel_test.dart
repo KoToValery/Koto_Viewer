@@ -8,6 +8,8 @@ import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart'
     show ArchitectTool;
+import 'package:kotoview/src/features/architect/rendering/architect_canvas_palette.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_site_parcel_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_chamfer_fillet.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -1087,6 +1089,215 @@ void main() {
             .toModel(Offset.zero)
             .dy,
         closeTo(0.5, 1e-6),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'perpendicularClearances reports negative signedDistance when building crosses setback or boundary',
+    () {
+      // Parcel [0..10] x [0..8]; setback on side 0 at y = 3.0.
+      final parcel = ArchitectSiteParcel(_rectangle, setbacks: const {0: 3.0});
+
+      // Building straddles side 0 setback (y = 1.8..5.5 -> 1.2 m outside) and
+      // touches side 2 boundary exactly (y = 8.0 -> 0.0 m).
+      const crossing = [
+        [Offset(3, 1.8), Offset(7, 1.8), Offset(7, 8.0), Offset(3, 8.0)],
+      ];
+      final clearances = parcel.perpendicularClearances(crossing);
+      final side0 = clearances.singleWhere((c) => c.sideIndex == 0);
+      expect(side0.signedDistance, closeTo(-1.2, 1e-7));
+      expect(side0.isOutside, isTrue);
+      expect(side0.linePoint, const Offset(5, 3.0));
+      expect(side0.buildingPoint, const Offset(5, 1.8));
+
+      final side2 = clearances.singleWhere((c) => c.sideIndex == 2);
+      expect(side2.signedDistance, closeTo(0.0, 1e-7));
+      expect(side2.isOutside, isFalse);
+
+      // Diagonal edge crossing setback with endpoint beyond corridor span.
+      const diagonal = [
+        [Offset(0, 1.0), Offset(5, 5.0), Offset(7, 5.0)],
+      ];
+      final diagClearances = parcel.perpendicularClearances(diagonal);
+      final diagSide0 = diagClearances.singleWhere((c) => c.sideIndex == 0);
+      expect(diagSide0.signedDistance, closeTo(-2.0, 1e-7));
+      expect(diagSide0.isOutside, isTrue);
+
+      // Rigid translation to target +2.00 m moves parcel by -3.20 m vertically.
+      final fix = side0.translationForDistance(2.0);
+      expect(fix.dy, closeTo(-3.2, 1e-7));
+      final fixedParcel = parcel.transformed((p) => p + fix);
+      expect(
+        fixedParcel
+            .perpendicularClearances(crossing)
+            .singleWhere((c) => c.sideIndex == 0)
+            .signedDistance,
+        closeTo(2.0, 1e-7),
+      );
+    },
+  );
+
+  test(
+    'site clearance badges use axis size and render negative clearances with minus sign in red',
+    () {
+      final parcel = ArchitectSiteParcel(_rectangle, setbacks: const {0: 3.0});
+      final project = _project(parcel: parcel);
+      const building = [
+        [Offset(3, 1.8), Offset(7, 1.8), Offset(7, 5.5), Offset(3, 5.5)],
+      ];
+      final l = AppLocalizationsEn();
+      const zoom = 12.0;
+      const denominator = 500;
+      final scope = ArchitectTextScope(
+        const ArchitectDocument(),
+        'plan:storey_site',
+        denominator,
+        zoom,
+      );
+      final canvas = ArchitectVectorCanvas()..scale(zoom);
+      scope.run(() {
+        ArchitectSiteParcelPainter.paint(
+          canvas: canvas,
+          project: project,
+          building: building,
+          l10n: l,
+          scale: zoom,
+          palette: const ArchitectCanvasPalette.light(),
+          visibleBounds: null,
+        );
+      });
+
+      final clearanceTexts = canvas.operations
+          .whereType<ArchitectVectorText>()
+          .where((op) => op.sources.contains('siteClearance'))
+          .toList();
+      final expectedAxisFontSize = scope.fontSize(
+        'siteClearance',
+        ArchitectAnnotationRole.axis,
+      );
+      expect(clearanceTexts, hasLength(4));
+      for (final text in clearanceTexts) {
+        expect(text.role, 'axis');
+        expect(text.size / zoom, closeTo(expectedAxisFontSize, 1e-6));
+        expect(text.weight, FontWeight.bold);
+      }
+
+      final negativeText = clearanceTexts.singleWhere(
+        (op) => op.text.startsWith('-'),
+      );
+      expect(negativeText.text, '-1.20 m');
+      expect(negativeText.color.r, greaterThan(negativeText.color.g));
+      expect(negativeText.color.r, greaterThan(negativeText.color.b));
+
+      final positiveText = clearanceTexts.firstWhere(
+        (op) => !op.text.startsWith('-'),
+      );
+      expect(positiveText.color, ArchitectPaperStyle.ink);
+
+      // Violation dimension lines are painted in red too.
+      final redClearanceLines = canvas.operations
+          .whereType<ArchitectVectorPath>()
+          .where(
+            (op) =>
+                op.role == 'siteClearance' &&
+                !op.knockout &&
+                op.color.r > op.color.g &&
+                op.color.r > op.color.b,
+          )
+          .toList();
+      expect(redClearanceLines, isNotEmpty);
+    },
+  );
+
+  testWidgets(
+    'outside clearance badge hugs text tightly and opens signed modal initialized with negative value',
+    (tester) async {
+      final starter = ArchitectProject.starterWithCatalog(
+        name: 'NegativeClearanceModal',
+        storeyCount: 1,
+      );
+      final site = starter.siteStorey!.id;
+      final ground = starter.storeys.firstWhere((s) => !s.isSite);
+      // Setback on side 0 at y = 3.0; building top wall outer face at y = 1.8 => -1.20 m.
+      final parcel = ArchitectSiteParcel(_rectangle, setbacks: const {0: 3.0});
+      final project = starter.copyWith(
+        activeStoreyId: site,
+        document: const ArchitectDocument(viewScales: {'plan:storey_site': 500}),
+        storeys: [
+          for (final s in starter.storeys)
+            if (s.isSite)
+              s.copyWith(siteParcel: parcel)
+            else if (s.id == ground.id)
+              s.copyWith(
+                walls: const [
+                  ArchitectWall(
+                    id: 'bw1',
+                    startPoint: Offset(3.125, 1.925),
+                    endPoint: Offset(6.875, 1.925),
+                  ),
+                  ArchitectWall(
+                    id: 'bw2',
+                    startPoint: Offset(6.875, 1.925),
+                    endPoint: Offset(6.875, 5.375),
+                  ),
+                  ArchitectWall(
+                    id: 'bw3',
+                    startPoint: Offset(6.875, 5.375),
+                    endPoint: Offset(3.125, 5.375),
+                  ),
+                  ArchitectWall(
+                    id: 'bw4',
+                    startPoint: Offset(3.125, 5.375),
+                    endPoint: Offset(3.125, 1.925),
+                  ),
+                ],
+              )
+            else
+              s,
+        ],
+      );
+      final controller = ArchitectCommandController(project);
+      addTearDown(controller.dispose);
+
+      await workspace.open(tester, controller);
+      await tester.pumpAndSettle();
+      workspace
+          .camera(tester)
+          .fit(const Rect.fromLTWH(-2, -2, 14, 12), padding: 62);
+      await tester.pumpAndSettle();
+
+      final badgeFinder = find.byKey(const ValueKey('site-clearance-0'));
+      expect(badgeFinder, findsOneWidget);
+
+      // The visible bordered box hugs the text closely without inflated 32px height.
+      final decoratedBox = find.descendant(
+        of: badgeFinder,
+        matching: find.byType(DecoratedBox),
+      );
+      expect(decoratedBox, findsOneWidget);
+      final boxSize = tester.getSize(decoratedBox);
+      expect(boxSize.height, lessThan(32.0));
+
+      await tester.tap(badgeFinder);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('site-clearance-keypad')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('-1.20'), findsWidgets);
+
+      for (final k in ['2', '.', '0', '0']) {
+        await tester.tap(find.byKey(ValueKey('shape-key-$k')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('shape-save')));
+      await tester.pumpAndSettle();
+
+      expect(
+        controller.project.siteStorey!.siteParcel!.vertices.first.dy,
+        closeTo(-3.2, 1e-6),
       );
       expect(tester.takeException(), isNull);
     },
