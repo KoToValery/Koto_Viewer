@@ -12868,6 +12868,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainModePad => 'Flat pad';
 
   @override
+  String get architectTerrainPads => 'Flat pads';
+
+  @override
+  String get architectTerrainPadHost => 'Host terrain';
+
+  @override
   String get architectTerrainFromGeodesy => 'From G-TOPO';
 
   @override

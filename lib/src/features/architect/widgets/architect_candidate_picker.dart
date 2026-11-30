@@ -136,6 +136,29 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
     for (final e in project.elevations) {
       add(e.id, e.toJson);
     }
+    if (storey.isSite) {
+      for (final surface in [project.proposedTerrain, project.existingTerrain]) {
+        final terrainLabel = surface.state.fullLabel(l);
+        for (final boundary in surface.boundaries) {
+          if (!wanted.contains(boundary.id) || labels.containsKey(boundary.id)) {
+            continue;
+          }
+          final label = boundary.isHole
+              ? l.architectTerrainModeHole
+              : boundary.isFlatPad
+              ? l.architectPickNamed(
+                  l.architectTerrainModePad,
+                  project.formatLevel(boundary.elevation),
+                )
+              : terrainLabel;
+          labels[boundary.id] = ArchitectCandidateLabel(
+            boundary.id,
+            label,
+            includeStorey ? storey.name : null,
+          );
+        }
+      }
+    }
     if (labels.length == wanted.length) break;
   }
   for (final id in ids) {

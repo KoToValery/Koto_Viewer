@@ -388,9 +388,11 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-02-STATE]   [TAG:STATE_FIELDS] State Declarations & Tool Flags
 //   ↳ [SUB]        [TAG:UNDERLAY_TOOLS] CAD Xref & Raster Underlay State & Handlers
 //   ↳ [SUB]        [TAG:UNDERLAY_CROP] Selected underlay edge-grip clipping
+//   ↳ [SUB]        [TAG:TERRAIN_DIRECT_DRAG] Selected terrain center free-move handle
 //   ↳ [SUB]        [TAG:DRAG_TOOL] ARCHITECT 2-POINT SNAP DRAG CONTROLLER
 //   ↳ [SUB]        [TAG:UNDERLAY_DRAG] UNDERLAY 2-POINT SNAP DRAG & SELECTION
-//   ↳ [SUB]        [TAG:CAD_UNDERLAY_IMPORT] CHOOSE AND PUBLISH AN UNDERLAY
+//   ↳ [SUB]        [TAG:CAD_UNDERLAY_IMPORT] Choose and publish an underlay
+//   ↳ [SUB]        [TAG:SITE_PLAN_TOOLS] Survey alignment and parcel placement
 //   ↳ [SUB]        [TAG:ARC_EXACT_PLACEMENT] Chord input, shaping, exact rise, commit
 //   ↳ [SUB]        [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment
 //   ↳ [SUB]        [TAG:POLYGON_ANGLE_LOCK] Temporary on-canvas contour angle constraint
@@ -400,11 +402,14 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-04-TOUCH]   [TAG:TOUCH_DOWN] _onPointerDown Input Dispatch
 //   ↳ [SUB]        [TAG:TOUCH_MOVE] _onPointerMove Input Dispatch & Previews
 //   ↳ [SUB]        [TAG:OBJECT_PLACEMENT] Exclusive preview, review and commit
+//   ↳ [SUB]        [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides
 //   ↳ [SUB]        [TAG:TOUCH_UP] _onPointerUp Input Dispatch & Tool Commits
 // [SEC-05-ZONES]   [TAG:ZONE_LOGIC] Zone Updates, Schedules & Presets
 // [SEC-06-WALLS]   [TAG:WALL_DRAFT] Wall Concept Drafting & Chain Grouping
 // [SEC-07-SPLIT]   [TAG:WALL_SPLIT] Wall Splitting, Cut Sessions & Clearances
+//   ↳ [SUB]        [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof edge input and single confirmation
 // [SEC-08-FENEST]  [TAG:FENEST_RADIAL] Door/Window Placement & Radial Context Menus
+//   ↳ [SUB]        [TAG:ROOF_DIRECTION_ACTIONS] Selected roof direction actions
 //   ↳ [SUB]        [TAG:STAIR_FREEFORM] Free stair session, preview and atomic commit
 //   ↳ [SUB]        [TAG:OBJECT_REPLACEMENT] Atomic catalog replacement retaining identity
 //   ↳ [SUB]        [TAG:FLOATING_HUD] Contextual Floating Command Overlays & Interactive Edge Curving
@@ -15297,6 +15302,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   double get _landscapeCloseRadius =>
       ((_touchInput ? 22.0 : 16.0) / _currentScale).clamp(0.20, 1.50);
 
+  bool get _isDrawingFlatPad =>
+      _activeTool == ArchitectTool.terrain &&
+      _landscapeTool.terrainMode == ArchitectTerrainDraftMode.pad;
+
+  // --- SUBSECTION: [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides ---
   ({Offset point, String? snapLabel, List<(Offset, Offset)> magneticGuides})
   _resolveLandscapeDraftPoint(Offset rawModel, {double? tolerancePixels}) {
     final points = _landscapeTool.draftPoints;
@@ -15328,7 +15338,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     final isAngleOnlySnap =
-        snap.angleDeg != null && !(snap.snapLabel?.startsWith('Axis ') ?? false);
+        snap.angleDeg != null &&
+        !(snap.snapLabel?.startsWith('Axis ') ?? false);
     if (snap.isSnapped && !isAngleOnlySnap) {
       return (
         point: snap.point,
@@ -15345,19 +15356,42 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
     }
 
+    final padTolerance = math.min(
+      (tolerancePixels ?? (_touchInput ? 18.0 : 12.0)) / _currentScale,
+      0.60,
+    );
     if (points.length >= 3 &&
         _landscapeTool.isClosedPolygonDraft(_activeTool.name)) {
       final closure =
           BimContourDraftingGeometry.calculatePolygonClosureOrthoSnap(
             points: points,
             raw: rawModel,
-            tolerance: math.max(16.0 / _currentScale, 0.30),
+            tolerance: _isDrawingFlatPad
+                ? padTolerance
+                : math.max(16.0 / _currentScale, 0.30),
           );
       if (closure.isSnapped) {
         return (
           point: closure.point,
           snapLabel: context.l10n.snapAlignPoint1,
           magneticGuides: closure.magneticGuides,
+        );
+      }
+    }
+
+    if (_isDrawingFlatPad) {
+      final axis = ArchitectLandscapeTool.resolvePadAxisSnap(
+        points: points,
+        raw: rawModel,
+        tolerance: padTolerance,
+      );
+      if (axis != null) {
+        return (
+          point: axis.point,
+          snapLabel: axis.alignsWithFirst
+              ? context.l10n.snapAlignPoint1
+              : (axis.horizontal ? '0°' : '90°'),
+          magneticGuides: [axis.guide],
         );
       }
     }
@@ -18249,11 +18283,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         closeThresholdWorld: closeRadius,
       );
       if (nextProject != null) {
-        setState(() {
-          _commands.commit(nextProject, applyDraftingDefaults: true);
-        });
-        _saveBiMProjectIfAttached();
-        HapticFeedback.mediumImpact();
+        _commitLandscapeProject(nextProject);
       } else {
         setState(() {});
         _repaintPreview();
@@ -36497,12 +36527,35 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       project: _project,
     );
     if (nextProject != null) {
-      setState(() {
-        _commands.commit(nextProject, applyDraftingDefaults: true);
-      });
-      _saveBiMProjectIfAttached();
-      HapticFeedback.mediumImpact();
+      _commitLandscapeProject(nextProject);
     }
+  }
+
+  void _commitLandscapeProject(ArchitectProject nextProject) {
+    final pad = !_isDrawingFlatPad
+        ? null
+        : (_landscapeTool.terrainState == ArchitectTerrainState.proposed
+                  ? nextProject.proposedTerrain
+                  : nextProject.existingTerrain)
+              .boundaries
+              .lastOrNull;
+    setState(() {
+      _commands.commit(nextProject, applyDraftingDefaults: true);
+      if (pad != null) {
+        _terrainSubModeActive = false;
+        _selectionContextActive = true;
+        _activeMagneticGuides = const [];
+        _activeSnapLabel = null;
+      }
+    });
+    if (pad != null) {
+      _applySelectionId(pad.id, pad.polygon.first, direct: true);
+      // Start with the full contour selected after creating the pad.
+      _polygonSelectedEdge = null;
+      _repaintPreview();
+    }
+    _saveBiMProjectIfAttached();
+    HapticFeedback.mediumImpact();
   }
 
   ArchitectPickedContourCandidate? _resolvePickedTerrainContour(
@@ -37173,32 +37226,57 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _saveBiMProjectIfAttached();
   }
 
-  Future<void> _showTerrainProperties(String id, ArchitectTerrainState initial) async {
+  Future<void> _showTerrainProperties(
+    String id,
+    ArchitectTerrainState initial,
+  ) async {
     final document = _modelCommands.project;
     final l = context.l10n;
     final elevUnit = terrainElevationUnit(document.units, document.levelUnits);
-    final initialIntervalMeters = _resolvedContourIntervalMetersFor(initial);
     final initialSurface = initial == ArchitectTerrainState.existing
         ? document.existingTerrain
         : document.proposedTerrain;
     final targetBoundary = initialSurface.boundaries
         .where((b) => b.id == id && !b.isHole)
         .firstOrNull;
+    final isPad = targetBoundary?.isFlatPad == true;
+    final initialIntervalMeters = isPad
+        ? 0.0
+        : _resolvedContourIntervalMetersFor(initial);
+    final initialPadElevation = isPad ? targetBoundary!.elevation : 0.0;
+    final members = isPad || targetBoundary == null
+        ? const <String>{}
+        : initialSurface.memberIdsForBoundary(id);
+    final linkedPads = isPad || targetBoundary == null
+        ? const <ArchitectTerrainBoundary>[]
+        : initialSurface.boundaries
+              .where((b) => b.isFlatPad && !b.isHole && members.contains(b.id))
+              .toList();
+    final hasInitialPadHost =
+        isPad &&
+        initialSurface.outerBoundaries.any(
+          (host) => initialSurface.memberIdsForBoundary(host.id).contains(id),
+        );
+    String displayElevation(double meters) =>
+        '${formatArchitectNumericValue(elevUnit.toUnit(meters), decimals: 3)} ${elevUnit.symbol}';
     final initialTransition = targetBoundary?.effectiveEdgeTransition;
     final initialSlopeRatio = targetBoundary?.slopeRatio ?? 1.5;
 
     var selected = initial;
     var intervalMeters = initialIntervalMeters;
+    var padElevation = initialPadElevation;
     var edgeTransition = initialTransition;
     var slopeRatio = initialSlopeRatio;
 
     final result = await showArchitectProperties<
-        ({
-          ArchitectTerrainState state,
-          double intervalMeters,
-          ArchitectTerrainEdgeTransition? edgeTransition,
-          double slopeRatio,
-        })>(
+      ({
+        ArchitectTerrainState state,
+        double intervalMeters,
+        double padElevation,
+        ArchitectTerrainEdgeTransition? edgeTransition,
+        double slopeRatio,
+      })
+    >(
       context: context,
       onInsets: _insetProperties,
       builder: (context) => StatefulBuilder(
@@ -37209,13 +37287,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           final changed =
               selected != initial ||
               (intervalMeters - initialIntervalMeters).abs() > 1e-4 ||
+              (isPad &&
+                  (padElevation - initialPadElevation).abs() > 1e-4) ||
               (showEdgeTransition &&
                   (edgeTransition != initialTransition ||
                       (slopeRatio - initialSlopeRatio).abs() > 1e-4));
           final displayInterval = elevUnit.toUnit(intervalMeters);
+          final surface = selected == ArchitectTerrainState.existing
+              ? document.existingTerrain
+              : document.proposedTerrain;
+          final datum = surface.datumElevation;
+          final hasPadHost =
+              isPad &&
+              (selected == initial
+                  ? hasInitialPadHost
+                  : surface.resolveHostBoundaryIdForPoints(
+                          targetBoundary!.polygon,
+                        ) !=
+                        null);
           return architectAlertDialog(
             key: const ValueKey('architect-terrain-properties'),
-            title: Text(l.architectTerrainPropertiesTitle),
+            title: Text(
+              isPad
+                  ? l.architectTerrainModePad
+                  : l.architectTerrainPropertiesTitle,
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -37240,23 +37336,88 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       ],
                     ),
                   ),
+                  if (isPad) ...[
+                    if (hasPadHost)
+                      ListTile(
+                        key: const ValueKey('architect-terrain-pad-host'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l.architectTerrainPadHost),
+                        trailing: Text(l.architectTerrainModeBoundary),
+                      ),
+                    ListTile(
+                      key: const ValueKey(
+                        'architect-terrain-prop-pad-elevation',
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        datum.abs() > 1e-4
+                            ? l.architectTerrainAbsoluteElevation
+                            : l.architectTerrainRelativeElevation,
+                      ),
+                      trailing: Text(
+                        displayElevation(padElevation + datum),
+                      ),
+                      onTap: () async {
+                        final picked =
+                            await BimNumericKeypad.showInputDialog(
+                              context,
+                              title: datum.abs() > 1e-4
+                                  ? l.architectTerrainAbsoluteElevation
+                                  : l.architectTerrainRelativeElevation,
+                              initialText: formatArchitectNumericValue(
+                                elevUnit.toUnit(padElevation + datum),
+                                decimals: 3,
+                              ),
+                              unitLabel: elevUnit.symbol,
+                              decimals: 3,
+                              allowNegative: true,
+                            );
+                        if (context.mounted && picked != null) {
+                          update(
+                            () => padElevation = double.parse(
+                              (elevUnit.fromUnit(picked) - datum)
+                                  .toStringAsFixed(4),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                  if (linkedPads.isNotEmpty)
+                    ListTile(
+                      key: const ValueKey('architect-terrain-child-pads'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.architectTerrainPads),
+                      subtitle: Text(
+                        linkedPads
+                            .map(
+                              (pad) =>
+                                  displayElevation(pad.elevation + datum),
+                            )
+                            .join('\n'),
+                      ),
+                    ),
                   if (showEdgeTransition && edgeTransition != null) ...[
                     const Divider(height: 12),
                     Text(
                       l.architectTerrainEdgeTransition,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
-                      key: const ValueKey('architect-terrain-prop-edge-transition'),
+                      key: const ValueKey(
+                        'architect-terrain-prop-edge-transition',
+                      ),
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        for (final mode in ArchitectTerrainEdgeTransition.values)
+                        for (final mode
+                            in ArchitectTerrainEdgeTransition.values)
                           ChoiceChip(
-                            key: ValueKey('architect-terrain-edge-${mode.name}'),
+                            key: ValueKey(
+                              'architect-terrain-edge-${mode.name}',
+                            ),
                             label: Text(mode.label(l)),
                             selected: edgeTransition == mode,
                             onSelected: (_) =>
@@ -37264,27 +37425,30 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           ),
                       ],
                     ),
-                    if (edgeTransition == ArchitectTerrainEdgeTransition.slope)
+                    if (edgeTransition ==
+                        ArchitectTerrainEdgeTransition.slope)
                       ListTile(
-                        key: const ValueKey('architect-terrain-prop-slope-ratio'),
+                        key: const ValueKey(
+                          'architect-terrain-prop-slope-ratio',
+                        ),
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.change_history_rounded),
                         title: Text(l.architectTerrainSlopeRatio),
                         trailing: Text(
                           '1:${slopeRatio.toStringAsFixed(2)}',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         onTap: () async {
-                          final picked = await BimNumericKeypad.showInputDialog(
-                            context,
-                            title: l.architectTerrainSlopeRatio,
-                            initialText: slopeRatio.toStringAsFixed(2),
-                            decimals: 2,
-                            min: 0.1,
-                            allowNegative: false,
-                          );
+                          final picked =
+                              await BimNumericKeypad.showInputDialog(
+                                context,
+                                title: l.architectTerrainSlopeRatio,
+                                initialText: slopeRatio.toStringAsFixed(2),
+                                decimals: 2,
+                                min: 0.1,
+                                allowNegative: false,
+                              );
                           if (picked != null && picked >= 0.1) {
                             update(
                               () => slopeRatio = picked.clamp(0.1, 20.0),
@@ -37293,37 +37457,44 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         },
                       ),
                   ],
-                  const Divider(height: 12),
-                  ListTile(
-                    key: const ValueKey('architect-terrain-prop-interval'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.unfold_more_rounded),
-                    title: Text(l.architectTerrainContourInterval),
-                    trailing: Text(
-                      '${displayInterval.toStringAsFixed(2)} ${elevUnit.symbol}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                  if (!isPad) ...[
+                    const Divider(height: 12),
+                    ListTile(
+                      key: const ValueKey(
+                        'architect-terrain-prop-interval',
                       ),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.unfold_more_rounded),
+                      title: Text(l.architectTerrainContourInterval),
+                      trailing: Text(
+                        '${displayInterval.toStringAsFixed(2)} ${elevUnit.symbol}',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      onTap: () async {
+                        final picked =
+                            await BimNumericKeypad.showInputDialog(
+                              context,
+                              title: l.architectTerrainContourInterval,
+                              initialText: displayInterval.toStringAsFixed(
+                                2,
+                              ),
+                              unitLabel: elevUnit.symbol,
+                              decimals: 3,
+                              min: 0.0,
+                              allowNegative: false,
+                            );
+                        if (picked != null) {
+                          final meters = elevUnit.fromUnit(picked);
+                          update(
+                            () => intervalMeters = meters <= 1e-4
+                                ? 0.0
+                                : double.parse(meters.toStringAsFixed(4)),
+                          );
+                        }
+                      },
                     ),
-                    onTap: () async {
-                      final picked = await BimNumericKeypad.showInputDialog(
-                        context,
-                        title: l.architectTerrainContourInterval,
-                        initialText: displayInterval.toStringAsFixed(2),
-                        unitLabel: elevUnit.symbol,
-                        decimals: 3,
-                        min: 0.0,
-                        allowNegative: false,
-                      );
-                      if (picked != null) {
-                        final meters = elevUnit.fromUnit(picked);
-                        update(
-                          () => intervalMeters =
-                              meters <= 1e-4 ? 0.0 : double.parse(meters.toStringAsFixed(4)),
-                        );
-                      }
-                    },
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -37335,15 +37506,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               FilledButton(
                 onPressed: !changed
                     ? null
-                    : () => Navigator.pop(
-                        context,
-                        (
-                          state: selected,
-                          intervalMeters: intervalMeters,
-                          edgeTransition: edgeTransition,
-                          slopeRatio: slopeRatio,
-                        ),
-                      ),
+                    : () => Navigator.pop(context, (
+                        state: selected,
+                        intervalMeters: intervalMeters,
+                        padElevation: padElevation,
+                        edgeTransition: edgeTransition,
+                        slopeRatio: slopeRatio,
+                      )),
                 child: Text(l.applyAction),
               ),
             ],
@@ -37354,7 +37523,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (!mounted ||
         result == null ||
         !identical(document, _modelCommands.project) ||
-        _effectiveSelection.singleOrNull != id) return;
+        _effectiveSelection.singleOrNull != id)
+      return;
 
     var updatedProject = _project;
     var finalId = id;
@@ -37377,22 +37547,33 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         finalId = moved.elementId;
       }
     }
-    if (targetBoundary != null &&
+    final updateEdge =
+        targetBoundary != null &&
         result.state == ArchitectTerrainState.proposed &&
-        result.edgeTransition != null) {
-      final nextProposed = updatedProject.proposedTerrain.copyWith(
+        (result.edgeTransition != initialTransition ||
+            (result.slopeRatio - initialSlopeRatio).abs() > 1e-4);
+    final updatePadElevation =
+        isPad && (result.padElevation - initialPadElevation).abs() > 1e-4;
+    if (updateEdge || updatePadElevation) {
+      final isProposed = result.state == ArchitectTerrainState.proposed;
+      final surface = isProposed
+          ? updatedProject.proposedTerrain
+          : updatedProject.existingTerrain;
+      final nextSurface = surface.copyWith(
         boundaries: [
-          for (final b in updatedProject.proposedTerrain.boundaries)
+          for (final b in surface.boundaries)
             b.id == finalId
                 ? b.copyWith(
-                    edgeTransition: result.edgeTransition,
-                    slopeRatio: result.slopeRatio,
+                    edgeTransition: updateEdge ? result.edgeTransition : null,
+                    slopeRatio: updateEdge ? result.slopeRatio : null,
+                    elevation: updatePadElevation ? result.padElevation : null,
                   )
                 : b,
         ],
       );
       updatedProject = updatedProject.copyWith(
-        proposedTerrain: nextProposed,
+        existingTerrain: isProposed ? null : nextSurface,
+        proposedTerrain: isProposed ? nextSurface : null,
         updatedAt: DateTime.now(),
       );
     }
@@ -37432,6 +37613,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     setState(() {
       _landscapeTool.terrainMode = mode;
       _landscapeTool.clearDraft();
+      _activeMagneticGuides = const [];
+      _activeSnapLabel = null;
       final isBoundaryDraft =
           mode == ArchitectTerrainDraftMode.boundary ||
           mode == ArchitectTerrainDraftMode.boundaryRect;

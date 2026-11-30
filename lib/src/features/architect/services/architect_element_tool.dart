@@ -1084,7 +1084,12 @@ class ArchitectElementTool extends ChangeNotifier {
           }
           if (hit) yield contour.id;
         }
-        for (final boundary in surface.boundaries) {
+        // A pad and its enclosing terrain both hit the filled footprint.
+        // Offer the smaller, editable object before the enclosing terrain.
+        for (final boundary in [
+          ...surface.boundaries.reversed.where((b) => b.isFlatPad && !b.isHole),
+          ...surface.boundaries.where((b) => !b.isFlatPad || b.isHole),
+        ]) {
           final poly = boundary.polygon;
           if (boundary.containsPoint(point)) {
             yield boundary.id;

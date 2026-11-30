@@ -9,6 +9,21 @@ import '../services/architect_spline_geometry.dart';
 import '../services/architect_terrain_tin.dart';
 import 'architect_underlay_models.dart';
 
+// ============================================================================
+// MASTER ARCHITECT LANDSCAPE MODELS LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_landscape_models.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-MODELS]  [TAG:ARCH_LANDSCA_TERRAINE] Declarations: `terrainElevationUnit`, `ArchitectTerrainState`, `Arch
+// [SEC-02-ARCHITEC] [TAG:ARCH_LANDSCA_ARCHITEC] Declarations: `ArchitectTerrainSurface`
+// [SEC-03-MODELS]  [TAG:ARCH_LANDSCA_ARCHITEC_2] Declarations: `ArchitectPathwayCurbMode`, `ArchitectPavingMaterial`,
+// [SEC-04-MODELS]  [TAG:ARCH_LANDSCA_ARCHITEC_3] Declarations: `ArchitectFenceSlopeMode`, `ArchitectSiteFence`, `Arch
+// ============================================================================
+
+
+// === SECTION: [SEC-01-MODELS] CLASSES & HELPERS (terrainElevationUnit) ===
+// --- SUBSECTION: [TAG:ARCH_LANDSCA_TERRAINE] Declarations: `terrainElevationUnit`, `ArchitectTerrainState`, `ArchitectTerrainDraftMode`, `ArchitectTerrainEdgeTransition` (+3 more) ---
 /// Elevation and contour-interval display unit for terrain:
 /// uses meters for all metric projects (m/cm/mm) and feet for imperial projects (ft/in).
 BimDistanceUnit terrainElevationUnit(
@@ -163,6 +178,7 @@ class ArchitectTerrainBoundary {
     ArchitectTerrainEdgeTransition? edgeTransition,
     double? slopeRatio,
     String? hostBoundaryId,
+    bool clearHostBoundaryId = false,
   }) => ArchitectTerrainBoundary(
     id: id ?? this.id,
     polygon: polygon ?? this.polygon,
@@ -174,7 +190,9 @@ class ArchitectTerrainBoundary {
         autoInterpolateElevation ?? this.autoInterpolateElevation,
     edgeTransition: edgeTransition ?? this.edgeTransition,
     slopeRatio: slopeRatio ?? this.slopeRatio,
-    hostBoundaryId: hostBoundaryId ?? this.hostBoundaryId,
+    hostBoundaryId: clearHostBoundaryId
+        ? null
+        : hostBoundaryId ?? this.hostBoundaryId,
   );
 
   Map<String, dynamic> toJson() => {
@@ -380,6 +398,8 @@ class ArchitectTerrainSpot {
   }
 }
 
+// === SECTION: [SEC-02-ARCHITEC] CLASS ArchitectTerrainSurface ===
+// --- SUBSECTION: [TAG:ARCH_LANDSCA_ARCHITEC] Declarations: `ArchitectTerrainSurface` ---
 /// Lightweight 2.5D Parametric Topographic Surface for either Existing or Proposed terrain.
 ///
 /// Designed for mobile-first performance:
@@ -1169,6 +1189,8 @@ class ArchitectTerrainSurface {
 // 2. PATHWAY WITH AUTOMATIC CURB (АЛЕЯ С АВТОМАТИЧЕН БОРДЮР)
 // ===========================================================================
 
+// === SECTION: [SEC-03-MODELS] CLASSES & HELPERS (ArchitectPathwayCurbMode) ===
+// --- SUBSECTION: [TAG:ARCH_LANDSCA_ARCHITEC_2] Declarations: `ArchitectPathwayCurbMode`, `ArchitectPavingMaterial`, `ArchitectPathway`, `ArchitectPlantSpecies` (+3 more) ---
 enum ArchitectPathwayCurbMode {
   both,
   left,
@@ -1659,6 +1681,8 @@ enum ArchitectSiteFencePreset {
   bool get isRetaining => this == gabionRetaining || this == rcRetaining;
 }
 
+// === SECTION: [SEC-04-MODELS] CLASSES & HELPERS (ArchitectFenceSlopeMode) ===
+// --- SUBSECTION: [TAG:ARCH_LANDSCA_ARCHITEC_3] Declarations: `ArchitectFenceSlopeMode`, `ArchitectSiteFence`, `ArchitectRoadMarkingStyle`, `ArchitectStreet` ---
 /// How a site fence or retaining wall adapts to sloped or asymmetric terrain.
 enum ArchitectFenceSlopeMode {
   /// Terraced horizontal bays that step cleanly at piers/modules.

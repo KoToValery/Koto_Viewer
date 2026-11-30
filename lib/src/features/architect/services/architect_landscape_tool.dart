@@ -888,19 +888,25 @@ class ArchitectLandscapeTool extends ChangeNotifier {
       for (final oldId in moveIds) oldId: resolveMigratedId(oldId),
     };
     final targetId = idRemap[id] ?? id;
+    ArchitectTerrainBoundary moveBoundary(ArchitectTerrainBoundary boundary) {
+      final mappedHost = idRemap[boundary.hostBoundaryId];
+      final hostId = boundary.isFlatPad && !boundary.isHole
+          ? mappedHost ??
+                target.resolveHostBoundaryIdForPoints(boundary.polygon)
+          : mappedHost ?? boundary.hostBoundaryId;
+      return boundary.copyWith(
+        id: idRemap[boundary.id],
+        hostBoundaryId: hostId,
+        clearHostBoundaryId: hostId == null,
+      );
+    }
+
     final nextSource = _deleteFromSurface(source, moveIds);
     final nextTarget = target.copyWith(
       boundaries: [
         ...target.boundaries,
         for (final boundary in source.boundaries)
-          if (moveIds.contains(boundary.id))
-            boundary.copyWith(
-              id: idRemap[boundary.id],
-              hostBoundaryId: boundary.hostBoundaryId == null
-                  ? null
-                  : (idRemap[boundary.hostBoundaryId] ??
-                        boundary.hostBoundaryId),
-            ),
+          if (moveIds.contains(boundary.id)) moveBoundary(boundary),
       ],
       contours: [
         ...target.contours,
@@ -1211,6 +1217,55 @@ class ArchitectLandscapeTool extends ChangeNotifier {
   // ===========================================================================
   // 90° ORTHOGONAL & PERPENDICULAR SNAPPING
   // ===========================================================================
+
+  static ({
+    Offset point,
+    (Offset, Offset) guide,
+    bool alignsWithFirst,
+    bool horizontal,
+  })?
+  resolvePadAxisSnap({
+    required List<Offset> points,
+    required Offset raw,
+    required double tolerance,
+  }) {
+    if (points.isEmpty) return null;
+    final first = points.first;
+    final last = points.last;
+    var bestDistance = tolerance;
+    ({
+      Offset point,
+      (Offset, Offset) guide,
+      bool alignsWithFirst,
+      bool horizontal,
+    })?
+    best;
+
+    for (final anchor in [last, if (first != last) first]) {
+      for (final horizontal in [true, false]) {
+        final point = horizontal
+            ? Offset(raw.dx, anchor.dy)
+            : Offset(anchor.dx, raw.dy);
+        final distance = (point - raw).distance;
+        final direction = point - anchor;
+        if (distance > bestDistance ||
+            (best != null && distance == bestDistance) ||
+            direction.distanceSquared < 1e-8 ||
+            (point - last).distanceSquared < 1e-8 ||
+            (point - first).distanceSquared < 1e-8) {
+          continue;
+        }
+        bestDistance = distance;
+        best = (
+          point: point,
+          guide: (anchor - direction * 0.2, point + direction * 0.2),
+          alignsWithFirst: anchor != last,
+          horizontal: horizontal,
+        );
+      }
+    }
+    return best;
+  }
 
   /// Calculates magnetic orthogonal ($0^\circ, 90^\circ, 180^\circ, 270^\circ$) and
   /// perpendicular ($90^\circ$ relative to previous segment) snapping guides for drafting.

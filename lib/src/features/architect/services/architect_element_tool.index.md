@@ -125,3 +125,10 @@ rotated full and partial ellipses. The helper preserves the persisted
 `startPoint` centre contract and the previous renderer's missing-radius defaults.
 Placement validation belongs to `PlaceArchitectCadPrimitive`; the workspace
 owns three-point drafting and the explicit painter preview.
+
+## Flat pad picking in Site Plan
+
+`hitTestElements` offers the pad before the enclosing terrain when both
+footprints contain the pointer. Mouse selection and the touch candidate picker
+use this order. The workspace opens the same polygon editor for these two
+terrain boundary types.

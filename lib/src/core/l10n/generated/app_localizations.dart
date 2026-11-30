@@ -23394,6 +23394,18 @@ abstract class AppLocalizations {
   /// **'Flat pad'**
   String get architectTerrainModePad;
 
+  /// No description provided for @architectTerrainPads.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat pads'**
+  String get architectTerrainPads;
+
+  /// No description provided for @architectTerrainPadHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host terrain'**
+  String get architectTerrainPadHost;
+
   /// No description provided for @architectTerrainFromGeodesy.
   ///
   /// In en, this message translates to:

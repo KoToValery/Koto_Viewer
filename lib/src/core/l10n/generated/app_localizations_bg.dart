@@ -12915,6 +12915,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainModePad => 'Площадка';
 
   @override
+  String get architectTerrainPads => 'Площадки';
+
+  @override
+  String get architectTerrainPadHost => 'Родителски терен';
+
+  @override
   String get architectTerrainFromGeodesy => 'От геодезия';
 
   @override

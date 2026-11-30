@@ -156,6 +156,13 @@ Site Plan selection uses `ArchitectLandscapeTool.terrainStateOf`. Properties
 and the landscape bar call `_setTerrainState`, which moves the selected terrain
 element between surfaces through a single project history entry.
 
+Flat pads use `[TAG:TERRAIN_PAD_SNAPPING]` and `_resolveLandscapeDraftPoint`
+for both preview and placement. They share `ArchitectLandscapeTool.resolvePadAxisSnap`
+and the polygon closure guides. `_commitLandscapeProject` selects the new pad
+through `_applySelectionId` so it uses the terrain contour editor. The owning
+terrain lists linked pad elevations in `_showTerrainProperties`. The same
+dialog exposes the selected pad's elevation and proposed edge transition.
+
 ### Layer visibility menu
 
 Layer visibility menu: `_openLayersDialog` under `[TAG:SELECTION_BAR]` follows

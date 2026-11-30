@@ -4395,6 +4395,8 @@
   "architectTerrainModeContour": "Хоризонтал",
   "architectTerrainModeSpot": "Кота Z",
   "architectTerrainModePad": "Площадка",
+  "architectTerrainPads": "Площадки",
+  "architectTerrainPadHost": "Родителски терен",
   "architectTerrainFromGeodesy": "От геодезия",
   "architectTerrainElevationLabel": "Z=",
   "architectTerrainSyncedFromGeodesy": "Синхронизирани {count} геодезически хоризонтали и коти в Съществуващ терен",

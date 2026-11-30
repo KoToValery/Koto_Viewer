@@ -665,6 +665,153 @@ void main() {
     );
 
     testWidgets(
+      'flat pad guides match placed vertices and the pad opens as an editable terrain child',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final starter = ArchitectProject.starterWithCatalog(
+          name: 'Flat pad editing',
+          storeyCount: 1,
+        );
+        const host = ArchitectTerrainBoundary(
+          id: 'host',
+          polygon: [Offset.zero, Offset(14, 0), Offset(14, 12), Offset(0, 12)],
+        );
+        final model = ArchitectCommandController(
+          starter.copyWith(
+            activeStoreyId: starter.siteStorey!.id,
+            proposedTerrain: const ArchitectTerrainSurface(
+              state: ArchitectTerrainState.proposed,
+              boundaries: [host],
+            ),
+          ),
+        );
+        addTearDown(model.dispose);
+        await workspace.open(tester, model);
+        workspace
+            .camera(tester)
+            .fit(const Rect.fromLTWH(0, 0, 14, 12), padding: 110);
+        await tester.pumpAndSettle();
+        await tools.choose(tester, Icons.near_me_outlined);
+        await workspace.wallTap(tester, const Offset(7, 0));
+        await tester.pumpAndSettle();
+
+        final l = lookupAppLocalizations(const Locale('en'));
+        final padChip = find.text(l.architectTerrainModePad);
+        await tester.ensureVisible(padChip);
+        await tester.tap(padChip);
+        await tester.pumpAndSettle();
+
+        await workspace.wallTap(tester, const Offset(2, 2));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(
+          location: workspace.screen(tester, const Offset(6, 2.05)),
+        );
+        await mouse.moveTo(workspace.screen(tester, const Offset(6, 2.04)));
+        await tester.pump();
+        expect(workspace.overlay(tester).magneticGuides, isNotEmpty);
+        await workspace.wallTap(tester, const Offset(6, 2.04));
+        await workspace.wallTap(tester, const Offset(6.04, 5));
+        await mouse.moveTo(workspace.screen(tester, const Offset(2.04, 4.2)));
+        await tester.pump();
+        expect(workspace.overlay(tester).magneticGuides, isNotEmpty);
+        await workspace.wallTap(tester, const Offset(2.04, 4.2));
+        await workspace.wallTap(tester, const Offset(2, 2));
+        await mouse.removePointer();
+        await tester.pumpAndSettle();
+
+        ArchitectTerrainBoundary pad() => model
+            .project
+            .proposedTerrain
+            .boundaries
+            .singleWhere((b) => b.isFlatPad);
+        expect(pad().hostBoundaryId, host.id);
+        expect(pad().polygon, hasLength(4));
+        expect(pad().polygon[1].dy, closeTo(pad().polygon[0].dy, 1e-6));
+        expect(pad().polygon[2].dx, closeTo(pad().polygon[1].dx, 1e-6));
+        expect(pad().polygon[3].dx, closeTo(pad().polygon[0].dx, 1e-6));
+        expect(
+          find.byKey(const ValueKey('architect-polygon-angle-lock')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('architect-selection-new-point')),
+          findsOneWidget,
+        );
+
+        final beforeDrag = pad().polygon;
+        final drag = await tester.startGesture(
+          workspace.screen(tester, beforeDrag[1]),
+        );
+        await tester.pump(const Duration(milliseconds: 281));
+        await drag.moveTo(workspace.screen(tester, const Offset(7, 2)));
+        await tester.pump();
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(pad().polygon, isNot(beforeDrag));
+        expect(pad().hostBoundaryId, host.id);
+        expect(
+          model.project.proposedTerrain.boundaries.first.polygon,
+          host.polygon,
+        );
+        model.undo();
+        await tester.pumpAndSettle();
+        expect(pad().polygon, beforeDrag);
+
+        await workspace.wallTap(tester, const Offset(3.5, 3));
+        await tester.pumpAndSettle();
+        expect(workspace.overlay(tester).selectedElementId, pad().id);
+
+        final properties = find.byKey(
+          const ValueKey('architect-selection-properties'),
+        );
+        await tester.tap(properties);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('architect-terrain-pad-host')),
+          findsOneWidget,
+        );
+        final elevation = find.byKey(
+          const ValueKey('architect-terrain-prop-pad-elevation'),
+        );
+        await tester.tap(elevation);
+        await tester.pumpAndSettle();
+        for (final key in ['1', '.', '2']) {
+          await tester.tap(find.byKey(ValueKey('bim-number-key-$key')));
+          await tester.pump();
+        }
+        await tester.tap(
+          find.byKey(const ValueKey('bim-numeric-dialog-apply')),
+        );
+        await tester.pumpAndSettle();
+        final dialog = find.byKey(
+          const ValueKey('architect-terrain-properties'),
+        );
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.text(l.applyAction)),
+        );
+        await tester.pumpAndSettle();
+        expect(pad().elevation, closeTo(1.2, 1e-6));
+        model.undo();
+        await tester.pumpAndSettle();
+        expect(pad().elevation, 0);
+        model.redo();
+        await tester.pumpAndSettle();
+        expect(pad().elevation, closeTo(1.2, 1e-6));
+
+        await tools.choose(tester, Icons.near_me_outlined);
+        await workspace.wallTap(tester, const Offset(7, 0));
+        await tester.pumpAndSettle();
+        await tester.tap(properties);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('architect-terrain-child-pads')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'selecting terrain enables polygon edit handles & bar and exposes active Cut openings in radial menu',
       (tester) async {
         SharedPreferences.setMockInitialValues({});

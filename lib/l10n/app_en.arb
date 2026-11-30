@@ -7049,6 +7049,8 @@
   "architectTerrainModeContour": "Contour",
   "architectTerrainModeSpot": "Spot Z",
   "architectTerrainModePad": "Flat pad",
+  "architectTerrainPads": "Flat pads",
+  "architectTerrainPadHost": "Host terrain",
   "architectTerrainFromGeodesy": "From G-TOPO",
   "architectTerrainElevationLabel": "Z=",
   "architectTerrainSyncedFromGeodesy": "Synced {count} geodetic contours & points to Existing Terrain",

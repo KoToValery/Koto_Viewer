@@ -163,6 +163,55 @@ void main() {
     );
 
     test(
+      'moving a flat pad independently adopts the target terrain or clears its old host',
+      () {
+        const host = ArchitectTerrainBoundary(
+          id: 'existing',
+          polygon: [Offset.zero, Offset(10, 0), Offset(10, 10), Offset(0, 10)],
+        );
+        const pad = ArchitectTerrainBoundary(
+          id: 'pad',
+          polygon: [Offset(1, 1), Offset(5, 1), Offset(5, 5), Offset(1, 5)],
+          isFlatPad: true,
+          hostBoundaryId: 'existing',
+        );
+        final project =
+            ArchitectProject.starterWithCatalog(
+              name: 'Pad host',
+              storeyCount: 1,
+            ).copyWith(
+              existingTerrain: const ArchitectTerrainSurface(
+                boundaries: [host, pad],
+              ),
+            );
+        final targetHost = host.copyWith(id: 'proposed');
+        final withTarget = project.copyWith(
+          proposedTerrain: project.proposedTerrain.copyWith(
+            boundaries: [targetHost],
+          ),
+        );
+
+        ArchitectTerrainBoundary movePad(ArchitectProject source) {
+          final moved = ArchitectLandscapeTool.changeTerrainState(
+            source,
+            pad.id,
+            ArchitectTerrainState.proposed,
+          )!.project;
+          expect(moved.existingTerrain.boundaries, [host]);
+          return moved.proposedTerrain.boundaries.last;
+        }
+
+        final moved = movePad(withTarget);
+        expect(moved.hostBoundaryId, targetHost.id);
+        expect(
+          ArchitectTerrainBoundary.fromJson(moved.toJson()).hostBoundaryId,
+          targetHost.id,
+        );
+        expect(movePad(project).hostBoundaryId, isNull);
+      },
+    );
+
+    test(
       'contour tool handleTap appends draft points and commits spline contour',
       () {
         final tool = ArchitectLandscapeTool()
