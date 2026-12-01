@@ -19,8 +19,10 @@ class ArchitectSheetComposer {
   ) {
     final resolved = ArchitectSheetGeometry.resolveOrientation(place, p);
     final viewRotationRad = resolved.rotation * math.pi / 180;
-    final effectiveDrawing = drawing.copyWith(
-      visibility: {...drawing.visibility, ...place.visibilityOverrides},
+    final effectiveDrawing = ArchitectDrawingPublisher.forPlacement(
+      p,
+      drawing,
+      place.visibilityOverrides,
     );
     final key = ArchitectDrawingPublisher.sceneKey(
       effectiveDrawing,
@@ -43,12 +45,14 @@ class ArchitectSheetComposer {
   /// Uncropped, title-free content in sheet coordinates. An editing gesture can
   /// reuse this layer with a live clip/translation without recording the sheet
   /// or its thousands of source operations again on every pointer movement.
+  /// With [sourceCoordinates], the caller applies the placement transform.
   static ArchitectVectorScene placementContent(
     ArchitectProject p,
     ArchitectDrawingPlacement place,
     AppLocalizations l, {
     ArchitectPublicationSources sources = const ArchitectPublicationSources(),
     Map<Object, ArchitectVectorScene>? drawingScenes,
+    bool sourceCoordinates = false,
   }) {
     final resolved = ArchitectSheetGeometry.resolveOrientation(place, p);
     final drawing = p.document.drawings
@@ -59,12 +63,21 @@ class ArchitectSheetComposer {
         !ArchitectSheetGeometry.valid(resolved.copyWith(clearCrop: true))) {
       return const ArchitectVectorScene([], 1);
     }
+    final source = _sourceScene(
+      p,
+      resolved,
+      drawing,
+      l,
+      sources,
+      drawingScenes,
+    );
+    if (sourceCoordinates) return source;
     final canvas = ArchitectVectorCanvas();
     final unit = 1000 / resolved.scale;
     canvas.translate(resolved.frame.left, resolved.frame.top);
     canvas.rotate(resolved.rotation * math.pi / 180);
     canvas.translate(-resolved.anchor.dx * unit, -resolved.anchor.dy * unit);
-    _sourceScene(p, resolved, drawing, l, sources, drawingScenes).paint(canvas);
+    source.paint(canvas);
     return ArchitectVectorScene(canvas.operations, 1);
   }
 

@@ -13967,11 +13967,71 @@ abstract class AppLocalizations {
   /// **'Doors & windows'**
   String get architectAnnotationOpening;
 
-  /// Typography role label for terrain contours, spot elevations and site labels
+  /// Existing terrain spot and boundary elevations
   ///
   /// In en, this message translates to:
-  /// **'Site & terrain'**
+  /// **'Survey levels'**
   String get architectAnnotationSite;
+
+  /// No description provided for @architectAnnotationSiteAxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Site axes'**
+  String get architectAnnotationSiteAxes;
+
+  /// No description provided for @architectAnnotationLeaderNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Leader notes'**
+  String get architectAnnotationLeaderNotes;
+
+  /// No description provided for @architectAnnotationProjectLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'Project levels'**
+  String get architectAnnotationProjectLevels;
+
+  /// No description provided for @architectAnnotationContourLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'Contour levels'**
+  String get architectAnnotationContourLevels;
+
+  /// No description provided for @architectSheetSiteClearances.
+  ///
+  /// In en, this message translates to:
+  /// **'Setback distances'**
+  String get architectSheetSiteClearances;
+
+  /// No description provided for @architectSheetParcelArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel area'**
+  String get architectSheetParcelArea;
+
+  /// No description provided for @architectSiteHoleLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'HOLE {level}'**
+  String architectSiteHoleLevel(String level);
+
+  /// No description provided for @architectSiteProposedLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'PROP. {level}'**
+  String architectSiteProposedLevel(String level);
+
+  /// No description provided for @architectSiteExistingLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'EXIST. {level}'**
+  String architectSiteExistingLevel(String level);
+
+  /// No description provided for @architectSiteMajorContourLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'{level} [M]'**
+  String architectSiteMajorContourLevel(String level);
 
   /// Typography role label for unified room number, name and area stamp
   ///

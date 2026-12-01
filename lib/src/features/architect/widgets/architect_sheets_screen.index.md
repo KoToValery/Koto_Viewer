@@ -23,6 +23,13 @@ The selected placement's area mask opens `ArchitectAreaMaskOverlay` in
 before writing it, including hatch loops and pattern segments. DWG encodes
 that same clipped geometry.
 
+`visibility` in `[TAG:ARCH_SHEETS_OUTPUT]` writes placement overrides through
+`savePlacement`. `ArchitectDrawingPublisher.forPlacement` also resolves these
+options for fitting, the viewport and exports, including the default hidden
+setback dimensions and parcel area on Site Plan placements. In
+`[TAG:ARCH_SHEETS_BUILD_LAYOUT]`, the retained viewport uses
+`buildSourceContent` with the resolved rotation to keep paper labels upright.
+
 `[TAG:ARCH_SHEETS_TITLE_BLOCKS]` opens `ArchitectTitleBlockPicker` and
 `ArchitectProjectDossierDialog`. These dialogs follow `sheetProperties`:
 they return a value to `_SheetsState`, which commits through the shared

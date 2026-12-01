@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_door.dart';
+import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
@@ -15,6 +17,7 @@ import 'package:kotoview/src/features/architect/services/architect_command_contr
 import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
 import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection_candidates.dart';
+import 'package:kotoview/src/features/architect/services/architect_sheet_composer.dart';
 import 'package:kotoview/src/features/architect/services/architect_sheet_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -538,6 +541,157 @@ void main() {
         expect(ArchitectSheetLayout.drawingName(restored, l), l.architectSitePlan);
       },
     );
+
+    test('site sheet masks terrain and separates annotation visibility', () {
+      final starter = ArchitectProject.starterWithCatalog(
+        name: 'Site sheet',
+        storeyCount: 1,
+      );
+      final site = starter.siteStorey!;
+      final ground = starter.storeys.firstWhere((s) => s.isBuildingStorey);
+      const perimeter = [
+        Offset(0, 0),
+        Offset(4, 0),
+        Offset(4, 4),
+        Offset(0, 4),
+      ];
+      final project = starter
+          .updateStorey(
+            ground.copyWith(
+              walls: [
+                for (var i = 0; i < perimeter.length; i++)
+                  ArchitectWall(
+                    id: 'wall-$i',
+                    startPoint: perimeter[i],
+                    endPoint: perimeter[(i + 1) % perimeter.length],
+                  ),
+              ],
+            ),
+          )
+          .updateStorey(
+            site.copyWith(
+              pathways: const [
+                ArchitectPathway(
+                  id: 'path',
+                  points: [Offset(7, 0), Offset(7, 4)],
+                  width: 2,
+                ),
+              ],
+              annotations: const [
+                ArchitectAnnotation(
+                  id: 'text',
+                  position: Offset.zero,
+                  text: 'T',
+                ),
+                ArchitectAnnotation(
+                  id: 'note',
+                  position: Offset(8, 8),
+                  text: 'N',
+                  hasLeader: true,
+                  leaderArrowPoint: Offset(9, 9),
+                ),
+              ],
+              elevationMarkers: const [
+                ArchitectElevationMarker(
+                  id: 'level',
+                  position: Offset(9, 3),
+                  elevation: 3,
+                ),
+              ],
+            ),
+          )
+          .copyWith(
+            existingTerrain: const ArchitectTerrainSurface(
+              id: 'terrain',
+              state: ArchitectTerrainState.existing,
+              contours: [
+                ArchitectTerrainContour(
+                  id: 'contour',
+                  points: [Offset(-8, 2), Offset(28, 2)],
+                  elevation: 2,
+                  isMajor: true,
+                ),
+              ],
+            ),
+          );
+      final l = lookupAppLocalizations(const Locale('en'));
+      final drawing = ArchitectSavedDrawing(
+        id: 'site',
+        sourceId: site.id,
+        kind: ArchitectDrawingKind.plan,
+      );
+      final withDrawing = project.copyWith(
+        document: ArchitectDocument(drawings: [drawing]),
+      );
+      const placement = ArchitectDrawingPlacement(
+        id: 'placement',
+        drawingId: 'site',
+        frame: Rect.fromLTWH(0, 0, 250, 150),
+        anchor: Offset.zero,
+        scale: 200,
+        rotation: 30,
+        orientation: ArchitectPlacementOrientation.custom,
+      );
+      final source = ArchitectSheetComposer.placementContent(
+        withDrawing,
+        placement,
+        l,
+        sourceCoordinates: true,
+      );
+      final contour = source.operations
+          .whereType<ArchitectVectorPath>()
+          .singleWhere((op) => op.role == 'terrainContour');
+      expect(contour.clip!.contains(const Offset(10, 10)), isFalse);
+      expect(contour.clip!.contains(const Offset(35, 10)), isFalse);
+      // The curb is included in the exclusion.
+      expect(contour.clip!.contains(const Offset(40.25, 10)), isFalse);
+      expect(contour.clip!.contains(const Offset(50, 10)), isTrue);
+      final texts = source.operations.whereType<ArchitectVectorText>().toList();
+      Iterable<ArchitectVectorText> ofRole(String role) =>
+          texts.where((op) => op.role == role);
+      expect(ofRole('contourLevel'), isNotEmpty);
+      for (final label in ofRole('contourLevel')) {
+        expect(label.rotation, closeTo(-math.pi / 6, 1e-6));
+        expect(
+          label.size * ArchitectDrawingScale.fontCapRatio,
+          closeTo(1.1, 1e-6),
+        );
+        expect(label.text, isNot(contains('[M]')));
+      }
+      expect(ofRole('leaderNote').single.text, 'N');
+      expect(ofRole('ordinary').single.text, 'T');
+      expect(ofRole('siteAxis'), isNotEmpty);
+      for (final axis in ofRole('siteAxis')) {
+        expect(
+          axis.size * ArchitectDrawingScale.fontCapRatio,
+          closeTo(1.25, 1e-6),
+        );
+      }
+      expect(
+        ofRole('projectLevel').single.size * ArchitectDrawingScale.fontCapRatio,
+        closeTo(1.35, 1e-6),
+      );
+      final filtered = ArchitectSheetComposer.placementContent(
+        withDrawing,
+        placement.copyWith(
+          visibilityOverrides: {
+            'axes': false,
+            'annotations': false,
+            'leaderNotes': true,
+            'markers': false,
+            'contourLevels': false,
+          },
+        ),
+        l,
+      );
+      final filteredTexts = filtered.operations
+          .whereType<ArchitectVectorText>();
+      expect(filteredTexts.map((op) => op.role), ['leaderNote']);
+      expect(
+        filtered.operations.any((op) => op.role == 'terrainContour'),
+        isTrue,
+      );
+    });
 
     test(
       'CutArchitectContourOpening, UpdateArchitectPolygon holes, and InsertArchitectElementPoint support terrain boundaries and contours',

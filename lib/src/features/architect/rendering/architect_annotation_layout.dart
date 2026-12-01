@@ -7,9 +7,14 @@ import 'architect_vector_scene.dart';
 /// The same measured, rotated outline is used for ink, picking and selection.
 class ArchitectAnnotationLayout {
   static final _outlines = Expando<Map<double, Path>>();
+  static ArchitectAnnotationRole roleFor(ArchitectAnnotation a) => a.hasLeader
+      ? ArchitectAnnotationRole.leaderNote
+      : ArchitectAnnotationRole.ordinary;
+
   static ArchitectTextPainter painter(ArchitectAnnotation a, {Color? color}) =>
       ArchitectTextPainter(
         elementId: a.id,
+        role: roleFor(a),
         modelScale: 1,
         textAlign: a.alignment,
         textDirection: TextDirection.ltr,
@@ -32,11 +37,7 @@ class ArchitectAnnotationLayout {
   static Path outline(ArchitectAnnotation a, {ArchitectProject? project}) {
     Path measure() {
       final height =
-          ArchitectTextScope.current?.fontSize(
-            a.id,
-            ArchitectAnnotationRole.ordinary,
-          ) ??
-          a.fontSize;
+          ArchitectTextScope.current?.fontSize(a.id, roleFor(a)) ?? a.fontSize;
       final cache = _outlines[a] ??= <double, Path>{};
       if (cache.containsKey(height)) return cache[height]!;
       final text = painter(a);

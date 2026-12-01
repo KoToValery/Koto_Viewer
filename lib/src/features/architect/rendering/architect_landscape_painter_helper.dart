@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/l10n/generated/app_localizations.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
 import '../models/architect_hatch_pattern.dart';
 import '../models/architect_material_layer.dart';
@@ -69,6 +70,11 @@ class ArchitectLandscapePainterHelper {
     required double zoomScale,
     required Set<String> selectedIds,
     ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
+    AppLocalizations? l10n,
+    List<List<Offset>> siteBuilding = const [],
+    bool showContourLevels = true,
+    bool showSurveyLevels = true,
+    bool showProjectLevels = true,
   }) {
     final showExisting =
         project.isLayerVisible(ArchitectLayer.terrainExistingLayerId) &&
@@ -79,6 +85,11 @@ class ArchitectLandscapePainterHelper {
     final zones = showProposed
         ? ArchitectTerrainComposite.resolveModificationZones(project)
         : const <ArchitectTerrainModificationZone>[];
+    final publication = ArchitectTextScope.current?.publication == true;
+    final contourMask = publication && (showExisting || showProposed)
+        ? _terrainContourMask(project, siteBuilding)
+        : null;
+    final contourLabels = publication ? <Rect>[] : null;
 
     if (showExisting) {
       var clipped = false;
@@ -125,6 +136,11 @@ class ArchitectLandscapePainterHelper {
         selectedIds: selectedIds,
         isProposed: false,
         palette: palette,
+        l10n: l10n,
+        contourMask: contourMask,
+        contourLabels: contourLabels,
+        showContourLevels: showContourLevels,
+        showLevels: showSurveyLevels,
       );
 
       if (clipped) {
@@ -141,6 +157,11 @@ class ArchitectLandscapePainterHelper {
         selectedIds: selectedIds,
         isProposed: true,
         palette: palette,
+        l10n: l10n,
+        contourMask: contourMask,
+        contourLabels: contourLabels,
+        showContourLevels: showContourLevels,
+        showLevels: showProjectLevels,
         padZones: {
           for (final zone in zones)
             if (zone.padElevation != null) zone.sourceBoundaryId: zone,
@@ -225,8 +246,55 @@ class ArchitectLandscapePainterHelper {
     }
   }
 
-// === SECTION: [SEC-04-PAINT] CANVAS PAINTING & GEOMETRY RENDERING ===
-// --- SUBSECTION: [TAG:ARCH_PAINTER_PAINT_RENDER] Canvas Painting & Geometry Rendering: `_drawTerrainSurface`, `drawPathways`, `_drawBoundaryGrassTicks` (3 methods) ---
+  /// Follow the same paving and curb outlines used by [drawPathways].
+  static Path? _terrainContourMask(
+    ArchitectProject project,
+    List<List<Offset>> building,
+  ) {
+    final paving = _visiblePathways(project, project.activeStorey);
+    final footprints = Path();
+    void addPolygon(List<Offset> points) {
+      if (points.length < 3) return;
+      footprints.addPolygon(
+        BimPolygonGeometry.signedArea(points) >= 0
+            ? points
+            : points.reversed.toList(),
+        true,
+      );
+    }
+
+    for (final points in building) {
+      addPolygon(points);
+    }
+    for (final path in paving) {
+      addPolygon(path.pavingPolygon);
+      addPolygon(path.leftCurbPolygon);
+      addPolygon(path.rightCurbPolygon);
+    }
+    // The paths above share winding so their overlaps remain inside the mask.
+    // Resolve corner pieces with a union because their winding can vary.
+    var mask = footprints;
+    for (final corner in ArchitectPathwayNetwork.resolveCorners(paving)) {
+      mask = _safePathOp(PathOperation.union, mask, corner.pavingCorner);
+      for (final curb in corner.curbCorners) {
+        mask = _safePathOp(PathOperation.union, mask, curb.path);
+      }
+    }
+    return mask.getBounds().isEmpty ? null : mask;
+  }
+
+  static List<ArchitectPathway> _visiblePathways(
+    ArchitectProject project,
+    ArchitectStorey storey,
+  ) => [
+    for (final pathway in storey.pathways)
+      if (pathway.points.length >= 2 &&
+          project.isElementVisible(pathway.id, ArchitectLayer.pathwayLayerId))
+        pathway,
+  ];
+
+  // === SECTION: [SEC-04-PAINT] CANVAS PAINTING & GEOMETRY RENDERING ===
+  // --- SUBSECTION: [TAG:ARCH_PAINTER_PAINT_RENDER] Canvas Painting & Geometry Rendering: `_drawTerrainSurface`, `drawPathways`, `_drawBoundaryGrassTicks` (3 methods) ---
   static void _drawTerrainSurface({
     required Canvas canvas,
     required ArchitectProject project,
@@ -235,9 +303,19 @@ class ArchitectLandscapePainterHelper {
     required Set<String> selectedIds,
     required bool isProposed,
     required ArchitectCanvasPalette palette,
+    required AppLocalizations? l10n,
+    required Path? contourMask,
+    required List<Rect>? contourLabels,
+    required bool showContourLevels,
+    required bool showLevels,
     Map<String, ArchitectTerrainModificationZone> padZones = const {},
   }) {
     final highlightedIds = surface.expandMemberIds(selectedIds);
+    final paper = ArchitectTextScope.current;
+    final publication = paper?.publication == true;
+    final levelRole = isProposed
+        ? ArchitectAnnotationRole.projectLevel
+        : ArchitectAnnotationRole.site;
     final primaryColor = isProposed
         ? const Color(0xFF2E6B3E)
         : const Color(0xFF7A5C3E);
@@ -301,25 +379,46 @@ class ArchitectLandscapePainterHelper {
         );
       }
 
-      // Label elevation at first vertex
+      if (!showLevels) continue;
       final bndLabelZ = surface.datumElevation.abs() > 1e-4
           ? (boundary.elevation + surface.datumElevation).toStringAsFixed(2)
           : project.formatLevel(boundary.elevation);
       _drawSmallLabel(
         canvas: canvas,
-        text: boundary.isHole
-            ? 'ОТВОР $bndLabelZ'
-            : '${isProposed ? "ПР." : "СЪЩ."} $bndLabelZ',
+        text:
+            (boundary.isHole
+                ? l10n?.architectSiteHoleLevel(bndLabelZ)
+                : isProposed
+                ? l10n?.architectSiteProposedLevel(bndLabelZ)
+                : l10n?.architectSiteExistingLevel(bndLabelZ)) ??
+            bndLabelZ,
         worldPos: boundary.polygon.first + const Offset(0.18, -0.18),
         zoomScale: zoomScale,
         color: borderPaint.color,
         elementId: boundary.id,
+        role: levelRole,
       );
     }
 
     // 2. Contour Iso-lines
     final elevUnit = terrainElevationUnit(project.units, project.levelUnits);
-    final isScreenCanvas = ArchitectTextScope.current == null;
+    final isScreenCanvas = paper == null;
+    final labelPaths = <(ArchitectTerrainContour, Path, Color)>[];
+    final bounds = contourMask == null ? null : surface.bounds;
+    final clipContours =
+        contourMask != null &&
+        bounds != null &&
+        bounds.inflate(50).overlaps(contourMask.getBounds());
+    if (clipContours) {
+      canvas.save();
+      canvas.clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRect(bounds.inflate(50)),
+          contourMask,
+        ),
+      );
+    }
     for (final contour in surface.contours) {
       if (contour.points.length < 2) continue;
       final isSelected = highlightedIds.contains(contour.id);
@@ -332,15 +431,18 @@ class ArchitectLandscapePainterHelper {
           : _polygonPath(contour.points, closed: contour.closed);
       final contourColor = isSelected
           ? const Color(0xFF2563EB)
-          : (isProposed
-              ? const Color(0xFF15803D)
-              : const Color(0xFFB45309));
+          : publication
+          ? (isProposed ? const Color(0xFF667767) : const Color(0xFF857462))
+          : (isProposed ? const Color(0xFF15803D) : const Color(0xFFB45309));
       final baseWidthPx = isSelected
           ? 3.2
           : contour.isMajor
-              ? (isProposed ? 2.8 : 2.5)
-              : (isProposed ? 1.9 : 1.7);
-      final strokeWidth = baseWidthPx / zoomScale;
+          ? (isProposed ? 2.8 : 2.5)
+          : (isProposed ? 1.9 : 1.7);
+      final strokeWidth = publication
+          ? (contour.isMajor ? .2 : .12) * paper!.denominator / 1000
+          : baseWidthPx / zoomScale;
+      architectDrawingSources(canvas, {contour.id}, 'terrainContour');
 
       if (isScreenCanvas) {
         final haloPaint = Paint()
@@ -371,33 +473,49 @@ class ArchitectLandscapePainterHelper {
         );
       }
 
+      if (showContourLevels) labelPaths.add((contour, path, contourColor));
+    }
+    if (clipContours) canvas.restore();
+    architectDrawingSources(canvas, const [], 'terrain');
+
+    for (final (contour, path, contourColor) in labelPaths) {
       final cntLabelZ = surface.datumElevation.abs() > 1e-4
           ? elevUnit
               .toUnit(contour.effectiveAbsolute(surface.datumElevation))
               .toStringAsFixed(2)
           : project.formatLevel(contour.elevation);
-      final labelText = contour.isMajor ? '$cntLabelZ [Г]' : cntLabelZ;
-
-      var totalLen = 0.0;
-      for (var i = 0; i + 1 < contour.points.length; i++) {
-        totalLen += (contour.points[i + 1] - contour.points[i]).distance;
-      }
+      final labelText = contour.isMajor && !publication
+          ? l10n?.architectSiteMajorContourLevel(cntLabelZ) ?? cntLabelZ
+          : cntLabelZ;
+      final metric = path.computeMetrics().firstOrNull;
+      if (metric == null || metric.length <= 0) continue;
+      final totalLen = metric.length;
       final labelCount = totalLen > 45.0 ? 3 : (totalLen > 22.0 ? 2 : 1);
       for (var k = 1; k <= labelCount; k++) {
         final frac = k / (labelCount + 1);
-        final idx = (contour.points.length * frac)
-            .floor()
-            .clamp(0, contour.points.length - 1);
-        _drawSmallLabel(
-          canvas: canvas,
-          text: labelText,
-          worldPos: contour.points[idx],
-          zoomScale: zoomScale,
-          color: contourColor,
-          elementId: k == 1 ? contour.id : null,
-          badge: true,
-          badgeBackground: palette.background.withValues(alpha: 0.90),
-        );
+        final offsets = publication
+            ? const [0.0, -.12, .12, -.24, .24, -.36, .36]
+            : const [0.0];
+        for (final delta in offsets) {
+          final position = frac + delta;
+          if (position <= 0 || position >= 1) continue;
+          final anchor = metric.getTangentForOffset(totalLen * position)!;
+          if (contourMask?.contains(anchor.position) == true) continue;
+          final placed = _drawSmallLabel(
+            canvas: canvas,
+            text: labelText,
+            worldPos: anchor.position,
+            zoomScale: zoomScale,
+            color: contourColor,
+            elementId: contour.id,
+            role: ArchitectAnnotationRole.contourLevel,
+            badge: true,
+            badgeBackground: palette.background.withValues(alpha: 0.90),
+            contourMask: contourMask,
+            contourLabels: contourLabels,
+          );
+          if (placed) break;
+        }
       }
     }
 
@@ -426,6 +544,7 @@ class ArchitectLandscapePainterHelper {
         canvas.drawCircle(p, crossRadius * 0.72, spotPaint);
       }
 
+      if (!showLevels) continue;
       final spotLabelZ = surface.datumElevation.abs() > 1e-4
           ? elevUnit
               .toUnit(spot.effectiveAbsolute(surface.datumElevation))
@@ -438,6 +557,7 @@ class ArchitectLandscapePainterHelper {
         zoomScale: zoomScale,
         color: color,
         elementId: spot.id,
+        role: levelRole,
       );
     }
   }
@@ -486,13 +606,7 @@ class ArchitectLandscapePainterHelper {
     required Set<String> selectedIds,
     ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
   }) {
-    final visiblePathways = storey.pathways
-        .where(
-          (p) =>
-              p.points.length >= 2 &&
-              project.isElementVisible(p.id, ArchitectLayer.pathwayLayerId),
-        )
-        .toList();
+    final visiblePathways = _visiblePathways(project, storey);
     if (visiblePathways.isEmpty) return;
 
     // Build boolean union of all paving interiors + mitered corners so intersecting
@@ -2355,42 +2469,85 @@ class ArchitectLandscapePainterHelper {
     canvas.drawPath(dashed, paint);
   }
 
-  static void _drawSmallLabel({
+  static bool _drawSmallLabel({
     required Canvas canvas,
     required String text,
     required Offset worldPos,
     required double zoomScale,
     required Color color,
     String? elementId,
+    ArchitectAnnotationRole role = ArchitectAnnotationRole.site,
     bool badge = false,
     Color? badgeBackground,
+    Path? contourMask,
+    List<Rect>? contourLabels,
   }) {
     final scope = ArchitectTextScope.current;
+    final publication = scope?.publication == true;
     final fontSize = badge
         ? (11.0 / zoomScale).clamp(0.14, 1.40)
         : (10.5 / zoomScale).clamp(0.12, 0.55);
     final tp = ArchitectTextPainter(
       elementId: elementId,
-      role: ArchitectAnnotationRole.site,
+      role: role,
       modelScale: scope != null ? 1 : null,
       text: TextSpan(
         text: text,
         style: TextStyle(
           color: color,
           fontSize: fontSize,
-          fontWeight: badge ? FontWeight.w700 : FontWeight.w600,
+          fontWeight: publication
+              ? FontWeight.normal
+              : badge
+              ? FontWeight.w700
+              : FontWeight.w600,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     final viewRot = scope?.viewRotationRad ?? 0.0;
+    final topLeft = publication
+        ? Offset(-tp.width / 2, -tp.height - .2 * scope!.denominator / 1000)
+        : Offset(-tp.width / 2, -tp.height / 2);
+    if (badge && contourLabels != null) {
+      final c = math.cos(viewRot), s = math.sin(viewRot);
+      Offset world(Offset p) =>
+          worldPos + Offset(c * p.dx + s * p.dy, -s * p.dx + c * p.dy);
+      final paperAnchor = Offset(
+        c * worldPos.dx - s * worldPos.dy,
+        s * worldPos.dx + c * worldPos.dy,
+      );
+      final area = (topLeft & tp.size).inflate(.35 * scope!.denominator / 1000);
+      final paperArea = area.shift(paperAnchor);
+      if (contourLabels.any(paperArea.overlaps)) return false;
+      if (contourMask != null) {
+        final labelPath = Path()
+          ..addPolygon(
+            [
+              area.topLeft,
+              area.topRight,
+              area.bottomRight,
+              area.bottomLeft,
+            ].map(world).toList(),
+            true,
+          );
+        if (contourMask.getBounds().overlaps(labelPath.getBounds()) &&
+            !Path.combine(
+              PathOperation.intersect,
+              contourMask,
+              labelPath,
+            ).getBounds().isEmpty) {
+          return false;
+        }
+      }
+      contourLabels.add(paperArea);
+    }
     canvas.save();
     canvas.translate(worldPos.dx, worldPos.dy);
     if (viewRot.abs() > 1e-6) canvas.rotate(-viewRot);
     if (badge) {
       final padX = fontSize * 0.28;
       final padY = fontSize * 0.14;
-      final topLeft = Offset(-tp.width * 0.5, -tp.height * 0.5);
       final rect = Rect.fromLTWH(
         topLeft.dx - padX,
         topLeft.dy - padY,
@@ -2418,10 +2575,11 @@ class ArchitectLandscapePainterHelper {
       }
       tp.paint(canvas, topLeft);
       canvas.restore();
-      return;
+      return true;
     }
     tp.paint(canvas, Offset.zero);
     canvas.restore();
+    return true;
   }
 
   static Path _safePathOp(PathOperation op, Path a, Path b) {
@@ -2453,13 +2611,14 @@ class ArchitectLandscapePainterHelper {
     required ArchitectProject project,
     required double zoomScale,
     required ArchitectCanvasPalette palette,
+    List<List<Offset>>? outerLoops,
   }) {
     final groundStorey = project.groundBuildingStorey;
     if (groundStorey == null) return const [];
     final walls = groundStorey.walls.where((w) => !w.isParapet).toList();
     if (walls.isEmpty) return const [];
 
-    final outerLoops = ArchitectRoofPainterHelper.outerPerimeterLoops(walls);
+    outerLoops ??= ArchitectRoofPainterHelper.outerPerimeterLoops(walls);
     if (outerLoops.isEmpty) return const [];
 
     final scope = ArchitectTextScope.current;

@@ -339,7 +339,7 @@ void main() {
   );
 
   test(
-    'shares parcel, segmented setback and dimensions in vector, PDF and DXF',
+    'publishes parcel and setbacks while making sheet measurements optional',
     () async {
       final project = _project(
         parcel: ArchitectSiteParcel(_rectangle, setbacks: {0: 1, 1: 2}),
@@ -402,12 +402,36 @@ void main() {
       );
       expect(dxf, contains('A-SITESETBACK'));
       expect(dxf, contains('Area 80.00'));
+      final sheetDxf = utf8.decode(
+        (await ArchitectDxfExport.exportSheets(published, [
+          sheet,
+        ], l)).values.single,
+      );
+      expect(sheetDxf, contains('A-SITESETBACK'));
+      expect(sheetDxf, isNot(contains('Area 80.00')));
       final document = pdf.PdfDocument(
         inputBytes: await ArchitectPdfExport.export(published, [sheet], l),
       );
       addTearDown(document.dispose);
       expect(
         pdf.PdfTextExtractor(document).extractText(),
+        isNot(contains('Area 80.00')),
+      );
+      final withMeasurements = sheet.copyWith(
+        placements: [
+          sheet.placements.single.copyWith(
+            visibilityOverrides: {'parcelArea': true, 'siteClearances': true},
+          ),
+        ],
+      );
+      final annotated = pdf.PdfDocument(
+        inputBytes: await ArchitectPdfExport.export(published, [
+          withMeasurements,
+        ], l),
+      );
+      addTearDown(annotated.dispose);
+      expect(
+        pdf.PdfTextExtractor(annotated).extractText(),
         contains('Area 80.00'),
       );
     },

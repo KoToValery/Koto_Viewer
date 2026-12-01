@@ -39,6 +39,11 @@ area, trimmed dashed offsets and clearance dimensions use the shared
 publication pass. `siteSetbackPreview` substitutes the combined draft offsets
 while the numeric dialog is open.
 
+`_paint` also passes the perimeter to `drawTerrain` for publication clipping.
+Sheet visibility options reach the terrain and parcel painters from
+`ArchitectDrawingPublisher.build`. The placement can hide parcel area and
+clearance dimensions while retaining parcel and setback lines.
+
 | Method | Section tag | Responsibility |
 | --- | --- | --- |
 | `paint`, `_paint` | `[TAG:ARCH_PAINTER_PAINT_RENDER]` | Main canvas rendering pipeline and layer dispatch |

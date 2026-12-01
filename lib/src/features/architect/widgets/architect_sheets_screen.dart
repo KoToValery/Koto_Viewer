@@ -175,15 +175,18 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     final l = context.l10n;
     final resolved = ArchitectSheetGeometry.resolveOrientation(place, project);
     final viewRot = resolved.rotation * math.pi / 180;
+    final effective = ArchitectDrawingPublisher.forPlacement(
+      project,
+      drawing,
+      resolved.visibilityOverrides,
+    );
     try {
       return ArchitectSheetLayout.fit(
         resolved,
         area,
         (scale) => ArchitectDrawingPublisher.build(
           project,
-          drawing.copyWith(
-            visibility: {...drawing.visibility, ...resolved.visibilityOverrides},
-          ),
+          effective,
           scale,
           l,
           sources: widget.sources,
@@ -375,16 +378,17 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
         .where((e) => e.id == value.id)
         .firstOrNull;
     final drawing = existing ?? value;
-    final orientation = drawing.sitePlan
+    final isSite = ArchitectDrawingPublisher.isSitePlan(project, drawing);
+    final orientation = isSite
         ? ArchitectPlacementOrientation.trueNorth
         : ArchitectPlacementOrientation.projectNorth;
-    final rotationDeg = drawing.sitePlan
+    final rotationDeg = isSite
         ? ArchitectSiteOrientation.trueNorthSheetRotationDeg(project)
         : 0.0;
     final radians = rotationDeg * math.pi / 180;
     final scene = ArchitectDrawingPublisher.build(
       project,
-      drawing,
+      ArchitectDrawingPublisher.forPlacement(project, drawing, const {}),
       drawing.scale,
       l,
       sources: widget.sources,
@@ -649,69 +653,82 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     if (drawing == null) return;
     final l = context.l10n;
     final visible = {...initial.visibilityOverrides};
+    final isSite = ArchitectDrawingPublisher.isSitePlan(project, drawing);
     final labels = {
       'axes': l.architectSheetAxes,
       'zones': l.architectSheetZones,
       'dimensions': l.architectSheetDimensions,
-      'annotations': l.architectSheetAnnotations,
-      'markers': l.architectSheetMarkers,
+      'text': l.architectSheetAnnotations,
+      'leaderNotes': l.architectAnnotationLeaderNotes,
+      'markers': l.architectAnnotationProjectLevels,
+      if (isSite) ...{
+        'contourLevels': l.architectAnnotationContourLevels,
+        'surveyLevels': l.architectAnnotationSite,
+        'siteClearances': l.architectSheetSiteClearances,
+        'parcelArea': l.architectSheetParcelArea,
+      },
       'underlay': l.architectVisibilityUnderlays,
     };
     final layers = ArchitectLayer.sortedForDisplay(project.effectiveLayers, l);
     final result = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
-        builder: (c, update) => architectAlertDialog(
-          title: Text(l.architectSheetVisibility),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(l.architectSheetVisibilityHint),
+        builder: (c, update) {
+          final effective = ArchitectDrawingPublisher.forPlacement(
+            project,
+            drawing,
+            visible,
+          ).visibility;
+          return architectAlertDialog(
+            title: Text(l.architectSheetVisibility),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(l.architectSheetVisibilityHint),
+                ),
+                for (final entry in labels.entries)
+                  CheckboxListTile(
+                    key: ValueKey('sheet-visibility-${entry.key}'),
+                    title: Text(entry.value),
+                    value: ArchitectDrawingPublisher.isVisible(
+                      effective,
+                      entry.key,
+                    ),
+                    onChanged: (v) => update(() => visible[entry.key] = v!),
+                  ),
+                const Divider(height: 16),
+                ExpansionTile(
+                  title: Text(l.architectLayers),
+                  children: [
+                    for (final layer in layers)
+                      CheckboxListTile(
+                        key: ValueKey('sheet-layer-${layer.id}'),
+                        title: Text(layer.localizedName(l)),
+                        value: effective['layer:${layer.id}'] ?? layer.visible,
+                        onChanged: (v) => update(
+                          () => visible['layer:${layer.id}'] = v ?? true,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: Text(l.architectSheetCancel),
               ),
-              for (final entry in labels.entries)
-                CheckboxListTile(
-                  title: Text(entry.value),
-                  value:
-                      (visible[entry.key] ?? drawing.visibility[entry.key]) !=
-                      false,
-                  onChanged: (v) => update(() => visible[entry.key] = v!),
-                ),
-              const Divider(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  l.architectLayers,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(l.architectSheetSave),
               ),
-              for (final layer in layers)
-                CheckboxListTile(
-                  key: ValueKey('sheet-layer-${layer.id}'),
-                  title: Text(layer.localizedName(l)),
-                  value:
-                      visible['layer:${layer.id}'] ??
-                      drawing.visibility['layer:${layer.id}'] ??
-                      layer.visible,
-                  onChanged: (v) =>
-                      update(() => visible['layer:${layer.id}'] = v ?? true),
-                ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(l.architectSheetCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(l.architectSheetSave),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (result == true && mounted && placement?.id == initial.id) {
@@ -1295,7 +1312,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                       ),
                       buildBackground: (preview, excluded) =>
                           buildScene(preview, excludePlacements: {excluded}),
-                      buildContent: (value) =>
+                      buildSourceContent: (value) =>
                           ArchitectSheetComposer.placementContent(
                             pendingDrawing != null &&
                                     !document.drawings.any(
@@ -1314,6 +1331,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                             l,
                             sources: widget.sources,
                             drawingScenes: drawingScenes,
+                            sourceCoordinates: true,
                           ),
                       selectedId: selected,
                       onSelect: (id) => setState(() {

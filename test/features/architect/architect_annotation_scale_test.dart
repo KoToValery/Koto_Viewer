@@ -697,7 +697,7 @@ void main() {
       );
       expect(
         document.textMm('plan:s', '', ArchitectAnnotationRole.site, 500),
-        2.3,
+        1.35,
       );
       expect(
         document.textMm('plan:s', '', ArchitectAnnotationRole.opening, 500),
@@ -783,7 +783,7 @@ void main() {
     expect(siteTexts.every((t) => t.role == 'site'), isTrue);
     expect(
       siteTexts.first.size / 5 * 2 * ArchitectDrawingScale.fontCapRatio,
-      closeTo(2.3, 1e-7),
+      closeTo(1.35, 1e-7),
     );
   });
 

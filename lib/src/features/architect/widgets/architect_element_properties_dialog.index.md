@@ -80,6 +80,7 @@ shell. The surface choices use the same draft and save path as wall properties.
 | `_pickType` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_CORE_LOGIC]` | Future<void> _pickType() async |
 | `_choice` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_CORE_LOGIC]` | Widget _choice(String key, String label, Map<String, String> options) |
 | `_textFields` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_TEXT_FIELDS]` | List<Widget> _textFields(AppLocalizations l) |
+| `_annotationRole` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_TEXT_FIELDS]` | Resolves the text or leader note role for paper height edits |
 | `_levelFields` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_TEXT_FIELDS]` | List<Widget> _levelFields(AppLocalizations l) |
 | `_title` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_TEXT_FIELDS]` | String _title(AppLocalizations l) |
 | `build` | `_ArchitectElementPropertiesDialogState` | `[TAG:ARCH_PROPS_BUILD_LAYOUT]` | Widget build(BuildContext context) |

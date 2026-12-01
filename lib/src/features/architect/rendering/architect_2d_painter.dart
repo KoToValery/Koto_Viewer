@@ -167,6 +167,8 @@ class Architect2dPainter extends CustomPainter {
   final bool paintOrigin;
   /// Publication can share physical wall geometry between annotation scales.
   final ArchitectWallLayers? publicationWallLayers;
+  final bool showSiteClearances, showSiteParcelArea;
+  final bool showContourLevels, showSurveyLevels, showProjectLevels;
   final List<ArchitectSiteSegment>? siteSetbackPreview;
   final String? drawingViewKey;
   final ArchitectCanvasPalette palette;
@@ -313,6 +315,11 @@ class Architect2dPainter extends CustomPainter {
     this.paintGrid = true,
     this.paintOrigin = false,
     this.publicationWallLayers,
+    this.showSiteClearances = true,
+    this.showSiteParcelArea = true,
+    this.showContourLevels = true,
+    this.showSurveyLevels = true,
+    this.showProjectLevels = true,
     this.drawingViewKey,
     this.palette = const ArchitectCanvasPalette.light(),
     this.activeOvershoot,
@@ -471,6 +478,9 @@ class Architect2dPainter extends CustomPainter {
         planMode == ArchitectPlanMode.ceilingServices &&
         _project.activeStorey.isBuildingStorey;
     final isSitePlan = _project.activeStorey.isSite;
+    final siteBuilding = isSitePlan && layer != ArchitectPaintLayer.interaction
+        ? ArchitectLandscapePainterHelper.siteBuildingPerimeter(_project)
+        : const <List<Offset>>[];
     if (layer != ArchitectPaintLayer.interaction) {
       if (underlayDoc != null) {
         ArchitectElementsPainterHelper.drawUnderlay(
@@ -490,6 +500,11 @@ class Architect2dPainter extends CustomPainter {
           zoomScale: zoomScale,
           selectedIds: {...selectedElementIds, ?selectedElementId},
           palette: palette,
+          l10n: l10n,
+          siteBuilding: siteBuilding,
+          showContourLevels: showContourLevels,
+          showSurveyLevels: showSurveyLevels,
+          showProjectLevels: showProjectLevels,
         );
         ArchitectLandscapePainterHelper.drawPathways(
           canvas: canvas,
@@ -533,11 +548,12 @@ class Architect2dPainter extends CustomPainter {
         );
         _drawZoneSchedule(canvas);
         if (isSitePlan) {
-          final building = ArchitectLandscapePainterHelper.drawBuildingSiteUnderlay(
+          ArchitectLandscapePainterHelper.drawBuildingSiteUnderlay(
             canvas: canvas,
             project: _project,
             zoomScale: zoomScale,
             palette: palette,
+            outerLoops: siteBuilding,
           );
           ArchitectLandscapePainterHelper.drawSiteFences(
             canvas: canvas,
@@ -558,13 +574,16 @@ class Architect2dPainter extends CustomPainter {
           ArchitectSiteParcelPainter.paint(
             canvas: canvas,
             project: _project,
-            building: building,
+            building: siteBuilding,
             l10n: l10n,
             scale: zoomScale,
             palette: palette,
             visibleBounds: viewport?.visibleRect,
             setbackPreview: siteSetbackPreview,
-            isSelected: selectedElementId == ArchitectSiteParcel.elementId ||
+            showClearances: showSiteClearances,
+            showArea: showSiteParcelArea,
+            isSelected:
+                selectedElementId == ArchitectSiteParcel.elementId ||
                 selectedElementIds.contains(ArchitectSiteParcel.elementId),
           );
         }
@@ -2827,6 +2846,11 @@ class Architect2dPainter extends CustomPainter {
       layer != ArchitectPaintLayer.model ||
       !identical(_project, oldDelegate._project) ||
       !identical(siteSetbackPreview, oldDelegate.siteSetbackPreview) ||
+      showSiteClearances != oldDelegate.showSiteClearances ||
+      showSiteParcelArea != oldDelegate.showSiteParcelArea ||
+      showContourLevels != oldDelegate.showContourLevels ||
+      showSurveyLevels != oldDelegate.showSurveyLevels ||
+      showProjectLevels != oldDelegate.showProjectLevels ||
       viewport != oldDelegate.viewport ||
       selectedZoneId != oldDelegate.selectedZoneId ||
       selectedAxisId != oldDelegate.selectedAxisId ||

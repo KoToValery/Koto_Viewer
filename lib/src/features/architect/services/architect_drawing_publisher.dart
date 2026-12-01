@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../models/architect_elements.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart';
 import '../rendering/architect_vector_scene.dart';
@@ -161,6 +162,45 @@ class ArchitectDrawingPublisher {
         ),
       };
 
+  static bool isSitePlan(
+    ArchitectProject project,
+    ArchitectSavedDrawing drawing,
+  ) =>
+      drawing.kind == ArchitectDrawingKind.plan &&
+      (drawing.sitePlan || project.siteStorey?.id == drawing.sourceId);
+
+  /// Older drawings used one visibility switch for all manually placed text.
+  static bool isVisible(Map<String, bool> visibility, String category) =>
+      visibility[category] ??
+      (category == 'text' || category == 'leaderNotes'
+          ? visibility['annotations']
+          : null) ??
+      true;
+
+  static ArchitectSavedDrawing forPlacement(
+    ArchitectProject project,
+    ArchitectSavedDrawing drawing,
+    Map<String, bool> overrides,
+  ) => drawing.copyWith(
+    visibility: {
+      if (isSitePlan(project, drawing)) ...{
+        'siteClearances': false,
+        'parcelArea': false,
+      },
+      ...drawing.visibility,
+      ...overrides,
+    },
+  );
+
+  static List<ArchitectAnnotation> _visibleAnnotations(
+    List<ArchitectAnnotation> annotations,
+    Map<String, bool> visibility,
+  ) => [
+    for (final annotation in annotations)
+      if (isVisible(visibility, annotation.hasLeader ? 'leaderNotes' : 'text'))
+        annotation,
+  ];
+
   static ArchitectVectorScene build(
     ArchitectProject p,
     ArchitectSavedDrawing drawing,
@@ -240,7 +280,7 @@ class ArchitectDrawingPublisher {
           s.copyWith(
             zones: visible['zones'] == false ? [] : s.zones,
             dimensions: visible['dimensions'] == false ? [] : s.dimensions,
-            annotations: visible['annotations'] == false ? [] : s.annotations,
+            annotations: _visibleAnnotations(s.annotations, visible),
             elevationMarkers: visible['markers'] == false
                 ? []
                 : s.elevationMarkers,
@@ -331,6 +371,11 @@ class ArchitectDrawingPublisher {
               : ArchitectPlanMode.floor,
           activeTool: ArchitectTool.select,
           zoomScale: scope.renderScale,
+          showSiteClearances: isVisible(visible, 'siteClearances'),
+          showSiteParcelArea: isVisible(visible, 'parcelArea'),
+          showContourLevels: isVisible(visible, 'contourLevels'),
+          showSurveyLevels: isVisible(visible, 'surveyLevels'),
+          showProjectLevels: isVisible(visible, 'markers'),
         ).paint(canvas, const Size(10000, 10000));
       } else {
         final Rect bounds;
@@ -400,9 +445,10 @@ class ArchitectDrawingPublisher {
               dimensions: drawing.visibility['dimensions'] == false
                   ? []
                   : manual.dimensions,
-              annotations: drawing.visibility['annotations'] == false
-                  ? []
-                  : manual.annotations,
+              annotations: _visibleAnnotations(
+                manual.annotations,
+                drawing.visibility,
+              ),
               elevationMarkers: drawing.visibility['markers'] == false
                   ? []
                   : manual.elevationMarkers,

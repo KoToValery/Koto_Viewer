@@ -28,6 +28,9 @@ import '../services/architect_service_geometry.dart';
 import 'architect_2d_painter.dart';
 import 'architect_dimension_layout.dart';
 
+// [SEC-ANNOTATIONS] [TAG:ARCH_ELEMENT_LABELS] Level markers and drafted text.
+// See architect_elements_painter_helper.index.md for the publication path.
+
 /// Canvas painter helper for specialized architectural drawing elements
 /// (windows, columns, beams, slabs, openings, stairs, annotations, dimensions, and CAD underlays).
 class ArchitectElementsPainterHelper {
@@ -638,7 +641,8 @@ class ArchitectElementsPainterHelper {
   }
 
   // ===========================================================================
-  // 8. ELEVATION MARKERS & ANNOTATIONS
+  // === SECTION: [SEC-ANNOTATIONS] ELEVATION MARKERS & ANNOTATIONS ===
+  // --- SUBSECTION: [TAG:ARCH_ELEMENT_LABELS] Level markers and drafted text ---
   // ===========================================================================
 
   static void drawElevationMarkers({
@@ -661,7 +665,8 @@ class ArchitectElementsPainterHelper {
         ..style = PaintingStyle.stroke;
       final scope = ArchitectTextScope.current;
       final paper = ArchitectDrawingScale(scope?.denominator ?? 100);
-      final s = paper.paperToModel(1.5);
+      final compact = scope?.publication == true && storey.isSite;
+      final s = paper.paperToModel(compact ? .85 : 1.5);
       final plan =
           marker.symbol == ArchitectLevelSymbol.plan ||
           marker.symbol == ArchitectLevelSymbol.automatic &&
@@ -708,7 +713,7 @@ class ArchitectElementsPainterHelper {
       canvas.scale(1.0 / zoomScale);
       final tp = ArchitectTextPainter(
         elementId: marker.id,
-        role: ArchitectAnnotationRole.ordinary,
+        role: ArchitectAnnotationRole.projectLevel,
         modelScale: 1 / zoomScale,
         text: TextSpan(
           text: marker.label != null ? '$label (${marker.label})' : label,
@@ -716,7 +721,7 @@ class ArchitectElementsPainterHelper {
             color: color,
             fontFamily: 'ArchitectNoto',
             fontSize: 12.0,
-            fontWeight: FontWeight.bold,
+            fontWeight: compact ? FontWeight.normal : FontWeight.bold,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -821,7 +826,9 @@ class ArchitectElementsPainterHelper {
     String? selectedElementId,
   }) {
     for (final ann in storey.annotations) {
-      architectDrawingSources(canvas, {ann.id}, 'annotations');
+      architectDrawingSources(canvas, {
+        ann.id,
+      }, ann.hasLeader ? 'leaderNote' : 'annotations');
       final isSelected = ann.id == selectedElementId;
       final textPaintColor = isSelected
           ? const Color(0xFF00E5FF)

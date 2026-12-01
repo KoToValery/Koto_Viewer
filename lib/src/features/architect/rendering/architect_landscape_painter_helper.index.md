@@ -47,6 +47,12 @@ For proposed pads, `drawTerrain` draws the clipped wall crown footprint
 from `ArchitectTerrainComposite.retainingWallCopings`. It replaces the dashed
 pad edge on retaining spans and shares the same footprint with profiles and 3D.
 
+Published contour strokes use `_terrainContourMask` under
+`[TAG:ARCH_PAINTER_CORE_LOGIC]`. It uses the ground perimeter shared with
+`drawBuildingSiteUnderlay` and the paving, curb and corner geometry shared
+with `drawPathways`. `_drawSmallLabel` places contour elevations clear of
+these footprints and neighbouring contour labels in paper orientation.
+
 | Method / Handler | Class | Section Tag | Summary / Signature |
 | :--- | :--- | :--- | :--- |
 | `ArchitectElevationPlantPaths` | `ArchitectElevationPlantPaths` | `[TAG:ARCH_PAINTER_ARCHITEC]` | const ArchitectElevationPlantPaths({ required this.canopyFill, required thi |

@@ -37,14 +37,19 @@ class ArchitectGridAxisPainterHelper {
     Offset? draftEnd,
     String? draftSnapLabel,
   }) {
+    final compact =
+        ArchitectTextScope.current?.publication == true &&
+        project.activeStorey.isSite;
     // Normal axis paint
     final normalAxisPaint = Paint()
       ..color = palette
-          .foreground(const Color(0xFFC62828))
+          .foreground(
+            compact ? ArchitectPaperStyle.rule : const Color(0xFFC62828),
+          )
           .withValues(alpha: 0.80)
       ..strokeWidth = ArchitectLinePresentation.stroke(
         zoomScale,
-        .15,
+        compact ? .1 : .15,
         canvas: canvas,
         denominator: project.dimensionScale.denominator,
       )
@@ -80,6 +85,7 @@ class ArchitectGridAxisPainterHelper {
               elementId: renderAxis.id,
               zoomScale: zoomScale,
               isSelected: isSelected,
+              compact: compact,
             )
           : 0.0;
       final endRadius = renderAxis.bubbleAtEnd
@@ -91,6 +97,7 @@ class ArchitectGridAxisPainterHelper {
               elementId: renderAxis.id,
               zoomScale: zoomScale,
               isSelected: isSelected,
+              compact: compact,
             )
           : 0.0;
       if (renderAxis.length > startRadius + endRadius) {
@@ -328,12 +335,21 @@ class ArchitectGridAxisPainterHelper {
     required bool isSelected,
     bool isGhost = false,
     String? elementId,
+    bool compact = false,
   }) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     final scope = ArchitectTextScope.current;
+    final role = compact
+        ? ArchitectAnnotationRole.siteAxis
+        : ArchitectAnnotationRole.axis;
+    final ink = compact
+        ? ArchitectPaperStyle.rule
+        : palette.isDark
+        ? Colors.white
+        : const Color(0xFFC62828);
     final localScale = scope != null
-        ? scope.height(elementId ?? label, ArchitectAnnotationRole.axis) / 11
+        ? scope.height(elementId ?? label, role) / 11
         : 1 / zoomScale;
     canvas.scale(localScale);
     center = Offset.zero;
@@ -342,12 +358,10 @@ class ArchitectGridAxisPainterHelper {
     final textSpan = TextSpan(
       text: label,
       style: TextStyle(
-        color: isGhost
-            ? const Color(0xFF00E5FF)
-            : (palette.isDark ? Colors.white : const Color(0xFFC62828)),
+        color: isGhost ? const Color(0xFF00E5FF) : ink,
         fontFamily: 'ArchitectNoto',
         fontSize: 10.5 / zoomScale,
-        fontWeight: FontWeight.bold,
+        fontWeight: compact ? FontWeight.normal : FontWeight.bold,
         height: 1.0,
       ),
     );
@@ -355,7 +369,7 @@ class ArchitectGridAxisPainterHelper {
     // The bubble and label share paper proportions on screen and in print.
     final tp = ArchitectTextPainter(
       elementId: scope == null ? null : elementId ?? label,
-      role: ArchitectAnnotationRole.axis,
+      role: role,
       modelScale: localScale,
       text: textSpan,
       textDirection: TextDirection.ltr,
@@ -374,10 +388,12 @@ class ArchitectGridAxisPainterHelper {
           ? const Color(0xFF00E5FF)
           : isSelected
           ? const Color(0xFFFF9F0A)
+          : compact
+          ? ink
           : (palette.isDark
                 ? palette.foreground(const Color(0xFFC62828))
                 : const Color(0xFFC62828))
-      ..strokeWidth = (isSelected ? 2.2 : 1.4) / zoomScale
+      ..strokeWidth = (isSelected ? 2.2 : (compact ? 1.0 : 1.4)) / zoomScale
       ..style = PaintingStyle.stroke;
 
     if (isGhost) {

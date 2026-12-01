@@ -14,6 +14,7 @@ import '../services/architect_line_styles.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
+import '../rendering/architect_annotation_layout.dart';
 import '../models/architect_wall.dart';
 import '../models/architect_wall_type.dart';
 import 'architect_wall_material_label.dart';
@@ -819,9 +820,13 @@ class _ArchitectElementPropertiesDialogState
     if (_paperTextMm != null || _resetTextSize) {
       final sizes = Map<String, double>.of(next.document.overrideMm);
       for (final id in widget.elementIds) {
-        final key = '$_viewKey/$id/ordinary/$_scale';
+        final role = _annotationRole(id);
+        final key = '$_viewKey/$id/${role.name}/$_scale';
         if (_resetTextSize) {
           sizes.remove(key);
+          if (role == ArchitectAnnotationRole.leaderNote) {
+            sizes.remove('$_viewKey/$id/ordinary/$_scale');
+          }
         } else {
           sizes[key] = _paperTextMm!;
         }
@@ -1027,13 +1032,22 @@ class _ArchitectElementPropertiesDialogState
 
   // === SECTION: [SEC-07-CORE] CORE OPERATIONS & HELPERS ===
   // --- SUBSECTION: [TAG:ARCH_PROPS_TEXT_FIELDS] Core Operations & Helpers: `_textFields`, `_levelFields`, `_title` (3 methods) ---
+  ArchitectAnnotationRole _annotationRole(String id) {
+    final annotation = widget.project.activeStorey.annotations
+        .where((a) => a.id == id)
+        .firstOrNull;
+    return annotation == null
+        ? ArchitectAnnotationRole.ordinary
+        : ArchitectAnnotationLayout.roleFor(annotation);
+  }
+
   List<Widget> _textFields(AppLocalizations l) {
     final heights = {
       for (final id in widget.elementIds)
         widget.project.document.textMm(
           _viewKey,
           id,
-          ArchitectAnnotationRole.ordinary,
+          _annotationRole(id),
           _scale,
         ),
     };

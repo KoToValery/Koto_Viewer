@@ -296,7 +296,7 @@ void main() {
                           return ArchitectVectorScene(canvas.operations, 1);
                         }
                       : null,
-                  buildContent: optimized ? content : null,
+                  buildSourceContent: optimized ? (_) => sourceScene : null,
                   contentRevision: 1,
                   onSelect: (_) {},
                   onMove: (_) {},

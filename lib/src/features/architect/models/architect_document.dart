@@ -16,18 +16,26 @@ enum ArchitectAnnotationRole {
   axis,
   section,
   opening,
-  site;
+  site,
+  siteAxis,
+  leaderNote,
+  projectLevel,
+  contourLevel;
 
   /// Canonical role categories exposed in layout typography settings.
   static const List<ArchitectAnnotationRole> editableRoles = [
     axis,
+    siteAxis,
     section,
     title,
     roomName,
     dimension,
+    projectLevel,
+    contourLevel,
     opening,
     site,
     ordinary,
+    leaderNote,
     table,
   ];
 }
@@ -215,16 +223,14 @@ class ArchitectDrawingScale {
               : denominator <= 500
               ? 2.4
               : 2.5,
-        ArchitectAnnotationRole.site =>
-          denominator <= 50
-              ? 1.9
-              : denominator <= 200
-              ? 1.6
-              : denominator <= 250
-              ? 1.9
-              : denominator <= 500
-              ? 2.3
-              : 2.4,
+        ArchitectAnnotationRole.site => 1.35,
+        ArchitectAnnotationRole.siteAxis => 1.25,
+        ArchitectAnnotationRole.projectLevel => 1.35,
+        ArchitectAnnotationRole.contourLevel => 1.1,
+        ArchitectAnnotationRole.leaderNote => defaultMmFor(
+          ArchitectAnnotationRole.ordinary,
+          denominator,
+        ),
         ArchitectAnnotationRole.ordinary =>
           denominator <= 10
               ? 2.2
@@ -683,8 +689,18 @@ class ArchitectDocument {
     ArchitectAnnotationRole role,
     int scale,
   ) {
+    final legacyRole = switch (role) {
+      ArchitectAnnotationRole.leaderNote ||
+      ArchitectAnnotationRole.projectLevel => ArchitectAnnotationRole.ordinary,
+      ArchitectAnnotationRole.siteAxis => ArchitectAnnotationRole.axis,
+      ArchitectAnnotationRole.contourLevel => ArchitectAnnotationRole.site,
+      _ => null,
+    };
     final specific =
         overrideMm['$view/$element/${role.name}/$scale'] ??
+        (legacyRole == null
+            ? null
+            : overrideMm['$view/$element/${legacyRole.name}/$scale']) ??
         profileMm['$scale/${role.name}'];
     if (specific != null) return specific;
     if (role == ArchitectAnnotationRole.axis ||

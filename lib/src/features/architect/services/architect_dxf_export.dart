@@ -150,15 +150,19 @@ abstract final class ArchitectDxfExport {
     for (final sheet in sheets) {
       final views = <Map<String, Object?>>[], ports = <Map<String, Object?>>[];
       BimCoordinateFrame? sheetGeodeticFrame;
-      for (final place in sheet.placements) {
+      for (final raw in sheet.placements) {
         await architectExportCheckpoint(
           finished++ / work,
           onProgress: onProgress,
           isCancelled: isCancelled,
         );
         final drawing = project.document.drawings.firstWhere(
-          (d) => d.id == place.drawingId,
+          (d) => d.id == raw.drawingId,
         );
+        final isSite = ArchitectDrawingPublisher.isSitePlan(project, drawing);
+        final place = isSite
+            ? ArchitectSheetGeometry.resolveOrientation(raw, project)
+            : raw;
         final geodeticFrame =
             geodeticCoordinates && drawing.kind == ArchitectDrawingKind.plan
             ? geodeticFrameFor(
@@ -168,14 +172,18 @@ abstract final class ArchitectDxfExport {
               )
             : null;
         sheetGeodeticFrame ??= geodeticFrame;
-        final effective = drawing.copyWith(
-          visibility: {...drawing.visibility, ...place.visibilityOverrides},
+        final effective = ArchitectDrawingPublisher.forPlacement(
+          project,
+          drawing,
+          place.visibilityOverrides,
         );
+        final rotation = isSite ? place.rotation * math.pi / 180 : 0.0;
         final key = ArchitectDrawingPublisher.sceneKey(
           effective,
           place.scale,
           l,
           sources: sources,
+          viewRotationRad: rotation,
         );
         final scene = scenes.putIfAbsent(
           key,
@@ -185,6 +193,7 @@ abstract final class ArchitectDxfExport {
             place.scale,
             l,
             sources: sources,
+            viewRotationRad: rotation,
           ),
         );
         views.add({
@@ -409,7 +418,10 @@ String _layer(String role) => switch (role.toLowerCase()) {
   'roof' || 'roofs' => 'A-ROOF',
   'dimensions' || 'dimension' => 'A-DIMS',
   'annotations' || 'ordinary' || 'roomname' || 'table' => 'A-TEXT',
-  'axis' || 'axes' => 'A-GRID',
+  'leadernote' => 'A-NOTE',
+  'axis' || 'axes' || 'siteaxis' => 'A-GRID',
+  'projectlevel' || 'elevationmarkers' => 'A-LEVEL',
+  'terraincontour' || 'contourlevel' => 'A-CONTOUR',
   'zone' || 'zones' => 'A-SPACE',
   'stairs' || 'stair' => 'A-STAIR',
   'column' || 'columns' => 'S-COLUMN',
@@ -770,6 +782,7 @@ const _clippedLineworkRoles = {
   'siteParcelBoundary',
   'siteSetback',
   'siteClearance',
+  'terrainContour',
 };
 
 class _Pattern {

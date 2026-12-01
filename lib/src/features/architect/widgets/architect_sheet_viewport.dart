@@ -25,6 +25,7 @@ class ArchitectSheetViewport extends StatefulWidget {
     required this.sheet,
     required this.buildScene,
     this.buildContent,
+    this.buildSourceContent,
     this.buildBackground,
     this.buildPaper,
     this.contentRevision,
@@ -51,10 +52,16 @@ class ArchitectSheetViewport extends StatefulWidget {
   final ArchitectSheet sheet;
   final ArchitectVectorScene Function(ArchitectSheet) buildScene;
   final ArchitectVectorScene Function(ArchitectDrawingPlacement)? buildContent;
+
+  /// Uncropped drawing in source coordinates. The resolved placement rotation
+  /// is available for orienting labels and computing their spacing.
+  final ArchitectVectorScene Function(ArchitectDrawingPlacement)?
+  buildSourceContent;
   final ArchitectVectorScene Function(ArchitectSheet, String)? buildBackground;
 
   /// Supplying paper and content enables separately retained drawing layers.
-  /// Content is requested with an uncropped, unrotated placement at the origin.
+  /// With [buildContent], the request uses an unrotated placement at the origin.
+  /// With [buildSourceContent], the request uses the resolved placement.
   /// Paper operations tagged `sheet-title-block` stay above placed drawings.
   final ArchitectVectorScene Function(ArchitectSheet)? buildPaper;
 
@@ -591,9 +598,12 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
   Object _contentKey(ArchitectDrawingPlacement place) {
     final visibility = place.visibilityOverrides.keys.toList()..sort();
     return (
-      widget.contentRevision ?? widget.buildContent,
+      widget.contentRevision ??
+          widget.buildSourceContent ??
+          widget.buildContent,
       place.drawingId,
       place.scale,
+      widget.buildSourceContent == null ? null : place.rotation,
       [
         for (final key in visibility) '$key:${place.visibilityOverrides[key]}',
       ].join('/'),
@@ -603,14 +613,21 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
   ArchitectCachedPicture _contentPicture(ArchitectDrawingPlacement place) =>
       _pictures.obtain(
         _contentKey(place),
-        () => widget.buildContent!(
-          place.copyWith(
-            frame: Rect.fromLTWH(0, 0, place.frame.width, place.frame.height),
-            anchor: Offset.zero,
-            rotation: 0,
-            clearCrop: true,
-          ),
-        ),
+        () =>
+            widget.buildSourceContent?.call(place) ??
+            widget.buildContent!(
+              place.copyWith(
+                frame: Rect.fromLTWH(
+                  0,
+                  0,
+                  place.frame.width,
+                  place.frame.height,
+                ),
+                anchor: Offset.zero,
+                rotation: 0,
+                clearCrop: true,
+              ),
+            ),
       );
 
   ArchitectCachedPicture _titlePicture(ArchitectDrawingPlacement place) {
@@ -629,6 +646,10 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
     });
   }
 
+  bool get _hasRetainedLayers =>
+      widget.buildPaper != null &&
+      (widget.buildSourceContent != null || widget.buildContent != null);
+
   Widget _display(
     ArchitectSheet shown,
     bool layered,
@@ -638,7 +659,7 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
     final matrix = transform.value;
     final inverse = Matrix4.inverted(matrix);
     final view = MatrixUtils.transformRect(inverse, Offset.zero & _size);
-    final optimized = widget.buildPaper != null && widget.buildContent != null;
+    final optimized = _hasRetainedLayers;
     _pictures.beginFrame();
     final layers = <Widget>[];
     ArchitectCachedPicture? content, activeTitle;
@@ -797,7 +818,7 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
     final active = _moving ?? _cropDraft ?? _pending;
     final layered =
         original != null && active != null && widget.buildContent != null;
-    final optimized = widget.buildPaper != null && widget.buildContent != null;
+    final optimized = _hasRetainedLayers;
     if (optimized) {
       // Individual source display lists are reused independently of sheet frames.
     } else if (layered) {

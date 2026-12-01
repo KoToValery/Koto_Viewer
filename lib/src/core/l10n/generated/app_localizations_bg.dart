@@ -7453,7 +7453,45 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectAnnotationOpening => 'Прозорци и врати';
 
   @override
-  String get architectAnnotationSite => 'Терен / Ситуация';
+  String get architectAnnotationSite => 'Съществуващи коти';
+
+  @override
+  String get architectAnnotationSiteAxes => 'Оси в ситуация';
+
+  @override
+  String get architectAnnotationLeaderNotes => 'Анотации със стрелка';
+
+  @override
+  String get architectAnnotationProjectLevels => 'Проектни коти';
+
+  @override
+  String get architectAnnotationContourLevels => 'Коти на хоризонтали';
+
+  @override
+  String get architectSheetSiteClearances => 'Отстояния';
+
+  @override
+  String get architectSheetParcelArea => 'Площ на парцела';
+
+  @override
+  String architectSiteHoleLevel(String level) {
+    return 'ОТВОР $level';
+  }
+
+  @override
+  String architectSiteProposedLevel(String level) {
+    return 'ПР. $level';
+  }
+
+  @override
+  String architectSiteExistingLevel(String level) {
+    return 'СЪЩ. $level';
+  }
+
+  @override
+  String architectSiteMajorContourLevel(String level) {
+    return '$level [Г]';
+  }
 
   @override
   String get architectAnnotationRooms => 'Помещения (№, име, m²)';

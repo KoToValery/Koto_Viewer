@@ -7815,7 +7815,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectAnnotationOpening => 'Doors & windows';
 
   @override
-  String get architectAnnotationSite => 'Site & terrain';
+  String get architectAnnotationSite => 'Survey levels';
+
+  @override
+  String get architectAnnotationSiteAxes => 'Site axes';
+
+  @override
+  String get architectAnnotationLeaderNotes => 'Leader notes';
+
+  @override
+  String get architectAnnotationProjectLevels => 'Project levels';
+
+  @override
+  String get architectAnnotationContourLevels => 'Contour levels';
+
+  @override
+  String get architectSheetSiteClearances => 'Setback distances';
+
+  @override
+  String get architectSheetParcelArea => 'Parcel area';
+
+  @override
+  String architectSiteHoleLevel(String level) {
+    return 'HOLE $level';
+  }
+
+  @override
+  String architectSiteProposedLevel(String level) {
+    return 'PROP. $level';
+  }
+
+  @override
+  String architectSiteExistingLevel(String level) {
+    return 'EXIST. $level';
+  }
+
+  @override
+  String architectSiteMajorContourLevel(String level) {
+    return '$level [M]';
+  }
 
   @override
   String get architectAnnotationRooms => 'Rooms (No., name, m²)';

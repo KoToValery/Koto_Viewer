@@ -183,6 +183,8 @@ abstract final class ArchitectSiteParcelPainter {
     required Rect? visibleBounds,
     List<ArchitectSiteSegment>? setbackPreview,
     bool isSelected = false,
+    bool showClearances = true,
+    bool showArea = true,
   }) {
     final parcel = project.activeStorey.siteParcel;
     if (parcel == null) return;
@@ -240,6 +242,7 @@ abstract final class ArchitectSiteParcelPainter {
       }
     }
 
+    if (!showArea && !showClearances) return;
     final labels = <Rect>[];
     final rotate = scope.viewRotationRad;
     Offset rotation(Offset p) => BimTransform2D.rotate(p, Offset.zero, rotate);
@@ -315,7 +318,7 @@ abstract final class ArchitectSiteParcelPainter {
     }
 
     final areaPosition = _areaAnchor(parcel);
-    if (l10n != null) {
+    if (showArea && l10n != null) {
       label(
         l10n.architectSiteParcelArea(
           NumberFormat.decimalPatternDigits(
@@ -328,6 +331,7 @@ abstract final class ArchitectSiteParcelPainter {
         fontWeight: FontWeight.w600,
       );
     }
+    if (!showClearances) return;
     final clearances = layoutClearances(
       parcel: parcel,
       building: building,
