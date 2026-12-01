@@ -8,6 +8,8 @@ import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.dart';
 import 'package:kotoview/src/features/architect/services/architect_underlay_service.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_project_wizard_dialog.dart';
+import 'package:kotoview/src/features/bim_projects/services/architect_project_creation_helper.dart';
+import 'package:kotoview/src/features/bim_projects/services/bim_project_library_service.dart';
 import 'package:kotoview/src/features/bim_projects/widgets/bim_new_project_wizard.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_distance_drafting_panel.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_shape_dimension_panel.dart';
@@ -127,16 +129,118 @@ void main() {
       expect(result, isNotNull);
       expect(result!.units, ArchitectUnit.centimeters);
       expect(result!.distanceDecimals, 1);
-      expect(
-        result!.storeys.map((s) => s.elevation),
-        orderedEquals([0, 3.5, 6.105]),
-      );
-      expect(result!.storeys[1].height, closeTo(2.605, 1e-9));
-      expect(result!.storeys[2].height, closeTo(2.95, 1e-9));
+      final building = result!.storeys
+          .where((s) => s.isBuildingStorey)
+          .toList();
+      expect(building.map((s) => s.elevation), orderedEquals([0, 3.5, 6.105]));
+      expect(building[1].height, closeTo(2.605, 1e-9));
+      expect(building[2].height, closeTo(2.95, 1e-9));
       final restored = ArchitectProject.fromJson(result!.toJson());
       expect(restored.distanceDecimals, 1);
       expect(restored.formatLength(1.234), '123.4 cm');
       expect(restored.storeys.every((s) => s.slabs.isEmpty), isTrue);
+    },
+  );
+
+  testWidgets(
+    'phone wizard edits and saves basements around fixed project zero',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      ArchitectProject? result;
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  result = await ArchitectProjectWizardDialog.show(context),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> pressDigits(List<String> keys) async {
+        for (final key in keys) {
+          await tap(find.byKey(ValueKey('bim-number-key-$key')));
+        }
+      }
+
+      final apply = find.byKey(const ValueKey('bim-numeric-dialog-apply'));
+      final addBasement = find.byKey(
+        const ValueKey('architect-wizard-add-basement'),
+      );
+      await tap(find.text('Open'));
+      await tap(find.byKey(const ValueKey('architect-wizard-step-2')));
+      await tap(find.byKey(const ValueKey('architect-wizard-add-storey')));
+      for (var i = 0; i < 3; i++) {
+        await tap(addBasement);
+      }
+      await tap(find.byKey(const ValueKey('architect-wizard-remove-basement')));
+      expect(input(tester, 'elevation', 0), '-5.800');
+      expect(input(tester, 'elevation', 1), '-2.900');
+      expect(input(tester, 'elevation', 2), '±0.000');
+      expect(input(tester, 'elevation', 3), '+3.000');
+
+      await tap(field('height', 1));
+      await pressDigits(['3', '2', '0']);
+      await tap(apply);
+      expect(input(tester, 'elevation', 0), '-6.100');
+      expect(input(tester, 'elevation', 1), '-3.200');
+      expect(input(tester, 'elevation', 2), '±0.000');
+      expect(input(tester, 'elevation', 3), '+3.000');
+
+      await tap(field('elevation', 1));
+      await pressDigits(['0']);
+      expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+      await tap(find.text('Cancel'));
+      await tap(field('elevation', 0));
+      await pressDigits(['6', '.', '5']);
+      await tap(find.widgetWithText(TextButton, '±'));
+      await tap(apply);
+      expect(input(tester, 'elevation', 0), '-6.500');
+      expect(input(tester, 'height', 0), '330.0');
+      await tap(field('elevation', 2));
+      expect(apply, findsNothing);
+
+      await tap(find.text('Create'));
+      expect(result, isNotNull);
+      const elevations = [-6.5, -3.2, 0.0, 3.0];
+      expect(result!.activeStorey.elevation, 0);
+      expect(result!.roofStorey!.elevation, closeTo(5.9, 1e-9));
+      await tester.runAsync(() async {
+        final temp = await Directory.systemTemp.createTemp('wizard_basements_');
+        try {
+          final library = BimProjectLibraryService(customRootDir: temp);
+          final (manifest, _) = await createArchitectWorkProject(
+            library: library,
+            archProject: result!,
+            underlays: const {},
+          );
+          expect(manifest.storeys.map((s) => s.elevation), elevations);
+          final saved = (await library.loadArchitectProject(manifest.id))!;
+          expect(
+            saved.storeys
+                .where((s) => s.isBuildingStorey)
+                .map((s) => s.elevation),
+            elevations,
+          );
+          expect(saved.activeStorey.id, 'storey_0');
+          expect(saved.activeStorey.elevation, 0);
+          expect(saved.storeys.first.height, closeTo(3.3, 1e-9));
+        } finally {
+          await temp.delete(recursive: true);
+        }
+      });
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -168,6 +272,7 @@ void main() {
         expect(find.text('готов под → готов под'), findsOneWidget);
         expect(find.text('Височина (cm)'), findsNothing);
         expect(find.text('Добави етаж'), findsOneWidget);
+        expect(find.text('Добави сутерен'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

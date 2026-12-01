@@ -106,12 +106,13 @@ class _LevelDraft {
 
 class _ArchitectProjectWizardDialogState
     extends State<ArchitectProjectWizardDialog> {
-  static const double _defaultUpperStoreyHeightMeters = 2.9;
+  static const double _defaultAddedStoreyHeightMeters = 2.9;
   static final Object _siteOverlayTarget = Object();
 
   late final TextEditingController _name;
   final _levelsForm = GlobalKey<FormState>();
-  final _levels = [_LevelDraft(0, 3)];
+  final _groundLevel = _LevelDraft(0, 3);
+  late final _levels = [_groundLevel];
   ArchitectCadImportSelection? _siteOverlay;
   int _step = 0, _decimals = 1;
   bool _isCreating = false;
@@ -124,6 +125,7 @@ class _ArchitectProjectWizardDialogState
       ArchitectStructuralScheme.flatSlab;
   ArchitectGridPreset _grid = ArchitectGridPreset.standardPresets().first;
   List<double> _spacingsX = [7.2, 7.2, 7.2], _spacingsY = [6.6, 6.6];
+  int get _groundIndex => _levels.indexOf(_groundLevel);
 
   @override
   void initState() {
@@ -182,27 +184,42 @@ class _ArchitectProjectWizardDialogState
     if (height == null || height <= 0) return;
     setState(() {
       _levels[index].height = height;
-      for (var i = index + 1; i < _levels.length; i++) {
-        _levels[i].elevation = _levels[i - 1].elevation + _levels[i - 1].height;
+      if (index < _groundIndex) {
+        for (var i = index; i >= 0; i--) {
+          _levels[i].elevation = _levels[i + 1].elevation - _levels[i].height;
+        }
+      } else {
+        for (var i = index + 1; i < _levels.length; i++) {
+          _levels[i].elevation =
+              _levels[i - 1].elevation + _levels[i - 1].height;
+        }
       }
       _refreshLevelInputs();
     });
   }
 
+  bool _fitsElevation(int index, double? elevation) {
+    if (elevation == null) return false;
+    if (_levels[index] == _groundLevel) return elevation == 0;
+    return (index == 0 || elevation > _levels[index - 1].elevation) &&
+        (index + 1 == _levels.length ||
+            elevation < _levels[index + 1].elevation);
+  }
+
   void _elevationChanged(int index, String text) {
     final elevation = _parse(text, elevation: true);
     if (elevation == null ||
-        index == 0 ||
-        elevation <= _levels[index - 1].elevation ||
-        (index + 1 < _levels.length &&
-            elevation >= _levels[index + 1].elevation)) {
+        _levels[index] == _groundLevel ||
+        !_fitsElevation(index, elevation)) {
       return;
     }
     setState(() {
       final level = _levels[index];
       level.elevation = elevation;
-      final previous = _levels[index - 1];
-      previous.height = elevation - previous.elevation;
+      if (index > 0) {
+        final previous = _levels[index - 1];
+        previous.height = elevation - previous.elevation;
+      }
       if (index + 1 < _levels.length) {
         level.height = _levels[index + 1].elevation - elevation;
       }
@@ -210,17 +227,23 @@ class _ArchitectProjectWizardDialogState
     });
   }
 
-  void _addLevel() {
+  void _addLevel({bool belowGround = false}) {
     if (!_levelsForm.currentState!.validate()) return;
     setState(() {
-      final last = _levels.last;
+      final edge = belowGround ? _levels.first : _levels.last;
       final next = _LevelDraft(
-        last.elevation + last.height,
-        _defaultUpperStoreyHeightMeters,
+        belowGround
+            ? edge.elevation - _defaultAddedStoreyHeightMeters
+            : edge.elevation + edge.height,
+        _defaultAddedStoreyHeightMeters,
       );
       next.elevationInput.text = _elevationNumber(next.elevation);
       next.heightInput.text = _number(next.height);
-      _levels.add(next);
+      if (belowGround) {
+        _levels.insert(0, next);
+      } else {
+        _levels.add(next);
+      }
     });
   }
 
@@ -228,10 +251,14 @@ class _ArchitectProjectWizardDialogState
     if (_isCreating || _isPickingOverlay) return;
     if (!_levelsForm.currentState!.validate()) return;
     final l = context.l10n;
+    final groundIndex = _groundIndex;
+    final aboveGradeCount = _levels.length - groundIndex;
     final storeys = [
       for (var i = 0; i < _levels.length; i++)
         ArchitectStorey(
-          id: 'storey_$i',
+          id: i < groundIndex
+              ? 'storey_basement_${groundIndex - i}'
+              : 'storey_${i - groundIndex}',
           name: _levels[i].elevationLabel,
           elevation: _levels[i].elevation,
           height: _levels[i].height,
@@ -248,29 +275,34 @@ class _ArchitectProjectWizardDialogState
       if (!mounted) return;
       final baseProject =
           ArchitectProject.starterWithCatalog(
-            name: _name.text.trim().isEmpty
-                ? l.architectDefaultProjectName
-                : _name.text.trim(),
-            storeyCount: storeys.length,
-            groundHeight: storeys.first.height,
-            gridPreset: _grid,
-            spacingsX: _spacingsX,
-            spacingsY: _spacingsY,
-            structuralScheme: _structuralScheme,
-            units: _unit,
-            wallTypes: ArchitectWallType.standardCatalog(
-              l10n: l,
-              parapetHeight: ArchitectWallType.resolveParapetHeight(
-                storeyElevation: storeys.last.elevation + storeys.last.height,
-                storeyIndex: storeys.length,
-              ),
-            ),
-          ).copyWith(
-            storeys: storeys,
-            distanceDecimals: _decimals,
-            lineStyles: customLines,
-            hatchPatterns: customHatches,
-          ).ensureRoofStorey().ensureSiteStorey();
+                name: _name.text.trim().isEmpty
+                    ? l.architectDefaultProjectName
+                    : _name.text.trim(),
+                storeyCount: aboveGradeCount,
+                groundHeight: _groundLevel.height,
+                gridPreset: _grid,
+                spacingsX: _spacingsX,
+                spacingsY: _spacingsY,
+                structuralScheme: _structuralScheme,
+                units: _unit,
+                wallTypes: ArchitectWallType.standardCatalog(
+                  l10n: l,
+                  parapetHeight: ArchitectWallType.resolveParapetHeight(
+                    storeyElevation:
+                        storeys.last.elevation + storeys.last.height,
+                    storeyIndex: aboveGradeCount,
+                  ),
+                ),
+              )
+              .copyWith(
+                storeys: storeys,
+                activeStoreyId: storeys[groundIndex].id,
+                distanceDecimals: _decimals,
+                lineStyles: customLines,
+                hatchPatterns: customHatches,
+              )
+              .ensureRoofStorey()
+              .ensureSiteStorey();
       final siteStoreyId = baseProject.siteStorey?.id ?? 'storey_site';
       final underlays = {
         for (var i = 0; i < storeys.length; i++)
@@ -674,6 +706,7 @@ class _ArchitectProjectWizardDialogState
           const SizedBox(height: 12),
           for (var i = 0; i < _levels.length; i++)
             Padding(
+              key: ObjectKey(_levels[i]),
               padding: const EdgeInsets.only(bottom: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -689,7 +722,7 @@ class _ArchitectProjectWizardDialogState
                           showCursor: false,
                           enableInteractiveSelection: false,
                           keyboardType: TextInputType.none,
-                          onTap: i == 0
+                          onTap: _levels[i] == _groundLevel
                               ? null
                               : () async {
                                   FocusScope.of(context).unfocus();
@@ -705,14 +738,9 @@ class _ArchitectProjectWizardDialogState
                                     unitLabel: 'm',
                                     decimals: _elevationDecimals,
                                     allowNegative: true,
-                                    validate: (v) {
-                                      if (v <= _levels[i - 1].elevation ||
-                                          (i + 1 < _levels.length &&
-                                              v >= _levels[i + 1].elevation)) {
-                                        return l.architectWizardInvalidLevel;
-                                      }
-                                      return null;
-                                    },
+                                    validate: (v) => _fitsElevation(i, v)
+                                        ? null
+                                        : l.architectWizardInvalidLevel,
                                     onApplied: (text) =>
                                         _elevationChanged(i, text),
                                   );
@@ -723,14 +751,12 @@ class _ArchitectProjectWizardDialogState
                           ),
                           onChanged: (text) => _elevationChanged(i, text),
                           validator: (text) {
-                            final value = _parse(text ?? '', elevation: true);
-                            return value == null ||
-                                    (i > 0 &&
-                                        value <= _levels[i - 1].elevation) ||
-                                    (i + 1 < _levels.length &&
-                                        value >= _levels[i + 1].elevation)
-                                ? l.architectWizardInvalidLevel
-                                : null;
+                            return _fitsElevation(
+                                  i,
+                                  _parse(text ?? '', elevation: true),
+                                )
+                                ? null
+                                : l.architectWizardInvalidLevel;
                           },
                         ),
                       ),
@@ -774,23 +800,47 @@ class _ArchitectProjectWizardDialogState
                 ],
               ),
             ),
-          Row(
+          Wrap(
+            spacing: 8,
             children: [
-              TextButton.icon(
-                key: const ValueKey('architect-wizard-add-storey'),
-                onPressed: _addLevel,
-                icon: const AppIcon(AppIconId.add),
-                label: Text(l.bimProjectAddStorey),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton.icon(
+                    key: const ValueKey('architect-wizard-add-storey'),
+                    onPressed: _addLevel,
+                    icon: const AppIcon(AppIconId.add),
+                    label: Text(l.bimProjectAddStorey),
+                  ),
+                  if (_groundIndex < _levels.length - 1)
+                    IconButton(
+                      key: const ValueKey('architect-wizard-remove-storey'),
+                      tooltip: l.bimProjectDeleteStorey,
+                      icon: const AppIcon(AppIconId.removeCircle),
+                      onPressed: () =>
+                          setState(() => _levels.removeLast().dispose()),
+                    ),
+                ],
               ),
-              const Spacer(),
-              if (_levels.length > 1)
-                IconButton(
-                  key: const ValueKey('architect-wizard-remove-storey'),
-                  tooltip: l.bimProjectDeleteStorey,
-                  icon: const AppIcon(AppIconId.removeCircle),
-                  onPressed: () =>
-                      setState(() => _levels.removeLast().dispose()),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton.icon(
+                    key: const ValueKey('architect-wizard-add-basement'),
+                    onPressed: () => _addLevel(belowGround: true),
+                    icon: const AppIcon(AppIconId.add),
+                    label: Text(l.architectWizardAddBasement),
+                  ),
+                  if (_groundIndex > 0)
+                    IconButton(
+                      key: const ValueKey('architect-wizard-remove-basement'),
+                      tooltip: l.architectWizardRemoveBasement,
+                      icon: const AppIcon(AppIconId.removeCircle),
+                      onPressed: () =>
+                          setState(() => _levels.removeAt(0).dispose()),
+                    ),
+                ],
+              ),
             ],
           ),
           const Divider(height: 24),

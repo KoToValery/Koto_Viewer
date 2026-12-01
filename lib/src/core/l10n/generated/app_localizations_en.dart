@@ -7104,7 +7104,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectWizardStoreyHeightHelp =>
-      'Height to the next storey, measured from finished floor to finished floor. Changing height moves the storeys above. Floor finishes and ceilings affect clear height separately.';
+      'Height to the next storey, measured from finished floor to finished floor. A basement height change moves that level and any levels below it. A change at or above project zero moves the levels above. Floor finishes and ceilings affect clear height separately.';
+
+  @override
+  String get architectWizardAddBasement => 'Add Basement';
+
+  @override
+  String get architectWizardRemoveBasement => 'Remove lowest basement';
 
   @override
   String get architectWizardElevationHelp =>

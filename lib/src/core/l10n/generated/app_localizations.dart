@@ -12632,8 +12632,20 @@ abstract class AppLocalizations {
   /// No description provided for @architectWizardStoreyHeightHelp.
   ///
   /// In en, this message translates to:
-  /// **'Height to the next storey, measured from finished floor to finished floor. Changing height moves the storeys above. Floor finishes and ceilings affect clear height separately.'**
+  /// **'Height to the next storey, measured from finished floor to finished floor. A basement height change moves that level and any levels below it. A change at or above project zero moves the levels above. Floor finishes and ceilings affect clear height separately.'**
   String get architectWizardStoreyHeightHelp;
+
+  /// No description provided for @architectWizardAddBasement.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Basement'**
+  String get architectWizardAddBasement;
+
+  /// No description provided for @architectWizardRemoveBasement.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove lowest basement'**
+  String get architectWizardRemoveBasement;
 
   /// No description provided for @architectWizardElevationHelp.
   ///

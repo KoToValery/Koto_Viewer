@@ -7129,7 +7129,13 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectWizardStoreyHeightHelp =>
-      'Височина до следващия етаж, от готов под до готов под. Промяната мести горните етажи. Настилките и таваните определят отделно светлата височина.';
+      'Височина до следващия етаж, от готов под до готов под. При промяна на височината на сутерен се местят той и нивата под него. При промяна на или над проектната нула се местят горните нива. Настилките и таваните определят отделно светлата височина.';
+
+  @override
+  String get architectWizardAddBasement => 'Добави сутерен';
+
+  @override
+  String get architectWizardRemoveBasement => 'Премахни най-долния сутерен';
 
   @override
   String get architectWizardElevationHelp =>
