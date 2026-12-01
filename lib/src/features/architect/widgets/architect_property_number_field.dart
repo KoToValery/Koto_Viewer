@@ -13,6 +13,7 @@ class ArchitectPropertyNumberField extends StatefulWidget {
   final String label;
   final double? value;
   final bool readOnly;
+  final bool showReadOnlyIcon;
   final String? helper;
   final VoidCallback? onClear;
   final ValueChanged<double> onChanged;
@@ -24,6 +25,7 @@ class ArchitectPropertyNumberField extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.readOnly = false,
+    this.showReadOnlyIcon = true,
     this.helper,
     this.onClear,
   });
@@ -119,7 +121,7 @@ class _NumberState extends State<ArchitectPropertyNumberField> {
                 widget.onClear!();
               },
             )
-          : widget.readOnly
+          : widget.readOnly && widget.showReadOnlyIcon
           ? AppIcon.fromMaterial(
               widget.helper == context.l10n.propertiesCalculated
                   ? Icons.functions

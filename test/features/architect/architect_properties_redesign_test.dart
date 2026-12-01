@@ -213,6 +213,19 @@ void main() {
               image.dispose();
             });
           }
+          final followStorey = find.byKey(
+            const ValueKey('architect-property-followStoreyHeight'),
+          );
+          await tester.ensureVisible(followStorey);
+          await tester.tap(followStorey);
+          await tester.pumpAndSettle();
+          final decoration = tester.widget<InputDecorator>(
+            find.descendant(of: height, matching: find.byType(InputDecorator)),
+          ).decoration;
+          expect(decoration.suffixText, 'm');
+          expect(decoration.suffixIcon, isNull);
+          expect(decoration.helperText, isNotNull);
+
           // Intentional Cancel discards the whole session without another confirmation.
           final l = AppLocalizations.of(
             tester.element(find.byType(ArchitectElementPropertiesDialog)),

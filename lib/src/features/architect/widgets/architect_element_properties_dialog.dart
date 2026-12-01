@@ -627,6 +627,7 @@ class _ArchitectElementPropertiesDialogState
           : null,
       readOnly:
           walls && (key == 'thickness' || (key == 'height' && followsHeight)),
+      showReadOnlyIcon: !walls || key != 'height',
       helper: walls && key == 'thickness'
           ? context.l10n.propertiesCalculated
           : walls && key == 'height' && followsHeight
