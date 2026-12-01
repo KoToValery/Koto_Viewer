@@ -56,10 +56,20 @@ enum ArchitectToolCategory {
       this == drawing ||
       this == decorative;
 
+  static List<ArchitectToolCategory> forView({required bool drawingOnly}) => [
+    selection,
+    for (final category in values)
+      if (category != selection &&
+          (!drawingOnly || category.availableInDrawing))
+        category,
+  ];
+
   // A tool has one home. Sanitary fittings belong to furnishing; roofs are
   // architectural building elements rather than structural analysis tools.
   static ArchitectToolCategory of(ArchitectTool tool) => switch (tool) {
-    ArchitectTool.select || ArchitectTool.pan || ArchitectTool.drag => selection,
+    ArchitectTool.select ||
+    ArchitectTool.pan ||
+    ArchitectTool.drag => selection,
     ArchitectTool.zone || ArchitectTool.zoneTable || ArchitectTool.axis => plan,
     ArchitectTool.wall ||
     ArchitectTool.door ||
@@ -178,7 +188,10 @@ extension ArchitectToolCatalogLabel on ArchitectTool {
     ),
     ArchitectTool.terrain => (AppIconId.terrain, l.architectToolTerrain),
     ArchitectTool.contour => (AppIconId.spline, l.architectToolContour),
-    ArchitectTool.terrainPad => (AppIconId.rectangle, l.architectTerrainModePad),
+    ArchitectTool.terrainPad => (
+      AppIconId.rectangle,
+      l.architectTerrainModePad,
+    ),
     ArchitectTool.pathway => (AppIconId.pathway, l.architectToolPathway),
     ArchitectTool.vegetation => (
       AppIconId.vegetation,
@@ -216,12 +229,9 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n, colors = Theme.of(context).colorScheme;
-    final categories = [
-      ArchitectToolCategory.selection,
-      ...ArchitectToolCategory.values.where(
-        (c) => c != ArchitectToolCategory.selection,
-      ),
-    ].where((c) => !widget.drawingOnly || c.availableInDrawing).toList();
+    final categories = ArchitectToolCategory.forView(
+      drawingOnly: widget.drawingOnly,
+    );
     final current = categories.contains(widget.category)
         ? widget.category
         : ArchitectToolCategory.drawing;

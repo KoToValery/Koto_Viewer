@@ -39,6 +39,22 @@ export 'architect_underlay_models.dart';
 export 'architect_landscape_models.dart';
 export 'architect_site_parcel.dart';
 
+// ============================================================================
+// MASTER ARCHITECT PROJECT LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_project.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-MODELS]  [TAG:ARCH_PROJECT_ARCHITEC] Declarations: `ArchitectUnit`, `ArchitectDimensionScale`, `Architect
+// [SEC-02-STATE]   [TAG:ARCH_PROJECT_STATE] `ArchitectProject` state fields (50 fields: `id`, `name`, `createdAt
+// [SEC-03-PARSE]   [TAG:ARCH_PROJECT_PARSER_IO] Parsing, Serialization & Underlays: `withCadUnderlayRemoved`, `withC
+// [SEC-04-CORE]    [TAG:ARCH_PROJECT_CORE_LOGIC] Core Operations & Helpers: `copyWith`, `addStoreyAbove`, `recalculat
+// [SEC-05-PARSE]   [TAG:ARCH_PROJECT_TO_JSON] Parsing, Serialization & Underlays: `toJson` (1 methods)
+// ============================================================================
+
+
+// === SECTION: [SEC-01-MODELS] CLASSES & HELPERS (ArchitectUnit) ===
+// --- SUBSECTION: [TAG:ARCH_PROJECT_ARCHITEC] Declarations: `ArchitectUnit`, `ArchitectDimensionScale`, `ArchitectStorey`, `ArchitectStructuralScheme` (+1 more) ---
 typedef ArchitectUnit = BimDistanceUnit;
 
 /// Paper-space dimension text sizes; model geometry is always in metres.
@@ -499,6 +515,11 @@ enum ArchitectStructuralScheme {
   bool get isMasonry => isFlatSlab || isBeamAndSlab;
 }
 
+/// The Site Plan underlay that the terrain and landscape follow in plan.
+typedef ArchitectLandscapeUnderlay = ({String id, bool isCad});
+
+// === SECTION: [SEC-02-STATE] ARCHITECTPROJECT STATE & FIELDS ===
+// --- SUBSECTION: [TAG:ARCH_PROJECT_STATE] `ArchitectProject` state fields (50 fields: `id`, `name`, `createdAt`, `updatedAt`, `units`) ---
 /// The root model for an architectural concept project.
 class ArchitectProject {
   final String id;
@@ -536,6 +557,7 @@ class ArchitectProject {
   final ArchitectGeodeticSurvey? geodeticSurvey;
   final ArchitectTerrainSurface existingTerrain;
   final ArchitectTerrainSurface proposedTerrain;
+  final ArchitectLandscapeUnderlay? landscapeUnderlay;
 
   const ArchitectProject({
     required this.id,
@@ -571,6 +593,7 @@ class ArchitectProject {
     this.excludedInheritedCadStoreys = const {},
     this.rasterUnderlays = const [],
     this.geodeticSurvey,
+    this.landscapeUnderlay,
     this.existingTerrain = const ArchitectTerrainSurface(
       state: ArchitectTerrainState.existing,
     ),
@@ -579,6 +602,8 @@ class ArchitectProject {
     ),
   });
 
+// === SECTION: [SEC-03-PARSE] PARSING, SERIALIZATION & UNDERLAYS ===
+// --- SUBSECTION: [TAG:ARCH_PROJECT_PARSER_IO] Parsing, Serialization & Underlays: `withCadUnderlayRemoved`, `withCadUnderlayAdded`, `withCadUnderlayUpdated`, `effectiveCadUnderlayForStorey` (16 methods) ---
   ArchitectCadUnderlayConfig? cadUnderlayForStorey(String storeyId) =>
       cadUnderlays[storeyId];
 
@@ -715,6 +740,8 @@ class ArchitectProject {
   ArchitectProject withCadUnderlayRemoved(String storeyId, String underlayId) {
     final primary = cadUnderlays[storeyId];
     if (primary != null && primary.effectiveId == underlayId) {
+      final clearLink = siteStorey?.id == storeyId &&
+          landscapeUnderlay == (id: underlayId, isCad: true);
       final nextPrimary = technicalCadUnderlays
           .where((c) => c.storeyId == storeyId)
           .firstOrNull;
@@ -723,6 +750,7 @@ class ArchitectProject {
         nextMap[storeyId] = nextPrimary;
         return copyWith(
           cadUnderlays: nextMap,
+          clearLandscapeUnderlay: clearLink,
           technicalCadUnderlays: technicalCadUnderlays
               .where(
                 (c) =>
@@ -733,7 +761,10 @@ class ArchitectProject {
         );
       }
       nextMap.remove(storeyId);
-      return copyWith(cadUnderlays: nextMap);
+      return copyWith(
+        cadUnderlays: nextMap,
+        clearLandscapeUnderlay: clearLink,
+      );
     }
     return copyWith(
       technicalCadUnderlays: technicalCadUnderlays
@@ -845,6 +876,8 @@ class ArchitectProject {
     ];
   }
 
+// === SECTION: [SEC-04-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_PROJECT_CORE_LOGIC] Core Operations & Helpers: `copyWith`, `addStoreyAbove`, `recalculateStoreyElevations`, `batchAddTypicalStoreys` (11 methods) ---
   /// Ensures the dedicated system-managed site/terrain plan storey exists.
   ArchitectProject ensureSiteStorey() {
     if (siteStorey != null) return this;
@@ -1060,6 +1093,8 @@ class ArchitectProject {
     bool clearGeodeticSurvey = false,
     ArchitectTerrainSurface? existingTerrain,
     ArchitectTerrainSurface? proposedTerrain,
+    ArchitectLandscapeUnderlay? landscapeUnderlay,
+    bool clearLandscapeUnderlay = false,
   }) => ArchitectProject(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1101,8 +1136,13 @@ class ArchitectProject {
         : (geodeticSurvey ?? this.geodeticSurvey),
     existingTerrain: existingTerrain ?? this.existingTerrain,
     proposedTerrain: proposedTerrain ?? this.proposedTerrain,
+    landscapeUnderlay: clearLandscapeUnderlay
+        ? null
+        : landscapeUnderlay ?? this.landscapeUnderlay,
   );
 
+// === SECTION: [SEC-05-PARSE] PARSING, SERIALIZATION & UNDERLAYS ===
+// --- SUBSECTION: [TAG:ARCH_PROJECT_TO_JSON] Parsing, Serialization & Underlays: `toJson` (1 methods) ---
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -1142,6 +1182,8 @@ class ArchitectProject {
     if (rasterUnderlays.isNotEmpty)
       'rasterUnderlays': rasterUnderlays.map((r) => r.toJson()).toList(),
     if (geodeticSurvey != null) 'geodeticSurvey': geodeticSurvey!.toJson(),
+    if (landscapeUnderlay case final underlay?)
+      'landscapeUnderlay': {'id': underlay.id, 'isCad': underlay.isCad},
     if (existingTerrain.isNotEmpty ||
         existingTerrain.datumElevation.abs() > 1e-4 ||
         existingTerrain.contourInterval > 1e-4 ||
@@ -1290,6 +1332,11 @@ class ArchitectProject {
         if (r is Map)
           ArchitectRasterUnderlay.fromJson(Map<String, dynamic>.from(r)),
     ],
+    landscapeUnderlay: switch (json['landscapeUnderlay']) {
+      {'id': final String id, 'isCad': final bool isCad} =>
+        (id: id, isCad: isCad),
+      _ => null,
+    },
     geodeticSurvey: json['geodeticSurvey'] is Map
         ? ArchitectGeodeticSurvey.fromJson(
             Map<String, dynamic>.from(json['geodeticSurvey'] as Map),

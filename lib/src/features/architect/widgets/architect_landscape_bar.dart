@@ -20,6 +20,7 @@ class ArchitectLandscapeBar extends StatelessWidget {
   final VoidCallback? onUndoPoint;
   final VoidCallback? onCancelDraft;
   final VoidCallback? onSyncTerrainFromGeodesy;
+  final VoidCallback? onEditLandscapeUnderlay;
   final VoidCallback? onCreateProposedFromExisting;
   final ValueChanged<double>? onDatumUpdated;
   final ValueChanged<double>? onContourIntervalUpdated;
@@ -49,6 +50,7 @@ class ArchitectLandscapeBar extends StatelessWidget {
     this.onUndoPoint,
     this.onCancelDraft,
     this.onSyncTerrainFromGeodesy,
+    this.onEditLandscapeUnderlay,
     this.onCreateProposedFromExisting,
     this.onDatumUpdated,
     this.onContourIntervalUpdated,
@@ -97,6 +99,17 @@ class ArchitectLandscapeBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (!hasDraft && onEditLandscapeUnderlay != null &&
+                    (activeTool == ArchitectTool.terrain ||
+                        activeTool == ArchitectTool.contour ||
+                        activeTool == ArchitectTool.terrainPad))
+                  IconButton(
+                    key: const ValueKey('architect-landscape-underlay-settings'),
+                    tooltip: l.architectTerrainLandscapeUnderlay,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onEditLandscapeUnderlay,
+                    icon: const AppIcon(AppIconId.link, size: 18),
+                  ),
                 if (activeTool == ArchitectTool.contour)
                   ..._buildContourControls(context, l, colors)
                 else if (activeTool == ArchitectTool.terrain)

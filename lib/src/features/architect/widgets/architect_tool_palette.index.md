@@ -18,6 +18,12 @@ Both supported ARB locales provide all labels.
 
 ## 1. How to use this map
 
+The workspace builder places `ArchitectToolCategoryRail` next to the viewport
+and `_buildBottomTools` below it. The rail and the catalog search share the
+category state and view filtering. `_selectCategory` changes the visible tools
+and ends incompatible drawing via Pan. Individual tool buttons invoke the
+workspace's existing tool callbacks. Phone tool buttons use localized tooltips.
+
 Site Plan opens in Select. `_buildSiteQuickBar` shows alignment, parcel,
 setback, CAD visibility when available, and terrain commands for a selected
 underlay. The Landscape category also exposes parcel and setback tools.
@@ -50,7 +56,7 @@ tool-reset path.
 | `[SEC-00-IMPORTS]` | `[TAG:ARCH_PALETTE_IMPORTS]` | Package, model, service, and widget imports |
 | `[SEC-01-WIDGET]` | `[TAG:ARCH_PALETTE_WIDGET]` | Declarations: `ArchitectToolPalette` |
 | `[SEC-02-STATE]` | `[TAG:ARCH_PALETTE_STATE]` | `_ArchitectToolPaletteState` state fields (51 fields: `category`, `colors`, `activeTool`, `mode`, `onToolChanged`) |
-| `[SEC-03-BUILD]` | `[TAG:ARCH_PALETTE_BUILD_LAYOUT]` | Widget Build & HUD Layout: `build`, `_buildToolButton` (2 methods) |
+| `[SEC-03-BUILD]` | `[TAG:ARCH_PALETTE_BUILD_LAYOUT]` | Category rail and bottom tools: `build`, `_buildBottomTools`, `_buildToolButton` |
 | `[SEC-04-WALLS]` | `[TAG:ARCH_PALETTE_WALL_OPS]` | Wall Drafting, Splitting & Joints: `_buildWallSubBar`, `_chooseWallType`, `_buildDrawingShortcut` (3 methods) |
 | `[SEC-05-OPENINGS]` | `[TAG:ARCH_PALETTE_FENEST_OPENINGS]` | Doors, Windows & Openings: `_buildWindowSubBar`, `_buildDoorSubBar` (2 methods) |
 | `[SEC-06-BUILD]` | `[TAG:ARCH_PALETTE_COMPONENT_SUB]` | Widget Build & HUD Layout: `_buildComponentSubBar`, `_buildColumnSubBar`, `_buildStairShapeButtons`, `_buildStairSubBar`, `_buildBeamSubBar` (5 methods) |

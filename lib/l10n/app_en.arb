@@ -7049,6 +7049,12 @@
   "architectToolVegetation": "Planting",
   "architectToolSiteFence": "Site fence",
   "architectTerrainPropertiesTitle": "Terrain properties",
+  "architectTerrainLandscapeUnderlay": "Landscape underlay",
+  "@architectTerrainLandscapeUnderlay": {
+    "description": "Terrain property for the Site Plan underlay that the landscape follows"
+  },
+  "architectTerrainLandscapeUnderlayNone": "No link",
+  "architectTerrainLandscapeUnderlayHint": "Moving this underlay in plan also moves the existing and proposed terrain and all Site Plan landscape objects.",
   "architectTerrainStateExisting": "Existing",
   "architectTerrainStateProposed": "Proposed",
   "architectTerrainStateExistingFull": "Existing terrain",

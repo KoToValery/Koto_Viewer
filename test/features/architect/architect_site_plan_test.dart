@@ -193,6 +193,8 @@ void main() {
       await tester.ensureVisible(landscapeCat);
       await tester.tap(landscapeCat);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-tool-terrain')));
+      await tester.pumpAndSettle();
 
       await workspace.wallTap(tester, const Offset(1, 1));
       await workspace.wallTap(tester, const Offset(5, 1));

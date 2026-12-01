@@ -34,15 +34,19 @@ Future<void> prepare(WidgetTester tester, IconData icon) async {
   final tool = toolsByIcon[icon]!;
   final control = find.byKey(ValueKey('architect-tool-${tool.name}'));
   if (control.evaluate().isEmpty) {
-    final category = ArchitectToolCategory.of(toolsByIcon[icon]!);
-    await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(ValueKey('architect-category-${category.name}')),
-    );
-    await tester.pumpAndSettle();
+    await chooseCategory(tester, ArchitectToolCategory.of(tool));
   }
   await tester.ensureVisible(control);
+}
+
+Future<void> chooseCategory(
+  WidgetTester tester,
+  ArchitectToolCategory category,
+) async {
+  final button = find.byKey(ValueKey('architect-category-rail-${category.name}'));
+  await tester.ensureVisible(button);
+  await tester.tap(button);
+  await tester.pumpAndSettle();
 }
 
 Future<void> choose(WidgetTester tester, IconData icon) async {

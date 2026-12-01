@@ -23394,6 +23394,24 @@ abstract class AppLocalizations {
   /// **'Terrain properties'**
   String get architectTerrainPropertiesTitle;
 
+  /// Terrain property for the Site Plan underlay that the landscape follows
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape underlay'**
+  String get architectTerrainLandscapeUnderlay;
+
+  /// No description provided for @architectTerrainLandscapeUnderlayNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No link'**
+  String get architectTerrainLandscapeUnderlayNone;
+
+  /// No description provided for @architectTerrainLandscapeUnderlayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving this underlay in plan also moves the existing and proposed terrain and all Site Plan landscape objects.'**
+  String get architectTerrainLandscapeUnderlayHint;
+
   /// No description provided for @architectTerrainStateExisting.
   ///
   /// In en, this message translates to:

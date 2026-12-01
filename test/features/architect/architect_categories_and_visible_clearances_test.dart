@@ -29,7 +29,7 @@ void main() {
       (tester) async {
         final model = workspace.commands();
         addTearDown(model.dispose);
-        tester.view.physicalSize = const Size(360, 800);
+        tester.view.physicalSize = const Size(360, 710);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -42,19 +42,29 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final rail = find.byKey(const ValueKey('architect-category-rail'));
+        final bottom = find.byKey(const ValueKey('architect-bottom-tools'));
+        final viewport = find.byKey(const ValueKey('architect-viewport-input'));
+        expect(tester.getRect(rail).right, tester.getRect(viewport).left);
+        expect(tester.getSize(bottom).width, 360);
         for (final category in ArchitectToolCategory.values) {
-          await tester.tap(
-            find.byKey(const ValueKey('architect-tool-category')),
+          await tool_ui.chooseCategory(tester, category);
+          expect(
+            tester.widget<IconButton>(
+              find.byKey(ValueKey('architect-category-rail-${category.name}')),
+            ).isSelected,
+            isTrue,
           );
-          await tester.pumpAndSettle();
-          final categoryButton = find.byKey(
-            ValueKey('architect-category-${category.name}'),
-          );
-          await tester.ensureVisible(categoryButton);
-          await tester.pumpAndSettle();
-          await tester.tap(categoryButton);
-          await tester.pumpAndSettle();
           if (category == ArchitectToolCategory.furnishing) {
+            expect(find.byType(ArchitectComponentLibraryDialog), findsNothing);
+            expect(
+              find.byKey(const ValueKey('architect-tool-floorDrain')),
+              findsOneWidget,
+            );
+            await tester.tap(
+              find.byKey(const ValueKey('architect-tool-component')),
+            );
+            await tester.pumpAndSettle();
             expect(
               find.byType(ArchitectComponentLibraryDialog),
               findsOneWidget,
@@ -67,8 +77,12 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(
-              tester.getSize(find.byType(ArchitectToolPalette)).height,
+              tester.getSize(bottom).height,
               lessThan(90),
+            );
+            expect(
+              find.byKey(const ValueKey('architect-tool-floorDrain')),
+              findsOneWidget,
             );
             expect(
               find.byKey(const ValueKey('component-tool-size-btn')),

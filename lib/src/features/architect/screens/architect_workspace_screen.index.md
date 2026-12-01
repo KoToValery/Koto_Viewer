@@ -5,6 +5,14 @@
 
 ## 1. How to use this map
 
+### Main tool controls
+
+`[TAG:BUILD_LAYOUT]` places the category rail beside the viewport and gives the
+bottom palette the full workspace width. `_workspaceNavigationBar` opens the
+localized tool browser. The palette owns category state and sends tool changes
+through `_changeTool`. During drag and freeform stair placement the controls
+hide while the left space keeps the viewport input origin stable.
+
 ### Freeform stair reference
 
 New placement follows the wall drafting archetype: `ArchitectStairPerimeterDraft`
@@ -50,6 +58,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:STATE_FIELDS] | Tool flags, drafting state, caches, and preview state |
 | [TAG:UNDERLAY_TOOLS] | CAD/raster underlay handlers and related state |
 | [TAG:UNDERLAY_CROP] | Selected CAD/raster clipping grips, isolated preview and one-release commit |
+| [TAG:SITE_LANDSCAPE_UNDERLAY] | Translate the Site Plan landscape when its linked CAD or raster underlay moves |
 | [TAG:CAD_UNDERLAY_IMPORT] | Choose an underlay file, review CAD units or choose a PDF page, then publish |
 | [TAG:UNDERLAY_DRAG] | Underlay snap and repositioning |
 | [TAG:DRAG_TOOL] | Two-point drag and element relocation |
@@ -158,6 +167,16 @@ The manager's copy action opens `ArchitectCopyStoreyDialog` and executes
 state are maintained in the manager.
 
 ### Terrain properties
+
+`_showTerrainProperties` exposes the project's optional `landscapeUnderlay`
+reference on outer terrain boundaries. The terrain toolbar opens
+`_editLandscapeUnderlay` for surveys with only contours, spots or pads.
+`_withMovedUnderlaySite` applies the matching underlay's planar delta to the
+parcel and `ArchitectSiteLandscape.translate` moves both terrain states,
+site survey coordinates and landscape elements. Underlay center drags and
+two-point moves use the same path for preview and their single history commit.
+The numerical site clearance move translates the linked landscape once
+together with the parcel and all site underlays.
 
 Site Plan selection uses `ArchitectLandscapeTool.terrainStateOf`. Properties
 and the landscape bar call `_setTerrainState`, which moves the selected terrain

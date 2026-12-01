@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show mapEquals;
 import '../services/architect_underlay_service.dart';
+import '../services/architect_site_landscape.dart';
 import '../services/architect_drag_controller.dart';
 import '../services/architect_ceiling_geometry.dart';
 import '../widgets/architect_ceiling_drafting_bar.dart';
@@ -401,6 +402,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:UNDERLAY_DRAG] UNDERLAY 2-POINT SNAP DRAG & SELECTION
 //   ↳ [SUB]        [TAG:CAD_UNDERLAY_IMPORT] Choose and publish an underlay
 //   ↳ [SUB]        [TAG:SITE_PLAN_TOOLS] Survey alignment and parcel placement
+//   ↳ [SUB]        [TAG:SITE_LANDSCAPE_UNDERLAY] Site landscape follows its reference underlay
 //   ↳ [SUB]        [TAG:ARC_EXACT_PLACEMENT] Chord input, shaping, exact rise, commit
 //   ↳ [SUB]        [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment
 //   ↳ [SUB]        [TAG:POLYGON_ANGLE_LOCK] Temporary on-canvas contour angle constraint
@@ -978,7 +980,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  Widget _workspaceNavigationBar() {
+  Widget _workspaceNavigationBar({VoidCallback? onBrowseTools}) {
 
     final compact = MediaQuery.sizeOf(context).width < 800;
 
@@ -993,6 +995,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         child: Row(
 
           children: [
+            if (onBrowseTools != null)
+              IconButton(
+                key: const ValueKey('architect-tool-category'),
+                tooltip: context.l10n.architectToolSearch,
+                color: Colors.white,
+                onPressed: onBrowseTools,
+                icon: const AppIcon(AppIconId.search),
+              ),
+
 
             Expanded(
 
@@ -4549,9 +4560,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
       _elementMoveDelta = delta;
       if (_cadDragSource != null) {
-        final shifted = _withMovedSiteParcel(
+        final shifted = _withMovedUnderlaySite(
           _cadDragSource!,
           origCfg.storeyId,
+          (id: origCfg.effectiveId, isCad: true),
           delta,
         );
         _elementMovePreview = identical(shifted, _cadDragSource!)
@@ -4574,9 +4586,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
       _elementMoveDelta = delta;
       if (_rasterDragSource != null && _rasterDragOriginal != null) {
-        final shifted = _withMovedSiteParcel(
+        final shifted = _withMovedUnderlaySite(
           _rasterDragSource!,
           _rasterDragOriginal!.storeyId,
+          (id: _rasterDragOriginal!.id, isCad: false),
           delta,
         );
         _elementMovePreview = identical(shifted, _rasterDragSource!)
@@ -4604,9 +4617,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           (preview.lockedCadOriginX != original.lockedCadOriginX ||
               preview.lockedCadOriginY != original.lockedCadOriginY)) {
         _commands.commit(
-          _withMovedSiteParcel(
+          _withMovedUnderlaySite(
             _project.withCadUnderlayUpdated(preview),
             preview.storeyId,
+            (id: preview.effectiveId, isCad: true),
             delta,
           ),
         );
@@ -4630,12 +4644,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           preview.position != original.position) {
         final delta = preview.position - original.position;
         _commands.commit(
-          _withMovedSiteParcel(
+          _withMovedUnderlaySite(
             _project.copyWith(rasterUnderlays: [
               for (final r in _project.rasterUnderlays)
                 if (r.id == preview.id) preview else r,
             ]),
             preview.storeyId,
+            (id: preview.id, isCad: false),
             delta,
           ),
         );
@@ -5310,7 +5325,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _underlaysByStorey[storeyId] = imported.document;
           _unavailableUnderlayStoreys.remove(storeyId);
         }
-        _commands.commit(updatedProject);
+        final landscapeUnderlay = _project.landscapeUnderlay;
+        _commands.commit(
+          isSitePlan &&
+                  existing != null &&
+                  landscapeUnderlay == (id: existing.effectiveId, isCad: true) &&
+                  config.effectiveId != existing.effectiveId
+              ? updatedProject.copyWith(
+                  landscapeUnderlay: (id: config.effectiveId, isCad: true),
+                )
+              : updatedProject,
+        );
         if (!reload && _project.activeStoreyId == storeyId) {
           _selectedCadUnderlayId = config.effectiveId;
           _isCadUnderlaySelected = config.visible;
@@ -5792,6 +5817,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           rasterUnderlays: _project.rasterUnderlays
               .where((r) => r.id != selected.id)
               .toList(),
+          clearLandscapeUnderlay: _project.siteStorey?.id == selected.storeyId &&
+              _project.landscapeUnderlay == (id: selected.id, isCad: false),
         ),
       );
     });
@@ -6240,6 +6267,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     );
   }
 
+  // --- SUBSECTION: [TAG:SITE_LANDSCAPE_UNDERLAY] Site landscape follows its reference underlay ---
+  ArchitectProject _withMovedUnderlaySite(
+    ArchitectProject base,
+    String storeyId,
+    ArchitectLandscapeUnderlay underlay,
+    Offset delta,
+  ) {
+    if (base.siteStorey?.id != storeyId || delta.distanceSquared <= 1e-16) {
+      return base;
+    }
+    final link = base.landscapeUnderlay;
+    if (link != null && link != underlay) return base;
+    return link == null
+        ? _withMovedSiteParcel(base, storeyId, delta)
+        : ArchitectSiteLandscape.translate(base, delta);
+  }
+
   ArchitectProject _withMovedSiteParcel(
     ArchitectProject base,
     String storeyId,
@@ -6263,7 +6307,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     Offset delta,
   ) {
     if (delta.distanceSquared <= 1e-16) return base;
-    var next = _withMovedSiteParcel(base, storeyId, delta);
+    var next = base.siteStorey?.id == storeyId && base.landscapeUnderlay != null
+        ? ArchitectSiteLandscape.translate(base, delta)
+        : _withMovedSiteParcel(base, storeyId, delta);
     final fallback = _restoredUnderlayFrame ?? widget.underlayFrame;
     for (final cfg in next.cadUnderlaysForStorey(storeyId)) {
       final frame = cfg.frame(fallback);
@@ -29735,9 +29781,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _activeMagneticGuides = _dragController.magneticGuides;
     if (_dragController.isUnderlay) {
       final delta = _dragController.deltaModel;
-      final shifted = delta != null && delta.distance > 1e-7
-          ? _withMovedSiteParcel(_project, _dragController.storeyId, delta)
-          : _project;
+      final cad = _dragController.isCadUnderlay
+          ? _project.cadUnderlayById(
+              _dragController.storeyId, _selectedCadUnderlayId,
+            )
+          : null;
+      final raster = _dragController.isCadUnderlay
+          ? null
+          : _project.rasterUnderlays
+                .where((r) => r.id == _dragController.rasterId)
+                .firstOrNull;
+      final shifted = switch ((delta, cad, raster)) {
+        (final delta?, final cad?, _) => _withMovedUnderlaySite(
+          _project,
+          cad.storeyId,
+          (id: cad.effectiveId, isCad: true),
+          delta,
+        ),
+        (final delta?, _, final raster?) => _withMovedUnderlaySite(
+          _project,
+          raster.storeyId,
+          (id: raster.id, isCad: false),
+          delta,
+        ),
+        _ => _project,
+      };
       _elementMovePreview = identical(shifted, _project) ? null : shifted;
       _elementMoveDelta = delta;
       return;
@@ -29787,9 +29855,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             lockOrigin: true,
           );
           _commands.commit(
-            _withMovedSiteParcel(
+            _withMovedUnderlaySite(
               _project.withCadUnderlayUpdated(updated),
-              storeyId,
+              cfg.storeyId,
+              (id: cfg.effectiveId, isCad: true),
               dragDelta,
             ),
           );
@@ -29813,9 +29882,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               if (r.id == rasterId) updated else r,
           ];
           _commands.commit(
-            _withMovedSiteParcel(
+            _withMovedUnderlaySite(
               _project.copyWith(rasterUnderlays: list),
-              storeyId,
+              raster.storeyId,
+              (id: raster.id, isCad: false),
               delta,
             ),
           );
@@ -34684,58 +34754,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-    return CallbackShortcuts(
-
-      bindings: {
-
-        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-
-            _undoModel,
-
-        const SingleActivator(LogicalKeyboardKey.keyY, control: true):
-
-            _redoModel,
-
-        const SingleActivator(LogicalKeyboardKey.keyD, control: true):
-            _startDragSession,
-
-        const SingleActivator(LogicalKeyboardKey.keyD, meta: true):
-            _startDragSession,
-
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _openFindAndSelectDialog,
-
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-            _openFindAndSelectDialog,
-
-        const SingleActivator(LogicalKeyboardKey.escape): _cancelDrafting,
-
-      },
-
-      child: Focus(
-
-        autofocus: true,
-
-        child: PopScope(
-
-          canPop: _allowDirectPop ||
-              (_isInPlanCanvas && !Navigator.of(context).canPop()),
-
-          onPopInvokedWithResult: (didPop, result) {
-
-            if (!didPop) {
-
-              unawaited(_handleWorkspaceBack());
-
-            }
-
-          },
-
-          child: Scaffold(
-
-          backgroundColor: const Color(0xFF141419),
-
-          appBar: AppBar(
+    final appBar = AppBar(
 
             backgroundColor: const Color(0xFF1E1E26),
 
@@ -35343,649 +35362,642 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                     .toList(),
 
+    );
+
+    Widget buildWithTools(ArchitectToolWorkspaceBuilder builder) =>
+        ArchitectToolPalette(
+      workspaceBuilder: builder,
+      zonePresets: _zonePresets,
+
+      drawingOnly: !_commands.isPlan,
+
+      sitePlan: _commands.isPlan && _project.activeStorey.isSite,
+      selectedSiteUnderlay: _hasSelectedSiteUnderlay,
+      onSiteAction: _onSiteAction,
+      canEditSiteCadVisibility:
+          _isCadUnderlaySelected && _canEditSiteCadVisibility,
+      canAlignSite: _hasSelectedSiteUnderlay && !_underlayBusy,
+      hasSiteParcel: _project.activeStorey.siteParcel != null,
+
+      viewSwitchEpoch: _paletteViewEpoch,
+
+      onTerrain: _commands.view == ArchitectWorkspaceView.elevation ? _startTerrainDraft : null,
+
+      activeTool: _activeTool,
+      interactionMode: _interactionMode,
+      selectionTool: _selectionDrawingTool ?? _quickDrawingTool,
+      onSelectAll: _effectiveSelection.isEmpty ? null : _selectSimilarElements,
+      onFindAndSelect: _openFindAndSelectDialog,
+      onDrawSelection: _startDrawingFromSelection,
+
+      onToolChanged: _changeTool,
+
+      multiSelect: _multiSelect,
+
+      onToggleMultiSelect: _toggleMultiSelection,
+
+      activeZoneCategory: _activeZoneCategory,
+
+      onZoneCategoryChanged: (cat) =>
+
+          setState(() => _activeZoneCategory = cat),
+
+      wallThickness: _wallThickness,
+
+      onWallThicknessChanged: (t) =>
+
+          setState(() => _wallThickness = t),
+
+      wallMode: _wallMode,
+
+      curvedWall: _wallCurved,
+
+      onArcWallSelected: () {
+
+        _setDraftWallCurve(true);
+
+      },
+
+      onWallModeChanged: (m) {
+
+        _setDraftWallCurve(false);
+        setState(() => _wallMode = m);
+
+      },
+
+      isChainingWall:
+
+          _draftStart != null &&
+
+          _wallMode == WallDraftingMode.chained,
+
+      onFinishChainedWall: () {
+
+        if (_wallDirectionLocked && _draftEnd != null) {
+
+          _commitCurrentWallSegment(
+
+            _draftEnd!,
+
+            continueChain: false,
+
+          );
+
+        } else {
+
+          _finishChainedWall();
+
+        }
+
+      },
+
+      wallTypes: _availableWallTypes,
+
+      activeWallType: _activeWallType,
+
+      onWallTypeSelected: _selectWallType,
+
+      onCreateWallVariant: _createWallVariant,
+      onManageWallTypes: _showWallTypes,
+      onDeleteWallType: _deleteWallType,
+      wallProjectId: _project.id,
+      wallUnit: _project.units,
+
+      onCreateFenestration: _openFenestrationEditor,
+
+      activeWindowStyle:
+          selectedWindow?.resolvedStyle ??
+          _elementTool.activeWindowStyle ??
+          FenestrationLibraryService.instance.activeWindowStyle,
+
+      activeDoorStyle:
+          selectedDoor?.resolvedStyle ??
+          _elementTool.activeDoorStyle ??
+          FenestrationLibraryService.instance.activeDoorStyle,
+
+      selectedDoor: _touchHoldSelecting ? null : selectedDoor,
+      selectedWindow: _touchHoldSelecting ? null : selectedWindow,
+
+      doorHasCasing: selectedDoor?.effectiveHasCasing ?? _doorHasCasing,
+      onDoorHasCasingChanged: (c) {
+        if (selectedDoor != null) {
+          _updateSelectedDoor(hasCasing: c);
+        } else {
+          setState(() => _doorHasCasing = c);
+        }
+      },
+
+      windowHasCasing: selectedWindow?.effectiveHasCasing ??
+          _elementTool.windowHasCasing,
+      onWindowHasCasingChanged: (c) {
+        if (selectedWindow != null) {
+          _updateSelectedWindow(hasCasing: c);
+        } else {
+          _elementTool.setWindowParams(hasCasing: c);
+        }
+      },
+
+      windowIsFlipped: selectedWindow?.isFlipped,
+      onWindowFlippedChanged: (f) {
+        if (selectedWindow != null) {
+          _updateSelectedWindow(isFlipped: f);
+        }
+      },
+
+      onWindowStyleSelected: (style) {
+        if (selectedWindow != null) {
+          _updateSelectedWindow(styleId: style.id);
+        } else {
+          setState(() {
+            _elementTool.setWindowStyle(style);
+          });
+        }
+      },
+
+      onDoorStyleSelected: (style) {
+        if (selectedDoor != null) {
+          _updateSelectedDoor(styleId: style.id);
+        } else {
+          setState(() {
+            _doorWidth = style.defaultWidth;
+            _doorHeight = style.defaultHeight;
+            _doorSill = style.defaultSillHeight;
+            _elementTool.setDoorStyle(style);
+          });
+        }
+      },
+
+      doorWidth: selectedDoor?.width ?? _doorWidth,
+
+      onDoorWidthChanged: (w) {
+        if (selectedDoor != null) {
+          _updateSelectedDoor(width: w);
+        } else {
+          setState(() => _doorWidth = w);
+        }
+      },
+
+      doorHeight: selectedDoor?.height ?? _doorHeight,
+
+      onDoorHeightChanged: (h) {
+        if (selectedDoor != null) {
+          _updateSelectedDoor(height: h);
+        } else {
+          setState(() => _doorHeight = h);
+        }
+      },
+
+      doorSill: selectedDoor?.sillHeight ?? _doorSill,
+
+      onDoorSillChanged: (s) {
+        if (selectedDoor != null) {
+          _updateSelectedDoor(sill: s);
+        } else {
+          setState(() => _doorSill = s);
+        }
+      },
+
+      isHingeLeft: selectedDoor?.isHingeLeft ?? _isHingeLeft,
+
+      onHingeSideChanged: (left) {
+        if (selectedDoor != null) {
+          _updateSelectedDoor(isHingeLeft: left);
+        } else {
+          setState(() => _isHingeLeft = left);
+        }
+      },
+
+      windowWidth: selectedWindow?.width ?? _elementTool.windowWidth,
+
+      onWindowWidthChanged: (w) {
+        if (selectedWindow != null) {
+          _updateSelectedWindow(width: w);
+        } else {
+          _elementTool.setWindowParams(width: w);
+        }
+      },
+
+      windowHeight: selectedWindow?.height ?? _elementTool.windowHeight,
+
+      onWindowHeightChanged: (h) {
+        if (selectedWindow != null) {
+          _updateSelectedWindow(height: h);
+        } else {
+          _elementTool.setWindowParams(height: h);
+        }
+      },
+
+      windowSill: selectedWindow?.sillHeight ?? _elementTool.windowSill,
+
+      onWindowSillChanged: (s) {
+        if (selectedWindow != null) {
+          _updateSelectedWindow(sill: s);
+        } else {
+          _elementTool.setWindowParams(sill: s);
+        }
+      },
+
+      selectedColumn: _touchHoldSelecting ? null : selectedColumn,
+
+      columnShape:
+          selectedColumn?.shape ?? _elementTool.columnShape,
+
+      onColumnShapeChanged: (sh) {
+        if (selectedColumn != null) {
+          _updateSelectedColumn(shape: sh);
+        } else {
+          _elementTool.setColumnParams(shape: sh);
+        }
+      },
+
+      columnWidth:
+          selectedColumn?.width ?? _elementTool.columnWidth,
+
+      onColumnWidthChanged: (cw) {
+        if (selectedColumn != null) {
+          _updateSelectedColumn(width: cw);
+        } else {
+          _elementTool.setColumnParams(width: cw);
+        }
+      },
+
+      columnDepth:
+          selectedColumn?.depth ?? _elementTool.columnDepth,
+
+      onColumnDepthChanged: (cd) {
+        if (selectedColumn != null) {
+          _updateSelectedColumn(depth: cd);
+        } else {
+          _elementTool.setColumnParams(depth: cd);
+        }
+      },
+
+      columnHeight: selectedColumn != null
+          ? selectedColumn.height
+          : _elementTool.columnHeight,
+
+      onColumnHeightChanged: (ch) {
+        if (selectedColumn != null) {
+          _updateSelectedColumn(height: ch);
+        } else {
+          _elementTool.setColumnParams(height: ch);
+        }
+      },
+
+      columnBaseOffset:
+          selectedColumn?.baseOffset ??
+          _elementTool.columnBaseOffset,
+
+      onColumnBaseOffsetChanged: (cb) {
+        if (selectedColumn != null) {
+          _updateSelectedColumn(baseOffset: cb);
+        } else {
+          _elementTool.setColumnParams(baseOffset: cb);
+        }
+      },
+
+      activeStoreyHeight: _project.activeStorey.height,
+
+      selectedBeam: _touchHoldSelecting ? null : selectedBeam,
+
+      beamWidth: selectedBeam?.width ?? _elementTool.beamWidth,
+
+      onBeamWidthChanged: (bw) {
+        if (selectedBeam != null) {
+          _updateSelectedBeam(width: bw);
+        } else {
+          _elementTool.setBeamParams(width: bw);
+        }
+      },
+
+      beamDepth: selectedBeam?.depth ?? _elementTool.beamDepth,
+
+      onBeamDepthChanged: (bd) {
+        if (selectedBeam != null) {
+          _updateSelectedBeam(depth: bd);
+        } else {
+          _elementTool.setBeamParams(depth: bd);
+        }
+      },
+
+      beamBaseOffset:
+          selectedBeam?.baseOffset ?? _elementTool.beamBaseOffset,
+
+      onBeamBaseOffsetChanged: (bo) {
+        if (selectedBeam != null) {
+          _updateSelectedBeam(baseOffset: bo);
+        } else {
+          _elementTool.setBeamParams(baseOffset: bo);
+        }
+      },
+
+      beamSlopeDegrees:
+          selectedBeam?.slopeDegrees ??
+          _elementTool.beamSlopeDegrees,
+
+      onBeamSlopeChanged: (bs) {
+        if (selectedBeam != null) {
+          _updateSelectedBeam(slopeDegrees: bs);
+        } else {
+          _elementTool.setBeamParams(slopeDegrees: bs);
+        }
+      },
+
+      selectedStair: activeSelectedStair,
+      stairDesign: activeStairDesign,
+      onStairShapeChanged: (shape) {
+        if (activeSelectedStair != null &&
+            activeSelectedStair.design?.layout != null) {
+          _clearSelection();
+          _elementTool.setStairParams(
+            design: _elementTool.stairDesign.copyWith(
+              shape: shape,
+              autoRisers: true,
+              clearLayout: true,
+            ),
+          );
+          _changeTool(ArchitectTool.stair, toggle: false);
+          return;
+        }
+        _applyQuickStairDesign(
+          activeSelectedStair,
+          activeStairDesign.copyWith(
+            shape: shape,
+            autoRisers: true,
           ),
-
-          bottomNavigationBar: _is3DView || !_commands.hasView
-
-              ? null
-
-              : Visibility(
-                  visible: !_dragController.isActive && _stairDraft == null,
-                  maintainState: true,
-                  child: ArchitectToolPalette(
-
-                  zonePresets: _zonePresets,
-
-                  drawingOnly: !_commands.isPlan,
-
-                  sitePlan: _commands.isPlan && _project.activeStorey.isSite,
-                  selectedSiteUnderlay: _hasSelectedSiteUnderlay,
-                  onSiteAction: _onSiteAction,
-                  canEditSiteCadVisibility:
-                      _isCadUnderlaySelected && _canEditSiteCadVisibility,
-                  canAlignSite: _hasSelectedSiteUnderlay && !_underlayBusy,
-                  hasSiteParcel: _project.activeStorey.siteParcel != null,
-
-                  viewSwitchEpoch: _paletteViewEpoch,
-
-                  onTerrain: _commands.view == ArchitectWorkspaceView.elevation ? _startTerrainDraft : null,
-
-                  activeTool: _activeTool,
-                  interactionMode: _interactionMode,
-                  selectionTool: _selectionDrawingTool ?? _quickDrawingTool,
-                  onSelectAll: _effectiveSelection.isEmpty ? null : _selectSimilarElements,
-                  onFindAndSelect: _openFindAndSelectDialog,
-                  onDrawSelection: _startDrawingFromSelection,
-
-                  onToolChanged: _changeTool,
-
-                  multiSelect: _multiSelect,
-
-                  onToggleMultiSelect: _toggleMultiSelection,
-
-                  activeZoneCategory: _activeZoneCategory,
-
-                  onZoneCategoryChanged: (cat) =>
-
-                      setState(() => _activeZoneCategory = cat),
-
-                  wallThickness: _wallThickness,
-
-                  onWallThicknessChanged: (t) =>
-
-                      setState(() => _wallThickness = t),
-
-                  wallMode: _wallMode,
-
-                  curvedWall: _wallCurved,
-
-                  onArcWallSelected: () {
-
-                    _setDraftWallCurve(true);
-
-                  },
-
-                  onWallModeChanged: (m) {
-
-                    _setDraftWallCurve(false);
-                    setState(() => _wallMode = m);
-
-                  },
-
-                  isChainingWall:
-
-                      _draftStart != null &&
-
-                      _wallMode == WallDraftingMode.chained,
-
-                  onFinishChainedWall: () {
-
-                    if (_wallDirectionLocked && _draftEnd != null) {
-
-                      _commitCurrentWallSegment(
-
-                        _draftEnd!,
-
-                        continueChain: false,
-
-                      );
-
-                    } else {
-
-                      _finishChainedWall();
-
-                    }
-
-                  },
-
-                  wallTypes: _availableWallTypes,
-
-                  activeWallType: _activeWallType,
-
-                  onWallTypeSelected: _selectWallType,
-
-                  onCreateWallVariant: _createWallVariant,
-                  onManageWallTypes: _showWallTypes,
-                  onDeleteWallType: _deleteWallType,
-                  wallProjectId: _project.id,
-                  wallUnit: _project.units,
-
-                  onCreateFenestration: _openFenestrationEditor,
-
-                  activeWindowStyle:
-                      selectedWindow?.resolvedStyle ??
-                      _elementTool.activeWindowStyle ??
-                      FenestrationLibraryService.instance.activeWindowStyle,
-
-                  activeDoorStyle:
-                      selectedDoor?.resolvedStyle ??
-                      _elementTool.activeDoorStyle ??
-                      FenestrationLibraryService.instance.activeDoorStyle,
-
-                  selectedDoor: _touchHoldSelecting ? null : selectedDoor,
-                  selectedWindow: _touchHoldSelecting ? null : selectedWindow,
-
-                  doorHasCasing: selectedDoor?.effectiveHasCasing ?? _doorHasCasing,
-                  onDoorHasCasingChanged: (c) {
-                    if (selectedDoor != null) {
-                      _updateSelectedDoor(hasCasing: c);
-                    } else {
-                      setState(() => _doorHasCasing = c);
-                    }
-                  },
-
-                  windowHasCasing: selectedWindow?.effectiveHasCasing ??
-                      _elementTool.windowHasCasing,
-                  onWindowHasCasingChanged: (c) {
-                    if (selectedWindow != null) {
-                      _updateSelectedWindow(hasCasing: c);
-                    } else {
-                      _elementTool.setWindowParams(hasCasing: c);
-                    }
-                  },
-
-                  windowIsFlipped: selectedWindow?.isFlipped,
-                  onWindowFlippedChanged: (f) {
-                    if (selectedWindow != null) {
-                      _updateSelectedWindow(isFlipped: f);
-                    }
-                  },
-
-                  onWindowStyleSelected: (style) {
-                    if (selectedWindow != null) {
-                      _updateSelectedWindow(styleId: style.id);
-                    } else {
-                      setState(() {
-                        _elementTool.setWindowStyle(style);
-                      });
-                    }
-                  },
-
-                  onDoorStyleSelected: (style) {
-                    if (selectedDoor != null) {
-                      _updateSelectedDoor(styleId: style.id);
-                    } else {
-                      setState(() {
-                        _doorWidth = style.defaultWidth;
-                        _doorHeight = style.defaultHeight;
-                        _doorSill = style.defaultSillHeight;
-                        _elementTool.setDoorStyle(style);
-                      });
-                    }
-                  },
-
-                  doorWidth: selectedDoor?.width ?? _doorWidth,
-
-                  onDoorWidthChanged: (w) {
-                    if (selectedDoor != null) {
-                      _updateSelectedDoor(width: w);
-                    } else {
-                      setState(() => _doorWidth = w);
-                    }
-                  },
-
-                  doorHeight: selectedDoor?.height ?? _doorHeight,
-
-                  onDoorHeightChanged: (h) {
-                    if (selectedDoor != null) {
-                      _updateSelectedDoor(height: h);
-                    } else {
-                      setState(() => _doorHeight = h);
-                    }
-                  },
-
-                  doorSill: selectedDoor?.sillHeight ?? _doorSill,
-
-                  onDoorSillChanged: (s) {
-                    if (selectedDoor != null) {
-                      _updateSelectedDoor(sill: s);
-                    } else {
-                      setState(() => _doorSill = s);
-                    }
-                  },
-
-                  isHingeLeft: selectedDoor?.isHingeLeft ?? _isHingeLeft,
-
-                  onHingeSideChanged: (left) {
-                    if (selectedDoor != null) {
-                      _updateSelectedDoor(isHingeLeft: left);
-                    } else {
-                      setState(() => _isHingeLeft = left);
-                    }
-                  },
-
-                  windowWidth: selectedWindow?.width ?? _elementTool.windowWidth,
-
-                  onWindowWidthChanged: (w) {
-                    if (selectedWindow != null) {
-                      _updateSelectedWindow(width: w);
-                    } else {
-                      _elementTool.setWindowParams(width: w);
-                    }
-                  },
-
-                  windowHeight: selectedWindow?.height ?? _elementTool.windowHeight,
-
-                  onWindowHeightChanged: (h) {
-                    if (selectedWindow != null) {
-                      _updateSelectedWindow(height: h);
-                    } else {
-                      _elementTool.setWindowParams(height: h);
-                    }
-                  },
-
-                  windowSill: selectedWindow?.sillHeight ?? _elementTool.windowSill,
-
-                  onWindowSillChanged: (s) {
-                    if (selectedWindow != null) {
-                      _updateSelectedWindow(sill: s);
-                    } else {
-                      _elementTool.setWindowParams(sill: s);
-                    }
-                  },
-
-                  selectedColumn: _touchHoldSelecting ? null : selectedColumn,
-
-                  columnShape:
-                      selectedColumn?.shape ?? _elementTool.columnShape,
-
-                  onColumnShapeChanged: (sh) {
-                    if (selectedColumn != null) {
-                      _updateSelectedColumn(shape: sh);
-                    } else {
-                      _elementTool.setColumnParams(shape: sh);
-                    }
-                  },
-
-                  columnWidth:
-                      selectedColumn?.width ?? _elementTool.columnWidth,
-
-                  onColumnWidthChanged: (cw) {
-                    if (selectedColumn != null) {
-                      _updateSelectedColumn(width: cw);
-                    } else {
-                      _elementTool.setColumnParams(width: cw);
-                    }
-                  },
-
-                  columnDepth:
-                      selectedColumn?.depth ?? _elementTool.columnDepth,
-
-                  onColumnDepthChanged: (cd) {
-                    if (selectedColumn != null) {
-                      _updateSelectedColumn(depth: cd);
-                    } else {
-                      _elementTool.setColumnParams(depth: cd);
-                    }
-                  },
-
-                  columnHeight: selectedColumn != null
-                      ? selectedColumn.height
-                      : _elementTool.columnHeight,
-
-                  onColumnHeightChanged: (ch) {
-                    if (selectedColumn != null) {
-                      _updateSelectedColumn(height: ch);
-                    } else {
-                      _elementTool.setColumnParams(height: ch);
-                    }
-                  },
-
-                  columnBaseOffset:
-                      selectedColumn?.baseOffset ??
-                      _elementTool.columnBaseOffset,
-
-                  onColumnBaseOffsetChanged: (cb) {
-                    if (selectedColumn != null) {
-                      _updateSelectedColumn(baseOffset: cb);
-                    } else {
-                      _elementTool.setColumnParams(baseOffset: cb);
-                    }
-                  },
-
-                  activeStoreyHeight: _project.activeStorey.height,
-
-                  selectedBeam: _touchHoldSelecting ? null : selectedBeam,
-
-                  beamWidth: selectedBeam?.width ?? _elementTool.beamWidth,
-
-                  onBeamWidthChanged: (bw) {
-                    if (selectedBeam != null) {
-                      _updateSelectedBeam(width: bw);
-                    } else {
-                      _elementTool.setBeamParams(width: bw);
-                    }
-                  },
-
-                  beamDepth: selectedBeam?.depth ?? _elementTool.beamDepth,
-
-                  onBeamDepthChanged: (bd) {
-                    if (selectedBeam != null) {
-                      _updateSelectedBeam(depth: bd);
-                    } else {
-                      _elementTool.setBeamParams(depth: bd);
-                    }
-                  },
-
-                  beamBaseOffset:
-                      selectedBeam?.baseOffset ?? _elementTool.beamBaseOffset,
-
-                  onBeamBaseOffsetChanged: (bo) {
-                    if (selectedBeam != null) {
-                      _updateSelectedBeam(baseOffset: bo);
-                    } else {
-                      _elementTool.setBeamParams(baseOffset: bo);
-                    }
-                  },
-
-                  beamSlopeDegrees:
-                      selectedBeam?.slopeDegrees ??
-                      _elementTool.beamSlopeDegrees,
-
-                  onBeamSlopeChanged: (bs) {
-                    if (selectedBeam != null) {
-                      _updateSelectedBeam(slopeDegrees: bs);
-                    } else {
-                      _elementTool.setBeamParams(slopeDegrees: bs);
-                    }
-                  },
-
-                  selectedStair: activeSelectedStair,
-                  stairDesign: activeStairDesign,
-                  onStairShapeChanged: (shape) {
-                    if (activeSelectedStair != null &&
-                        activeSelectedStair.design?.layout != null) {
-                      _clearSelection();
-                      _elementTool.setStairParams(
-                        design: _elementTool.stairDesign.copyWith(
-                          shape: shape,
-                          autoRisers: true,
-                          clearLayout: true,
-                        ),
-                      );
-                      _changeTool(ArchitectTool.stair, toggle: false);
-                      return;
-                    }
-                    _applyQuickStairDesign(
-                      activeSelectedStair,
-                      activeStairDesign.copyWith(
-                        shape: shape,
-                        autoRisers: true,
-                      ),
-                    );
-                  },
-                  onStairProperties: () =>
-                      _showStairProperties(stair: activeSelectedStair),
-                  onFreeStair: () => activeSelectedStair != null &&
-                          activeSelectedStair.design != null &&
-                          !activeSelectedStair.design!.isSpiral &&
-                          !activeSelectedStair.design!.hasWinders
-                      ? _startFreeStair(
-                          stair: activeSelectedStair,
-                          create: false,
-                        )
-                      : _startFreeStair(),
-                  stairWidth: activeSelectedStair?.width ?? _elementTool.stairWidth,
-                  onStairWidthChanged: (sw) {
-                    if (activeSelectedStair != null) {
-                      _updateSelectedStair(width: sw);
-                    } else {
-                      _elementTool.setStairParams(width: sw);
-                    }
-                  },
-                  stairSteps:
-                      activeSelectedStair?.stepCount ?? _elementTool.stairSteps,
-                  onStairStepsChanged: (st) =>
-                      _elementTool.setStairParams(steps: st),
-                  onStairTotalWidthChanged: (tw) {
-                    final w =
-                        activeSelectedStair?.width ?? _elementTool.stairWidth;
-                    _applyQuickStairDesign(
-                      activeSelectedStair,
-                      activeStairDesign.copyWith(
-                        totalWidth: math.max(2 * w, tw),
-                      ),
-                    );
-                  },
-                  onStairOuterDiameterChanged: (diam) {
-                    final w =
-                        activeSelectedStair?.width ?? _elementTool.stairWidth;
-                    _applyQuickStairDesign(
-                      activeSelectedStair,
-                      activeStairDesign.copyWith(
-                        innerRadius: math.max(0.05, diam / 2.0 - w),
-                      ),
-                    );
-                  },
-                  onStairLandingDepthChanged: (ld) => _applyQuickStairDesign(
-                    activeSelectedStair,
-                    activeStairDesign.copyWith(landingDepth: ld),
-                  ),
-                  onStairLandingOffsetChanged: (offset) =>
-                      _applyQuickStairDesign(
-                        activeSelectedStair,
-                        activeStairDesign.copyWith(landingStepOffset: offset),
-                      ),
-                  onStairRiseChanged: (targetRise) => _applyQuickStairDesign(
-                    activeSelectedStair,
-                    activeStairDesign.copyWith(
-                      followStoreys: false,
-                      rise: targetRise,
-                    ),
-                  ),
-                  onStairGoingChanged: (g) => _applyQuickStairDesign(
-                    activeSelectedStair,
-                    ArchitectStairRules.applyGoingInverse(
-                      activeStairDesign,
-                      g,
-                      width:
-                          activeSelectedStair?.width ?? _elementTool.stairWidth,
-                    ),
-                  ),
-                  onStairRiserChanged: (targetRiser) {
-                    final fitted = ArchitectStairRules.applyTargetRiser(
-                      activeStairDesign, targetRiser,
-                    );
-                    if (fitted == null) {
-                      _operationError();
-                      return;
-                    }
-                    _applyQuickStairDesign(activeSelectedStair, fitted);
-                  },
-                  onStairTurnChanged: (turnLeft) => _applyQuickStairDesign(
-                    activeSelectedStair,
-                    activeStairDesign.copyWith(turnLeft: turnLeft),
-                  ),
-
-                  openingType: _elementTool.openingType,
-
-                  onOpeningTypeChanged: (ot) => _elementTool.setOpeningType(ot),
-                  decorativeDepth: _elementTool.decorativeDepth,
-                  onDecorativeDepthChanged: (d) =>
-                      setState(() => _elementTool.setDecorativeParams(depth: d)),
-                  decorativeSpanLength: _elementTool.decorativeSpanLength,
-                  onDecorativeSpanLengthChanged: (l) => setState(
-                    () => _elementTool.setDecorativeParams(spanLength: l),
-                  ),
-                  decorativeFrameWidth: _elementTool.decorativeFrameWidth,
-                  onDecorativeFrameWidthChanged: (fw) => setState(
-                    () => _elementTool.setDecorativeParams(frameWidth: fw),
-                  ),
-                  decorativeNormalOffset: _elementTool.decorativeNormalOffset,
-                  onDecorativeNormalOffsetChanged: (no) => setState(
-                    () => _elementTool.setDecorativeParams(normalOffset: no),
-                  ),
-                  decorativeMaterial: _elementTool.decorativeMaterial,
-                  onDecorativeMaterialChanged: (m) => setState(
-                    () => _elementTool.setDecorativeParams(material: m),
-                  ),
-                  activeDecorativePreset: _elementTool.activeDecorativePreset,
-                  onDecorativePresetChanged: (p) => setState(
-                    () => _elementTool.setDecorativeParams(
-                      preset: p,
-                      clearPreset: p == null,
-                    ),
-                  ),
-                  showDecorativeOnPlan: _project.showDecorativeOnPlan,
-                  onShowDecorativeOnPlanChanged: (v) {
-                    _commands.execute(SetArchitectShowDecorativeOnPlan(v));
-                    _saveBiMProjectIfAttached();
-                  },
-                  onOpenDecorativeStudio: () => _openDecorativeStudio(),
-                  selectedTerrain: _selectedTerrainBoundary != null ||
-                      _selectedTerrainSpot != null ||
-                      _selectedTerrainContour != null,
-                  landscapeBar: (_activeTool.isLandscapeTool ||
-                          _selectedTerrainBoundary != null ||
-                          _selectedTerrainSpot != null ||
-                          _selectedTerrainContour != null ||
-                          _selectedPathwaySegment != null)
-                      ? ArchitectLandscapeBar(
-                          activeTool: _selectedTerrainBoundary?.isFlatPad == true
-                              ? ArchitectTool.terrainPad
-                              : (_selectedTerrainBoundary != null ||
-                                  _selectedTerrainSpot != null)
-                              ? ArchitectTool.terrain
-                              : (_selectedTerrainContour != null
-                                  ? ArchitectTool.contour
-                                  : (_selectedPathwaySegment != null &&
-                                          !_activeTool.isLandscapeTool
-                                      ? ArchitectTool.pathway
-                                      : _activeTool)),
-                          landscapeTool: _landscapeTool,
-                          project: _project,
-                          onChanged: () {
-                            _updateSelectedLandscapeElement();
-                            _repaintPreview();
-                          },
-                          onTerrainStateChanged: _setTerrainState,
-                          onCreateProposedFromExisting:
-                              _createProposedTerrainFromExisting,
-                          onDatumUpdated: _updateTerrainDatum,
-                          onContourIntervalUpdated:
-                              _updateTerrainContourInterval,
-                          hasSelectedContourOrSpot:
-                              _hasSelectedTerrainContourOrSpot,
-                          hasSelectedTerrain: _selectedTerrainBoundary != null ||
-                              _selectedTerrainSpot != null,
-                          terrainSubModeActive: _terrainSubModeActive,
-                          onTerrainModeSelected: _handleTerrainModeSelected,
-                          onEditSelectedElevation: _editSelectedTerrainElevation,
-                          onCommitDraft: _commitLandscapeDraft,
-                          onUndoPoint: () {
-                            setState(_landscapeTool.undoLastPoint);
-                            _repaintPreview();
-                          },
-                          onCancelDraft: _cancelDrafting,
-                          onSyncTerrainFromGeodesy: _syncTerrainFromGeodesy,
-                          onTriggerChamfer: _triggerChamfer,
-                          onTriggerFillet: _triggerFillet,
-                          hasSelectedPathwaySegment:
-                              _selectedPathwaySegment != null,
-                          hasSelectedPathwayStairs:
-                              _selectedPathwaySegment?.stairGroups.isNotEmpty ==
-                              true,
-                          onPathwayReferenceLineChanged:
-                              _setPathwayReferenceLine,
-                          onFlipPathway: _flipSelectedPathway,
-                          onAutoPathwaySteps: _autoGenerateSelectedPathwaySteps,
-                          onAddPathwayStepGroup: _addSelectedPathwayStepGroup,
-                          onClearPathwaySteps: _clearSelectedPathwaySteps,
-                        )
-                      : null,
-
-                  componentRotation: _componentRotation,
-
-                  onRotateComponent: () {
-
-                    setState(() {
-
-                      _componentRotation = (_componentRotation + math.pi / 2) % (2 * math.pi);
-                      _componentPlacementRotation = (_componentPlacementRotation + 90) % 360;
-
-                    });
-
-                  },
-
-                  onOpenComponentLibrary: () {
-
-                    ArchitectComponentLibraryDialog.show(
-
-                      context,
-                      initialCategory: ComponentLibraryService.instance.activeDefinition.category,
-
-                      onSelectDownpipe: () => _beginDownpipePlacement(),
-                      onSelectFloorDrain: () => _changeTool(ArchitectTool.floorDrain, toggle: false),
-
-                      onSelectComponent: (def) {
-
-                        _changeTool(def.category == ArchitectComponentCategory.services
-                            ? ArchitectTool.services : ArchitectTool.component, toggle: false);
-
-                      },
-
-                      onSelectFenestration: (style) {
-
-                        setState(() {
-
-                          if (style.kind == FenestrationKind.door) {
-
-                            _doorWidth = style.defaultWidth;
-
-                            _doorHeight = style.defaultHeight;
-
-                            _doorSill = style.defaultSillHeight;
-
-                            _elementTool.setDoorStyle(style);
-
-                            FenestrationLibraryService.instance
-
-                                .setActiveDoorStyle(style);
-
-                            _activeTool = ArchitectTool.door;
-
-                          } else {
-
-                            _elementTool.setWindowStyle(style);
-
-                            FenestrationLibraryService.instance
-
-                                .setActiveWindowStyle(style);
-
-                            _activeTool = ArchitectTool.window;
-
-                          }
-
-                        });
-
-                      },
-
-                    );
-
-                  },
-
-                  onOpenComponentStudio: () {
-
-                    ComponentStudioDialog.show(context);
-
-                  },
-
-                ),
-                ),
-
-          body: Column(
-
-            children: [
-
-              _workspaceNavigationBar(),
-
-
-
-              // Main Viewport (2D Canvas or 3D Solid Model)
-
-              Expanded(
-
-                child: Stack(
+        );
+      },
+      onStairProperties: () =>
+          _showStairProperties(stair: activeSelectedStair),
+      onFreeStair: () => activeSelectedStair != null &&
+              activeSelectedStair.design != null &&
+              !activeSelectedStair.design!.isSpiral &&
+              !activeSelectedStair.design!.hasWinders
+          ? _startFreeStair(
+              stair: activeSelectedStair,
+              create: false,
+            )
+          : _startFreeStair(),
+      stairWidth: activeSelectedStair?.width ?? _elementTool.stairWidth,
+      onStairWidthChanged: (sw) {
+        if (activeSelectedStair != null) {
+          _updateSelectedStair(width: sw);
+        } else {
+          _elementTool.setStairParams(width: sw);
+        }
+      },
+      stairSteps:
+          activeSelectedStair?.stepCount ?? _elementTool.stairSteps,
+      onStairStepsChanged: (st) =>
+          _elementTool.setStairParams(steps: st),
+      onStairTotalWidthChanged: (tw) {
+        final w =
+            activeSelectedStair?.width ?? _elementTool.stairWidth;
+        _applyQuickStairDesign(
+          activeSelectedStair,
+          activeStairDesign.copyWith(
+            totalWidth: math.max(2 * w, tw),
+          ),
+        );
+      },
+      onStairOuterDiameterChanged: (diam) {
+        final w =
+            activeSelectedStair?.width ?? _elementTool.stairWidth;
+        _applyQuickStairDesign(
+          activeSelectedStair,
+          activeStairDesign.copyWith(
+            innerRadius: math.max(0.05, diam / 2.0 - w),
+          ),
+        );
+      },
+      onStairLandingDepthChanged: (ld) => _applyQuickStairDesign(
+        activeSelectedStair,
+        activeStairDesign.copyWith(landingDepth: ld),
+      ),
+      onStairLandingOffsetChanged: (offset) =>
+          _applyQuickStairDesign(
+            activeSelectedStair,
+            activeStairDesign.copyWith(landingStepOffset: offset),
+          ),
+      onStairRiseChanged: (targetRise) => _applyQuickStairDesign(
+        activeSelectedStair,
+        activeStairDesign.copyWith(
+          followStoreys: false,
+          rise: targetRise,
+        ),
+      ),
+      onStairGoingChanged: (g) => _applyQuickStairDesign(
+        activeSelectedStair,
+        ArchitectStairRules.applyGoingInverse(
+          activeStairDesign,
+          g,
+          width:
+              activeSelectedStair?.width ?? _elementTool.stairWidth,
+        ),
+      ),
+      onStairRiserChanged: (targetRiser) {
+        final fitted = ArchitectStairRules.applyTargetRiser(
+          activeStairDesign, targetRiser,
+        );
+        if (fitted == null) {
+          _operationError();
+          return;
+        }
+        _applyQuickStairDesign(activeSelectedStair, fitted);
+      },
+      onStairTurnChanged: (turnLeft) => _applyQuickStairDesign(
+        activeSelectedStair,
+        activeStairDesign.copyWith(turnLeft: turnLeft),
+      ),
+
+      openingType: _elementTool.openingType,
+
+      onOpeningTypeChanged: (ot) => _elementTool.setOpeningType(ot),
+      decorativeDepth: _elementTool.decorativeDepth,
+      onDecorativeDepthChanged: (d) =>
+          setState(() => _elementTool.setDecorativeParams(depth: d)),
+      decorativeSpanLength: _elementTool.decorativeSpanLength,
+      onDecorativeSpanLengthChanged: (l) => setState(
+        () => _elementTool.setDecorativeParams(spanLength: l),
+      ),
+      decorativeFrameWidth: _elementTool.decorativeFrameWidth,
+      onDecorativeFrameWidthChanged: (fw) => setState(
+        () => _elementTool.setDecorativeParams(frameWidth: fw),
+      ),
+      decorativeNormalOffset: _elementTool.decorativeNormalOffset,
+      onDecorativeNormalOffsetChanged: (no) => setState(
+        () => _elementTool.setDecorativeParams(normalOffset: no),
+      ),
+      decorativeMaterial: _elementTool.decorativeMaterial,
+      onDecorativeMaterialChanged: (m) => setState(
+        () => _elementTool.setDecorativeParams(material: m),
+      ),
+      activeDecorativePreset: _elementTool.activeDecorativePreset,
+      onDecorativePresetChanged: (p) => setState(
+        () => _elementTool.setDecorativeParams(
+          preset: p,
+          clearPreset: p == null,
+        ),
+      ),
+      showDecorativeOnPlan: _project.showDecorativeOnPlan,
+      onShowDecorativeOnPlanChanged: (v) {
+        _commands.execute(SetArchitectShowDecorativeOnPlan(v));
+        _saveBiMProjectIfAttached();
+      },
+      onOpenDecorativeStudio: () => _openDecorativeStudio(),
+      selectedTerrain: _selectedTerrainBoundary != null ||
+          _selectedTerrainSpot != null ||
+          _selectedTerrainContour != null,
+      landscapeBar: (_activeTool.isLandscapeTool ||
+              _selectedTerrainBoundary != null ||
+              _selectedTerrainSpot != null ||
+              _selectedTerrainContour != null ||
+              _selectedPathwaySegment != null)
+          ? ArchitectLandscapeBar(
+              activeTool: _selectedTerrainBoundary?.isFlatPad == true
+                  ? ArchitectTool.terrainPad
+                  : (_selectedTerrainBoundary != null ||
+                      _selectedTerrainSpot != null)
+                  ? ArchitectTool.terrain
+                  : (_selectedTerrainContour != null
+                      ? ArchitectTool.contour
+                      : (_selectedPathwaySegment != null &&
+                              !_activeTool.isLandscapeTool
+                          ? ArchitectTool.pathway
+                          : _activeTool)),
+              landscapeTool: _landscapeTool,
+              project: _project,
+              onChanged: () {
+                _updateSelectedLandscapeElement();
+                _repaintPreview();
+              },
+              onTerrainStateChanged: _setTerrainState,
+              onEditLandscapeUnderlay: _project.activeStorey.isSite &&
+                      !_project.existingTerrain.hasOuterBoundary &&
+                      !_project.proposedTerrain.hasOuterBoundary &&
+                      _siteLandscapeUnderlays(_project).isNotEmpty
+                  ? _editLandscapeUnderlay
+                  : null,
+              onCreateProposedFromExisting:
+                  _createProposedTerrainFromExisting,
+              onDatumUpdated: _updateTerrainDatum,
+              onContourIntervalUpdated:
+                  _updateTerrainContourInterval,
+              hasSelectedContourOrSpot:
+                  _hasSelectedTerrainContourOrSpot,
+              hasSelectedTerrain: _selectedTerrainBoundary != null ||
+                  _selectedTerrainSpot != null,
+              terrainSubModeActive: _terrainSubModeActive,
+              onTerrainModeSelected: _handleTerrainModeSelected,
+              onEditSelectedElevation: _editSelectedTerrainElevation,
+              onCommitDraft: _commitLandscapeDraft,
+              onUndoPoint: () {
+                setState(_landscapeTool.undoLastPoint);
+                _repaintPreview();
+              },
+              onCancelDraft: _cancelDrafting,
+              onSyncTerrainFromGeodesy: _syncTerrainFromGeodesy,
+              onTriggerChamfer: _triggerChamfer,
+              onTriggerFillet: _triggerFillet,
+              hasSelectedPathwaySegment:
+                  _selectedPathwaySegment != null,
+              hasSelectedPathwayStairs:
+                  _selectedPathwaySegment?.stairGroups.isNotEmpty ==
+                  true,
+              onPathwayReferenceLineChanged:
+                  _setPathwayReferenceLine,
+              onFlipPathway: _flipSelectedPathway,
+              onAutoPathwaySteps: _autoGenerateSelectedPathwaySteps,
+              onAddPathwayStepGroup: _addSelectedPathwayStepGroup,
+              onClearPathwaySteps: _clearSelectedPathwaySteps,
+            )
+          : null,
+
+      componentRotation: _componentRotation,
+
+      onRotateComponent: () {
+
+        setState(() {
+
+          _componentRotation = (_componentRotation + math.pi / 2) % (2 * math.pi);
+          _componentPlacementRotation = (_componentPlacementRotation + 90) % 360;
+
+        });
+
+      },
+
+      onOpenComponentLibrary: () {
+
+        ArchitectComponentLibraryDialog.show(
+
+          context,
+          initialCategory: ComponentLibraryService.instance.activeDefinition.category,
+
+          onSelectDownpipe: () => _beginDownpipePlacement(),
+          onSelectFloorDrain: () => _changeTool(ArchitectTool.floorDrain, toggle: false),
+
+          onSelectComponent: (def) {
+
+            _changeTool(def.category == ArchitectComponentCategory.services
+                ? ArchitectTool.services : ArchitectTool.component, toggle: false);
+
+          },
+
+          onSelectFenestration: (style) {
+
+            setState(() {
+
+              if (style.kind == FenestrationKind.door) {
+
+                _doorWidth = style.defaultWidth;
+
+                _doorHeight = style.defaultHeight;
+
+                _doorSill = style.defaultSillHeight;
+
+                _elementTool.setDoorStyle(style);
+
+                FenestrationLibraryService.instance
+
+                    .setActiveDoorStyle(style);
+
+                _activeTool = ArchitectTool.door;
+
+              } else {
+
+                _elementTool.setWindowStyle(style);
+
+                FenestrationLibraryService.instance
+
+                    .setActiveWindowStyle(style);
+
+                _activeTool = ArchitectTool.window;
+
+              }
+
+            });
+
+          },
+
+        );
+
+      },
+
+      onOpenComponentStudio: () {
+
+        ComponentStudioDialog.show(context);
+
+      },
+
+    );
+
+    Widget buildWorkspace(
+      Widget? categories,
+      Widget? tools,
+      VoidCallback? browseTools,
+    ) {
+      final showTools = !_dragController.isActive && _stairDraft == null;
+      final viewport = Stack(
 
                   children: [
 
@@ -36110,7 +36122,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         () {
                           final screenPos =
                               _modelToScreen(_pendingZoneTableOrigin!);
-                          final screenW = MediaQuery.sizeOf(context).width;
+                          final screenW = _viewport.size.width;
                           final left = math.max(
                             12.0,
                             math.min(screenW - 120.0, screenPos.dx),
@@ -36715,38 +36727,99 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       ),
                       ),
                   ],
+      );
 
-                ),
-
+      return Scaffold(
+        backgroundColor: const Color(0xFF141419),
+        appBar: appBar,
+        bottomNavigationBar: showTools ? tools : null,
+        body: Column(
+          children: [
+            _workspaceNavigationBar(
+              onBrowseTools: showTools ? browseTools : null,
+            ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (categories != null)
+                    // Keep the 2D input origin stable during precision tools.
+                    Visibility(
+                      visible: showTools,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      maintainSize: true,
+                      child: categories,
+                    ),
+                  Expanded(child: viewport),
+                ],
               ),
-
-
-
-
-
-
-
+            ),
               if (_multiSelect && !_is3DView && MediaQuery.sizeOf(context).width >= 600)
                 SizedBox(height:60,child:_showSelectionControl
                   ? Padding(padding:const EdgeInsets.fromLTRB(8,4,8,4),child:_buildSelectControl(),
                         )
                   : const SizedBox.shrink(),
                 ),
-            ],
-
-          ),
-
+          ],
         ),
+      );
+    }
 
+    return CallbackShortcuts(
+
+      bindings: {
+
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+
+            _undoModel,
+
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true):
+
+            _redoModel,
+
+        const SingleActivator(LogicalKeyboardKey.keyD, control: true):
+            _startDragSession,
+
+        const SingleActivator(LogicalKeyboardKey.keyD, meta: true):
+            _startDragSession,
+
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _openFindAndSelectDialog,
+
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+            _openFindAndSelectDialog,
+
+        const SingleActivator(LogicalKeyboardKey.escape): _cancelDrafting,
+
+      },
+
+      child: Focus(
+
+        autofocus: true,
+
+        child: PopScope(
+
+          canPop: _allowDirectPop ||
+              (_isInPlanCanvas && !Navigator.of(context).canPop()),
+
+          onPopInvokedWithResult: (didPop, result) {
+
+            if (!didPop) {
+
+              unawaited(_handleWorkspaceBack());
+
+            }
+
+          },
+
+          child: _is3DView || !_commands.hasView
+              ? buildWorkspace(null, null, null)
+              : buildWithTools(buildWorkspace),
         ),
-
       ),
-
     );
-
   }
-
-
 
   // === SECTION: [SEC-12-LOGS] DIAGNOSTIC LOGS DIALOG (ARCHITECT LOGGER) ===
   // --- SUBSECTION: [TAG:LOGGER_UI] Diagnostic Logger Dialog Modal ---
@@ -37905,6 +37978,91 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _saveBiMProjectIfAttached();
   }
 
+  Map<ArchitectLandscapeUnderlay, String> _siteLandscapeUnderlays(
+    ArchitectProject project,
+  ) {
+    final siteId = project.siteStorey?.id;
+    if (siteId == null) return const {};
+    return {
+      for (final cad in project.cadUnderlaysForStorey(siteId))
+        (id: cad.effectiveId, isCad: true): cad.fileName,
+      for (final raster in project.rasterUnderlaysForStorey(siteId))
+        (id: raster.id, isCad: false): raster.fileName,
+    };
+  }
+
+  Widget _landscapeUnderlayField(
+    Map<ArchitectLandscapeUnderlay, String> options,
+    ArchitectLandscapeUnderlay? value,
+    ValueChanged<ArchitectLandscapeUnderlay?> onChanged,
+  ) {
+    final l = context.l10n;
+    return DropdownButtonFormField<ArchitectLandscapeUnderlay>(
+      key: const ValueKey('architect-terrain-landscape-underlay'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: l.architectTerrainLandscapeUnderlay,
+        suffixIcon: Tooltip(
+          message: l.architectTerrainLandscapeUnderlayHint,
+          triggerMode: TooltipTriggerMode.tap,
+          child: const Icon(Icons.info_outline, size: 18),
+        ),
+      ),
+      items: [
+        DropdownMenuItem(child: Text(l.architectTerrainLandscapeUnderlayNone)),
+        for (final entry in options.entries)
+          DropdownMenuItem(
+            value: entry.key,
+            child: Text(entry.value, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+
+  Future<void> _editLandscapeUnderlay() async {
+    final document = _modelCommands.project;
+    final options = _siteLandscapeUnderlays(document);
+    if (options.isEmpty) return;
+    final initial = options.containsKey(document.landscapeUnderlay)
+        ? document.landscapeUnderlay
+        : null;
+    var link = initial;
+    final result = await showArchitectProperties<({ArchitectLandscapeUnderlay? link})>(
+      context: context,
+      onInsets: _insetProperties,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => architectAlertDialog(
+          title: Text(context.l10n.architectTerrainPropertiesTitle),
+          content: _landscapeUnderlayField(options, link, (value) {
+            update(() => link = value);
+          }),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: link == initial
+                  ? null
+                  : () => Navigator.pop(context, (link: link)),
+              child: Text(context.l10n.applyAction),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null || !identical(document, _modelCommands.project)) {
+      return;
+    }
+    _commands.commit(_project.copyWith(
+      landscapeUnderlay: result.link,
+      clearLandscapeUnderlay: result.link == null,
+    ));
+    _saveBiMProjectIfAttached();
+  }
+
   Future<void> _showTerrainProperties(
     String id,
     ArchitectTerrainState initial,
@@ -37919,6 +38077,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         .where((b) => b.id == id && !b.isHole)
         .firstOrNull;
     final isPad = targetBoundary?.isFlatPad == true;
+    final underlayOptions = targetBoundary != null && !isPad
+        ? _siteLandscapeUnderlays(document)
+        : const <ArchitectLandscapeUnderlay, String>{};
+    final initialUnderlay = underlayOptions.containsKey(document.landscapeUnderlay)
+        ? document.landscapeUnderlay
+        : null;
+    var landscapeUnderlay = initialUnderlay;
     final initialIntervalMeters = isPad
         ? 0.0
         : _resolvedContourIntervalMetersFor(initial);
@@ -37965,6 +38130,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ArchitectTerrainEdgeTransition? edgeTransition,
         Map<int, ArchitectTerrainEdgeTransition> edgeOverrides,
         double slopeRatio,
+        ArchitectLandscapeUnderlay? landscapeUnderlay,
       })
     >(
       context: context,
@@ -37977,6 +38143,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           final automatic = edgeTransition == ArchitectTerrainEdgeTransition.automatic;
           final changed =
               selected != initial ||
+              landscapeUnderlay != initialUnderlay ||
               (intervalMeters - initialIntervalMeters).abs() > 1e-4 ||
               (isPad &&
                   (padElevation - initialPadElevation).abs() > 1e-4) ||
@@ -38028,6 +38195,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       ],
                     ),
                   ),
+                  if (underlayOptions.isNotEmpty)
+                    _landscapeUnderlayField(
+                      underlayOptions,
+                      landscapeUnderlay,
+                      (value) => update(() => landscapeUnderlay = value),
+                    ),
                   if (isPad) ...[
                     if (hasPadHost)
                       ListTile(
@@ -38210,6 +38383,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         edgeTransition: edgeTransition,
                         edgeOverrides: edgeOverrides,
                         slopeRatio: slopeRatio,
+                        landscapeUnderlay: landscapeUnderlay,
                       )),
                 child: Text(l.applyAction),
               ),
@@ -38225,6 +38399,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
 
     var updatedProject = _project;
+    if (result.landscapeUnderlay != initialUnderlay) {
+      updatedProject = updatedProject.copyWith(
+        landscapeUnderlay: result.landscapeUnderlay,
+        clearLandscapeUnderlay: result.landscapeUnderlay == null,
+      );
+    }
     var finalId = id;
     if ((result.intervalMeters - initialIntervalMeters).abs() > 1e-4) {
       updatedProject = ArchitectLandscapeTool.updateSurfaceContourInterval(
@@ -40344,7 +40524,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                             (_showGhostStoreys && _project.siteStorey != null)) &&
                         _project.isLayerVisible(ArchitectLayer.geodesyLayerId),
                     geodeticContours:
-                        _project.geodeticSurvey?.contoursForStorey(
+                        (_elementMovePreview ?? _project).geodeticSurvey?.contoursForStorey(
                           _project.activeStorey.isSite
                               ? _project.activeStorey.id
                               : (_showGhostStoreys
@@ -40354,7 +40534,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         ) ??
                         const [],
                     geodeticPoints:
-                        _project.geodeticSurvey?.pointsForStorey(
+                        (_elementMovePreview ?? _project).geodeticSurvey?.pointsForStorey(
                           _project.activeStorey.isSite
                               ? _project.activeStorey.id
                               : (_showGhostStoreys

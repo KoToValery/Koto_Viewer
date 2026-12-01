@@ -12870,6 +12870,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainPropertiesTitle => 'Terrain properties';
 
   @override
+  String get architectTerrainLandscapeUnderlay => 'Landscape underlay';
+
+  @override
+  String get architectTerrainLandscapeUnderlayNone => 'No link';
+
+  @override
+  String get architectTerrainLandscapeUnderlayHint =>
+      'Moving this underlay in plan also moves the existing and proposed terrain and all Site Plan landscape objects.';
+
+  @override
   String get architectTerrainStateExisting => 'Existing';
 
   @override

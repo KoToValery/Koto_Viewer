@@ -253,6 +253,11 @@ void main() {
           );
           await tester.pumpAndSettle();
           await tester.tap(
+            find.byKey(const ValueKey('architect-category-rail-build')),
+          );
+          await tester.pumpAndSettle();
+          await capture(tester, key, 'category-rail-$language-$dark');
+          await tester.tap(
             find.byKey(const ValueKey('architect-tool-category')),
           );
           await tester.pumpAndSettle();

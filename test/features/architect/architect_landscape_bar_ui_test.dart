@@ -63,6 +63,8 @@ Future<void> _openLandscapeCategory(WidgetTester tester) async {
   await tester.ensureVisible(landscapeCat);
   await tester.tap(landscapeCat);
   await tester.pumpAndSettle();
+  await _selectLandscapeTool(tester, ArchitectTool.terrain);
+  await tester.pumpAndSettle();
   expect(find.byType(ArchitectLandscapeBar), findsOneWidget);
 }
 

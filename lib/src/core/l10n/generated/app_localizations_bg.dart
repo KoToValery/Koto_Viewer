@@ -12917,6 +12917,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainPropertiesTitle => 'Свойства на терена';
 
   @override
+  String get architectTerrainLandscapeUnderlay => 'Подложка на ландшафта';
+
+  @override
+  String get architectTerrainLandscapeUnderlayNone => 'Без връзка';
+
+  @override
+  String get architectTerrainLandscapeUnderlayHint =>
+      'При преместване на тази подложка в план съществуващият и проектният терен и всички ландшафтни елементи в ситуацията се местят заедно с нея.';
+
+  @override
   String get architectTerrainStateExisting => 'Съществуващ';
 
   @override

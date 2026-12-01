@@ -31,6 +31,7 @@ import '../rendering/architect_2d_painter.dart';
 import "../services/component_library_service.dart";
 
 import 'architect_tool_catalog.dart';
+import 'architect_tool_category_rail.dart';
 export 'architect_tool_catalog.dart' show ArchitectToolCategory;
 
 // ============================================================================
@@ -43,7 +44,7 @@ export 'architect_tool_catalog.dart' show ArchitectToolCategory;
 // [SEC-02-STATE]   [TAG:ARCH_PALETTE_STATE] `_ArchitectToolPaletteState` state fields (51 fields: `category`, `c
 // [SEC-03-BUILD]   [TAG:ARCH_PALETTE_BUILD_LAYOUT] Widget Build & HUD Layout: `build`, `_buildToolButton` (2 methods)
 // [SEC-04-WALLS]   [TAG:ARCH_PALETTE_WALL_OPS] Wall Drafting, Splitting & Joints: `_buildWallSubBar`, `_chooseWallT
-// [SEC-05-OPENINGS] [TAG:ARCH_PALETTE_FENEST_OPENINGS] Doors, Windows & Openings: `_buildWindowSubBar`, `_buildDoorSubBar` 
+// [SEC-05-OPENINGS] [TAG:ARCH_PALETTE_FENEST_OPENINGS] Doors, Windows & Openings: `_buildWindowSubBar`, `_buildDoorSubBar`
 // [SEC-06-BUILD]   [TAG:ARCH_PALETTE_COMPONENT_SUB] Widget Build & HUD Layout: `_buildComponentSubBar`, `_buildColumnSub
 // [SEC-07-OPENINGS] [TAG:ARCH_PALETTE_OPENING_SUB] Doors, Windows & Openings: `_buildOpeningSubBar`, `_buildZoneSubBar`
 // [SEC-08-HITS]    [TAG:ARCH_PALETTE_HIT_TESTING] Hit Testing & Candidate Picking: `_showStylePicker`, `_buildViewsSub
@@ -68,8 +69,12 @@ typedef _SiteQuickAction = ({
   bool selected,
 });
 
-/// Responsive bottom bar for architectural drafting tools and contextual sub-options.
+typedef ArchitectToolWorkspaceBuilder =
+    Widget Function(Widget categories, Widget tools, VoidCallback browseTools);
+
+/// Shares selection between the tool categories and contextual bottom bar.
 class ArchitectToolPalette extends StatefulWidget {
+  final ArchitectToolWorkspaceBuilder? workspaceBuilder;
   final ArchitectTool activeTool;
   final bool drawingOnly;
   final bool sitePlan;
@@ -217,6 +222,7 @@ class ArchitectToolPalette extends StatefulWidget {
 
   const ArchitectToolPalette({
     super.key,
+    this.workspaceBuilder,
     this.zonePresets = const ArchitectZonePresets(),
     required this.activeTool,
     this.drawingOnly = false,
@@ -379,29 +385,25 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       ),
     );
     if (result == null || !mounted) return;
+    final tool = result.tool;
+    if (tool == null) {
+      _selectCategory(result.category);
+      return;
+    }
+
     setState(() => category = result.category);
-    if (result.tool != null) {
-      widget.onToolChanged(result.tool!);
-      if (result.tool!.usesComponent && result.tool != activeTool) {
-        widget.onOpenComponentLibrary?.call();
-      } else if (result.tool == ArchitectTool.decorativeLibrary) {
-        widget.onOpenDecorativeStudio?.call();
-      }
-    } else if (result.category == ArchitectToolCategory.furnishing) {
-      widget.onToolChanged(ArchitectTool.component);
-      if (activeTool != ArchitectTool.component) {
-        widget.onOpenComponentLibrary?.call();
-      }
-    } else if (result.category == ArchitectToolCategory.decorative &&
-        !activeTool.isDecorativeTool) {
-      widget.onToolChanged(ArchitectTool.decorativeProfile);
-    } else if (result.category == ArchitectToolCategory.underlays &&
-        !activeTool.isUnderlayTool) {
-      widget.onToolChanged(ArchitectTool.cadUnderlay);
-    } else if (result.category == ArchitectToolCategory.landscape &&
-        !activeTool.isLandscapeTool) {
-      widget.onToolChanged(ArchitectTool.terrain);
-    } else if (ArchitectToolCategory.of(activeTool) != category &&
+    widget.onToolChanged(tool);
+    if (tool.usesComponent && tool != activeTool) {
+      widget.onOpenComponentLibrary?.call();
+    } else if (tool == ArchitectTool.decorativeLibrary) {
+      widget.onOpenDecorativeStudio?.call();
+    }
+  }
+
+  void _selectCategory(ArchitectToolCategory next) {
+    if (category == next) return;
+    setState(() => category = next);
+    if (ArchitectToolCategory.of(activeTool) != next &&
         mode == ArchitectInteractionMode.drawing) {
       widget.onToolChanged(ArchitectTool.pan);
     }
@@ -418,7 +420,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         !widget.drawingOnly;
     final leftSitePlan = !widget.sitePlan && oldWidget.sitePlan;
     final deselectedSiteUnderlay =
-        oldWidget.selectedSiteUnderlay && !widget.selectedSiteUnderlay &&
+        oldWidget.selectedSiteUnderlay &&
+        !widget.selectedSiteUnderlay &&
         category == ArchitectToolCategory.underlays;
     if (widget.activeTool != oldWidget.activeTool &&
         widget.activeTool != ArchitectTool.pan &&
@@ -441,6 +444,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
   }
 
   ArchitectTool get activeTool => widget.activeTool;
+  bool get _iconOnlyTools =>
+      widget.workspaceBuilder != null && MediaQuery.sizeOf(context).width < 600;
+
   ArchitectInteractionMode get mode =>
       widget.interactionMode ??
       (widget.multiSelect
@@ -563,6 +569,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       ),
     );
   }
+
   ValueChanged<ArchitectTool> get onToolChanged => widget.onToolChanged;
   VoidCallback? get onCreateFenestration => widget.onCreateFenestration;
   ArchitectFenestrationStyle? get activeWindowStyle => widget.activeWindowStyle;
@@ -632,9 +639,25 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       widget.onOpeningTypeChanged;
 
   // === SECTION: [SEC-03-BUILD] WIDGET BUILD & HUD LAYOUT ===
-  // --- SUBSECTION: [TAG:ARCH_PALETTE_BUILD_LAYOUT] Widget Build & HUD Layout: `build`, `_buildToolButton` (2 methods) ---
+  // --- SUBSECTION: [TAG:ARCH_PALETTE_BUILD_LAYOUT] Category Rail & Bottom Tools: `build`, `_buildBottomTools`, `_buildToolButton` ---
   @override
   Widget build(BuildContext context) {
+    final buildWorkspace = widget.workspaceBuilder;
+    final tools = _buildBottomTools(context);
+    if (buildWorkspace == null) return tools;
+    return buildWorkspace(
+      ArchitectToolCategoryRail(
+        key: const ValueKey('architect-category-rail'),
+        category: category,
+        drawingOnly: widget.drawingOnly,
+        onSelected: _selectCategory,
+      ),
+      tools,
+      _browseTools,
+    );
+  }
+
+  Widget _buildBottomTools(BuildContext context) {
     final l10n = context.l10n;
     final compactComponents =
         activeTool == ArchitectTool.component &&
@@ -644,6 +667,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     return Theme(
       data: Theme.of(context),
       child: Container(
+        key: const ValueKey('architect-bottom-tools'),
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
@@ -718,52 +742,58 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
               Row(
                 children: [
-                  TextButton(
-                    key: const ValueKey('architect-tool-category'),
-                    onPressed: _browseTools,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: Tooltip(
-                      message: l10n.architectToolCategories,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (compactComponents &&
-                              MediaQuery.sizeOf(context).width < 600)
-                            AppIcon(
-                              category.iconId,
-                              size: 20,
-                              color: colors.primary,
-                            )
-                          else
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 100),
-                              child: Text(
-                                category.label(l10n),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: colors.onSurface,
-                                  fontSize: 13,
+                  if (widget.workspaceBuilder == null)
+                    TextButton(
+                      key: const ValueKey('architect-tool-category'),
+                      onPressed: _browseTools,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: Tooltip(
+                        message: l10n.architectToolCategories,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (compactComponents &&
+                                MediaQuery.sizeOf(context).width < 600)
+                              AppIcon(
+                                category.iconId,
+                                size: 20,
+                                color: colors.primary,
+                              )
+                            else
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 100,
+                                ),
+                                child: Text(
+                                  category.label(l10n),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: colors.onSurface,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
+                            AppIcon(
+                              AppIconId.expandMore,
+                              color: colors.onSurfaceVariant,
+                              size: 18,
                             ),
-                          AppIcon(
-                            AppIconId.expandMore,
-                            color: colors.onSurfaceVariant,
-                            size: 18,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                   Expanded(
                     child: compactComponents
                         ? KeyedSubtree(
                             key: ValueKey('architect-tools-${category.name}'),
-                            child: _buildComponentSubBar(context),
+                            child: _buildComponentSubBar(
+                              context,
+                              showFloorDrain: widget.workspaceBuilder != null,
+                            ),
                           )
                         : SingleChildScrollView(
                             key: ValueKey('architect-tools-${category.name}'),
@@ -785,8 +815,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                                     icon: AppIconId.select,
                                     label: l10n.architectToolSelect,
                                     iconOnly:
+                                        _iconOnlyTools ||
                                         widget.onSelectAll != null &&
-                                        MediaQuery.sizeOf(context).width < 600,
+                                            MediaQuery.sizeOf(context).width <
+                                                600,
                                     selected:
                                         mode ==
                                         ArchitectInteractionMode.singleSelect,
@@ -798,9 +830,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                                       icon: AppIconId.multiSelect,
                                       label: l10n.architectSelectionMulti,
                                       iconOnly:
+                                          _iconOnlyTools ||
                                           widget.onSelectAll != null &&
-                                          MediaQuery.sizeOf(context).width <
-                                              600,
+                                              MediaQuery.sizeOf(context).width <
+                                                  600,
                                       selected:
                                           mode ==
                                           ArchitectInteractionMode.multiSelect,
@@ -848,14 +881,19 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                                       tool: tool,
                                       icon: tool.presentation(l10n).$1,
                                       label: tool.presentation(l10n).$2,
+                                      iconOnly: _iconOnlyTools,
                                     ),
                                     if (tool == ArchitectTool.contour &&
                                         widget.sitePlan &&
                                         !widget.selectedSiteUnderlay &&
                                         widget.onSiteAction != null)
-                                      for (final item in _siteParcelActions(l10n))
+                                      for (final item in _siteParcelActions(
+                                        l10n,
+                                      ))
                                         Padding(
-                                          padding: const EdgeInsets.only(left: 4),
+                                          padding: const EdgeInsets.only(
+                                            left: 4,
+                                          ),
                                           child: _buildSiteQuickButton(item),
                                         ),
                                   ],
@@ -995,6 +1033,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       tool: tool,
       icon: icon,
       label: label,
+      iconOnly: _iconOnlyTools,
       buttonKey: 'architect-draw-selection',
       selected: mode == ArchitectInteractionMode.drawing && activeTool == tool,
       onPressed: widget.onDrawSelection,
@@ -1558,8 +1597,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         selected?.height ?? columnHeight ?? widget.activeStoreyHeight;
     final effectiveBaseOffset = selected?.baseOffset ?? columnBaseOffset;
     final isCircular = effectiveShape == ColumnShape.circular;
-    final widthLabel =
-        isCircular ? l10n.propertiesDiameter : l10n.architectPropertyWidth;
+    final widthLabel = isCircular
+        ? l10n.propertiesDiameter
+        : l10n.architectPropertyWidth;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1696,7 +1736,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     );
   }
 
-  Widget _buildComponentSubBar(BuildContext context) {
+  Widget _buildComponentSubBar(
+    BuildContext context, {
+    bool showFloorDrain = false,
+  }) {
     final l = context.l10n;
     final activeDef = ComponentLibraryService.instance.activeDefinition;
     final activeParams = ComponentLibraryService.instance.activeParameters;
@@ -1716,6 +1759,14 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
               icon: AppIconId.component,
               label: l.architectToolComponent,
               tooltip: l.architectComponentPlacementHelp,
+              iconOnly: _iconOnlyTools,
+            ),
+          if (showFloorDrain)
+            _buildToolButton(
+              tool: ArchitectTool.floorDrain,
+              icon: AppIconId.floorDrain,
+              label: l.architectToolFloorDrain,
+              iconOnly: _iconOnlyTools,
             ),
           Tooltip(
             message: '${l.architectLibrary}: ${componentLabel(l, activeDef)}',
@@ -1793,6 +1844,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                 : 'stair-shape-btn-${shape.name}',
             icon: iconForShape(shape),
             label: stairShapeLabel(l, shape),
+            iconOnly: _iconOnlyTools,
             selected:
                 (widget.selectedStair != null ||
                     activeTool == ArchitectTool.stair) &&
@@ -1824,6 +1876,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           buttonKey: 'stair-tool-freeform',
           icon: AppIconId.polyline,
           label: l.stairCustom,
+          iconOnly: _iconOnlyTools,
           selected:
               widget.selectedStair != null && effectiveDesign.layout != null,
           onPressed: widget.onFreeStair,
@@ -1935,7 +1988,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             _buildOpeningDimensionChip(
               key: const ValueKey('stair-landing-depth-input'),
               label: l.stairLanding,
-              valueMeters: math.max(effectiveWidth, effectiveDesign.landingDepth),
+              valueMeters: math.max(
+                effectiveWidth,
+                effectiveDesign.landingDepth,
+              ),
               minCm: (effectiveWidth * 100).ceilToDouble(),
               maxCm: 1000,
               onChangedMeters: widget.onStairLandingDepthChanged,
