@@ -12,7 +12,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairLandingPart => 'Площадка';
 
   @override
-  String get stairPerimeterHint => 'Посочи външния ръб. Избери рамо или площадка.';
+  String get stairPerimeterHint =>
+      'Посочи външния ръб. Избери рамо или площадка.';
 
   @override
   String get stairPerimeterPickEndpoint => 'Посочи края на сегмента.';
@@ -52,28 +53,34 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get stairPickStart => 'Посочи начало на рамото; след площадка избери изходния ѝ ръб.';
+  String get stairPickStart =>
+      'Посочи начало на рамото; след площадка избери изходния ѝ ръб.';
 
   @override
-  String get stairPickEnd => 'Посочи край на рамото. Дължината следва общия простъп.';
+  String get stairPickEnd =>
+      'Посочи край на рамото. Дължината следва общия простъп.';
 
   @override
-  String get stairDrawCell => 'Очертай светлия контур на клетката и го затвори.';
+  String get stairDrawCell =>
+      'Очертай светлия контур на клетката и го затвори.';
 
   @override
-  String get stairDrawLanding => 'Очертай площадката, включително двата ръба за свързване.';
+  String get stairDrawLanding =>
+      'Очертай площадката, включително двата ръба за свързване.';
 
   @override
   String get stairEditHint => 'Избери част.';
 
   @override
-  String get stairEditHelp => 'Влачи ръкохватките, докосни за точен размер; задръж връх за премахване.';
+  String get stairEditHelp =>
+      'Влачи ръкохватките, докосни за точен размер; задръж връх за премахване.';
 
   @override
   String get stairInsertVertex => 'Добави връх';
 
   @override
-  String get stairLayoutClearanceError => 'Площадката има тесен проход между рамената.';
+  String get stairLayoutClearanceError =>
+      'Площадката има тесен проход между рамената.';
 
   @override
   String get stairCloseContour => 'Затвори контур';
@@ -100,22 +107,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairAcceptFit => 'Приеми вписването';
 
   @override
-  String get stairFitProposal => 'Прегледай предложения простъп и брой стъпала преди приемане.';
+  String get stairFitProposal =>
+      'Прегледай предложения простъп и брой стъпала преди приемане.';
 
   @override
-  String get stairLayoutPolygonError => 'Контурът трябва да е затворен, без пресичащи се ръбове.';
+  String get stairLayoutPolygonError =>
+      'Контурът трябва да е затворен, без пресичащи се ръбове.';
 
   @override
-  String get stairLayoutConnectionError => 'Свържи цялата ширина на рамото с ръб на площадката.';
+  String get stairLayoutConnectionError =>
+      'Свържи цялата ширина на рамото с ръб на площадката.';
 
   @override
   String get stairLayoutCellError => 'Тази част излиза извън клетката.';
 
   @override
-  String get stairLayoutLengthError => 'Фиксираните дължини не допускат общ простъп. Коригирай дължина или отключи параметър.';
+  String get stairLayoutLengthError =>
+      'Фиксираните дължини не допускат общ простъп. Коригирай дължина или отключи параметър.';
 
   @override
-  String get stairLayoutTotalError => 'Рамената не съответстват на фиксирания общ брой стъпала.';
+  String get stairLayoutTotalError =>
+      'Рамената не съответстват на фиксирания общ брой стъпала.';
 
   @override
   String get stairLayoutCollisionError => 'Площадка застъпва съседното рамо.';
@@ -126,7 +138,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get stairHeadroomModelHelp => 'Проверява моделираните плочи, отворите им и горните части на стълбището. Останалите препятствия изискват преглед.';
+  String get stairHeadroomModelHelp =>
+      'Проверява моделираните плочи, отворите им и горните части на стълбището. Останалите препятствия изискват преглед.';
 
   @override
   String get architectWallAxisSpacing => 'Между осите';
@@ -138,7 +151,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallAxisSetback => 'Отстъп по ос';
 
   @override
-  String get architectWallOperationAxisHelp => 'Командите за стени използват осите на ядрата независимо от водещата линия за чертане. Светлите размери се измерват между готовите лица.';
+  String get architectWallOperationAxisHelp =>
+      'Командите за стени използват осите на ядрата независимо от водещата линия за чертане. Светлите размери се измерват между готовите лица.';
 
   @override
   String get architectWallAngleLocked => 'Заключен ъгъл';
@@ -147,10 +161,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallAngleFree => 'Свободен ъгъл';
 
   @override
-  String get architectWallAngleUnlockHelp => 'Отключете ъгъла за малка странична корекция на края. Местенето на цялата стена остава достъпно.';
+  String get architectWallAngleUnlockHelp =>
+      'Отключете ъгъла за малка странична корекция на края. Местенето на цялата стена остава достъпно.';
 
   @override
-  String get architectWallAngleLockHelp => 'Заключете текущия ъгъл за удължаване или скъсяване без завъртане. Местенето на цялата стена остава достъпно.';
+  String get architectWallAngleLockHelp =>
+      'Заключете текущия ъгъл за удължаване или скъсяване без завъртане. Местенето на цялата стена остава достъпно.';
 
   @override
   String get appTitle => 'KoToViewer';
@@ -312,22 +328,28 @@ class AppLocalizationsBg extends AppLocalizations {
   String get statusPreparingPages => 'Подготовка и анализ на страниците...';
 
   @override
-  String get statusScanningSeries => 'Сканиране на серии, срезове и метаданни...';
+  String get statusScanningSeries =>
+      'Сканиране на серии, срезове и метаданни...';
 
   @override
-  String get statusTriangulatingMesh => 'Триангулация и изграждане на полигонална мрежа...';
+  String get statusTriangulatingMesh =>
+      'Триангулация и изграждане на полигонална мрежа...';
 
   @override
-  String get statusIndexingWorksheet => 'Индексиране на работни листове, клетки и формули...';
+  String get statusIndexingWorksheet =>
+      'Индексиране на работни листове, клетки и формули...';
 
   @override
-  String get statusDecodingEbook => 'Декодиране на текст, глави и съдържание...';
+  String get statusDecodingEbook =>
+      'Декодиране на текст, глави и съдържание...';
 
   @override
-  String get statusAnalyzingCad => 'Анализиране на CAD слоеве, блокове и геометрия...';
+  String get statusAnalyzingCad =>
+      'Анализиране на CAD слоеве, блокове и геометрия...';
 
   @override
-  String get statusParsingWord => 'Парсиране на страници, форматиране и таблици...';
+  String get statusParsingWord =>
+      'Парсиране на страници, форматиране и таблици...';
 
   @override
   String get statusOpeningFile => 'Отваряне на файл...';
@@ -484,16 +506,20 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get fileNotFoundOrInaccessible => 'Файлът не е намерен или няма достъп до него.';
+  String get fileNotFoundOrInaccessible =>
+      'Файлът не е намерен или няма достъп до него.';
 
   @override
-  String get comicRar5NotSupported => 'Този CBR файл е компресиран в RAR5 формат, който не се поддържа от вградения архив декомпресор. Моля, преобразувайте комикса в .cbz (ZIP) за пълна съвместимост.';
+  String get comicRar5NotSupported =>
+      'Този CBR файл е компресиран в RAR5 формат, който не се поддържа от вградения архив декомпресор. Моля, преобразувайте комикса в .cbz (ZIP) за пълна съвместимост.';
 
   @override
-  String get comicRarNotSupported => 'Този CBR файл използва RAR компресия, която не се поддържа от вградения декомпресор. Моля, преобразувайте архива в .cbz (ZIP) формат.';
+  String get comicRarNotSupported =>
+      'Този CBR файл използва RAR компресия, която не се поддържа от вградения декомпресор. Моля, преобразувайте архива в .cbz (ZIP) формат.';
 
   @override
-  String get comicArchiveCorrupted => 'Архивът на комикса е повреден или нечетлив.';
+  String get comicArchiveCorrupted =>
+      'Архивът на комикса е повреден или нечетлив.';
 
   @override
   String get comicAutoplay => 'Автоматично прелистване';
@@ -556,7 +582,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get convertingPresentationTitle => 'Конвертиране на презентация...';
 
   @override
-  String get convertingPresentationMessage => 'Конвертиране на презентация към PDF за преглед';
+  String get convertingPresentationMessage =>
+      'Конвертиране на презентация към PDF за преглед';
 
   @override
   String errorLoadingSpreadsheet(String error) {
@@ -582,7 +609,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get resumedReadingPosition => 'Възобновена позиция на четене';
 
   @override
-  String get woffNotSupported => 'Прегледът на WOFF/WOFF2 не се поддържа. Моля, първо конвертирайте в TTF или OTF.';
+  String get woffNotSupported =>
+      'Прегледът на WOFF/WOFF2 не се поддържа. Моля, първо конвертирайте в TTF или OTF.';
 
   @override
   String errorLoading3dModel(String error) {
@@ -730,7 +758,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get couldNotDecodePsd => 'Неуспешно декодиране на PSD композитно изображение.';
+  String get couldNotDecodePsd =>
+      'Неуспешно декодиране на PSD композитно изображение.';
 
   @override
   String errorPickingFolder(String error) {
@@ -738,7 +767,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get pleaseSelectSupportedFile => 'Моля, изберете поддържан CAD, PCB, 3D, векторен или текстов файл.';
+  String get pleaseSelectSupportedFile =>
+      'Моля, изберете поддържан CAD, PCB, 3D, векторен или текстов файл.';
 
   @override
   String couldNotOpenFilePicker(String error) {
@@ -751,10 +781,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get singlePageModeTooltip => 'Режим единична страница (Докоснете за непрекъснат)';
+  String get singlePageModeTooltip =>
+      'Режим единична страница (Докоснете за непрекъснат)';
 
   @override
-  String get continuousModeTooltip => 'Непрекъснат режим (Докоснете за единична страница)';
+  String get continuousModeTooltip =>
+      'Непрекъснат режим (Докоснете за единична страница)';
 
   @override
   String get singlePageLabel => 'Единична страница';
@@ -780,7 +812,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get openArchiveFile => 'Отвори';
 
   @override
-  String get unsupportedArchiveFormat => 'Не се поддържа директен преглед за този файлов формат.';
+  String get unsupportedArchiveFormat =>
+      'Не се поддържа директен преглед за този файлов формат.';
 
   @override
   String extractingFile(String name) {
@@ -846,7 +879,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get unhideAllFiles => 'Включи всички файлове';
 
   @override
-  String get allFilesIncludedNotification => 'Всички файлове са включени в презентацията';
+  String get allFilesIncludedNotification =>
+      'Всички файлове са включени в презентацията';
 
   @override
   String hiddenFilesFilter(int count) {
@@ -854,7 +888,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get allFilesHiddenWarning => 'Всички файлове са скрити от презентацията. Моля, включете поне един файл.';
+  String get allFilesHiddenWarning =>
+      'Всички файлове са скрити от презентацията. Моля, включете поне един файл.';
 
   @override
   String get fileSkippedInPresentation => 'Пропуснат от презентацията';
@@ -869,13 +904,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get updateAvailableTitle => 'Налична е нова версия';
 
   @override
-  String get updateAvailableMessage => 'Налична е нова версия на KoToViewer в Google Play.';
+  String get updateAvailableMessage =>
+      'Налична е нова версия на KoToViewer в Google Play.';
 
   @override
   String get updateNow => 'Актуализиране';
 
   @override
-  String get updateDownloadedSnackbar => 'Новата версия е изтеглена. Рестартирайте приложението, за да я приложите.';
+  String get updateDownloadedSnackbar =>
+      'Новата версия е изтеглена. Рестартирайте приложението, за да я приложите.';
 
   @override
   String get restartToUpdate => 'Рестартиране';
@@ -884,13 +921,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get appUpToDate => 'Използвате най-новата версия на KoToViewer.';
 
   @override
-  String get updateCheckFailed => 'Неуспешна проверка за нова версия през Google Play.';
+  String get updateCheckFailed =>
+      'Неуспешна проверка за нова версия през Google Play.';
 
   @override
   String get openPlayStore => 'Отвори Google Play';
 
   @override
-  String get debugTestingNote => 'При дебъг / локален билд, Google Play обновяването изисква инсталация през Play Store (Вътрешен тестов канал или Internal App Sharing).';
+  String get debugTestingNote =>
+      'При дебъг / локален билд, Google Play обновяването изисква инсталация през Play Store (Вътрешен тестов канал или Internal App Sharing).';
 
   @override
   String get simulateUpdate => 'Симулирай обновяване (Дебъг)';
@@ -927,7 +966,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get pdfNoFormFields => 'Този документ не съдържа интерактивни формулярни полета.';
+  String get pdfNoFormFields =>
+      'Този документ не съдържа интерактивни формулярни полета.';
 
   @override
   String get pdfFormSaved => 'Формулярът беше успешно запазен!';
@@ -936,7 +976,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get pdfFormFlatten => 'Заключи формуляра след запис (Flatten)';
 
   @override
-  String get pdfFormFlattenTooltip => 'Стойностите ще станат статичен текст и формулярът няма да може да се редактира.';
+  String get pdfFormFlattenTooltip =>
+      'Стойностите ще станат статичен текст и формулярът няма да може да се редактира.';
 
   @override
   String get pdfFormSaveAsCopy => 'Запази като нов файл...';
@@ -948,7 +989,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get pdfDigitalCertificates => 'Цифрови сертификати и подписи';
 
   @override
-  String get pdfNoDigitalCertificates => 'Този документ не съдържа цифров сертификат или вграден електронен подпис.';
+  String get pdfNoDigitalCertificates =>
+      'Този документ не съдържа цифров сертификат или вграден електронен подпис.';
 
   @override
   String get pdfSignedBy => 'Подписано от:';
@@ -993,7 +1035,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get rotationUnlocked => 'Автоматичното завъртане е възстановено';
 
   @override
-  String get dwgMemoryLimitError => 'Чертежът съдържа твърде много вътрешни обекти и изисква повече оперативна памет от наличната на това устройство. Препоръчваме да го конвертирате в DXF на компютър или да го изчистите с командата PURGE в CAD софтуер.';
+  String get dwgMemoryLimitError =>
+      'Чертежът съдържа твърде много вътрешни обекти и изисква повече оперативна памет от наличната на това устройство. Препоръчваме да го конвертирате в DXF на компютър или да го изчистите с командата PURGE в CAD софтуер.';
 
   @override
   String dwgConversionFailed(String error) {
@@ -1087,7 +1130,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get traceRefAbove => 'Горен етаж';
 
   @override
-  String storeyElevationSub(String elevation, String height, int columns, int walls) {
+  String storeyElevationSub(
+    String elevation,
+    String height,
+    int columns,
+    int walls,
+  ) {
     return 'Кота Z: +$elevation m • H: $height m • $columns кол, $walls шайби';
   }
 
@@ -1107,7 +1155,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get storeyClearHeight => 'Светла височина на етажа (m)';
 
   @override
-  String get cantileverAnalysisTitle => 'Анализ на Еркери (Конзоли & Провисване)';
+  String get cantileverAnalysisTitle =>
+      'Анализ на Еркери (Конзоли & Провисване)';
 
   @override
   String get totalCantilevers => 'Общо еркери';
@@ -1122,10 +1171,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get maxDeflection => 'Макс. провисване';
 
   @override
-  String get eurocodeStandardInfo => 'БДС EN 1992-1-1 (EC2): Гранично провисване flim = Lcant / 250. Включено пълзене на бетона φ = 2.5 и фасаден товар.';
+  String get eurocodeStandardInfo =>
+      'БДС EN 1992-1-1 (EC2): Гранично провисване flim = Lcant / 250. Включено пълзене на бетона φ = 2.5 и фасаден товар.';
 
   @override
-  String get noCantileversFound => 'Няма засечени конзолни зони или еркери.\nВсички плочи стъпват изцяло върху колони/шайби.';
+  String get noCantileversFound =>
+      'Няма засечени конзолни зони или еркери.\nВсички плочи стъпват изцяло върху колони/шайби.';
 
   @override
   String get propLengthL => 'Дължина L';
@@ -1228,7 +1279,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cantileverTypeCorner => 'Двоен ъглов еркер (двупосочна конзола)';
 
   @override
-  String get cantileverTypeTransfer => 'Трансферен еркер (колона върху конзола)';
+  String get cantileverTypeTransfer =>
+      'Трансферен еркер (колона върху конзола)';
 
   @override
   String get riskLevelSafe => 'В норма (Безопасно)';
@@ -1265,7 +1317,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get structuralFilterInactive => 'Филтър подложка (Изкл.)';
 
   @override
-  String get structuralFilterNoWallsFound => 'Няма разпознати специфични слоеве за стени; показани са всички слоеве';
+  String get structuralFilterNoWallsFound =>
+      'Няма разпознати специфични слоеве за стени; показани са всички слоеве';
 
   @override
   String get floatingColumnBadge => 'НАСАДЕНА';
@@ -1279,13 +1332,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get layersTabTitle => 'Слоеве';
 
   @override
-  String get layersTabHint => 'Задръжте елемент от чертежа, за да скриете или изолирате слоя му';
+  String get layersTabHint =>
+      'Задръжте елемент от чертежа, за да скриете или изолирате слоя му';
 
   @override
   String get underlayFilterTitle => 'Филтър подложка';
 
   @override
-  String get underlayFilterSubtitle => 'Изберете кои CAD слоеве да се показват при активен филтър';
+  String get underlayFilterSubtitle =>
+      'Изберете кои CAD слоеве да се показват при активен филтър';
 
   @override
   String get underlayFilterAutoReset => 'Автоматично (Стени и оси)';
@@ -1330,7 +1385,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get slabEdgeExtrudeTooltip => 'Изтеглете средата на отсечката за еркер';
+  String get slabEdgeExtrudeTooltip =>
+      'Изтеглете средата на отсечката за еркер';
 
   @override
   String slabParallelAligned(String distance) {
@@ -1344,7 +1400,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get openingPointByPointPrompt => 'Поставяйте точки на отвора със снап';
 
   @override
-  String get staircase2PointPrompt => 'Докоснете 1-ви ъгъл, след това 2-ри за стълбище';
+  String get staircase2PointPrompt =>
+      'Докоснете 1-ви ъгъл, след това 2-ри за стълбище';
 
   @override
   String get cancelSlab => 'Откажи плоча';
@@ -1490,7 +1547,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get verticalCapacityTitle => 'Вертикален капацитет (EC2)';
 
   @override
-  String get verticalCapacitySubtitle => 'Смачкване на колони, пробиване на плоча и провисване';
+  String get verticalCapacitySubtitle =>
+      'Смачкване на колони, пробиване на плоча и провисване';
 
   @override
   String get columnCrushingTitle => 'Смачкване на колони';
@@ -1551,7 +1609,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seismicAnalysisTitle => 'Предварителна сеизмична оценка';
 
   @override
-  String get seismicAnalysisSubtitle => 'Показатели за схема — без доказано съответствие с EC8';
+  String get seismicAnalysisSubtitle =>
+      'Показатели за схема — без доказано съответствие с EC8';
 
   @override
   String get centerOfMass => 'Център на масите (CM)';
@@ -1844,7 +1903,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seismicLimitEc8Formula => '≤ 0.30·r (EC8)';
 
   @override
-  String get seismicShearWallCoverageTitle => 'Площен дял на шайбите — евристика';
+  String get seismicShearWallCoverageTitle =>
+      'Площен дял на шайбите — евристика';
 
   @override
   String get seismicOkMinCoverage => 'Ориентир ≥1%';
@@ -1864,7 +1924,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicFloatingColumnsTitle => 'Насадени колони (Floating / Transfer Columns)';
+  String get seismicFloatingColumnsTitle =>
+      'Насадени колони (Floating / Transfer Columns)';
 
   @override
   String seismicCountFound(int count) {
@@ -1872,10 +1933,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicNoFloatingColumnsText => 'Няма насадени колони. Всички колони по височината стъпват надеждно върху вертикални опори на долните етажи.';
+  String get seismicNoFloatingColumnsText =>
+      'Няма насадени колони. Всички колони по височината стъпват надеждно върху вертикални опори на долните етажи.';
 
   @override
-  String get seismicCriticalEc8FloatingText => 'КРИТИЧНО ЗА ЗЕМЕТРЪС (EC8 §4.2.3.3): Насадените колони предават целия си сеизмичен и вертикален товар точково върху плочата!';
+  String get seismicCriticalEc8FloatingText =>
+      'КРИТИЧНО ЗА ЗЕМЕТРЪС (EC8 §4.2.3.3): Насадените колони предават целия си сеизмичен и вертикален товар точково върху плочата!';
 
   @override
   String seismicFloatingColItem(String storey, String columns) {
@@ -1892,16 +1955,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seismicNone => 'НЯМА';
 
   @override
-  String get seismicSoftStoreyDangerText => 'Установена е рязка загуба на коравина (> 30%) между съседни етажи. Това създава предпоставка за етажен механизъм на разрушение при земетръс.';
+  String get seismicSoftStoreyDangerText =>
+      'Установена е рязка загуба на коравина (> 30%) между съседни етажи. Това създава предпоставка за етажен механизъм на разрушение при земетръс.';
 
   @override
-  String get seismicSoftStoreyOkText => 'Коравината между етажите се изменя плавно по височина (без меки етажи).';
+  String get seismicSoftStoreyOkText =>
+      'Коравината между етажите се изменя плавно по височина (без меки етажи).';
 
   @override
-  String get seismicNoBeamsOrOpenings => 'Няма дефинирани греди или отвори в плочите.';
+  String get seismicNoBeamsOrOpenings =>
+      'Няма дефинирани греди или отвори в плочите.';
 
   @override
-  String get seismicBeamSizingTitle => 'Предварително оразмеряване на греди (h = L/10 - L/12):';
+  String get seismicBeamSizingTitle =>
+      'Предварително оразмеряване на греди (h = L/10 - L/12):';
 
   @override
   String seismicSpanM(String span) {
@@ -1909,7 +1976,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicOpeningsProximityTitle => 'Геометрична близост на отвори — ориентир 0,70 m';
+  String get seismicOpeningsProximityTitle =>
+      'Геометрична близост на отвори — ориентир 0,70 m';
 
   @override
   String seismicRecFloatingCols(String names) {
@@ -1922,16 +1990,20 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicRecAddWallEast => 'Препоръка: добавете шайба в източната (дясна) част. ';
+  String get seismicRecAddWallEast =>
+      'Препоръка: добавете шайба в източната (дясна) част. ';
 
   @override
-  String get seismicRecAddWallWest => 'Препоръка: добавете шайба в западната (лява) част. ';
+  String get seismicRecAddWallWest =>
+      'Препоръка: добавете шайба в западната (лява) част. ';
 
   @override
-  String get seismicRecAddWallNorth => 'Препоръка: добавете шайба в северната част. ';
+  String get seismicRecAddWallNorth =>
+      'Препоръка: добавете шайба в северната част. ';
 
   @override
-  String get seismicRecAddWallSouth => 'Препоръка: добавете шайба в южната част. ';
+  String get seismicRecAddWallSouth =>
+      'Препоръка: добавете шайба в южната част. ';
 
   @override
   String seismicRecDeficitBoth(String rx, String ry) {
@@ -1949,10 +2021,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicRecBalanced => 'Няма сигнал от предварителните показатели за схемата. Съответствие с EC8 не е доказано. ';
+  String get seismicRecBalanced =>
+      'Няма сигнал от предварителните показатели за схемата. Съответствие с EC8 не е доказано. ';
 
   @override
-  String seismicRecTorsionStiffEccentric(String rx, String ry, String ls, String ecc) {
+  String seismicRecTorsionStiffEccentric(
+    String rx,
+    String ry,
+    String ls,
+    String ecc,
+  ) {
     return 'Торзионно устойчива схема (rx=$rx m, ry=$ry m ≥ ls=$ls m), но структурният ексцентрицитет ($ecc m) надвишава 0.30·r. Изисква се 3D пространствен динамичен модален анализ съгласно Еврокод 8. ';
   }
 
@@ -1967,10 +2045,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicRecSoftStoreyPrefix => 'ВНИМАНИЕ: МЕК ЕТАЖ! Коравината на този етаж е с над 30% по-ниска от горния. ';
+  String get seismicRecSoftStoreyPrefix =>
+      'ВНИМАНИЕ: МЕК ЕТАЖ! Коравината на този етаж е с над 30% по-ниска от горния. ';
 
   @override
-  String seismicRecBeamDepthInsufficient(String span, int depth, int recW, int recH) {
+  String seismicRecBeamDepthInsufficient(
+    String span,
+    int depth,
+    int recW,
+    int recH,
+  ) {
     return 'За отвор L = $span m, височина $depth cm е недостатъчна. Препоръчва се греда ${recW}x$recH cm.';
   }
 
@@ -2001,7 +2085,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seismicNoSlabEccentricity => 'Невъзможно без плоча';
 
   @override
-  String get seismicRecNoSlabDiaphragm => 'Липсва подова плоча на този етаж. Съгласно Еврокод 8 и строителната динамика, над колоните и шайбите е необходима плоча, която да формира хоризонтална сеизмична диафрагма и да позволи изчисляване на Центъра на масите (CM), Центъра на коравината (CR) и ексцентрицитета.';
+  String get seismicRecNoSlabDiaphragm =>
+      'Липсва подова плоча на този етаж. Съгласно Еврокод 8 и строителната динамика, над колоните и шайбите е необходима плоча, която да формира хоризонтална сеизмична диафрагма и да позволи изчисляване на Центъра на масите (CM), Центъра на коравината (CR) и ексцентрицитета.';
 
   @override
   String seismicRecDisconnectedWalls(String names) {
@@ -2025,13 +2110,15 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicNoSlabWallCoverage => 'Не може да се пресметне процентно покритие на шайбите без подова плоча.';
+  String get seismicNoSlabWallCoverage =>
+      'Не може да се пресметне процентно покритие на шайбите без подова плоча.';
 
   @override
   String get seismicPreliminaryBalanced => 'Без сигнал от модела';
 
   @override
-  String get seismicRigidityUnavailable => 'Напречната схема не може да се оцени: липсват използваеми свързани опори, има неподдържано сечение или неустойчив числен модел. CR и ексцентрицитетът са неопределени.';
+  String get seismicRigidityUnavailable =>
+      'Напречната схема не може да се оцени: липсват използваеми свързани опори, има неподдържано сечение или неустойчив числен модел. CR и ексцентрицитетът са неопределени.';
 
   @override
   String get verticalBasePressure => 'Базисен натиск';
@@ -2058,22 +2145,48 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String verticalRecColOverloaded(String name, String storey, int curW, int curH, String minSec, int storeys, String ned, String nrd) {
+  String verticalRecColOverloaded(
+    String name,
+    String storey,
+    int curW,
+    int curH,
+    String minSec,
+    int storeys,
+    String ned,
+    String nrd,
+  ) {
     return 'Колона $name в $storey не може да е ${curW}x$curH cm, трябва да е минимум $minSec, за да носи $storeys етажа (Ned = $ned kN, капацитет Nrd = $nrd kN).';
   }
 
   @override
-  String verticalRecColWarning(String name, String storey, int util, String minSec) {
+  String verticalRecColWarning(
+    String name,
+    String storey,
+    int util,
+    String minSec,
+  ) {
     return 'Колона $name в $storey е близо до капацитета си ($util%). Препоръчва се преминаване към $minSec.';
   }
 
   @override
-  String verticalRecColSafe(String name, int curW, int curH, String storey, int storeys, int util) {
+  String verticalRecColSafe(
+    String name,
+    int curW,
+    int curH,
+    String storey,
+    int storeys,
+    int util,
+  ) {
     return 'Колона $name (${curW}x$curH cm) в $storey поема $storeys етажа напълно безопасно ($util%).';
   }
 
   @override
-  String verticalRecPunchingRisk(String name, String ved, String vrdc, int slabH) {
+  String verticalRecPunchingRisk(
+    String name,
+    String ved,
+    String vrdc,
+    int slabH,
+  ) {
     return 'Риск от пробиване на плочата при $name (v_Ed = $ved MPa > v_Rd,c = $vrdc MPa). Препоръчва се капител (drop panel), плоча $slabH cm или по-голяма колона.';
   }
 
@@ -2096,7 +2209,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get verticalTabFoundations => 'Основи';
 
   @override
-  String verticalStoreysCarried(String storey, int storeys, String storeysLabel, String area) {
+  String verticalStoreysCarried(
+    String storey,
+    int storeys,
+    String storeysLabel,
+    String area,
+  ) {
     return '$storey • Носи $storeys $storeysLabel • Atrib = $area m²';
   }
 
@@ -2136,16 +2254,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get verticalRequiredThicknessEc2 => 'Изисквана (EC2 §7.4)';
 
   @override
-  String get verticalFoundationsEvaluation => 'Оценка на натоварването върху основите';
+  String get verticalFoundationsEvaluation =>
+      'Оценка на натоварването върху основите';
 
   @override
-  String get verticalTotalBaseLoadNed => 'Общ вертикален товар в основата (Ned,base):';
+  String get verticalTotalBaseLoadNed =>
+      'Общ вертикален товар в основата (Ned,base):';
 
   @override
   String get verticalFootprintArea => 'Застроена площ (фундаментна основа):';
 
   @override
-  String get verticalMeanBasePressure => 'Среден базисен натиск върху почвата (σ_base):';
+  String get verticalMeanBasePressure =>
+      'Среден базисен натиск върху почвата (σ_base):';
 
   @override
   String verticalBasePressureSafeText(String pressure) {
@@ -2161,7 +2282,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get toolMeasure => 'Мярка';
 
   @override
-  String get bimMeasureGestureHint => 'Плъзни за навигация · Докосни за точка · Задръж за прецизност · 2 пръста за мащаб';
+  String get bimMeasureGestureHint =>
+      'Плъзни за навигация · Докосни за точка · Задръж за прецизност · 2 пръста за мащаб';
 
   @override
   String get distanceCentimeters => 'Разстояние (см)';
@@ -2182,7 +2304,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get layersPreparationTitle => 'Подготовка на слоеве за BIM';
 
   @override
-  String get layersPreparationSubtitle => 'Скрийте излишните архитектурни слоеве (мебели, текстове, щриховки) за максимална прегледност и бързина.';
+  String get layersPreparationSubtitle =>
+      'Скрийте излишните архитектурни слоеве (мебели, текстове, щриховки) за максимална прегледност и бързина.';
 
   @override
   String get exportBimModel => 'Експорт на BiM модел';
@@ -2256,12 +2379,17 @@ class AppLocalizationsBg extends AppLocalizations {
   String get isolateWallsAndGenerateAxes => 'Изолирай стените и генерирай оси';
 
   @override
-  String wallsAndAxesGeneratedSuccess(int axesCount, int wallsCount, String unit) {
+  String wallsAndAxesGeneratedSuccess(
+    int axesCount,
+    int wallsCount,
+    String unit,
+  ) {
     return 'Генерирани $axesCount оси и изолирани $wallsCount стенни контура ($unit)';
   }
 
   @override
-  String get noWallsDetected => 'Не са открити двойки стени (20-30 см) в чертежа';
+  String get noWallsDetected =>
+      'Не са открити двойки стени (20-30 см) в чертежа';
 
   @override
   String wallCandidatesFound(int pairCount, String length) {
@@ -2269,7 +2397,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get autoDetectWallsSubtitle => 'Открива стени 20-30 см, изолира контурите им в WALLS_250 и чертае осови линии.';
+  String get autoDetectWallsSubtitle =>
+      'Открива стени 20-30 см, изолира контурите им в WALLS_250 и чертае осови линии.';
 
   @override
   String get stripFootingFoundation => 'Ивични основи (Кота ±0.00)';
@@ -2291,7 +2420,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimProjects => 'BiM Проекти';
 
   @override
-  String get bimProjectsSubtitle => 'Конструктивни модели и многоетажни чертежи';
+  String get bimProjectsSubtitle =>
+      'Конструктивни модели и многоетажни чертежи';
 
   @override
   String get bimProjectLibraryTitle => 'Библиотека с BiM Проекти';
@@ -2324,7 +2454,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimProjectNoUnderlay => 'Няма заредена подложка';
 
   @override
-  String get bimProjectUnderlayFormatError => 'Моля, изберете валиден CAD чертеж във формат .dxf, .dwg или .kcad.';
+  String get bimProjectUnderlayFormatError =>
+      'Моля, изберете валиден CAD чертеж във формат .dxf, .dwg или .kcad.';
 
   @override
   String get bimProjectElevation => 'Кота (м)';
@@ -2391,7 +2522,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimAlignmentTitle => 'Подравняване на чертежи';
 
   @override
-  String get bimAlignmentInstructions => 'Задръжте с пръст, за да поставите водеща контролна точка (напр. пресечката на оси 1 и А) на всяка подложка.';
+  String get bimAlignmentInstructions =>
+      'Задръжте с пръст, за да поставите водеща контролна точка (напр. пресечката на оси 1 и А) на всяка подложка.';
 
   @override
   String bimAlignmentControlPointSet(String x, String y) {
@@ -2411,19 +2543,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimAlignmentConfirmTitle => 'Потвърждение на подравняването';
 
   @override
-  String get bimAlignmentConfirmMessage => 'Всички контролни точки са поставени. BiM модулът ще подравни етажите, ще открие стените и ще генерира оси. Продължаване?';
+  String get bimAlignmentConfirmMessage =>
+      'Всички контролни точки са поставени. BiM модулът ще подравни етажите, ще открие стените и ще генерира оси. Продължаване?';
 
   @override
   String get bimProjectExportStoreyDxf => 'Експорт на етажния чертеж (DXF)';
 
   @override
-  String get bimProjectExportStoreyDxfSubtitle => 'Оригинални координати с показаните и конструктивни слоеве';
+  String get bimProjectExportStoreyDxfSubtitle =>
+      'Оригинални координати с показаните и конструктивни слоеве';
 
   @override
   String get bimProjectExportAllZip => 'Експорт на целия проект (ZIP)';
 
   @override
-  String get bimProjectExportAllZipSubtitle => 'Всички етажни чертежи + конструктивен BiM модел';
+  String get bimProjectExportAllZipSubtitle =>
+      'Всички етажни чертежи + конструктивен BiM модел';
 
   @override
   String bimProjectExportSuccess(String filename) {
@@ -2431,7 +2566,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get bimProjectNoProjects => 'Все още няма BiM проекти. Натиснете \'+\', за да създадете първия си проект.';
+  String get bimProjectNoProjects =>
+      'Все още няма BiM проекти. Натиснете \'+\', за да създадете първия си проект.';
 
   @override
   String get bimProjectManageStoreys => 'Управление на етажи и подложки';
@@ -2456,7 +2592,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimProjectUnderlayAttached => 'Подложката е прикачена';
 
   @override
-  String get bimProjectAlignFirstPrompt => 'Моля, подравнете всички етажи преди отваряне на BiM дизайнера.';
+  String get bimProjectAlignFirstPrompt =>
+      'Моля, подравнете всички етажи преди отваряне на BiM дизайнера.';
 
   @override
   String get bimProjectLoading => 'Зареждане на BiM проект и подложки...';
@@ -2468,7 +2605,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cadThemePaperWhite => 'Бяла хартия';
 
   @override
-  String get noSlabLayerDetectedOrEmpty => 'Няма открит слой за плоча или слоят е празен';
+  String get noSlabLayerDetectedOrEmpty =>
+      'Няма открит слой за плоча или слоят е празен';
 
   @override
   String slabLayerAddedToFilter(String layer) {
@@ -2635,7 +2773,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimProjectConvertingUnderlay => 'Конвертиране на подложка…';
 
   @override
-  String get bimProjectDetectingWallsAndSlabs => 'Разпознаване на стени и плочи…';
+  String get bimProjectDetectingWallsAndSlabs =>
+      'Разпознаване на стени и плочи…';
 
   @override
   String get bimProjectKcadReady => 'KCAD готов';
@@ -2660,7 +2799,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimSlabPreviewTitle => 'Предложения за контур на плоча';
 
   @override
-  String get bimSlabPreviewMissing => 'Няма записан анализ на контура. Стартирайте повторен анализ на подложката.';
+  String get bimSlabPreviewMissing =>
+      'Няма записан анализ на контура. Стартирайте повторен анализ на подложката.';
 
   @override
   String bimSlabPreviewCount(int count) {
@@ -2668,7 +2808,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get bimSlabPreviewExplanation => 'Оранжевите контури са приблизителни предложения. Червените връзки са предположени отвори, които трябва да проверите; могат да се показват и без получен контур. Включете структурния филтър, за да ги видите. Предложението може да обхваща само част от сградата. Дворове, шахти и стълбищни отвори не са класифицирани. Проверете нивото и ръба на бетона. Не е създадена конструктивна плоча.';
+  String get bimSlabPreviewExplanation =>
+      'Оранжевите контури са приблизителни предложения. Червените връзки са предположени отвори, които трябва да проверите; могат да се показват и без получен контур. Включете структурния филтър, за да ги видите. Предложението може да обхваща само част от сградата. Дворове, шахти и стълбищни отвори не са класифицирани. Проверете нивото и ръба на бетона. Не е създадена конструктивна плоча.';
 
   @override
   String bimSlabPreviewRegions(int regions, int unresolved, int gaps) {
@@ -2681,7 +2822,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get bimSlabPreviewEmpty => 'Не е получен надежден затворен контур. Възможните причини включват прекъсвания или липсващи стени, нееднозначни връзки, много малки затворени площи или прекалено голям чертеж за текущата разделителна способност.';
+  String get bimSlabPreviewEmpty =>
+      'Не е получен надежден затворен контур. Възможните причини включват прекъсвания или липсващи стени, нееднозначни връзки, много малки затворени площи или прекалено голям чертеж за текущата разделителна способност.';
 
   @override
   String get cadLayersTitle => 'CAD Слоеве';
@@ -2740,10 +2882,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimGenerateSlabs => 'Генерирай начални плочи';
 
   @override
-  String get bimSlabsAlreadyGenerated => 'На този етаж вече има генерирани плочи. Редактирайте ги директно; генерирането няма да презапише промените.';
+  String get bimSlabsAlreadyGenerated =>
+      'На този етаж вече има генерирани плочи. Редактирайте ги директно; генерирането няма да презапише промените.';
 
   @override
-  String get bimSlabSeedsEmpty => 'Няма валидни контури за плочи. Първо обработете основата.';
+  String get bimSlabSeedsEmpty =>
+      'Няма валидни контури за плочи. Първо обработете основата.';
 
   @override
   String bimSlabSeedsReview(int count, int skipped, String thickness) {
@@ -2754,10 +2898,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seismicNotEvaluated => 'Неоценено';
 
   @override
-  String get seismicModelAssumptions => 'Предварителна схема: корава диафрагма, общи фактори за материал и закрепване и опростени тегла. Напукване, взаимодействие на ядра, случаен ексцентрицитет и 3D поведение не са проверени.';
+  String get seismicModelAssumptions =>
+      'Предварителна схема: корава диафрагма, общи фактори за материал и закрепване и опростени тегла. Напукване, взаимодействие на ядра, случаен ексцентрицитет и 3D поведение не са проверени.';
 
   @override
-  String get seismicOpeningNotEvaluated => 'Липсва опора или валидна геометрия на отвора; близостта не е оценена.';
+  String get seismicOpeningNotEvaluated =>
+      'Липсва опора или валидна геометрия на отвора; близостта не е оценена.';
 
   @override
   String seismicConnectionReview(String names) {
@@ -2765,10 +2911,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicInvalidSlabGeometry => 'Неоценено: невалиден контур на плоча или отвор. Проверете самопресичанията, отворите извън плочата и допиращите се/припокрити отвори.';
+  String get seismicInvalidSlabGeometry =>
+      'Неоценено: невалиден контур на плоча или отвор. Проверете самопресичанията, отворите извън плочата и допиращите се/припокрити отвори.';
 
   @override
-  String get seismicOverlappingSlabs => 'Неоценено: плочите се припокриват. Уточнете геометрията и товарите, за да не се брои масата два пъти.';
+  String get seismicOverlappingSlabs =>
+      'Неоценено: плочите се припокриват. Уточнете геометрията и товарите, за да не се брои масата два пъти.';
 
   @override
   String seismicSeparateRegions(int count) {
@@ -2776,7 +2924,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicSlabGeometryLimit => 'Неоценено: геометрията на плочите надвишава възможностите на предварителната проверка. Нужен е отделен геометричен преглед.';
+  String get seismicSlabGeometryLimit =>
+      'Неоценено: геометрията на плочите надвишава възможностите на предварителната проверка. Нужен е отделен геометричен преглед.';
 
   @override
   String seismicRegionTitle(int index, int columns, int walls) {
@@ -2789,13 +2938,15 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicRegionScope => 'Отделни предварителни модели със собствените тегла на плочите и зададените площни товари. Взаимодействието, гредите между областите и вертикалната непрекъснатост не са оценени.';
+  String get seismicRegionScope =>
+      'Отделни предварителни модели със собствените тегла на плочите и зададените площни товари. Взаимодействието, гредите между областите и вертикалната непрекъснатост не са оценени.';
 
   @override
   String get seismicLoadsTitle => 'Товари за сеизмичната маса';
 
   @override
-  String get seismicLoadsScope => 'Само за предварителния сеизмичен модел. Собственото тегло 25 × h се добавя отделно. Постоянният товар е без него. При изключена настройка: проектните G/Q и дял 0,3. Дялът се задава от конструктора; не се избира автоматично по Еврокод. Вертикалните и конзолните проверки запазват своите товари.';
+  String get seismicLoadsScope =>
+      'Само за предварителния сеизмичен модел. Собственото тегло 25 × h се добавя отделно. Постоянният товар е без него. При изключена настройка: проектните G/Q и дял 0,3. Дялът се задава от конструктора; не се избира автоматично по Еврокод. Вертикалните и конзолните проверки запазват своите товари.';
 
   @override
   String get seismicLoadPermanent => 'Допълнителен постоянен товар G';
@@ -2815,24 +2966,32 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get seismicInvalidMassLoads => 'Неоценено: проверете товарите и дебелината. G и Q трябва да са крайни неотрицателни числа, дялът на Q — между 0 и 1, дебелината — положителна.';
+  String get seismicInvalidMassLoads =>
+      'Неоценено: проверете товарите и дебелината. G и Q трябва да са крайни неотрицателни числа, дялът на Q — между 0 и 1, дебелината — положителна.';
 
   @override
   String get seismicWallContinuityTitle => 'Непрекъснатост на шайбите';
 
   @override
-  String get seismicWallContinuityScope => 'Застъпване на сечението с успоредни шайби на предходния етаж в проекта. Под 100% изисква преглед за отместване, скъсяване или прекъсване. Това не е проверка на носимоспособност; насаждане върху греди/колони и фундаментите не са оценени.';
+  String get seismicWallContinuityScope =>
+      'Застъпване на сечението с успоредни шайби на предходния етаж в проекта. Под 100% изисква преглед за отместване, скъсяване или прекъсване. Това не е проверка на носимоспособност; насаждане върху греди/колони и фундаментите не са оценени.';
 
   @override
-  String seismicWallContinuityItem(String storey, String wall, String coverage) {
+  String seismicWallContinuityItem(
+    String storey,
+    String wall,
+    String coverage,
+  ) {
     return '$storey · $wall: застъпване $coverage';
   }
 
   @override
-  String get seismicElevationAmbiguous => 'Вертикалните проверки са неоценени: има еднакви или невалидни коти. Уточнете нивата на етажите.';
+  String get seismicElevationAmbiguous =>
+      'Вертикалните проверки са неоценени: има еднакви или невалидни коти. Уточнете нивата на етажите.';
 
   @override
-  String get seismicDirectionalScope => 'Отношение на предварителната коравина към горния етаж по X/Y. Под 0,70 е сигнал за преглед, а не нормативна присъда. Сравняват се само еднозначно свързани единични области.';
+  String get seismicDirectionalScope =>
+      'Отношение на предварителната коравина към горния етаж по X/Y. Под 0,70 е сигнал за преглед, а не нормативна присъда. Сравняват се само еднозначно свързани единични области.';
 
   @override
   String get seismicRegionTrackingTitle => 'Области между етажите';
@@ -2847,7 +3006,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seismicLinkAbsent => 'без застъпване — преглед';
 
   @override
-  String seismicRegionTrackingItem(String storey, int region, String lower, String matches, String coverage, String status) {
+  String seismicRegionTrackingItem(
+    String storey,
+    int region,
+    String lower,
+    String matches,
+    String coverage,
+    String status,
+  ) {
     return '$storey, област $region → $lower, области $matches: $coverage; $status. Геометрична връзка, не доказан път на усилията.';
   }
 
@@ -2871,10 +3037,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get ceilingSlabLevelHint => 'Плочата и отворите са над активния етаж. Ниво на бетона: кота на следващия етаж − настилка; за последния етаж: кота + височина − настилка. Зададената кота е за бетон.';
+  String get ceilingSlabLevelHint =>
+      'Плочата и отворите са над активния етаж. Ниво на бетона: кота на следващия етаж − настилка; за последния етаж: кота + височина − настилка. Зададената кота е за бетон.';
 
   @override
-  String get ceilingSlabInvalid => 'Въведете положителна дебелина и кота, при която плочата е над активния етаж и не надвишава следващото ниво.';
+  String get ceilingSlabInvalid =>
+      'Въведете положителна дебелина и кота, при която плочата е над активния етаж и не надвишава следващото ниво.';
 
   @override
   String get overheadSlabTag => 'Плоча над етажа (таван)';
@@ -2889,16 +3057,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get slabEdgeDistance => 'Отместване (cm)';
 
   @override
-  String get slabEdgeHint => 'Положително: навън. Отрицателно: навътре. Общият ръб се мести и в съседната плоча.';
+  String get slabEdgeHint =>
+      'Положително: навън. Отрицателно: навътре. Общият ръб се мести и в съседната плоча.';
 
   @override
-  String get slabEdgeInvalid => 'Корекцията създава невалиден контур или засяга частично общ ръб. Разделете общата граница на съвпадащи ръбове.';
+  String get slabEdgeInvalid =>
+      'Корекцията създава невалиден контур или засяга частично общ ръб. Разделете общата граница на съвпадащи ръбове.';
 
   @override
   String get cleanSlabContour => 'Почисти контура';
 
   @override
-  String get cleanSlabContourTooltip => 'Премахни излишни точки и поправи артефакти';
+  String get cleanSlabContourTooltip =>
+      'Премахни излишни точки и поправи артефакти';
 
   @override
   String slabContourCleaned(int count) {
@@ -2906,16 +3077,19 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get slabContourAlreadyClean => 'Контурът на плочата вече е чист и оптимален';
+  String get slabContourAlreadyClean =>
+      'Контурът на плочата вече е чист и оптимален';
 
   @override
   String get openingNoSlab => 'Първо създайте плочата над етажа.';
 
   @override
-  String get openingInvalidPlacement => 'Отворът трябва да е изцяло в една плоча, без да докосва контура или друг отвор.';
+  String get openingInvalidPlacement =>
+      'Отворът трябва да е изцяло в една плоча, без да докосва контура или друг отвор.';
 
   @override
-  String get openingAmbiguousOwner => 'Повече от една плоча обхваща отвора. Коригирайте застъпването на плочите.';
+  String get openingAmbiguousOwner =>
+      'Повече от една плоча обхваща отвора. Коригирайте застъпването на плочите.';
 
   @override
   String get openingMissing => 'Избраният отвор вече не съществува.';
@@ -2924,31 +3098,39 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeReadinessTitle => 'Проверка преди генериране';
 
   @override
-  String get schemeGeometryReady => 'Плочите и стълбището са геометрично готови.';
+  String get schemeGeometryReady =>
+      'Плочите и стълбището са геометрично готови.';
 
   @override
-  String get schemeReadinessHint => 'Това проверява входните обекти. Не генерира колони и шайби и не е конструктивна оценка.';
+  String get schemeReadinessHint =>
+      'Това проверява входните обекти. Не генерира колони и шайби и не е конструктивна оценка.';
 
   @override
   String get schemeEditing => 'Завършете текущата редакция на плочата.';
 
   @override
-  String get schemeMissingStairs => 'Поставете отвор от тип „Стълбище“ в покриващата плоча. Асансьорът е допълнителен.';
+  String get schemeMissingStairs =>
+      'Поставете отвор от тип „Стълбище“ в покриващата плоча. Асансьорът е допълнителен.';
 
   @override
-  String get schemeAmbiguousLevels => 'Етажът или плочата нямат еднозначна принадлежност. Проверете повторени коти и идентификатори.';
+  String get schemeAmbiguousLevels =>
+      'Етажът или плочата нямат еднозначна принадлежност. Проверете повторени коти и идентификатори.';
 
   @override
-  String get schemeInvalidLevel => 'Проверете котата и дебелината на покриващата плоча: долният бетон трябва да е над основата на етажа.';
+  String get schemeInvalidLevel =>
+      'Проверете котата и дебелината на покриващата плоча: долният бетон трябва да е над основата на етажа.';
 
   @override
-  String get schemeInvalidGeometry => 'Има невалидна плоча или отвор. Проверете самопресичанията, ръбовете и застъпването на отворите.';
+  String get schemeInvalidGeometry =>
+      'Има невалидна плоча или отвор. Проверете самопресичанията, ръбовете и застъпването на отворите.';
 
   @override
-  String get schemeOverlappingSlabs => 'Плочите се застъпват. Коригирайте контурите преди генериране.';
+  String get schemeOverlappingSlabs =>
+      'Плочите се застъпват. Коригирайте контурите преди генериране.';
 
   @override
-  String get schemeComputationLimit => 'Контурите са твърде сложни за тази проверка. Опростете ги.';
+  String get schemeComputationLimit =>
+      'Контурите са твърде сложни за тази проверка. Опростете ги.';
 
   @override
   String get schemeCeilingLabel => 'Плоча';
@@ -2984,22 +3166,28 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeAccept => 'Приеми предложението';
 
   @override
-  String get schemeNoWalls => 'Няма разпознати плътни стенни участъци. Осите сами по себе си не разрешават колони в помещенията.';
+  String get schemeNoWalls =>
+      'Няма разпознати плътни стенни участъци. Осите сами по себе си не разрешават колони в помещенията.';
 
   @override
-  String get schemeNoCandidates => 'Няма свободни подходящи позиции. Съществуващите елементи са запазени.';
+  String get schemeNoCandidates =>
+      'Няма свободни подходящи позиции. Съществуващите елементи са запазени.';
 
   @override
-  String get schemeLimits => 'Достигнат е лимитът за тази предварителна схема. Нужен е ръчен преглед на останалите участъци.';
+  String get schemeLimits =>
+      'Достигнат е лимитът за тази предварителна схема. Нужен е ръчен преглед на останалите участъци.';
 
   @override
-  String get schemePreliminary => 'Автоматичните размери отчитат свободния стенен участък и предварителните проверки за натиск/продънване. Избраните сечения са начални размери при включена адаптация. Размерите, пътят на товарите и армировката изискват потвърждение с конструктивен модел.';
+  String get schemePreliminary =>
+      'Автоматичните размери отчитат свободния стенен участък и предварителните проверки за натиск/продънване. Избраните сечения са начални размери при включена адаптация. Размерите, пътят на товарите и армировката изискват потвърждение с конструктивен модел.';
 
   @override
-  String get schemeLegend => 'Сиво: съществуващи · Синьо: плочи · Зелено: нови колони · Оранжево: нови шайби · Червено: отвори';
+  String get schemeLegend =>
+      'Сиво: съществуващи · Синьо: плочи · Зелено: нови колони · Оранжево: нови шайби · Червено: отвори';
 
   @override
-  String get schemeUnresolved => 'Области без шайби и в двете основни направления';
+  String get schemeUnresolved =>
+      'Области без шайби и в двете основни направления';
 
   @override
   String get schemeRejected => 'Отхвърлени кандидати';
@@ -3008,22 +3196,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeReport => 'Подробна оценка';
 
   @override
-  String get schemeInvalidOptions => 'Въведете положителни размери и стъпки. Целевата стъпка трябва да е поне минималната, а максималната шайба — поне началната дължина.';
+  String get schemeInvalidOptions =>
+      'Въведете положителни размери и стъпки. Целевата стъпка трябва да е поне минималната, а максималната шайба — поне началната дължина.';
 
   @override
-  String get schemeStale => 'Проектът е променен. Отворете нов преглед преди приемане.';
+  String get schemeStale =>
+      'Проектът е променен. Отворете нов преглед преди приемане.';
 
   @override
   String get schemeComparison => 'Преди → след';
 
   @override
-  String get schemeFresh => 'Приемат се само новите обекти. Ръчните елементи и приетите редакции се запазват.';
+  String get schemeFresh =>
+      'Приемат се само новите обекти. Ръчните елементи и приетите редакции се запазват.';
 
   @override
-  String get schemePairedWalls => 'Предпочитай разпределени шайби по двете направления';
+  String get schemePairedWalls =>
+      'Предпочитай разпределени шайби по двете направления';
 
   @override
-  String get schemeGenerousDensity => 'Допълнителна плътност на опорите (по избор)';
+  String get schemeGenerousDensity =>
+      'Допълнителна плътност на опорите (по избор)';
 
   @override
   String get toggleGroundFoundations => 'Показване на основи (±0.00)';
@@ -3032,37 +3225,46 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeVariant => 'Вариант';
 
   @override
-  String get schemeNoAlternative => 'Не е намерен нов различен вариант в текущото търсене. Променете отстоянията или опитайте отново.';
+  String get schemeNoAlternative =>
+      'Не е намерен нов различен вариант в текущото търсене. Променете отстоянията или опитайте отново.';
 
   @override
-  String get schemeCoverage => 'Червени точки: разстояние над половината от целевата стъпка / максимално разстояние до опора';
+  String get schemeCoverage =>
+      'Червени точки: разстояние над половината от целевата стъпка / максимално разстояние до опора';
 
   @override
-  String get schemeEurocodeScope => 'Геометрична предварителна проверка. Разстоянието до опора не е изчислен отвор или провисване. За проверка по EC2 са нужни статическа схема, товари, материали и армировка; докладът за EC8 съдържа само предварителни показатели.';
+  String get schemeEurocodeScope =>
+      'Геометрична предварителна проверка. Разстоянието до опора не е изчислен отвор или провисване. За проверка по EC2 са нужни статическа схема, товари, материали и армировка; докладът за EC8 съдържа само предварителни показатели.';
 
   @override
   String get schemeSpanUnknown => 'Подпорното разстояние е неопределено';
 
   @override
-  String get schemeSupportSpan => 'Критично подпорно разстояние (предварително)';
+  String get schemeSupportSpan =>
+      'Критично подпорно разстояние (предварително)';
 
   @override
-  String get schemeOpeningFallback => 'Лилаво: резервни колони във врати/прозорци — проверете отвора';
+  String get schemeOpeningFallback =>
+      'Лилаво: резервни колони във врати/прозорци — проверете отвора';
 
   @override
-  String get schemeAdaptiveSizes => 'Адаптирай сеченията към стените и предварителните проверки';
+  String get schemeAdaptiveSizes =>
+      'Адаптирай сеченията към стените и предварителните проверки';
 
   @override
-  String get schemeWallDensity => 'Площ на свързаните шайби / нетна етажна площ (ориентир 1%)';
+  String get schemeWallDensity =>
+      'Площ на свързаните шайби / нетна етажна площ (ориентир 1%)';
 
   @override
-  String get schemeWallDeficit => 'Оставащ недостиг на площ на шайбите — ограничения на разполагането';
+  String get schemeWallDeficit =>
+      'Оставащ недостиг на площ на шайбите — ограничения на разполагането';
 
   @override
   String get schemeResizedColumns => 'Колони с адаптирани сечения';
 
   @override
-  String get schemeSizingReview => 'Сечения за преглед: натоварване или продънване над предварителната цел';
+  String get schemeSizingReview =>
+      'Сечения за преглед: натоварване или продънване над предварителната цел';
 
   @override
   String get schemePlacementReasons => 'Отхвърлени позиции';
@@ -3088,7 +3290,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get schemeContinuityReview => 'Има ръчно поставени опори, които не съвпадат със схемата отдолу. Прегледайте вертикалната непрекъснатост.';
+  String get schemeContinuityReview =>
+      'Има ръчно поставени опори, които не съвпадат със схемата отдолу. Прегледайте вертикалната непрекъснатост.';
 
   @override
   String schemeBlockedContinuations(int count) {
@@ -3145,13 +3348,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get schemeUnresolvedFieldArea => 'Площ с неустановено подпиране на полетата';
+  String get schemeUnresolvedFieldArea =>
+      'Площ с неустановено подпиране на полетата';
 
   @override
-  String get schemeOpeningSupportReview => 'Подпиране около отвори: точки за преглед';
+  String get schemeOpeningSupportReview =>
+      'Подпиране около отвори: точки за преглед';
 
   @override
-  String get schemeBoundarySupportReview => 'Конзоли или неустановено подпиране по ръба';
+  String get schemeBoundarySupportReview =>
+      'Конзоли или неустановено подпиране по ръба';
 
   @override
   String get schemeContinuityIssues => 'Проблеми с вертикалната непрекъснатост';
@@ -3160,7 +3366,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeConcreteVolume => 'Обем бетон на опорите';
 
   @override
-  String get schemeBalanceIndex => 'Предварителен индекс за усукване (по-нисък е по-добре)';
+  String get schemeBalanceIndex =>
+      'Предварителен индекс за усукване (по-нисък е по-добре)';
 
   @override
   String get schemeNoWallConstraint => 'Няма подходяща стена';
@@ -3193,7 +3400,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeLimitFields => 'Лимит на топологията на полетата';
 
   @override
-  String get schemeLimitOptimization => 'Достигнат е бюджетът за локално търсене; оптималност не е установена';
+  String get schemeLimitOptimization =>
+      'Достигнат е бюджетът за локално търсене; оптималност не е установена';
 
   @override
   String get schemeStageCore => 'Ядро';
@@ -3214,7 +3422,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeStageOpenings => 'Преглед на архитектурните отвори';
 
   @override
-  String get schemePunchingGeometryReview => 'Геометрията за продънване или прехвърлянето на товара към гредите изисква преглед';
+  String get schemePunchingGeometryReview =>
+      'Геометрията за продънване или прехвърлянето на товара към гредите изисква преглед';
 
   @override
   String get schemeInteriorColumn => 'Вътрешна колона';
@@ -3226,10 +3435,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get schemeCornerColumn => 'Ъглова колона';
 
   @override
-  String get schemeUnknownColumnPosition => 'Неустановено положение на колоната';
+  String get schemeUnknownColumnPosition =>
+      'Неустановено положение на колоната';
 
   @override
-  String get schemeSearchNoImprovement => 'Търсенето запази най-добрия оценен начален вариант';
+  String get schemeSearchNoImprovement =>
+      'Търсенето запази най-добрия оценен начален вариант';
 
   @override
   String get schemeMinWallSpacing => 'Мин. стъпка между успоредни шайби (m)';
@@ -3249,7 +3460,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get floorSlabLevelHint => 'Плочата принадлежи на тази кота и се показва като таван на непосредствено по-ниската кота.';
+  String get floorSlabLevelHint =>
+      'Плочата принадлежи на тази кота и се показва като таван на непосредствено по-ниската кота.';
 
   @override
   String bimCeilingSlabReference(String owner) {
@@ -3265,7 +3477,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get staircaseSetupTitle => 'Стълбища по нива';
 
   @override
-  String get staircaseSetupHint => 'Задайте началото и последното ниво на пристигане на всяко стълбище. Очертайте зоната за преминаване по нивата и отвора в подовете на пристигане. Началният под и покривът могат да останат плътни.';
+  String get staircaseSetupHint =>
+      'Задайте началото и последното ниво на пристигане на всяко стълбище. Очертайте зоната за преминаване по нивата и отвора в подовете на пристигане. Началният под и покривът могат да останат плътни.';
 
   @override
   String get staircaseNoStairs => 'Сградата няма стълбища';
@@ -3283,7 +3496,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get staircaseZone => 'Зона за преминаване';
 
   @override
-  String get staircaseZoneHint => 'Очертайте рамената, площадките и прохода. Полигонът запазва място за стълбата и не изрязва плочата. Затворете полигона, за да го запазите.';
+  String get staircaseZoneHint =>
+      'Очертайте рамената, площадките и прохода. Полигонът запазва място за стълбата и не изрязва плочата. Затворете полигона, за да го запазите.';
 
   @override
   String get staircaseDrawZone => 'Очертай зона';
@@ -3295,16 +3509,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get staircaseDetect => 'Открий стълбище';
 
   @override
-  String get staircaseReviewMissing => 'Проверете нивата на стълбищата преди генериране на опори.';
+  String get staircaseReviewMissing =>
+      'Проверете нивата на стълбищата преди генериране на опори.';
 
   @override
-  String get staircaseScopeMissing => 'Проверете началото и последното ниво на пристигане.';
+  String get staircaseScopeMissing =>
+      'Проверете началото и последното ниво на пристигане.';
 
   @override
-  String get staircaseZoneMissing => 'Липсва или е невалидна зоната за преминаване';
+  String get staircaseZoneMissing =>
+      'Липсва или е невалидна зоната за преминаване';
 
   @override
-  String get staircaseOpeningMissing => 'Липсва съответстващ стълбищен отвор в пода на пристигане';
+  String get staircaseOpeningMissing =>
+      'Липсва съответстващ стълбищен отвор в пода на пристигане';
 
   @override
   String get staircaseOpeningReady => 'Отворът в пода е намерен';
@@ -3316,22 +3534,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get staircaseDetectionTitle => 'Предложения за стълбище';
 
   @override
-  String get staircaseDetectionHint => 'Повтарящите се линии подсказват рамена, но не определят точния отвор в плочата. Прегледайте геометрията и очертайте отвора на етажа на пристигане.';
+  String get staircaseDetectionHint =>
+      'Повтарящите се линии подсказват рамена, но не определят точния отвор в плочата. Прегледайте геометрията и очертайте отвора на етажа на пристигане.';
 
   @override
-  String get staircaseDetectionEmpty => 'Не е намерена надеждна поредица от стъпала. Очертайте зоната ръчно или проверете долния етаж.';
+  String get staircaseDetectionEmpty =>
+      'Не е намерена надеждна поредица от стъпала. Очертайте зоната ръчно или проверете долния етаж.';
 
   @override
   String get staircaseUseZone => 'Приеми като зона за преминаване';
 
   @override
-  String get staircaseDetectionPartial => 'Предложение за рамо; проверете площадките и прохода';
+  String get staircaseDetectionPartial =>
+      'Предложение за рамо; проверете площадките и прохода';
 
   @override
-  String get staircaseLimit => 'Чертежът е твърде голям за пълно геометрично търсене. Използвайте ръчно очертаване.';
+  String get staircaseLimit =>
+      'Чертежът е твърде голям за пълно геометрично търсене. Използвайте ръчно очертаване.';
 
   @override
-  String get staircaseInvalidZone => 'Полигонът за преминаване е невалиден. Коригирайте точките.';
+  String get staircaseInvalidZone =>
+      'Полигонът за преминаване е невалиден. Коригирайте точките.';
 
   @override
   String get staircaseWinder => 'Завиващо рамо';
@@ -3342,7 +3565,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get staircaseSupportConflict => 'Съществуващи опори навлизат в зоната на стълбата. Преместете ги или коригирайте зоната.';
+  String get staircaseSupportConflict =>
+      'Съществуващи опори навлизат в зоната на стълбата. Преместете ги или коригирайте зоната.';
 
   @override
   String staircaseCloseZone(int count) {
@@ -3466,7 +3690,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDoorSwingOut => 'Навън';
 
   @override
-  String get architectDoorSelectWallPrompt => 'Докоснете стена, за да поставите вратата';
+  String get architectDoorSelectWallPrompt =>
+      'Докоснете стена, за да поставите вратата';
 
   @override
   String get architectDoorSpecId => 'Марка (ID)';
@@ -3484,7 +3709,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDoorFlipHinge => 'Обръщане на пантите (лява/дясна)';
 
   @override
-  String get architectWallDrawPrompt => 'Докоснете за начало, докоснете отново за край на стената';
+  String get architectWallDrawPrompt =>
+      'Докоснете за начало, докоснете отново за край на стената';
 
   @override
   String get architectView2D => '2D План';
@@ -3508,7 +3734,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneDrawPrompt => 'Точки → затвори';
 
   @override
-  String get architectZoneTapFirstPoint => 'Докоснете за поставяне на първа точка (1)';
+  String get architectZoneTapFirstPoint =>
+      'Докоснете за поставяне на първа точка (1)';
 
   @override
   String architectZoneNextPointPrompt(int count) {
@@ -3528,7 +3755,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZonePointSnapStart => 'Затваряне на зона (1-ва точка)';
 
   @override
-  String get architectZoneSelfIntersectError => 'Невалиден полигон с пресичащи се страни';
+  String get architectZoneSelfIntersectError =>
+      'Невалиден полигон с пресичащи се страни';
 
   @override
   String get architectZoneMinPointsError => 'Зоната трябва да има поне 3 точки';
@@ -3655,13 +3883,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneBoundaryAuto => 'Динамични граници';
 
   @override
-  String get architectZoneBoundaryAutoDesc => 'Динамично изменяне при промяна на стените';
+  String get architectZoneBoundaryAutoDesc =>
+      'Динамично изменяне при промяна на стените';
 
   @override
   String get architectZoneBoundaryManual => 'Ръчна корекция';
 
   @override
-  String get architectZoneBoundaryManualDesc => 'Фиксирани граници без динамично изменяне';
+  String get architectZoneBoundaryManualDesc =>
+      'Фиксирани граници без динамично изменяне';
 
   @override
   String get architectZoneModeAuto => 'Авто';
@@ -3670,10 +3900,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneModeManual => 'Ръчна';
 
   @override
-  String get architectZoneAutoPrompt => 'Кликнете в готово помещение за автоматично разпознаване';
+  String get architectZoneAutoPrompt =>
+      'Кликнете в готово помещение за автоматично разпознаване';
 
   @override
-  String get architectZoneAutoFailed => 'Помещението не е напълно затворено от стени';
+  String get architectZoneAutoFailed =>
+      'Помещението не е напълно затворено от стени';
 
   @override
   String get architectZoneMergeDialogTitle => 'Обединяване на помещения';
@@ -3710,16 +3942,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneScheduleRemoveFromDrawing => 'Премахни от чертежа';
 
   @override
-  String get architectZoneScheduleTablePlaced => 'Таблицата е поставена на чертежа';
+  String get architectZoneScheduleTablePlaced =>
+      'Таблицата е поставена на чертежа';
 
   @override
   String get architectZoneScheduleCopy => 'Копирай таблица';
 
   @override
-  String get architectZoneScheduleCopied => 'Таблицата на помещенията е копирана';
+  String get architectZoneScheduleCopied =>
+      'Таблицата на помещенията е копирана';
 
   @override
-  String get architectZoneScheduleNoRooms => 'Няма създадени зони в текущия етаж';
+  String get architectZoneScheduleNoRooms =>
+      'Няма създадени зони в текущия етаж';
 
   @override
   String get architectZoneScheduleColNo => '№';
@@ -3749,16 +3984,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectToolZoneTable => 'Таблица зони';
 
   @override
-  String get architectToolZoneTableTooltip => 'Поставяне на таблица с помещенията върху чертежа';
+  String get architectToolZoneTableTooltip =>
+      'Поставяне на таблица с помещенията върху чертежа';
 
   @override
   String get architectZoneTableBarTitle => 'Таблица на помещенията';
 
   @override
-  String get architectZoneTableBarHint => 'Кликнете върху чертежа, за да поставите таблицата';
+  String get architectZoneTableBarHint =>
+      'Кликнете върху чертежа, за да поставите таблицата';
 
   @override
-  String get architectZoneTableBarMoveHint => 'Влачете таблицата по чертежа за преместване';
+  String get architectZoneTableBarMoveHint =>
+      'Влачете таблицата по чертежа за преместване';
 
   @override
   String get architectZoneTablePlaced => 'Таблицата е поставена върху чертежа';
@@ -3782,7 +4020,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneTableCancelPlacement => 'Откажи поставянето';
 
   @override
-  String get architectZoneTablePendingHint => 'Докоснете за преместване, или потвърдете със зеленото тикче';
+  String get architectZoneTablePendingHint =>
+      'Докоснете за преместване, или потвърдете със зеленото тикче';
 
   @override
   String get architectZoneContextMenu => 'Опции за помещението';
@@ -3794,10 +4033,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZonePresetsDialogTitle => 'Помещения';
 
   @override
-  String get architectZonePresetsDialogSubtitle => 'Име и настилки по подразбиране за всяка категория';
+  String get architectZonePresetsDialogSubtitle =>
+      'Име и настилки по подразбиране за всяка категория';
 
   @override
-  String get architectZonePresetsResetCategory => 'Възстанови стандартните за категорията';
+  String get architectZonePresetsResetCategory =>
+      'Възстанови стандартните за категорията';
 
   @override
   String get architectZonePresetsResetAll => 'Нулирай всички';
@@ -3806,7 +4047,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZonePresetsSaved => 'Видовете помещения са запазени';
 
   @override
-  String get architectZonePresetsTooltip => 'Предефиниране на видове помещения и настилки';
+  String get architectZonePresetsTooltip =>
+      'Предефиниране на видове помещения и настилки';
 
   @override
   String get architectZoneFloorLaminate => 'Ламинат';
@@ -3865,7 +4107,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get staircaseAutoExisting => 'Отворите за стълби вече са поставени.';
 
   @override
-  String get staircaseAutoNotFound => 'Не е открит отвор. Очертай го с инструмента „Стълбище“.';
+  String get staircaseAutoNotFound =>
+      'Не е открит отвор. Очертай го с инструмента „Стълбище“.';
 
   @override
   String staircaseAutoMissing(String levels) {
@@ -3891,7 +4134,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectToolAxis => 'Оси';
 
   @override
-  String get architectAxisDrawPrompt => 'Докоснете начало и край за нова осова линия';
+  String get architectAxisDrawPrompt =>
+      'Докоснете начало и край за нова осова линия';
 
   @override
   String get architectAxesResequenced => 'Осите са преномерирани успешно';
@@ -3955,10 +4199,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimProjectArchitectural => 'Архитектурен BiM';
 
   @override
-  String get bimProjectStructuralDesc => 'Носещи елементи, колони, греди, шайби, плочи, сеизмичен анализ и носимоспособност';
+  String get bimProjectStructuralDesc =>
+      'Носещи елементи, колони, греди, шайби, плочи, сеизмичен анализ и носимоспособност';
 
   @override
-  String get bimProjectArchitecturalDesc => 'Стени, врати, прозорци, помещения, стълби, пълно архитектурно чертане';
+  String get bimProjectArchitecturalDesc =>
+      'Стени, врати, прозорци, помещения, стълби, пълно архитектурно чертане';
 
   @override
   String get bimProjectFilterAll => 'Всички';
@@ -4003,7 +4249,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectToolPolyline => 'Полилиния';
 
   @override
-  String get architectPolylineHint => 'Чертае свързани отсечки като един обект. Изберете го и преместете връх или изнесената му точка, за да промените формата.';
+  String get architectPolylineHint =>
+      'Чертае свързани отсечки като един обект. Изберете го и преместете връх или изнесената му точка, за да промените формата.';
 
   @override
   String get architectToolCadRect => 'Правоъгълник';
@@ -4096,7 +4343,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSlopeReverse => 'Обръщане на посоката';
 
   @override
-  String get architectRoofSlopeHint => 'Щракнете върху покривен скат, за да поставите стрелка за наклон';
+  String get architectRoofSlopeHint =>
+      'Щракнете върху покривен скат, за да поставите стрелка за наклон';
 
   @override
   String get architectEllipseMajorRadius => 'Голям радиус';
@@ -4248,7 +4496,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWizardParapetFinishCap => 'С предпазна шапка';
 
   @override
-  String get architectWizardParapetFinishPipe => 'С метална тръба на колонки (+15 cm)';
+  String get architectWizardParapetFinishPipe =>
+      'С метална тръба на колонки (+15 cm)';
 
   @override
   String get architectWizardCreateAction => 'Създай проект и започни';
@@ -4374,19 +4623,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallEndpointClearance => 'Край до ядро';
 
   @override
-  String get architectMagnetHelp => 'Прилепване към стени, оси и точки от чертежа.';
+  String get architectMagnetHelp =>
+      'Прилепване към стени, оси и точки от чертежа.';
 
   @override
   String get architectWallDraftHint => 'Задръж → точка · 2 пръста → мащаб';
 
   @override
-  String get architectColumnPlacementHint => 'Задръж → постави · Тап → избор · X → отказ';
+  String get architectColumnPlacementHint =>
+      'Задръж → постави · Тап → избор · X → отказ';
 
   @override
   String get architectEditHoldHint => 'Задръж → редакция · по-дълго → меню';
 
   @override
-  String get architectNavigationHint => 'Плъзни за местене; посочи обект за редакция.';
+  String get architectNavigationHint =>
+      'Плъзни за местене; посочи обект за редакция.';
 
   @override
   String get architectWallEditRejected => 'Отвор или твърде къса стена.';
@@ -4437,7 +4689,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectMoveStop => 'Спри';
 
   @override
-  String get architectMoveHelp => 'Премести: свободно, напречно или с точен отстъп със знак.';
+  String get architectMoveHelp =>
+      'Премести: свободно, напречно или с точен отстъп със знак.';
 
   @override
   String get architectSelectConnected => 'Свързани';
@@ -4446,7 +4699,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSelectSimilar => 'По тип';
 
   @override
-  String get architectSelectSimilarHelp => 'Избира всички елементи от избраните категории в активния етаж.';
+  String get architectSelectSimilarHelp =>
+      'Избира всички елементи от избраните категории в активния етаж.';
 
   @override
   String get architectContextMenu => 'Меню';
@@ -4545,7 +4799,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPathwayEditAngle => 'Редактирай ъгъла';
 
   @override
-  String get architectPathwayAngleConflict => 'Този ъгъл е несъвместим със съществуваща връзка или подравняване на алеите.';
+  String get architectPathwayAngleConflict =>
+      'Този ъгъл е несъвместим със съществуваща връзка или подравняване на алеите.';
 
   @override
   String get architectPropertySteps => 'Стъпала';
@@ -4632,19 +4887,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallSplitHint => 'Срез: две точки през стените';
 
   @override
-  String get architectWallSplitSurfaceHint => 'Кликнете за потвърждение на повърхността';
+  String get architectWallSplitSurfaceHint =>
+      'Кликнете за потвърждение на повърхността';
 
   @override
   String get architectWallSplitDirectionHint => 'Кликнете за посока на среза';
 
   @override
-  String get architectWallSplitPromptPickFirst => 'Посочете първа точка на среза';
+  String get architectWallSplitPromptPickFirst =>
+      'Посочете първа точка на среза';
 
   @override
-  String get architectWallSplitPromptPickSecond => 'Посочете втора точка на среза';
+  String get architectWallSplitPromptPickSecond =>
+      'Посочете втора точка на среза';
 
   @override
-  String get architectWallSplitPromptPickSide => 'Кликнете от страната, която да остане селектирана';
+  String get architectWallSplitPromptPickSide =>
+      'Кликнете от страната, която да остане селектирана';
 
   @override
   String get architectWallSplitPerpendicular => 'Перпендикуляр';
@@ -4673,7 +4932,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectGridPickerHelp => 'Изтегли за брой полета. Осите във всяка посока са с една повече. Докосни размер върху мрежата за редакция.';
+  String get architectGridPickerHelp =>
+      'Изтегли за брой полета. Осите във всяка посока са с една повече. Докосни размер върху мрежата за редакция.';
 
   @override
   String get architectGridFewer => 'По-малко полета';
@@ -4738,13 +4998,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationSave => 'Запази в библиотека';
 
   @override
-  String get architectFenestrationSaveSuccess => 'Моделът е запазен в библиотеката';
+  String get architectFenestrationSaveSuccess =>
+      'Моделът е запазен в библиотеката';
 
   @override
   String get architectFenestrationDelete => 'Изтрий от библиотеката';
 
   @override
-  String get architectFenestrationDeleteSuccess => 'Моделът е изтрит от библиотеката';
+  String get architectFenestrationDeleteSuccess =>
+      'Моделът е изтрит от библиотеката';
 
   @override
   String architectFenestrationDeleteConfirm(String name) {
@@ -4782,7 +5044,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationFrameFaceWidth => 'Лицева ширина на каса';
 
   @override
-  String get architectFenestrationGlazingDouble => 'Двуслоен стъклопакет (24 mm)';
+  String get architectFenestrationGlazingDouble =>
+      'Двуслоен стъклопакет (24 mm)';
 
   @override
   String get architectFenestrationGlazingThickness => 'Дебелина на стъклопакет';
@@ -4842,10 +5105,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationViewPlan => 'План (2D)';
 
   @override
-  String get architectFenestrationIncludeBottomCasing => 'Обрамчване и под прозореца';
+  String get architectFenestrationIncludeBottomCasing =>
+      'Обрамчване и под прозореца';
 
   @override
-  String get architectFenestrationWallContextHelp => 'Обрамчването ляга по външната стена и изолацията, без да реже зида';
+  String get architectFenestrationWallContextHelp =>
+      'Обрамчването ляга по външната стена и изолацията, без да реже зида';
 
   @override
   String get architectFenestrationApplyToProject => 'Приложи към проекта';
@@ -4932,7 +5197,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationMountingPlane => 'Монтажна равнина';
 
   @override
-  String get architectFenestrationMountingPlaneHelp => 'В средата на тухления зид с фасадни обрамчвания';
+  String get architectFenestrationMountingPlaneHelp =>
+      'В средата на тухления зид с фасадни обрамчвания';
 
   @override
   String get architectFenestrationWithCasing => 'С обрамчване';
@@ -4944,7 +5210,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectToolDrag => 'Влачене';
 
   @override
-  String get architectToolDragDesc => 'Избери базова точка където и да е, после целева точка. Задръж за точно посочване над пръста.';
+  String get architectToolDragDesc =>
+      'Избери базова точка където и да е, после целева точка. Задръж за точно посочване над пръста.';
 
   @override
   String get architectDragPickBasePoint => 'Базова точка';
@@ -4992,7 +5259,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectMirrorMove => 'Огледало';
 
   @override
-  String get architectMirrorMoveTooltip => 'Огледало с избор за запазване на оригинала';
+  String get architectMirrorMoveTooltip =>
+      'Огледало с избор за запазване на оригинала';
 
   @override
   String get architectMirrorCopy => 'Огледало+';
@@ -5016,31 +5284,38 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectEdgeDistance => 'Разстояние';
 
   @override
-  String get architectRoofEdgeSizeInvalid => 'Този размер нарушава контура на ската.';
+  String get architectRoofEdgeSizeInvalid =>
+      'Този размер нарушава контура на ската.';
 
   @override
   String get architectPolygonExactOffset => 'Точно отместване';
 
   @override
-  String get architectPolygonExactOffsetHint => 'Точно отместване: изтеглете ръб или връх, за да зададете посоката, после въведете разстоянието с клавиатурата на приложението.';
+  String get architectPolygonExactOffsetHint =>
+      'Точно отместване: изтеглете ръб или връх, за да зададете посоката, после въведете разстоянието с клавиатурата на приложението.';
 
   @override
-  String get architectEdgeOffsetHint => 'Положителната стойност мести навън, а отрицателната навътре. Разстоянието се измерва от първоначалния ръб.';
+  String get architectEdgeOffsetHint =>
+      'Положителната стойност мести навън, а отрицателната навътре. Разстоянието се измерва от първоначалния ръб.';
 
   @override
-  String get architectVertexOffsetHint => 'Разстояние от първоначалния връх по посоката на изтегляне. С ± обръщате посоката.';
+  String get architectVertexOffsetHint =>
+      'Разстояние от първоначалния връх по посоката на изтегляне. С ± обръщате посоката.';
 
   @override
   String get architectEdgeSelectHint => 'Избери ръб';
 
   @override
-  String get architectEdgeDistanceHint => 'Задай разстоянието чрез преместване на избрания ръб.';
+  String get architectEdgeDistanceHint =>
+      'Задай разстоянието чрез преместване на избрания ръб.';
 
   @override
-  String get architectEdgeMoveHint => 'Мести ръба успоредно, заедно с двата му края.';
+  String get architectEdgeMoveHint =>
+      'Мести ръба успоредно, заедно с двата му края.';
 
   @override
-  String get architectEdgePullHint => 'Изтегли ръба със запазване на старите върхове.';
+  String get architectEdgePullHint =>
+      'Изтегли ръба със запазване на старите върхове.';
 
   @override
   String get dragDuplicateAction => 'Drag+';
@@ -5055,7 +5330,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimUnderlayReviewCompleteAction => 'Проверено';
 
   @override
-  String get bimUnderlayReviewCompleteTooltip => 'Отбележи запазените елементи и отвори като проверени';
+  String get bimUnderlayReviewCompleteTooltip =>
+      'Отбележи запазените елементи и отвори като проверени';
 
   @override
   String get bimNewPoint => 'Нова точка';
@@ -5070,7 +5346,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectNewPointInvalid => 'Извън краища и отвори';
 
   @override
-  String get bimWallNewPointHelp => 'Добавя свързани сегменти. Срежи прекъсва връзката.';
+  String get bimWallNewPointHelp =>
+      'Добавя свързани сегменти. Срежи прекъсва връзката.';
 
   @override
   String get architectCanvasLight => 'Светъл фон';
@@ -5088,7 +5365,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallLeadingLine => 'Водеща линия';
 
   @override
-  String get architectWallLeadingLineHelp => 'Изберете ос или лице за водене на текущия и следващите сегменти.';
+  String get architectWallLeadingLineHelp =>
+      'Изберете ос или лице за водене на текущия и следващите сегменти.';
 
   @override
   String get architectWallCoreThickness => 'Дебелина ядро';
@@ -5127,7 +5405,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUpperOverhangs => 'Еркери и балкони от горен етаж';
 
   @override
-  String get architectUpperOverhangsHelp => 'Автоматично показване на еркери и балкони от горния етаж с пунктирана линия';
+  String get architectUpperOverhangsHelp =>
+      'Автоматично показване на еркери и балкони от горния етаж с пунктирана линия';
 
   @override
   String get architectOverhangErker => 'Еркер';
@@ -5148,10 +5427,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectAxesWallThickness => 'Ядро за оси';
 
   @override
-  String get architectAxesFromWallsHelp => 'Постави оси през ядрата на стените на този етаж. Задай дебелината на ядрото в Настройки.';
+  String get architectAxesFromWallsHelp =>
+      'Постави оси през ядрата на стените на този етаж. Задай дебелината на ядрото в Настройки.';
 
   @override
-  String get architectAxesNoMatchingWalls => 'Няма стени с избраната дебелина на ядрото.';
+  String get architectAxesNoMatchingWalls =>
+      'Няма стени с избраната дебелина на ядрото.';
 
   @override
   String architectAxesGenerated(int count) {
@@ -5171,16 +5452,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDimensionExterior => 'Външен';
 
   @override
-  String get architectDimensionExteriorHelp => 'Редове: отвори, стенни участъци, общ размер на ядрото с отделна крайна изолация, оси. Разстоянието между редовете следва мащаба и големината на текста. Фасадните отвори и перпендикулярните оси се включват автоматично; изборът по изолацията се отнася към ядрото.';
+  String get architectDimensionExteriorHelp =>
+      'Редове: отвори, стенни участъци, общ размер на ядрото с отделна крайна изолация, оси. Разстоянието между редовете следва мащаба и големината на текста. Фасадните отвори и перпендикулярните оси се включват автоматично; изборът по изолацията се отнася към ядрото.';
 
   @override
   String get architectDimensionInterior => 'Вътрешен';
 
   @override
-  String get architectDimensionInteriorHint => 'Избери крайни стени и прегради, после постави линията.';
+  String get architectDimensionInteriorHint =>
+      'Избери крайни стени и прегради, после постави линията.';
 
   @override
-  String get architectDimensionInteriorHelp => 'Една линия измерва между вътрешните лица на крайните успоредни стени, с двете лица на междинните прегради.';
+  String get architectDimensionInteriorHelp =>
+      'Една линия измерва между вътрешните лица на крайните успоредни стени, с двете лица на междинните прегради.';
 
   @override
   String get architectDimensionAddWalls => 'Добави стени';
@@ -5189,25 +5473,29 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDimensionEditPoints => 'Редактирай точки';
 
   @override
-  String get architectDimensionEditPointsHint => 'Тапни стена за добавяне или минус за премахване. Зеленото тикче запазва.';
+  String get architectDimensionEditPointsHint =>
+      'Тапни стена за добавяне или минус за премахване. Зеленото тикче запазва.';
 
   @override
   String get architectDimensionRemoveReference => 'Премахни от размера';
 
   @override
-  String get architectDimensionKeepReferences => 'Добави друга опорна точка, преди да премахнеш тази; размерът изисква два различни края.';
+  String get architectDimensionKeepReferences =>
+      'Добави друга опорна точка, преди да премахнеш тази; размерът изисква два различни края.';
 
   @override
   String get architectDimensionConfirm => 'Запази показания размер';
 
   @override
-  String get architectDimensionAddWallsHint => 'Избери пропуснатите успоредни стени и потвърди. Размерната линия остава на място.';
+  String get architectDimensionAddWallsHint =>
+      'Избери пропуснатите успоредни стени и потвърди. Размерната линия остава на място.';
 
   @override
   String get architectDimensionStartHint => 'Избери първата измервана точка.';
 
   @override
-  String get architectDimensionEndHint => 'Избери втората измервана точка, после постави размерната линия.';
+  String get architectDimensionEndHint =>
+      'Избери втората измервана точка, после постави размерната линия.';
 
   @override
   String get architectDimensionContinue => 'Продължи';
@@ -5219,16 +5507,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDimensionPlace => 'Постави';
 
   @override
-  String get architectDimensionChainHint => 'Избери стени или точки. Зеленото тикче запазва, минусът премахва.';
+  String get architectDimensionChainHint =>
+      'Избери стени или точки. Зеленото тикче запазва, минусът премахва.';
 
   @override
-  String get architectDimensionDirectionHint => 'Избери стена или линия, успоредна на размерната линия.';
+  String get architectDimensionDirectionHint =>
+      'Избери стена или линия, успоредна на размерната линия.';
 
   @override
-  String get architectDimensionPositionHint => 'Посочи място за размерната линия или въведи точно отстояние.';
+  String get architectDimensionPositionHint =>
+      'Посочи място за размерната линия или въведи точно отстояние.';
 
   @override
-  String get architectSelectionCycleHelp => 'Тап за избор; повторен тап обхожда застъпванията. Задръж за меню.';
+  String get architectSelectionCycleHelp =>
+      'Тап за избор; повторен тап обхожда застъпванията. Задръж за меню.';
 
   @override
   String get architectDimensionOverall => 'Общ размер';
@@ -5370,19 +5662,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationPresetDoorInterior => 'Интериорна врата';
 
   @override
-  String get architectFenestrationPresetDoorEntranceCasing => 'Входна врата с перваз';
+  String get architectFenestrationPresetDoorEntranceCasing =>
+      'Входна врата с перваз';
 
   @override
   String get architectFenestrationPresetDoorBalconyGlass => 'Балконска врата';
 
   @override
-  String get architectFenestrationPresetBalconyDoorRight => 'Балконска врата с прозорец вдясно';
+  String get architectFenestrationPresetBalconyDoorRight =>
+      'Балконска врата с прозорец вдясно';
 
   @override
-  String get architectFenestrationPresetBalconyDoorLeft => 'Балконска врата с прозорец вляво';
+  String get architectFenestrationPresetBalconyDoorLeft =>
+      'Балконска врата с прозорец вляво';
 
   @override
-  String get architectFenestrationPresetPortalDoorCenter => 'Врата с две витрини (портал)';
+  String get architectFenestrationPresetPortalDoorCenter =>
+      'Врата с две витрини (портал)';
 
   @override
   String get architectCasingToggle => 'Перваз около отвора (Casing)';
@@ -5425,7 +5721,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairWinders => 'Забежни стъпала';
 
   @override
-  String get stairWindersHelp => 'Заменя площадката със стъпала в завоя. Броят и светлият вътрешен радиус се подбират автоматично, с минимум 23 cm по линията на 30 cm от тесния край като проектна цел. Нормативната приложимост зависи от предназначението и евакуацията. Завоят не заменя задължителната площадка по височина.';
+  String get stairWindersHelp =>
+      'Заменя площадката със стъпала в завоя. Броят и светлият вътрешен радиус се подбират автоматично, с минимум 23 cm по линията на 30 cm от тесния край като проектна цел. Нормативната приложимост зависи от предназначението и евакуацията. Завоят не заменя задължителната площадка по височина.';
 
   @override
   String get stairWinderCorner => 'В ъгъла';
@@ -5437,7 +5734,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairWinderCornerRiser => 'Чело';
 
   @override
-  String get stairWinderCornerHelp => 'Стъпало: едно стъпало преминава през външния ъгъл. Чело: границата между две стъпала е по ъглополовящата. И двата варианта имат светъл вътрешен радиус; опирането и армировката се проектират отделно.';
+  String get stairWinderCornerHelp =>
+      'Стъпало: едно стъпало преминава през външния ъгъл. Чело: границата между две стъпала е по ъглополовящата. И двата варианта имат светъл вътрешен радиус; опирането и армировката се проектират отделно.';
 
   @override
   String get stairWinderCount => 'Стъпала на 90°';
@@ -5449,7 +5747,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairWinderRadiusAuto => 'Автоматичен радиус в завоя';
 
   @override
-  String get stairOverlapHelp => 'Повече от един оборот. Светлата височина се проверява между застъпващите се части с отчитане на бетона и настилката.';
+  String get stairOverlapHelp =>
+      'Повече от един оборот. Светлата височина се проверява между застъпващите се части с отчитане на бетона и настилката.';
 
   @override
   String get stairTurnLeft => 'Завой наляво';
@@ -5458,7 +5757,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairTurnRight => 'Завой надясно';
 
   @override
-  String get stairPlaceHelp => 'Посочи външния ъгъл на първото стъпало, после посоката на изкачване. Дължината и стъпалата се изчисляват от котите.';
+  String get stairPlaceHelp =>
+      'Посочи външния ъгъл на първото стъпало, после посоката на изкачване. Дължината и стъпалата се изчисляват от котите.';
 
   @override
   String get stairCode => 'Нормативна база';
@@ -5518,13 +5818,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairHeightManual => 'Ръчно';
 
   @override
-  String get stairHeightModeHelp => 'От етажите: изкачването се изчислява до горния етаж от зададеното начало. Ръчно: въвеждате общото изкачване и то се запазва при промяна на етажите.';
+  String get stairHeightModeHelp =>
+      'От етажите: изкачването се изчислява до горния етаж от зададеното начало. Ръчно: въвеждате общото изкачване и то се запазва при промяна на етажите.';
 
   @override
   String get stairStartOffset => 'Начало от кота';
 
   @override
-  String get stairStartOffsetHelp => 'Височина на началото спрямо етажната кота. 0 е на етажа, положителна стойност е над него, отрицателна — под него. Изкачването се измерва от това начало.';
+  String get stairStartOffsetHelp =>
+      'Височина на началото спрямо етажната кота. 0 е на етажа, положителна стойност е над него, отрицателна — под него. Изкачването се измерва от това начало.';
 
   @override
   String get stairUpperStorey => 'Горен етаж';
@@ -5560,7 +5862,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairFit => 'Преизчисли';
 
   @override
-  String get stairFitHelp => 'Подбира подстъпи, стъпка, широчина и вътрешен радиус за избрания профил. Запазва височината и посоката.';
+  String get stairFitHelp =>
+      'Подбира подстъпи, стъпка, широчина и вътрешен радиус за избрания профил. Запазва височината и посоката.';
 
   @override
   String get stairAdvanced => 'Размери';
@@ -5584,10 +5887,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairDraft => 'Запази като чернова';
 
   @override
-  String get stairDraftHelp => 'Черновите могат да съдържат нарушения и се чертаят в червено.';
+  String get stairDraftHelp =>
+      'Черновите могат да съдържат нарушения и се чертаят в червено.';
 
   @override
-  String get stairIncomplete => 'Проверява се геометрията. Просветът, парапетите, настилките и целият евакуационен път изискват проектна проверка.';
+  String get stairIncomplete =>
+      'Проверява се геометрията. Просветът, парапетите, настилките и целият евакуационен път изискват проектна проверка.';
 
   @override
   String get stairCheckSlope => 'Наклон на рамото';
@@ -5629,7 +5934,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairCheckVersion => 'Непозната версия на нормите';
 
   @override
-  String get stairCheckUpperStorey => 'Проверете горната кота: липсва етаж или изкачването е извън 0–30 м';
+  String get stairCheckUpperStorey =>
+      'Проверете горната кота: липсва етаж или изкачването е извън 0–30 м';
 
   @override
   String get stairRulesSources => 'Нормативни източници';
@@ -5641,13 +5947,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairAccessSource => 'Достъпност · РД-02-20-2/2021, чл. 18 и 55';
 
   @override
-  String get stairClearDimensionsHelp => 'Размерите са светли, между ограничаващите проекции на ръкохватките. Вътрешният радиус започва от ограничаващия вътрешен ръб или проекцията на парапета.';
+  String get stairClearDimensionsHelp =>
+      'Размерите са светли, между ограничаващите проекции на ръкохватките. Вътрешният радиус започва от ограничаващия вътрешен ръб или проекцията на парапета.';
 
   @override
-  String get stairUnsupported => 'Невалидни размери на стълбата. Проверете въведените стойности.';
+  String get stairUnsupported =>
+      'Невалидни размери на стълбата. Проверете въведените стойности.';
 
   @override
-  String get stairLegacy => 'Схематично стълбище. Преизчисли, за да го превърнеш в параметрично.';
+  String get stairLegacy =>
+      'Схематично стълбище. Преизчисли, за да го превърнеш в параметрично.';
 
   @override
   String get stairCheckGroupSteps => 'Подстъпи в група';
@@ -5669,7 +5978,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectWallOvershootTooltip => 'Изчистване на изскачащия край до ъгъла';
+  String get architectWallOvershootTooltip =>
+      'Изчистване на изскачащия край до ъгъла';
 
   @override
   String get architectRadialJoin => 'Свържи';
@@ -5678,7 +5988,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallJoinTooltip => 'Съединяване на стени (Join)';
 
   @override
-  String get architectWallJoinSelectSecond => 'Изберете втора стена за съединяване';
+  String get architectWallJoinSelectSecond =>
+      'Изберете втора стена за съединяване';
 
   @override
   String get architectWallJoinSuccess => 'Стените са съединени';
@@ -5699,7 +6010,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairRailing => 'Парапет';
 
   @override
-  String get stairSmartRailingHelp => 'Парапет при отворени страни, ръкохватка до висока стена. При врати, прозорци и ниски стени се запазва парапетът.';
+  String get stairSmartRailingHelp =>
+      'Парапет при отворени страни, ръкохватка до висока стена. При врати, прозорци и ниски стени се запазва парапетът.';
 
   @override
   String get stairLabel => 'Надпис';
@@ -5733,19 +6045,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairNosing => 'Издаване на ръба';
 
   @override
-  String get stairDetailsHelp => 'Дебелината на плочата е вертикална. Размерите са за изчертаване; проверете конструктивната дебелина, светлата широчина между ръкохватките и приложимите изисквания.';
+  String get stairDetailsHelp =>
+      'Дебелината на плочата е вертикална. Размерите са за изчертаване; проверете конструктивната дебелина, светлата широчина между ръкохватките и приложимите изисквания.';
 
   @override
   String get stairSection => 'Разрез';
 
   @override
-  String get stairSectionHint => 'Посочи две точки в плана, за да преместиш и завъртиш разреза.';
+  String get stairSectionHint =>
+      'Посочи две точки в плана, за да преместиш и завъртиш разреза.';
 
   @override
   String get stairSectionReset => 'Начален разрез';
 
   @override
-  String get stairSectionEmpty => 'Разрезът не пресича стълбата. Посочи две нови точки в плана.';
+  String get stairSectionEmpty =>
+      'Разрезът не пресича стълбата. Посочи две нови точки в плана.';
 
   @override
   String get stairSectionPlan => 'Разрез в плана';
@@ -5790,7 +6105,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get slabShared => 'Промени общия тип';
 
   @override
-  String get slabSharedHelp => 'Записът обновява всички плочи с този тип. Избери „Само тази“ за отделен вариант.';
+  String get slabSharedHelp =>
+      'Записът обновява всички плочи с този тип. Избери „Само тази“ за отделен вариант.';
 
   @override
   String get slabNewType => 'Нов състав';
@@ -5819,7 +6135,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get slabLibraryFailed => 'Библиотеката не е записана.';
 
   @override
-  String get slabPresetHelp => 'Редактируеми начални дебелини, без изчисление за сградата. Фундамент: хидроизолация под бетона; под върху терен: над бетона. Студен таван: непроходима изолация. Изолиран таван: окачена облицовка. Покривите и терасите имат едно поле за наклон; връзките и отводняването се детайлират отделно.';
+  String get slabPresetHelp =>
+      'Редактируеми начални дебелини, без изчисление за сградата. Фундамент: хидроизолация под бетона; под върху терен: над бетона. Студен таван: непроходима изолация. Изолиран таван: окачена облицовка. Покривите и терасите имат едно поле за наклон; връзките и отводняването се детайлират отделно.';
 
   @override
   String get slabAddLayer => 'Добави слой';
@@ -5843,13 +6160,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get slabDirection => 'Посока на оттичане';
 
   @override
-  String get slabDirectionHelp => 'Посочи две точки в плана — от високото към ниското.';
+  String get slabDirectionHelp =>
+      'Посочи две точки в плана — от високото към ниското.';
 
   @override
   String get slabDirectionRequired => 'Задай посока на оттичане в прегледа.';
 
   @override
-  String get slabInvalid => 'Провери дебелините, имената и наклона. Само един горен слой може да е с наклон.';
+  String get slabInvalid =>
+      'Провери дебелините, имената и наклона. Само един горен слой може да е с наклон.';
 
   @override
   String get slabDuplicate => 'Дублирай слой';
@@ -5888,7 +6207,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get buildingSectionCut => 'Промени сечението';
 
   @override
-  String get buildingSectionHint => 'Задай линията на разреза, после посоката на гледане.';
+  String get buildingSectionHint =>
+      'Задай линията на разреза, после посоката на гледане.';
 
   @override
   String get buildingSectionEmpty => 'Няма пресечени елементи.';
@@ -5936,25 +6256,30 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectStructuralScheme => 'Конструктивна схема';
 
   @override
-  String get architectStructuralSchemeFlatSlab => 'Безгредова плоча (Гладка плоча)';
+  String get architectStructuralSchemeFlatSlab =>
+      'Безгредова плоча (Гладка плоча)';
 
   @override
-  String get architectStructuralSchemeBeamAndSlab => 'Гредова система (Плоча с греди)';
+  String get architectStructuralSchemeBeamAndSlab =>
+      'Гредова система (Плоча с греди)';
 
   @override
   String get architectStructuralSchemeSandwichPanels => 'Стенни термопанели';
 
   @override
-  String get architectStructuralSchemeRoundLogs => 'Дървена (Кръгли трупи / Гредоред)';
+  String get architectStructuralSchemeRoundLogs =>
+      'Дървена (Кръгли трупи / Гредоред)';
 
   @override
-  String get architectStructuralSchemeStudFrame => 'Сухо строителство (Щендери / Рамка)';
+  String get architectStructuralSchemeStudFrame =>
+      'Сухо строителство (Щендери / Рамка)';
 
   @override
   String get architectPerimeterBeamDepth => 'Височина на външна греда';
 
   @override
-  String get architectPerimeterBeamDepthHelp => 'Обща височина на външните СТБ греди под конструктивната плоча';
+  String get architectPerimeterBeamDepthHelp =>
+      'Обща височина на външните СТБ греди под конструктивната плоча';
 
   @override
   String get hatchPatternAeratedConcrete => 'Газобетон';
@@ -6116,16 +6441,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFacadePlan => 'План';
 
   @override
-  String get architectFacadeStartHint => 'Посочи първата точка на маркера извън сградата.';
+  String get architectFacadeStartHint =>
+      'Посочи първата точка на маркера извън сградата.';
 
   @override
-  String get architectFacadeEndHint => 'Посочи втората точка, успоредно на фасадата.';
+  String get architectFacadeEndHint =>
+      'Посочи втората точка, успоредно на фасадата.';
 
   @override
-  String get architectFacadeSideHint => 'Посочи страната към сградата за посока на гледане.';
+  String get architectFacadeSideHint =>
+      'Посочи страната към сградата за посока на гледане.';
 
   @override
-  String get architectFacadeEmpty => 'Няма елементи в изгледа. Провери обхвата и посоката на маркера.';
+  String get architectFacadeEmpty =>
+      'Няма елементи в изгледа. Провери обхвата и посоката на маркера.';
 
   @override
   String get architectNorth => 'Север';
@@ -6134,13 +6463,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectNorthPlace => 'Постави север';
 
   @override
-  String get architectNorthHelp => 'Завърти знака, за да зададеш север. Имената на фасадите се обновяват автоматично.';
+  String get architectNorthHelp =>
+      'Завърти знака, за да зададеш север. Имената на фасадите се обновяват автоматично.';
 
   @override
   String get architectNorthAngle => 'Ъгъл';
 
   @override
-  String get architectNorthAngleHelp => 'Ъгъл по часовника от горната посока на плана (0°).';
+  String get architectNorthAngleHelp =>
+      'Ъгъл по часовника от горната посока на плана (0°).';
 
   @override
   String get architectNorthInvalidAngle => 'Въведи валиден ъгъл.';
@@ -6214,7 +6545,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectRoofAutoNoWalls => 'Първо начертай външни стени за автоматичен покрив.';
+  String get architectRoofAutoNoWalls =>
+      'Първо начертай външни стени за автоматичен покрив.';
 
   @override
   String get architectRoofSlope => 'Наклон';
@@ -6229,10 +6561,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSupportDistance => 'От стрехата';
 
   @override
-  String get architectRoofManualSupportHelp => 'Хоризонтално разстояние от ръба на стрехата до оста на пояса и дървената греда. Махнете отметката, за да следват носещата стена автоматично.';
+  String get architectRoofManualSupportHelp =>
+      'Хоризонтално разстояние от ръба на стрехата до оста на пояса и дървената греда. Махнете отметката, за да следват носещата стена автоматично.';
 
   @override
-  String get architectRoofSupportDistanceInvalid => 'Въведете разстояние в рамките на ската.';
+  String get architectRoofSupportDistanceInvalid =>
+      'Въведете разстояние в рамките на ската.';
 
   @override
   String get architectRoofBaseElev => 'Кота стреха';
@@ -6244,7 +6578,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSwitchEaves => 'Смени стреха';
 
   @override
-  String get architectRoofSwitchEavesTooltip => 'Смени кой ръб е долната стреха (или докосни ръб в чертежа)';
+  String get architectRoofSwitchEavesTooltip =>
+      'Смени кой ръб е долната стреха (или докосни ръб в чертежа)';
 
   @override
   String get architectRoofLayers => 'Пластове и дърво';
@@ -6253,16 +6588,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofLayersShort => 'Детайл';
 
   @override
-  String get architectRoofPresetPitchedTiles => 'Класически дървен покрив с керемиди';
+  String get architectRoofPresetPitchedTiles =>
+      'Класически дървен покрив с керемиди';
 
   @override
   String get architectRoofPresetWarmPitched => 'Топъл скатен покрив (обитаем)';
 
   @override
-  String get architectRoofPresetStandingSeam => 'Скатен покрив с фалцова ламарина';
+  String get architectRoofPresetStandingSeam =>
+      'Скатен покрив с фалцова ламарина';
 
   @override
-  String get architectRoofPresetFlatWarm => 'Плосък топъл стоманобетонен покрив';
+  String get architectRoofPresetFlatWarm =>
+      'Плосък топъл стоманобетонен покрив';
 
   @override
   String get architectRoofPresetCustom => 'Потребителски покривен пакет';
@@ -6376,7 +6714,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofStepLabel => 'Стъпка';
 
   @override
-  String get architectRoofHintStart => 'Задръж и плъзни за първи ъгъл на ската или избери Авто-покрив.';
+  String get architectRoofHintStart =>
+      'Задръж и плъзни за първи ъгъл на ската или избери Авто-покрив.';
 
   @override
   String architectRoofHintNext(int count) {
@@ -6393,7 +6732,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectViewEndHint => 'Посочи края по водачите за подравняване.';
 
   @override
-  String get architectViewDirectionHint => 'Посочи посоката и кликни крайната граница на гледката.';
+  String get architectViewDirectionHint =>
+      'Посочи посоката и кликни крайната граница на гледката.';
 
   @override
   String architectSectionNumber(int number) {
@@ -6404,7 +6744,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectManageViews => 'Управление';
 
   @override
-  String get architectViewDrawingEmpty => 'Изберете или създайте изглед от менюто.';
+  String get architectViewDrawingEmpty =>
+      'Изберете или създайте изглед от менюто.';
 
   @override
   String get architectOpeningClearance => 'Чисто разстояние (простенок)';
@@ -6418,37 +6759,43 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSetEavesHere => 'Стреха тук';
 
   @override
-  String get architectRoofSetEavesHereTooltip => 'Задай избраната отсечка като долна стреха (скатът се изкачва от нея)';
+  String get architectRoofSetEavesHereTooltip =>
+      'Задай избраната отсечка като долна стреха (скатът се изкачва от нея)';
 
   @override
   String get architectRoofFlipSlope => 'Обърни 180°';
 
   @override
-  String get architectRoofFlipSlopeTooltip => 'Обърни посоката на наклона на ската на 180°';
+  String get architectRoofFlipSlopeTooltip =>
+      'Обърни посоката на наклона на ската на 180°';
 
   @override
   String get architectRoofDirection => 'Посока';
 
   @override
-  String get architectRoofDirectionTooltip => 'Посока на оттичане и избор на стреха';
+  String get architectRoofDirectionTooltip =>
+      'Посока на оттичане и избор на стреха';
 
   @override
   String get architectRoofRotateSlope => 'Следващ ръб';
 
   @override
-  String get architectRoofRotateSlopeTooltip => 'Задай следващия ръб на ската за стреха';
+  String get architectRoofRotateSlopeTooltip =>
+      'Задай следващия ръб на ската за стреха';
 
   @override
   String get architectRoofAttachToWalls => 'Прикрепи към стените';
 
   @override
-  String get architectRoofAttachToWallsSubtitle => 'Автоматично прикрепя покрива към най-високата точка на стените с конструктивен детайл';
+  String get architectRoofAttachToWallsSubtitle =>
+      'Автоматично прикрепя покрива към най-високата точка на стените с конструктивен детайл';
 
   @override
   String get architectRoofAlignOnce => 'По стените';
 
   @override
-  String get architectRoofAlignOnceHelp => 'Задава еднократно височината по носещите стени. Ръчните премествания запазват зададената височина.';
+  String get architectRoofAlignOnceHelp =>
+      'Задава еднократно височината по носещите стени. Ръчните премествания запазват зададената височина.';
 
   @override
   String get architectRoofRingBeamLabel => '10 см стоманобетонен пояс';
@@ -6475,7 +6822,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofPlanUnderlay => 'Пунктир на ограждащите стени';
 
   @override
-  String get architectRoofPlanSubtitle => 'Генерален покривен план с пунктир на фасадните стени';
+  String get architectRoofPlanSubtitle =>
+      'Генерален покривен план с пунктир на фасадните стени';
 
   @override
   String get architectSitePlan => 'Ситуация';
@@ -6573,7 +6921,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteParcelRejectSide => 'Отхвърли отсечката';
 
   @override
-  String get architectSiteParcelSideDoesNotFit => 'Отсечката не пасва на контура';
+  String get architectSiteParcelSideDoesNotFit =>
+      'Отсечката не пасва на контура';
 
   @override
   String get architectSiteInvalidSetback => 'Линията не се побира в имота';
@@ -6587,13 +6936,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectSiteParcelCalibrationHint => 'При сканирана подложка първо провери мащаба';
+  String get architectSiteParcelCalibrationHint =>
+      'При сканирана подложка първо провери мащаба';
 
   @override
-  String get architectSitePlanSubtitle => 'Терен, хоризонтали, озеленяване и контур на сградата';
+  String get architectSitePlanSubtitle =>
+      'Терен, хоризонтали, озеленяване и контур на сградата';
 
   @override
-  String get architectStoreySiteAuto => 'Служебен чертеж за терен, хоризонтали и ситуация.';
+  String get architectStoreySiteAuto =>
+      'Служебен чертеж за терен, хоризонтали и ситуация.';
 
   @override
   String architectRoofLowerLevelBadge(String level) {
@@ -6619,7 +6971,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofBreakDistance => 'Пречупване';
 
   @override
-  String get architectRoofMansardKnuckleTooltip => 'Провлачете за преместване на линията на пречупване';
+  String get architectRoofMansardKnuckleTooltip =>
+      'Провлачете за преместване на линията на пречупване';
 
   @override
   String get architectRoofKnucklePurlin => 'Междинна столица';
@@ -6631,22 +6984,26 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofLinkedSlopes => 'Свързани скатове';
 
   @override
-  String get architectRoofLinkedSlopesTooltip => 'Всички скатове в тази покривна група споделят общ наклон и височина на стрехата';
+  String get architectRoofLinkedSlopesTooltip =>
+      'Всички скатове в тази покривна група споделят общ наклон и височина на стрехата';
 
   @override
   String get architectRoofIndependentSlope => 'Индивидуален наклон';
 
   @override
-  String get architectRoofIndependentSlopeTooltip => 'Този скат има индивидуален наклон (отключен от групата)';
+  String get architectRoofIndependentSlopeTooltip =>
+      'Този скат има индивидуален наклон (отключен от групата)';
 
   @override
-  String get architectRoofToggleSlopeLockTooltip => 'Превключване между свързан наклон и индивидуален наклон';
+  String get architectRoofToggleSlopeLockTooltip =>
+      'Превключване между свързан наклон и индивидуален наклон';
 
   @override
   String get architectRoofMatchRidge => 'Изравни по било';
 
   @override
-  String get architectRoofMatchRidgeTooltip => 'Напасва наклона, за да съвпадне с височината на главното било';
+  String get architectRoofMatchRidgeTooltip =>
+      'Напасва наклона, за да съвпадне с височината на главното било';
 
   @override
   String architectRoofRidgeHeightMatched(String degrees, String height) {
@@ -6662,7 +7019,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSnapHipIntersection => 'Пресечна точка на маии (45°)';
 
   @override
-  String get architectRoofSnapCornerHipIntersection => 'Пресечна точка с 45° от ръб';
+  String get architectRoofSnapCornerHipIntersection =>
+      'Пресечна точка с 45° от ръб';
 
   @override
   String get architectRoofSnapPerpToCorner => 'Перпендикуляр към вътрешен ръб';
@@ -6731,7 +7089,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cad3dThemeWhite => 'Бял';
 
   @override
-  String get architectProjectionInvalid => 'Елементът не се побира. Провери отвора, стената и разстоянията.';
+  String get architectProjectionInvalid =>
+      'Елементът не се побира. Провери отвора, стената и разстоянията.';
 
   @override
   String get architectProjectionLeft => 'Вляво';
@@ -6776,7 +7135,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWizardHeight => 'H=';
 
   @override
-  String get architectWizardStoreyHeightHelp => 'Височина до следващия етаж, от готов под до готов под. При промяна на височината на сутерен се местят той и нивата под него. При промяна на или над проектната нула се местят горните нива. Настилките и таваните определят отделно светлата височина.';
+  String get architectWizardStoreyHeightHelp =>
+      'Височина до следващия етаж, от готов под до готов под. При промяна на височината на сутерен се местят той и нивата под него. При промяна на или над проектната нула се местят горните нива. Настилките и таваните определят отделно светлата височина.';
 
   @override
   String get architectWizardAddBasement => 'Добави сутерен';
@@ -6785,7 +7145,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWizardRemoveBasement => 'Премахни най-долния сутерен';
 
   @override
-  String get architectWizardElevationHelp => 'Кота готов под спрямо проектната нула. Промяната запазва другите коти и преизчислява съседните височини.';
+  String get architectWizardElevationHelp =>
+      'Кота готов под спрямо проектната нула. Промяната запазва другите коти и преизчислява съседните височини.';
 
   @override
   String get architectWizardInvalidLevel => 'Проверете котите и височините.';
@@ -6869,7 +7230,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallLayerSides => 'A → B';
 
   @override
-  String get wallLayerInvalid => 'Задайте положителни дебелини и непрекъснато ядро.';
+  String get wallLayerInvalid =>
+      'Задайте положителни дебелини и непрекъснато ядро.';
 
   @override
   String get wallSelectedScope => 'Само избраните стени';
@@ -6921,7 +7283,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallPlinthBase => 'Базова кота (m)';
 
   @override
-  String get wallPlinthBaseHelp => 'Проектна кота на долния ръб; H се измерва нагоре.';
+  String get wallPlinthBaseHelp =>
+      'Проектна кота на долния ръб; H се измерва нагоре.';
 
   @override
   String get wallAdvanced => 'Още';
@@ -6942,19 +7305,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallArcSagitta => 'Стрела';
 
   @override
-  String get wallArcSagittaHelp => 'Разстояние от средата на хордата до средата на дъгата по водещата линия. Въведи 0 за изправяне.';
+  String get wallArcSagittaHelp =>
+      'Разстояние от средата на хордата до средата на дъгата по водещата линия. Въведи 0 за изправяне.';
 
   @override
-  String get wallArcDimensionHelp => 'Докоснете за промяна на стрелата или радиуса. Началото и краят остават неподвижни.';
+  String get wallArcDimensionHelp =>
+      'Докоснете за промяна на стрелата или радиуса. Началото и краят остават неподвижни.';
 
   @override
-  String get wallArcInvalidDimension => 'Невалиден размер за тази стена или отворите ѝ.';
+  String get wallArcInvalidDimension =>
+      'Невалиден размер за тази стена или отворите ѝ.';
 
   @override
   String get wallArcPickEnd => 'Посочи края на дъгата';
 
   @override
-  String get wallArcConfirmChord => 'Потвърди дължината, после задай h и посока';
+  String get wallArcConfirmChord =>
+      'Потвърди дължината, после задай h и посока';
 
   @override
   String get wallArcPickThrough => 'Задай h и посока на дъгата';
@@ -6975,16 +7342,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZonePresets => 'Имена и покрития';
 
   @override
-  String get architectZoneManualHelp => 'Ръчна: редактиране по точки и отсечки. Махнете отметката за повторно откриване на помещението по стените.';
+  String get architectZoneManualHelp =>
+      'Ръчна: редактиране по точки и отсечки. Махнете отметката за повторно откриване на помещението по стените.';
 
   @override
-  String get architectZoneBoundaryOpen => 'Не е открито затворено помещение. Проверете стените за пролуки.';
+  String get architectZoneBoundaryOpen =>
+      'Не е открито затворено помещение. Проверете стените за пролуки.';
 
   @override
-  String get architectZoneCrossingRepairHint => 'Пресичанията ще се коригират при затваряне.';
+  String get architectZoneCrossingRepairHint =>
+      'Пресичанията ще се коригират при затваряне.';
 
   @override
-  String get architectZoneBoundaryRepaired => 'Пресичанията на границите са коригирани.';
+  String get architectZoneBoundaryRepaired =>
+      'Пресичанията на границите са коригирани.';
 
   @override
   String get architectSheets => 'Листове';
@@ -7062,13 +7433,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDossierLogo => 'Лого';
 
   @override
-  String get architectDossierLogoHint => 'Импортирай тъмно лого на светъл или прозрачен фон (PNG или JPG). Отпечатва се в черно.';
+  String get architectDossierLogoHint =>
+      'Импортирай тъмно лого на светъл или прозрачен фон (PNG или JPG). Отпечатва се в черно.';
 
   @override
   String get architectDossierRemoveLogo => 'Премахни логото';
 
   @override
-  String get architectDossierInvalidLogo => 'Изображението няма подходящи тъмни елементи или не може да се отвори.';
+  String get architectDossierInvalidLogo =>
+      'Изображението няма подходящи тъмни елементи или не може да се отвори.';
 
   @override
   String get architectTitleBlockClassic => 'Класическа';
@@ -7086,16 +7459,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTitleBlockBulgaria => 'България · Инвестиционен проект';
 
   @override
-  String get architectTitleBlockIsoDescription => 'Идентификатор, дата на издаване, автор и одобрил.';
+  String get architectTitleBlockIsoDescription =>
+      'Идентификатор, дата на издаване, автор и одобрил.';
 
   @override
-  String get architectTitleBlockUsDescription => 'Номера на проекта и листа, данни за издаване и печат.';
+  String get architectTitleBlockUsDescription =>
+      'Номера на проекта и листа, данни за издаване и печат.';
 
   @override
-  String get architectTitleBlockChinaDescription => 'Обект, подобект, фаза и отделна колона за подписи. Надписите на листа са на китайски.';
+  String get architectTitleBlockChinaDescription =>
+      'Обект, подобект, фаза и отделна колона за подписи. Надписите на листа са на китайски.';
 
   @override
-  String get architectTitleBlockBulgariaDescription => 'Възложител, местонахождение, част, фаза, подпис и печат.';
+  String get architectTitleBlockBulgariaDescription =>
+      'Възложител, местонахождение, част, фаза, подпис и печат.';
 
   @override
   String get architectTitleEditLayout => 'Редактирай оформлението';
@@ -7254,13 +7631,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectExportPreparing => 'Подготовка…';
 
   @override
-  String get architectExportFailed => 'Експортът не е завършен. Провери геометрията и избраните източници.';
+  String get architectExportFailed =>
+      'Експортът не е завършен. Провери геометрията и избраните източници.';
 
   @override
   String get architectExportComplete => 'Експортът е готов.';
 
   @override
-  String get architectExportIfcHint => 'IFC запазва BIM класовете и материалите. Редактируемостта зависи и от настройките за импорт в Revit или Archicad.';
+  String get architectExportIfcHint =>
+      'IFC запазва BIM класовете и материалите. Редактируемостта зависи и от настройките за импорт в Revit или Archicad.';
 
   @override
   String architectExportIfcReport(int parametric, int fallback) {
@@ -7268,19 +7647,23 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectExportFallback => 'Точна геометрия; редактируемостта зависи от импорта.';
+  String get architectExportFallback =>
+      'Точна геометрия; редактируемостта зависи от импорта.';
 
   @override
   String get architectExportProxy => 'Компонент без специализиран IFC клас.';
 
   @override
-  String get architectExportSurfaceFallback => 'Повърхностно представяне; липсва затворен обем.';
+  String get architectExportSurfaceFallback =>
+      'Повърхностно представяне; липсва затворен обем.';
 
   @override
-  String get architectExportMissingGeometry => 'Няма геометрично тяло. Свойствата на елемента са запазени.';
+  String get architectExportMissingGeometry =>
+      'Няма геометрично тяло. Свойствата на елемента са запазени.';
 
   @override
-  String get architectExportUnhostedOpening => 'Отвор без плоча за изрязване. Контурът и свойствата са запазени.';
+  String get architectExportUnhostedOpening =>
+      'Отвор без плоча за изрязване. Контурът и свойствата са запазени.';
 
   @override
   String architectExportElementFailed(String elementId) {
@@ -7297,7 +7680,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetPrint => 'Печат';
 
   @override
-  String get architectSheetMissingSource => 'Липсва източник. Свържи или премахни чертежа преди експорт.';
+  String get architectSheetMissingSource =>
+      'Липсва източник. Свържи или премахни чертежа преди експорт.';
 
   @override
   String get architectSheetMixedScales => 'Различни';
@@ -7378,7 +7762,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetSelect => 'Избери листове по реда за експорт';
 
   @override
-  String get architectSheetInvalid => 'Въведи валидни положителни размери и поле в листа.';
+  String get architectSheetInvalid =>
+      'Въведи валидни положителни размери и поле в листа.';
 
   @override
   String get architectSheetExportFailed => 'Неуспешен PDF експорт.';
@@ -7530,7 +7915,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetMarkers => 'Маркери';
 
   @override
-  String get architectSheetEmpty => 'Създай лист и постави план, разрез или фасада.';
+  String get architectSheetEmpty =>
+      'Създай лист и постави план, разрез или фасада.';
 
   @override
   String get architectSheetSaveView => 'Запази изглед';
@@ -7544,7 +7930,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectSheetTemplateOverflow => 'Текстът излиза от полето в антетката. Увеличи полето преди експорт.';
+  String get architectSheetTemplateOverflow =>
+      'Текстът излиза от полето в антетката. Увеличи полето преди експорт.';
 
   @override
   String get snapMidpointAlignment => 'По средна точка';
@@ -7586,13 +7973,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectComponentRotateBtn => 'Завърти на 90° (R)';
 
   @override
-  String get architectComponentSavedMsg => 'Обектът е запазен в потребителската библиотека!';
+  String get architectComponentSavedMsg =>
+      'Обектът е запазен в потребителската библиотека!';
 
   @override
   String get architectComponentDelete => 'Изтрий от библиотеката';
 
   @override
-  String get architectComponentDeleted => 'Компонентът е изтрит от библиотеката';
+  String get architectComponentDeleted =>
+      'Компонентът е изтрит от библиотеката';
 
   @override
   String architectComponentDeleteConfirm(String name) {
@@ -7609,10 +7998,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectComponentTemplateHint => 'Избери шаблон...';
 
   @override
-  String get architectComponentExportDartTooltip => 'Копирай Dart клас в клипборда';
+  String get architectComponentExportDartTooltip =>
+      'Копирай Dart клас в клипборда';
 
   @override
-  String get architectComponentExportDartMsg => 'Dart кодът е копиран в клипборда!';
+  String get architectComponentExportDartMsg =>
+      'Dart кодът е копиран в клипборда!';
 
   @override
   String get architect2dPlanSymbol => '2D Символ за план';
@@ -7654,13 +8045,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLibraryImport => 'Импорт JSON';
 
   @override
-  String get architectLibraryImportHelp => 'Импортирайте параметричен обект (.json) с размери в метри. Прегледайте и запазете в студиото.';
+  String get architectLibraryImportHelp =>
+      'Импортирайте параметричен обект (.json) с размери в метри. Прегледайте и запазете в студиото.';
 
   @override
-  String get architectLibraryImportError => 'Обектът не може да бъде импортиран.';
+  String get architectLibraryImportError =>
+      'Обектът не може да бъде импортиран.';
 
   @override
-  String get architectComponentInvalid => 'Проверете кода, размерите и поддържаните форми на обекта.';
+  String get architectComponentInvalid =>
+      'Проверете кода, размерите и поддържаните форми на обекта.';
 
   @override
   String get architectComponentCustomName => 'Потребителски обект';
@@ -7675,10 +8069,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectComponentLockRatio => 'Заключи X:Y:Z';
 
   @override
-  String get architectComponentLockRatioHelp => 'Промяната на един размер мащабира и трите с един и същ коефициент.';
+  String get architectComponentLockRatioHelp =>
+      'Промяната на един размер мащабира и трите с един и същ коефициент.';
 
   @override
-  String get architectComponentDimensionError => 'Въведете размер от 0,1 до 10000 cm.';
+  String get architectComponentDimensionError =>
+      'Въведете размер от 0,1 до 10000 cm.';
 
   @override
   String get architectComponentDefaults => 'Начален размер';
@@ -7765,7 +8161,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectApartmentNoRooms => 'Няма помещения в контура.';
 
   @override
-  String get architectApartmentBoundaryHelp => 'Начертайте ръчно по осите на вътрешните стени и външните лица на външните стени.';
+  String get architectApartmentBoundaryHelp =>
+      'Начертайте ръчно по осите на вътрешните стени и външните лица на външните стени.';
 
   @override
   String get architectApartmentGross => 'Площ по контур';
@@ -7774,7 +8171,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectApartmentNet => 'Чиста площ';
 
   @override
-  String get architectApartmentRoomsHelp => 'Помещенията се включват автоматично според най-голямата обща площ с апартамента. Всяко помещение се отчита изцяло само веднъж. При равни площи се запазва текущият апартамент. Помещенията извън всички апартаменти остават без апартамент.';
+  String get architectApartmentRoomsHelp =>
+      'Помещенията се включват автоматично според най-голямата обща площ с апартамента. Всяко помещение се отчита изцяло само веднъж. При равни площи се запазва текущият апартамент. Помещенията извън всички апартаменти остават без апартамент.';
 
   @override
   String get architectLineJoinSuccess => 'Линиите са свързани';
@@ -7783,7 +8181,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLineJoinIncompatible => 'Линиите не могат да се свържат';
 
   @override
-  String get architectLineJoinSelectSecond => 'Изберете втора линия за свързване';
+  String get architectLineJoinSelectSecond =>
+      'Изберете втора линия за свързване';
 
   @override
   String get architectLineEditRejected => 'Линията трябва да е поне 1 mm.';
@@ -7845,7 +8244,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLineGap => 'Пауза';
 
   @override
-  String get architectLinePatternHint => 'Тирета, паузи и символи. Размерите са върху листа.';
+  String get architectLinePatternHint =>
+      'Тирета, паузи и символи. Размерите са върху листа.';
 
   @override
   String get architectLinePatternRange => 'Въведете 0.1–100 mm.';
@@ -7911,7 +8311,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLineSymbolClearLine => 'Пауза около знака';
 
   @override
-  String get architectLineSymbolDrawHint => 'Поставете възли или рисувайте свободно. Може да добавяте отделни щрихи.';
+  String get architectLineSymbolDrawHint =>
+      'Поставете възли или рисувайте свободно. Може да добавяте отделни щрихи.';
 
   @override
   String get architectLineSymbolPoints => 'С възли';
@@ -7940,7 +8341,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectHatchCustom => 'Собствена щриховка';
 
   @override
-  String get architectHatchHint => 'Слоеве от линии или символи. Стъпката и размерите са в mm върху листа.';
+  String get architectHatchHint =>
+      'Слоеве от линии или символи. Стъпката и размерите са в mm върху листа.';
 
   @override
   String get architectHatchDiagonal => 'Диагонална';
@@ -8002,7 +8404,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectHatchFinish => 'Завърши';
 
   @override
-  String get architectHatchDrawHint => 'Поставете поне три възела и затворете контура.';
+  String get architectHatchDrawHint =>
+      'Поставете поне три възела и затворете контура.';
 
   @override
   String get architectLineHatchBrickJoint => 'Фуги';
@@ -8121,7 +8524,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDrainageWaypoints => 'Междинни точки';
 
   @override
-  String get architectDrainageWaypointsHelp => 'Празно: автоматично трасе. За ръчно: един ред за точка — отместване навътре; абсолютна кота (m), отгоре надолу.';
+  String get architectDrainageWaypointsHelp =>
+      'Празно: автоматично трасе. За ръчно: един ред за точка — отместване навътре; абсолютна кота (m), отгоре надолу.';
 
   @override
   String get architectDrainageInvalid => 'Невалидна стойност.';
@@ -8133,7 +8537,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDrainageNoFacade => 'Не е намерена фасада. Избери стена.';
 
   @override
-  String get architectDrainageBlocked => 'Недостатъчно място за трасе. Промени мястото или междинните точки.';
+  String get architectDrainageBlocked =>
+      'Недостатъчно място за трасе. Промени мястото или междинните точки.';
 
   @override
   String get architectDrainageOutside => 'Мястото е извън свободната стреха.';
@@ -8148,16 +8553,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectViewStep => 'Добави чупка';
 
   @override
-  String get architectViewEditHint => 'Преместете краищата, чупките или далечната граница и приложете.';
+  String get architectViewEditHint =>
+      'Преместете краищата, чупките или далечната граница и приложете.';
 
   @override
-  String get architectViewDepthBehindSteps => 'Поставете далечната граница след всички сегменти.';
+  String get architectViewDepthBehindSteps =>
+      'Поставете далечната граница след всички сегменти.';
 
   @override
   String get architectViewStraight => 'Изправи';
 
   @override
-  String get architectViewStepHint => 'Посочете точка до маркера за мястото и отместването на чупката. Повторете „Добави чупка“ за още сегменти.';
+  String get architectViewStepHint =>
+      'Посочете точка до маркера за мястото и отместването на чупката. Повторете „Добави чупка“ за още сегменти.';
 
   @override
   String get stairConstruction => 'Конструкция';
@@ -8184,7 +8592,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectHatchGenerator => 'Генератор на модел';
 
   @override
-  String get architectHatchGeneratorHint => 'Начертай мотив с отсечки. Задай размер и разстояние между редовете; прегледът се обновява при чертане.';
+  String get architectHatchGeneratorHint =>
+      'Начертай мотив с отсечки. Задай размер и разстояние между редовете; прегледът се обновява при чертане.';
 
   @override
   String get architectSketchOrtho => 'Ортогонални линии';
@@ -8196,13 +8605,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrain => 'Линия терен';
 
   @override
-  String get architectTerrainHint => 'Поставяй точки отляво надясно. Потвърди, за да скриеш сградата под линията в тази фасада.';
+  String get architectTerrainHint =>
+      'Поставяй точки отляво надясно. Потвърди, за да скриеш сградата под линията в тази фасада.';
 
   @override
   String get architectRoofPitchEdit => 'Наклон на покрив';
 
   @override
-  String get architectRoofPitchHint => 'Мести зелената точка за наклона; тя прилепва към съседния покрив. Натисни върху ската за неподвижна ос. Приближавай с два пръста или колелцето на мишката.';
+  String get architectRoofPitchHint =>
+      'Мести зелената точка за наклона; тя прилепва към съседния покрив. Натисни върху ската за неподвижна ос. Приближавай с два пръста или колелцето на мишката.';
 
   @override
   String get architectRoofPitchAxis => 'Ос при стрехата';
@@ -8214,16 +8625,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCutOpening => 'Изрежи отвор';
 
   @override
-  String get architectCutOpeningHint => 'Очертайте затворен контур вътре в избрания елемент и потвърдете.';
+  String get architectCutOpeningHint =>
+      'Очертайте затворен контур вътре в избрания елемент и потвърдете.';
 
   @override
-  String get architectCutOpeningInvalid => 'Отворът трябва да е вътре в елемента, без да докосва границата му или друг отвор.';
+  String get architectCutOpeningInvalid =>
+      'Отворът трябва да е вътре в елемента, без да докосва границата му или друг отвор.';
 
   @override
-  String get architectHatchAutoHint => 'Запълване: посочете вътре в затворен контур.';
+  String get architectHatchAutoHint =>
+      'Запълване: посочете вътре в затворен контур.';
 
   @override
-  String get architectHatchAutoFailed => 'Не е намерен затворен контур. Затворете границата или я очертайте ръчно.';
+  String get architectHatchAutoFailed =>
+      'Не е намерен затворен контур. Затворете границата или я очертайте ръчно.';
 
   @override
   String get appSettingsTitle => 'Настройки';
@@ -8265,7 +8680,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get contextMenuMore => 'Още';
 
   @override
-  String get contextMenuAssignHint => 'Посочете място, за да изберете команда. Ако тя вече присъства, двете места се разменят. Останалите команди са в „Още“.';
+  String get contextMenuAssignHint =>
+      'Посочете място, за да изберете команда. Ако тя вече присъства, двете места се разменят. Останалите команди са в „Още“.';
 
   @override
   String contextMenuPage(int page, int total) {
@@ -8273,7 +8689,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get uiSettingsSaveFailed => 'Настройките не могат да се запазят. Опитайте отново.';
+  String get uiSettingsSaveFailed =>
+      'Настройките не могат да се запазят. Опитайте отново.';
 
   @override
   String get architectViewVisibility => 'Видимост';
@@ -8300,7 +8717,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSectionHidden => 'Скрито';
 
   @override
-  String get architectSectionVisibilityHelp => 'Настройките за проекта важат за всички разрези, освен ако конкретен разрез има изключение. „Само разрез“ показва действителното сечение с разрезната равнина и пропуска изгледа зад нея. 3D и фасадите запазват обичайната си видимост.';
+  String get architectSectionVisibilityHelp =>
+      'Настройките за проекта важат за всички разрези, освен ако конкретен разрез има изключение. „Само разрез“ показва действителното сечение с разрезната равнина и пропуска изгледа зад нея. 3D и фасадите запазват обичайната си видимост.';
 
   @override
   String get bimGroup => 'Групирай';
@@ -8330,10 +8748,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimOffsetSide => 'Посочи страна';
 
   @override
-  String get bimOffsetInvalid => 'Невъзможен офсет. Провери избора, разстоянието и страната.';
+  String get bimOffsetInvalid =>
+      'Невъзможен офсет. Провери избора, разстоянието и страната.';
 
   @override
-  String get bimOffsetHelp => 'Въведи разстояние и посочи страна. Копие създава успоредни елементи; без отметката променя избраните. Свързаните отсечки се срещат в общи ъгли. Отворите в затворени контури се запазват. Копие на цяла група създава нова група; при редактиране на група копията остават в нея. За разклонени вериги или групи с текстове и символи избери приложимите отсечки без разклонение чрез Редактирай групата. За стени разстоянието е между осите на ядрата независимо от водещата линия за чертане.';
+  String get bimOffsetHelp =>
+      'Въведи разстояние и посочи страна. Копие създава успоредни елементи; без отметката променя избраните. Свързаните отсечки се срещат в общи ъгли. Отворите в затворени контури се запазват. Копие на цяла група създава нова група; при редактиране на група копията остават в нея. За разклонени вериги или групи с текстове и символи избери приложимите отсечки без разклонение чрез Редактирай групата. За стени разстоянието е между осите на ядрата независимо от водещата линия за чертане.';
 
   @override
   String get architectToolFloorDrain => 'Сифон';
@@ -8363,7 +8783,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDrainOutline => 'Контур';
 
   @override
-  String get architectDrainHint => 'Кликни първата точка или зеленото тикче за потвърждение на пода. Дръпни дръжката, за да преместиш сифона.';
+  String get architectDrainHint =>
+      'Кликни първата точка или зеленото тикче за потвърждение на пода. Дръпни дръжката, за да преместиш сифона.';
 
   @override
   String get architectDrainOutsideFloor => 'Сифонът е извън пода';
@@ -8395,7 +8816,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectComponentFloorDrain => 'Подов сифон';
 
   @override
-  String get architectFloorDrainLibraryDesc => 'Чертане на под с наклони и коти към сифон';
+  String get architectFloorDrainLibraryDesc =>
+      'Чертане на под с наклони и коти към сифон';
 
   @override
   String get architectCategoryViews => 'Изгледи';
@@ -8431,7 +8853,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSelectModePolygon => 'Полигон';
 
   @override
-  String get architectSelectMarqueeHint => 'Посочи срещуположни ъгли за селекция';
+  String get architectSelectMarqueeHint =>
+      'Посочи срещуположни ъгли за селекция';
 
   @override
   String get architectSelectFinish => 'Селектирай';
@@ -8470,13 +8893,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectColorHexError => 'Въведете шест шестнадесетични цифри.';
 
   @override
-  String get architectColorApprox => 'Екранните цветове са приблизителни. RAL кодът се пази отделно; за точно съвпадение при печат използвайте калибрирана палитра.';
+  String get architectColorApprox =>
+      'Екранните цветове са приблизителни. RAL кодът се пази отделно; за точно съвпадение при печат използвайте калибрирана палитра.';
 
   @override
-  String get architectColorBgInfo => 'Наредба № 8, приложение № 2: таблица 1 за ОУП, таблица 2 за ПУП. + и ++ означават изсветляване, − означава потъмняване. Палитрата съдържа цветове, а пълните условни знаци може да изискват контури, ивици и надписи. За ПУП оцветяването на зоните е за ПРЗ/ПЗ.';
+  String get architectColorBgInfo =>
+      'Наредба № 8, приложение № 2: таблица 1 за ОУП, таблица 2 за ПУП. + и ++ означават изсветляване, − означава потъмняване. Палитрата съдържа цветове, а пълните условни знаци може да изискват контури, ивици и надписи. За ПУП оцветяването на зоните е за ПРЗ/ПЗ.';
 
   @override
-  String get architectColorDeInfo => 'Цветови групи за FNP/B-Plan по PlanZV. Наредбата задава цветови наименования, а не задължителни RGB или RAL кодове. Нюансите тук са работни приближения; пълните означения включват и линии, щрихи и надписи.';
+  String get architectColorDeInfo =>
+      'Цветови групи за FNP/B-Plan по PlanZV. Наредбата задава цветови наименования, а не задължителни RGB или RAL кодове. Нюансите тук са работни приближения; пълните означения включват и линии, щрихи и надписи.';
 
   @override
   String get architectColorBlack => 'Черно';
@@ -8718,10 +9144,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallCopyFinish => 'Копирай A → B';
 
   @override
-  String get wallCopyFinishHelp => 'Копирай покритията от A към непокритата страна B';
+  String get wallCopyFinishHelp =>
+      'Копирай покритията от A към непокритата страна B';
 
   @override
-  String get wallLayerCoreError => 'Ядрото трябва да е непрекъснато и от основни материали.';
+  String get wallLayerCoreError =>
+      'Ядрото трябва да е непрекъснато и от основни материали.';
 
   @override
   String get wallDrawingMode => 'Режим на чертане';
@@ -8782,7 +9210,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get roofLibrarySaved => 'Покривният състав е запазен в библиотеката.';
 
   @override
-  String get roofLibraryDeleted => 'Покривният състав е изтрит от библиотеката.';
+  String get roofLibraryDeleted =>
+      'Покривният състав е изтрит от библиотеката.';
 
   @override
   String roofDeleteConfirm(String name) {
@@ -8793,16 +9222,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get roofCustomNamePrompt => 'Име на състава';
 
   @override
-  String get roofUiScopeHelp => 'Променят се само редактираните полета. Местата на тръбите остават към своя скат.';
+  String get roofUiScopeHelp =>
+      'Променят се само редактираните полета. Местата на тръбите остават към своя скат.';
 
   @override
-  String get roofUiIndependentHelp => 'Промяната на един наклон прави ската независим.';
+  String get roofUiIndependentHelp =>
+      'Промяната на един наклон прави ската независим.';
 
   @override
   String get roofUiPreview => 'Схема';
 
   @override
-  String get roofUiPreviewHelp => 'Сечението следва текущите настройки. Докоснете за мащабиране.';
+  String get roofUiPreviewHelp =>
+      'Сечението следва текущите настройки. Докоснете за мащабиране.';
 
   @override
   String get roofUiNumericInvalid => 'Въведете валидна стойност.';
@@ -8837,10 +9269,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get roofUiStructureZone => 'Конструктивна зона';
 
   @override
-  String get roofUiInsulationFit => 'Изолацията между ребрата надвишава височината им.';
+  String get roofUiInsulationFit =>
+      'Изолацията между ребрата надвишава височината им.';
 
   @override
-  String get roofUiParallelZone => 'Използвайте един запис за зоната на ребрата и изолацията между тях.';
+  String get roofUiParallelZone =>
+      'Използвайте един запис за зоната на ребрата и изолацията между тях.';
 
   @override
   String get roofUiAutoBreak => 'Автоматично пречупване';
@@ -8905,7 +9339,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get roofUiKeptLegend => 'Запазени';
 
   @override
-  String get architectHatchTransformHelp => 'Плъзнете за посока и мащаб на щриховката. Мащабът се захваща през 10%, а посоката — през 45°.';
+  String get architectHatchTransformHelp =>
+      'Плъзнете за посока и мащаб на щриховката. Мащабът се захваща през 10%, а посоката — през 45°.';
 
   @override
   String get wallSystem => 'Система';
@@ -8974,13 +9409,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallSystemStraightOnly => 'Тази система използва прави стени.';
 
   @override
-  String get wallLogHelp => 'В план се показва номиналният диаметър. Разрезите и 3D запазват кръглите трупи, застъпването и разминатите редове в ъглите.';
+  String get wallLogHelp =>
+      'В план се показва номиналният диаметър. Разрезите и 3D запазват кръглите трупи, застъпването и разминатите редове в ъглите.';
 
   @override
-  String get wallFrameHelp => 'Плоскостите, профилите и ватата имат отделни размери.';
+  String get wallFrameHelp =>
+      'Плоскостите, профилите и ватата имат отделни размери.';
 
   @override
-  String get wallPanelHelp => 'Панелът и подконструкцията имат отделни дебелини. Опорите се закрепват към избраните лица на колоните.';
+  String get wallPanelHelp =>
+      'Панелът и подконструкцията имат отделни дебелини. Опорите се закрепват към избраните лица на колоните.';
 
   @override
   String get wallColumnSupports => 'Опори към колони';
@@ -8989,7 +9427,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallMountingOffset => 'Монтажен отстъп';
 
   @override
-  String get wallMissingSupports => 'Липсва опорна колона. Изберете заместител.';
+  String get wallMissingSupports =>
+      'Липсва опорна колона. Изберете заместител.';
 
   @override
   String get wallLogCasing => 'Обсада на отвори';
@@ -9067,13 +9506,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get roofPanelUpstand => 'Борд';
 
   @override
-  String get roofPanelInvalid => 'Проверете размерите на панела и конструкцията.';
+  String get roofPanelInvalid =>
+      'Проверете размерите на панела и конструкцията.';
 
   @override
-  String get roofPanelSlopeInvalid => 'Наклонът е под минимума за избраната система.';
+  String get roofPanelSlopeInvalid =>
+      'Наклонът е под минимума за избраната система.';
 
   @override
-  String get roofPanelHelp => 'Цели панели по ската върху Z-столици и I-греди. Размерите и минималният наклон се задават за избраната система.';
+  String get roofPanelHelp =>
+      'Цели панели по ската върху Z-столици и I-греди. Размерите и минималният наклон се задават за избраната система.';
 
   @override
   String get roofPanelColumns => 'Опорни колони';
@@ -9088,7 +9530,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get roofGutterInternal => 'Вътрешен';
 
   @override
-  String get roofGutterInternalHelp => 'Открито кутиеобразно корито в края на покрива. Тръбата се спуска вертикално; при пресичане с конструкцията е нужен друг изход или отвор.';
+  String get roofGutterInternalHelp =>
+      'Открито кутиеобразно корито в края на покрива. Тръбата се спуска вертикално; при пресичане с конструкцията е нужен друг изход или отвор.';
 
   @override
   String get architectOffsetOuterContour => 'Външен контур';
@@ -9097,7 +9540,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectOffsetInnerContour => 'Контур на отвор';
 
   @override
-  String get architectOffsetContourHint => 'Офсет на всички отсечки на избрания контур. Положителните стойности го разширяват, отрицателните го свиват.';
+  String get architectOffsetContourHint =>
+      'Офсет на всички отсечки на избрания контур. Положителните стойности го разширяват, отрицателните го свиват.';
 
   @override
   String get architectToolPan => 'Навигация';
@@ -9106,10 +9550,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSelectionClear => 'Изчисти';
 
   @override
-  String get architectSelectRectangleHint => 'Посочи два срещуположни ъгъла или издърпай рамка. Два пръста преместват изгледа.';
+  String get architectSelectRectangleHint =>
+      'Посочи два срещуположни ъгъла или издърпай рамка. Два пръста преместват изгледа.';
 
   @override
-  String get architectSelectPolygonHint => 'Постави точки и затвори полигона с първата точка или с отметката.';
+  String get architectSelectPolygonHint =>
+      'Постави точки и затвори полигона с първата точка или с отметката.';
 
   @override
   String get architectCategoryEdit => 'Избор';
@@ -9130,10 +9576,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSelectContained => 'Вътре';
 
   @override
-  String get architectSelectCrossingHelp => 'Избира елементите вътре или пресичащи границата на селекцията.';
+  String get architectSelectCrossingHelp =>
+      'Избира елементите вътре или пресичащи границата на селекцията.';
 
   @override
-  String get architectSelectContainedHelp => 'Избира само елементите изцяло вътре в границата на селекцията.';
+  String get architectSelectContainedHelp =>
+      'Избира само елементите изцяло вътре в границата на селекцията.';
 
   @override
   String architectSelectPreviewCount(int count) {
@@ -9178,16 +9626,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallExteriorSideLabel => 'Външна страна';
 
   @override
-  String get wallLocationAutoHelp => 'Определя предназначението по затворените контури на етажа.';
+  String get wallLocationAutoHelp =>
+      'Определя предназначението по затворените контури на етажа.';
 
   @override
-  String get wallSideAutoHelp => 'Насочва външната страна навън. Ръчното обръщане запазва избраната страна.';
+  String get wallSideAutoHelp =>
+      'Насочва външната страна навън. Ръчното обръщане запазва избраната страна.';
 
   @override
-  String get wallTypeLocationHint => 'Начална стойност; автоматиката я уточнява по контура.';
+  String get wallTypeLocationHint =>
+      'Начална стойност; автоматиката я уточнява по контура.';
 
   @override
-  String get wallExteriorUnresolved => 'Някои стени изискват уточняване на предназначението или страната.';
+  String get wallExteriorUnresolved =>
+      'Някои стени изискват уточняване на предназначението или страната.';
 
   @override
   String get wallExteriorReview => 'Уточни';
@@ -9223,7 +9675,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectTouchSelectionHelp => 'Тап за избор; стрелки при застъпване. Задръж за меню.';
+  String get architectTouchSelectionHelp =>
+      'Тап за избор; стрелки при застъпване. Задръж за меню.';
 
   @override
   String get architectSelectAll => 'По тип';
@@ -9244,7 +9697,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get propertiesUnsaved => 'Незаписани промени';
 
   @override
-  String get propertiesUnsavedHelp => 'Запазете промените или ги отхвърлете преди затваряне.';
+  String get propertiesUnsavedHelp =>
+      'Запазете промените или ги отхвърлете преди затваряне.';
 
   @override
   String get propertiesStay => 'Остани';
@@ -9256,7 +9710,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get propertiesInvalid => 'Проверете отбелязаните полета.';
 
   @override
-  String get propertiesStale => 'Документът е променен. Отворете свойствата отново за актуалната версия.';
+  String get propertiesStale =>
+      'Документът е променен. Отворете свойствата отново за актуалната версия.';
 
   @override
   String get propertiesAutomaticValue => 'Автоматично';
@@ -9306,7 +9761,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get propertiesBaseOffset => 'Основа';
 
   @override
-  String get propertiesMixedCompositionHelp => 'Изберете тип за замяна на избраните състави.';
+  String get propertiesMixedCompositionHelp =>
+      'Изберете тип за замяна на избраните състави.';
 
   @override
   String get propertiesDiameter => 'Диаметър';
@@ -10275,13 +10731,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiViewErrorLog => 'Дневник на грешките';
 
   @override
-  String get commandUiHideTechnicalDetails => 'Скриване на техническите подробности';
+  String get commandUiHideTechnicalDetails =>
+      'Скриване на техническите подробности';
 
   @override
-  String get commandUiShowTechnicalDetails => 'Показване на техническите подробности';
+  String get commandUiShowTechnicalDetails =>
+      'Показване на техническите подробности';
 
   @override
-  String get commandUiSearchByCountryProjectionOrEpsgCode => 'Търсене по държава, проекция или EPSG код…';
+  String get commandUiSearchByCountryProjectionOrEpsgCode =>
+      'Търсене по държава, проекция или EPSG код…';
 
   @override
   String get commandUiSaveSelection => 'Запазване на избора';
@@ -10397,10 +10856,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiIncrease => 'Увеличаване';
 
   @override
-  String get commandUiRestartFromPage1UponReachingTheEnd => 'Повтаряне от първата страница след края';
+  String get commandUiRestartFromPage1UponReachingTheEnd =>
+      'Повтаряне от първата страница след края';
 
   @override
-  String get commandUiAutomaticallySuspendPageTurnsWhileInspectingPanelsZoomedIn => 'Спиране на прелистването при разглеждане с увеличение';
+  String
+  get commandUiAutomaticallySuspendPageTurnsWhileInspectingPanelsZoomedIn =>
+      'Спиране на прелистването при разглеждане с увеличение';
 
   @override
   String commandUiErrorLoadingPageValue(String value1) {
@@ -10435,7 +10897,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiNoMatches => 'Няма съвпадения';
 
   @override
-  String get commandUiShowingFirst1000RowsForPerformance => 'Показват се първите 1000 реда за по-бърза работа';
+  String get commandUiShowingFirst1000RowsForPerformance =>
+      'Показват се първите 1000 реда за по-бърза работа';
 
   @override
   String get commandUiToggleHudText => 'Показване на надписите';
@@ -10447,7 +10910,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiPanZoom => 'Панорамиране и мащабиране';
 
   @override
-  String get commandUiWindowLevelDragDragOnScreen => 'Прозорец / ниво (плъзгане по екрана)';
+  String get commandUiWindowLevelDragDragOnScreen =>
+      'Прозорец / ниво (плъзгане по екрана)';
 
   @override
   String get commandUiRulerMeasurementMm => 'Измерване с линия (mm)';
@@ -10557,7 +11021,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiPrintExport => 'Печат / експорт';
 
   @override
-  String get commandUiEnterAnnotationTextOrSelectAPresetBelow => 'Въведете бележка или изберете готов текст…';
+  String get commandUiEnterAnnotationTextOrSelectAPresetBelow =>
+      'Въведете бележка или изберете готов текст…';
 
   @override
   String get commandUiDeleteNote => 'Изтриване на бележката';
@@ -10595,10 +11060,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiSearchBook => 'Търсене в книгата';
 
   @override
-  String get commandUiPageFlipModeTapForContinuous => 'Страници (докоснете за непрекъснат преглед)';
+  String get commandUiPageFlipModeTapForContinuous =>
+      'Страници (докоснете за непрекъснат преглед)';
 
   @override
-  String get commandUiContinuousScrollTapForPages => 'Непрекъснат преглед (докоснете за страници)';
+  String get commandUiContinuousScrollTapForPages =>
+      'Непрекъснат преглед (докоснете за страници)';
 
   @override
   String get commandUiReadingSettings => 'Настройки за четене';
@@ -10675,7 +11142,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiSelectFolder => 'Избор на папка';
 
   @override
-  String get commandUiFileNoLongerExistsOnTheDevice => 'Файлът вече не съществува на устройството.';
+  String get commandUiFileNoLongerExistsOnTheDevice =>
+      'Файлът вече не съществува на устройството.';
 
   @override
   String get commandUiLicenses => 'Лицензи';
@@ -10708,7 +11176,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiBackgroundLight => 'Фон: светъл';
 
   @override
-  String get commandUiRenderingCrispPixelPerfect => 'Показване: точно по пиксели';
+  String get commandUiRenderingCrispPixelPerfect =>
+      'Показване: точно по пиксели';
 
   @override
   String get commandUiRenderingSmooth => 'Показване: гладко';
@@ -10740,7 +11209,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiPrintSavePdf => 'Печат / запазване в PDF';
 
   @override
-  String get commandUiResetViewTransforms => 'Нулиране на изгледа и трансформациите';
+  String get commandUiResetViewTransforms =>
+      'Нулиране на изгледа и трансформациите';
 
   @override
   String commandUiFailedToRenderImageValue(String value1) {
@@ -10795,13 +11265,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiAll => 'ВСИЧКИ';
 
   @override
-  String get commandUiFitBoardToViewCenter => 'Побиране и центриране на платката';
+  String get commandUiFitBoardToViewCenter =>
+      'Побиране и центриране на платката';
 
   @override
   String get commandUiInteractiveZoomViewer => 'Преглед с увеличение';
 
   @override
-  String get commandUiSearchDesignatorValuePackageEGR110K => 'Търсене по означение, стойност или корпус (напр. R1, 10k)…';
+  String get commandUiSearchDesignatorValuePackageEGR110K =>
+      'Търсене по означение, стойност или корпус (напр. R1, 10k)…';
 
   @override
   String commandUiPackageValuevalue(String value1, String value2) {
@@ -10818,7 +11290,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiViewKicadSchematic => 'Преглед на KiCad схемата';
 
   @override
-  String get commandUiSearchFilesInArchive => 'Търсене във файловете на архива…';
+  String get commandUiSearchFilesInArchive =>
+      'Търсене във файловете на архива…';
 
   @override
   String commandUiAllValue(String value1) {
@@ -10835,10 +11308,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiResetZoom100 => 'Мащаб 100%';
 
   @override
-  String get commandUiPreviousImageLeftArrow => 'Предишно изображение (стрелка наляво)';
+  String get commandUiPreviousImageLeftArrow =>
+      'Предишно изображение (стрелка наляво)';
 
   @override
-  String get commandUiNextImageRightArrow => 'Следващо изображение (стрелка надясно)';
+  String get commandUiNextImageRightArrow =>
+      'Следващо изображение (стрелка надясно)';
 
   @override
   String get commandUiZoomIn => 'Увеличаване (+)';
@@ -10850,10 +11325,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiFitToView => 'Побиране в изгледа';
 
   @override
-  String get commandUiExitReadingModeBackToOriginalPdf => 'Изход от четене (към оригиналния PDF)';
+  String get commandUiExitReadingModeBackToOriginalPdf =>
+      'Изход от четене (към оригиналния PDF)';
 
   @override
-  String get commandUiReadingModeReflowEBook => 'Режим на четене (преформатиране / книга)';
+  String get commandUiReadingModeReflowEBook =>
+      'Режим на четене (преформатиране / книга)';
 
   @override
   String get commandUiToggleInvertColors => 'Обръщане на цветовете';
@@ -10892,7 +11369,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiGroupByCategory => 'Групиране по категории';
 
   @override
-  String get commandUiSearchFilesInProject => 'Търсене във файловете на проекта…';
+  String get commandUiSearchFilesInProject =>
+      'Търсене във файловете на проекта…';
 
   @override
   String get commandUiByCategory => 'По категории';
@@ -10931,16 +11409,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiHikingTrailsMarkings => 'Пешеходни маршрути и маркировки';
 
   @override
-  String get commandUiWaymarkedTrailsOfficialMountainRouteColorsCodesFromOsm => 'Waymarked Trails: официални цветове и кодове на планинските маршрути от OSM';
+  String get commandUiWaymarkedTrailsOfficialMountainRouteColorsCodesFromOsm =>
+      'Waymarked Trails: официални цветове и кодове на планинските маршрути от OSM';
 
   @override
   String get commandUiMtbCyclingRoutes => 'Планински и велосипедни маршрути';
 
   @override
-  String get commandUiWaymarkedTrailsDedicatedMountainBikeAndCyclingNetwork => 'Waymarked Trails: мрежа за планинско и шосейно колоездене';
+  String get commandUiWaymarkedTrailsDedicatedMountainBikeAndCyclingNetwork =>
+      'Waymarked Trails: мрежа за планинско и шосейно колоездене';
 
   @override
-  String get commandUiAutocadDxfSColSWallSBeamSSlabSAxis => 'AutoCAD DXF (S-COL, S-WALL, S-BEAM, S-SLAB, S-AXIS)';
+  String get commandUiAutocadDxfSColSWallSBeamSSlabSAxis =>
+      'AutoCAD DXF (S-COL, S-WALL, S-BEAM, S-SLAB, S-AXIS)';
 
   @override
   String commandUiValueEntities(String value1) {
@@ -10951,16 +11432,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiWhitePageOn => 'Бяла страница: включена';
 
   @override
-  String get commandUiWhitePageOffTransparent => 'Бяла страница: изключена (прозрачен фон)';
+  String get commandUiWhitePageOffTransparent =>
+      'Бяла страница: изключена (прозрачен фон)';
 
   @override
   String get commandUiFindInText => 'Търсене в текста';
 
   @override
-  String get commandUiExitReadingModeCodeLogView => 'Изход от четене (код / дневник)';
+  String get commandUiExitReadingModeCodeLogView =>
+      'Изход от четене (код / дневник)';
 
   @override
-  String get commandUiReadingModeReflowOverflowEBook => 'Режим на четене (преформатиране / превъртане / книга)';
+  String get commandUiReadingModeReflowOverflowEBook =>
+      'Режим на четене (преформатиране / превъртане / книга)';
 
   @override
   String get commandUiSwitchToProportionalFont => 'Пропорционален шрифт';
@@ -11030,7 +11514,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandUiCopyCellText => 'Копиране на текста на клетката';
 
   @override
-  String get commandUiCellContentCopiedToClipboard => 'Съдържанието на клетката е копирано';
+  String get commandUiCellContentCopiedToClipboard =>
+      'Съдържанието на клетката е копирано';
 
   @override
   String commandUiAllSheetsValue(String value1) {
@@ -11128,7 +11613,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandOptionRightToLeftManga => 'Отдясно наляво (манга)';
 
   @override
-  String get commandOptionVerticalScrollWebtoon => 'Вертикално превъртане (Webtoon)';
+  String get commandOptionVerticalScrollWebtoon =>
+      'Вертикално превъртане (Webtoon)';
 
   @override
   String get commandOptionLtr => 'Л→Д';
@@ -11227,7 +11713,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPolylineEdge => 'Премести сегмент';
 
   @override
-  String get architectDrainInvalidSurface => 'Подът не може да се оттича непрекъснато към тази решетка. Промени контура или положението на сифона.';
+  String get architectDrainInvalidSurface =>
+      'Подът не може да се оттича непрекъснато към тази решетка. Промени контура или положението на сифона.';
 
   @override
   String get architectPolylineClosed => 'Затворен контур';
@@ -11251,7 +11738,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationTransom => 'Горен прозорец';
 
   @override
-  String get architectFenestrationTransomHeight => 'Височина на горния прозорец';
+  String get architectFenestrationTransomHeight =>
+      'Височина на горния прозорец';
 
   @override
   String get architectFenestrationDoorBodyHeight => 'Височина на вратата';
@@ -11272,7 +11760,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationDiscardTitle => 'Незапазени промени';
 
   @override
-  String get architectFenestrationDiscardMessage => 'Промените в модела не са запазени.';
+  String get architectFenestrationDiscardMessage =>
+      'Промените в модела не са запазени.';
 
   @override
   String get architectFenestrationDiscard => 'Отхвърли';
@@ -11281,7 +11770,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFenestrationKeepEditing => 'Продължи';
 
   @override
-  String get architectFenestrationSaveError => 'Моделът не беше запазен. Опитайте отново.';
+  String get architectFenestrationSaveError =>
+      'Моделът не беше запазен. Опитайте отново.';
 
   @override
   String get architectFenestrationRedo => 'Повтори';
@@ -11332,16 +11822,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetCheck => 'Провери листа';
 
   @override
-  String get architectSheetOutside => 'Чертеж или заглавието му излиза извън полето на листа. Премести го или намали рамката.';
+  String get architectSheetOutside =>
+      'Чертеж или заглавието му излиза извън полето на листа. Премести го или намали рамката.';
 
   @override
-  String get architectSheetOverlap => 'Чертежите се застъпват. Раздалечи рамките им.';
+  String get architectSheetOverlap =>
+      'Чертежите се застъпват. Раздалечи рамките им.';
 
   @override
-  String get architectSheetTitleOverlap => 'Чертеж застъпва антетката. Премести го или промени контура му.';
+  String get architectSheetTitleOverlap =>
+      'Чертеж застъпва антетката. Премести го или промени контура му.';
 
   @override
-  String get architectSheetMissingTemplate => 'Шаблонът на антетката липсва. Избери шаблон.';
+  String get architectSheetMissingTemplate =>
+      'Шаблонът на антетката липсва. Избери шаблон.';
 
   @override
   String get architectSheetExported => 'PDF файлът е запазен.';
@@ -11379,22 +11873,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetSelectDrawing => 'Избери чертеж';
 
   @override
-  String get architectSheetCropHint => 'Премести границата, за да изрежеш чертежа, без да променяш мащаба. „Побери изгледа“ възстановява целия източник.';
+  String get architectSheetCropHint =>
+      'Премести границата, за да изрежеш чертежа, без да променяш мащаба. „Побери изгледа“ възстановява целия източник.';
 
   @override
-  String get architectSheetScaleHint => 'Мащабът променя и размера на контура. Например от 1:50 към 1:100 ширината и височината намаляват наполовина.';
+  String get architectSheetScaleHint =>
+      'Мащабът променя и размера на контура. Например от 1:50 към 1:100 ширината и височината намаляват наполовина.';
 
   @override
-  String get architectSheetVisibilityHint => 'Видимостта се отнася само за това поставяне.';
+  String get architectSheetVisibilityHint =>
+      'Видимостта се отнася само за това поставяне.';
 
   @override
   String get architectSheetFitView => 'Побери изгледа';
 
   @override
-  String get architectSheetExportOrder => 'Редът на PDF страниците следва избора ти.';
+  String get architectSheetExportOrder =>
+      'Редът на PDF страниците следва избора ти.';
 
   @override
-  String get architectSheetNoSpace => 'Изгледът не се побира в свободното място. Премести или смали чертежите, или го постави свободно.';
+  String get architectSheetNoSpace =>
+      'Изгледът не се побира в свободното място. Премести или смали чертежите, или го постави свободно.';
 
   @override
   String get architectSheetPlaceShort => 'Изглед';
@@ -11409,7 +11908,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectOpeningCircular => 'Кръгъл';
 
   @override
-  String get architectOpeningCircularHelp => 'Кръгъл отвор за канализация, вода или тръби. Две точки задават габарита; диаметърът следва по-късата страна.';
+  String get architectOpeningCircularHelp =>
+      'Кръгъл отвор за канализация, вода или тръби. Две точки задават габарита; диаметърът следва по-късата страна.';
 
   @override
   String get architectServiceVentSingle => 'Единично вент. тяло';
@@ -11445,25 +11945,32 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectServiceChimney => 'Комин Ø180';
 
   @override
-  String get architectServiceVentHelp => 'Бетонни вентилационни тела 300×250×200 или 500×300×200 mm, подредени по височина. Кухи канали. За вентилация.';
+  String get architectServiceVentHelp =>
+      'Бетонни вентилационни тела 300×250×200 или 500×300×200 mm, подредени по височина. Кухи канали. За вентилация.';
 
   @override
-  String get architectServiceTransitionHelp => 'Преход от две бетонни тела 500×300×200 mm. Схематичен отвор в преградата свързва страничния канал с основния; проверете конкретния монтажен детайл на производителя.';
+  String get architectServiceTransitionHelp =>
+      'Преход от две бетонни тела 500×300×200 mm. Схематичен отвор в преградата свързва страничния канал с основния; проверете конкретния монтажен детайл на производителя.';
 
   @override
-  String get architectServiceCompactHelp => 'Габарит по Schiedel LS 1: 355×220 mm, модул 330 mm. Основен канал 200×170 mm и страничен 90×170 mm. Преходът е схематичен.';
+  String get architectServiceCompactHelp =>
+      'Габарит по Schiedel LS 1: 355×220 mm, модул 330 mm. Основен канал 200×170 mm и страничен 90×170 mm. Преходът е схематичен.';
 
   @override
-  String get architectServiceCombinedHelp => 'Компоновъчна схема 500×250 mm: канал Ø110, тръба Ø50 и две водопроводни тръби Ø32 с изолация и ревизионен капак. Габаритът подлежи на координация по проекта.';
+  String get architectServiceCombinedHelp =>
+      'Компоновъчна схема 500×250 mm: канал Ø110, тръба Ø50 и две водопроводни тръби Ø32 с изолация и ревизионен капак. Габаритът подлежи на координация по проекта.';
 
   @override
-  String get architectServicePipeHelp => 'Куха тръба или втулка с реален вътрешен отвор. Пресечените плочи се изрязват автоматично; размерите са в сантиметри.';
+  String get architectServicePipeHelp =>
+      'Куха тръба или втулка с реален вътрешен отвор. Пресечените плочи се изрязват автоматично; размерите са в сантиметри.';
 
   @override
-  String get architectServiceDryHelp => 'Вертикална стоманена тръба DN100, външен диаметър 114,3 mm. Компоновъчен елемент; арматурата и пожарната схема се определят по проекта.';
+  String get architectServiceDryHelp =>
+      'Вертикална стоманена тръба DN100, външен диаметър 114,3 mm. Компоновъчен елемент; арматурата и пожарната схема се определят по проекта.';
 
   @override
-  String get architectServiceChimneyHelp => 'Габарит 360×360 mm и димоход Ø180 по Schiedel ABSOLUT. Куха керамична тръба, изолация, обвивка и проветрива шапка. Надпокривната височина и отстоянията са проектни параметри.';
+  String get architectServiceChimneyHelp =>
+      'Габарит 360×360 mm и димоход Ø180 по Schiedel ABSOLUT. Куха керамична тръба, изолация, обвивка и проветрива шапка. Надпокривната височина и отстоянията са проектни параметри.';
 
   @override
   String get architectServiceCap => 'Шапка';
@@ -11484,7 +11991,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectServiceAutoHeight => 'До покрива';
 
   @override
-  String get architectServiceAutoHeightHelp => 'Височината следва най-високата пресечена покривна повърхност и зададеното излизане над нея. Това е геометрична настройка; нужната височина се определя по проекта.';
+  String get architectServiceAutoHeightHelp =>
+      'Височината следва най-високата пресечена покривна повърхност и зададеното излизане над нея. Това е геометрична настройка; нужната височина се определя по проекта.';
 
   @override
   String get architectServiceAboveRoof => 'Над покрива';
@@ -11502,16 +12010,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectServiceFireplace => 'Камина';
 
   @override
-  String get architectServiceFireplaceHelp => 'Компактна камина 550×600 mm с горивна камера, врата, решетка и димоход Ø180. На горните нива се показва само коминът; покривният отвор и обшивката следват преместването ѝ. Компоновъчният габарит е по компактни каминни модули.';
+  String get architectServiceFireplaceHelp =>
+      'Компактна камина 550×600 mm с горивна камера, врата, решетка и димоход Ø180. На горните нива се показва само коминът; покривният отвор и обшивката следват преместването ѝ. Компоновъчният габарит е по компактни каминни модули.';
 
   @override
   String get architectServiceAllStoreys => 'Всички нива';
 
   @override
-  String get architectServiceAllStoreysHelp => 'Един непрекъснат елемент от най-ниския етаж до покрива. Изключете, за да започва от нивото на поставяне. Промените и изтриването се правят от нивото на поставяне и обновяват всички планове.';
+  String get architectServiceAllStoreysHelp =>
+      'Един непрекъснат елемент от най-ниския етаж до покрива. Изключете, за да започва от нивото на поставяне. Промените и изтриването се правят от нивото на поставяне и обновяват всички планове.';
 
   @override
-  String get architectServiceVentOutletHelp => 'Отворен отдушник Ø110 над покрива с водоплътен борд и обшивка. Автоматичната височина и излизането над покрива могат да се променят.';
+  String get architectServiceVentOutletHelp =>
+      'Отворен отдушник Ø110 над покрива с водоплътен борд и обшивка. Автоматичната височина и излизането над покрива могат да се променят.';
 
   @override
   String architectNewPointDistanceTitle(int endpoint) {
@@ -11524,7 +12035,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectNewPointDistanceInvalid => 'Точката трябва да е в стената, извън краища и отвори.';
+  String get architectNewPointDistanceInvalid =>
+      'Точката трябва да е в стената, извън краища и отвори.';
 
   @override
   String get wallFamilyBrick => 'Тухла';
@@ -11618,7 +12130,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get railingSolidHeight => 'Плътна част';
 
   @override
-  String get railingTotalHeightHelp => 'Обща височина, включително ръкохватката.';
+  String get railingTotalHeightHelp =>
+      'Обща височина, включително ръкохватката.';
 
   @override
   String get railingMount => 'Монтаж';
@@ -11672,10 +12185,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get railingInvalid => 'Провери размерите на парапета.';
 
   @override
-  String get railingHasOpenings => 'Първо премести или премахни вратите и прозорците от стената.';
+  String get railingHasOpenings =>
+      'Първо премести или премахни вратите и прозорците от стената.';
 
   @override
-  String get railingUnsupportedOpenings => 'Този парапет не приема врати или прозорци.';
+  String get railingUnsupportedOpenings =>
+      'Този парапет не приема врати или прозорци.';
 
   @override
   String get roofParapet => 'Борд';
@@ -11765,7 +12280,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDecorativeShowAllOnPlan => '3D декорации в план';
 
   @override
-  String get architectDecorativeStudioTitle => '3D Студио за декоративни елементи';
+  String get architectDecorativeStudioTitle =>
+      '3D Студио за декоративни елементи';
 
   @override
   String get architectDecorativeTabFront => 'Отпред (Фасада)';
@@ -11786,7 +12302,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDecorativeSaveLibrary => 'Запази в библиотека';
 
   @override
-  String get architectDecorativeSavedMsg => '3D декоративният елемент е запазен в библиотеката.';
+  String get architectDecorativeSavedMsg =>
+      '3D декоративният елемент е запазен в библиотеката.';
 
   @override
   String get architectDecorativeTemplates => 'Шаблони';
@@ -11840,19 +12357,24 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDecorativeEditStudio => '3D Редактор';
 
   @override
-  String get architectDecorativeHintSection => 'Начертайте профил в разреза. Докоснете началната точка за затваряне.';
+  String get architectDecorativeHintSection =>
+      'Начертайте профил в разреза. Докоснете началната точка за затваряне.';
 
   @override
-  String get architectDecorativeHintFacade => 'Начертайте декоративна форма по фасадата.';
+  String get architectDecorativeHintFacade =>
+      'Начертайте декоративна форма по фасадата.';
 
   @override
-  String get architectDecorativeHintFrame => 'Изберете два диагонални ъгъла за рамка или пано.';
+  String get architectDecorativeHintFrame =>
+      'Изберете два диагонални ъгъла за рамка или пано.';
 
   @override
-  String get architectDecorativeHintArc => 'Изберете център и радиус за кръгъл детайл.';
+  String get architectDecorativeHintArc =>
+      'Изберете център и радиус за кръгъл детайл.';
 
   @override
-  String get architectDecorativeHintVoid => 'Изберете два ъгъла върху декоративен елемент за отвор.';
+  String get architectDecorativeHintVoid =>
+      'Изберете два ъгъла върху декоративен елемент за отвор.';
 
   @override
   String get architectPropertyStartHeight => 'Начална височина (H1)';
@@ -11867,7 +12389,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallSlopedTop => 'Скосен връх (Калкан)';
 
   @override
-  String get architectWallSlopedTopHelp => 'Различна височина в двата края за калкани и скосени стени';
+  String get architectWallSlopedTopHelp =>
+      'Различна височина в двата края за калкани и скосени стени';
 
   @override
   String get architectWallClipToRoof => 'Изрязване от покрив';
@@ -11896,7 +12419,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectApplyToCorner => 'Приложи за този ъгъл';
 
   @override
-  String get architectChamferFilletInvalid => 'Точната стойност не се побира или външните страни си противоречат.';
+  String get architectChamferFilletInvalid =>
+      'Точната стойност не се побира или външните страни си противоречат.';
 
   @override
   String get architectLayers => 'Слоеве';
@@ -11922,7 +12446,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSelectLayer => 'Избери слой';
 
   @override
-  String get architectCannotDeleteStandardLayer => 'Стандартните слоеве не могат да се изтриват';
+  String get architectCannotDeleteStandardLayer =>
+      'Стандартните слоеве не могат да се изтриват';
 
   @override
   String get architectLayerColor => 'Цвят на слоя';
@@ -11979,7 +12504,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectFindAndSelect => 'Селектиране по признаци';
 
   @override
-  String get architectFindAndSelectHelp => 'Филтриране на елементи по признаци по етажи и групова промяна';
+  String get architectFindAndSelectHelp =>
+      'Филтриране на елементи по признаци по етажи и групова промяна';
 
   @override
   String get architectScopeAllStoreys => 'Всички етажи';
@@ -11994,7 +12520,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSampleFromSelection => 'Вземи от избрания';
 
   @override
-  String get architectSampleFromSelectionTooltip => 'Зареждане на признаците на маркирания на чертежа елемент';
+  String get architectSampleFromSelectionTooltip =>
+      'Зареждане на признаците на маркирания на чертежа елемент';
 
   @override
   String get architectFilterCriteria => 'Признаци за търсене';
@@ -12024,10 +12551,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectSkinOnly => 'Запази зададените размери (Само скин подмяна)';
+  String get architectSkinOnly =>
+      'Запази зададените размери (Само скин подмяна)';
 
   @override
-  String get architectSkinOnlyDesc => 'Прилага новия растер/скин без да променя ширината, височината и парапета';
+  String get architectSkinOnlyDesc =>
+      'Прилага новия растер/скин без да променя ширината, височината и парапета';
 
   @override
   String get architectTargetRasterStyle => 'Нов растер / стил';
@@ -12086,16 +12615,19 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectPreserveDimensionsTooltip => 'Запази текущите размери при избор на стил';
+  String get architectPreserveDimensionsTooltip =>
+      'Запази текущите размери при избор на стил';
 
   @override
-  String get architectCopyElementsByStorey => 'Копиране на елементи по етажите...';
+  String get architectCopyElementsByStorey =>
+      'Копиране на елементи по етажите...';
 
   @override
   String get architectCopyToStoreys => 'Копирай по етажи...';
 
   @override
-  String get architectCopyToStoreysTooltip => 'Копиране на избраните елементи към други етажи';
+  String get architectCopyToStoreysTooltip =>
+      'Копиране на избраните елементи към други етажи';
 
   @override
   String get architectManageStoreys => 'Управление на етажи...';
@@ -12124,19 +12656,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCopyModeReplace => 'Замяна на съществуващите';
 
   @override
-  String get architectCopyModeReplaceHelp => 'Изчиства старите елементи от избраните типове на целевите етажи';
+  String get architectCopyModeReplaceHelp =>
+      'Изчиства старите елементи от избраните типове на целевите етажи';
 
   @override
   String get architectCopyModeMerge => 'Обединяване (добавяне)';
 
   @override
-  String get architectCopyModeMergeHelp => 'Запазва съществуващите елементи и добавя новите към тях';
+  String get architectCopyModeMergeHelp =>
+      'Запазва съществуващите елементи и добавя новите към тях';
 
   @override
-  String get architectAdjustWallHeightsToStorey => 'Адаптирай височината на стените към етажа';
+  String get architectAdjustWallHeightsToStorey =>
+      'Адаптирай височината на стените към етажа';
 
   @override
-  String get architectAdjustElevationMarkers => 'Преизчисли височинните коти към целевото ниво';
+  String get architectAdjustElevationMarkers =>
+      'Преизчисли височинните коти към целевото ниво';
 
   @override
   String get architectPreserveGroups => 'Запази групите от елементи';
@@ -12180,7 +12716,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectNoTargetStoreysSelected => 'Моля, изберете поне един целеви етаж';
+  String get architectNoTargetStoreysSelected =>
+      'Моля, изберете поне един целеви етаж';
 
   @override
   String get architectNoElementsSelected => 'Няма избрани елементи за копиране';
@@ -12256,7 +12793,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandIconCadUnderlay => 'CAD Подложка (DXF/DWG)';
 
   @override
-  String get commandIconRasterUnderlay => 'Растерна подложка (2-точково калибриране)';
+  String get commandIconRasterUnderlay =>
+      'Растерна подложка (2-точково калибриране)';
 
   @override
   String get architectToolCategoryUnderlays => 'Подложки';
@@ -12265,13 +12803,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectToolCadUnderlay => 'CAD подложка';
 
   @override
-  String get architectToolCadUnderlayTooltip => 'Добави подложка от DWG, DXF, PDF, KCAD или изображение';
+  String get architectToolCadUnderlayTooltip =>
+      'Добави подложка от DWG, DXF, PDF, KCAD или изображение';
 
   @override
   String get architectToolRasterUnderlay => 'Растерна подложка';
 
   @override
-  String get architectToolRasterUnderlayTooltip => 'Вмъкване на сканирана скица, геодезия или PDF с прозрачност и 2-точково калибриране';
+  String get architectToolRasterUnderlayTooltip =>
+      'Вмъкване на сканирана скица, геодезия или PDF с прозрачност и 2-точково калибриране';
 
   @override
   String get architectLayerCadUnderlay => 'CAD Подложка';
@@ -12289,19 +12829,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCadUnderlayReplace => 'Обнови / Замени';
 
   @override
-  String get architectCadUnderlayReplaceTooltip => 'Замени или обнови с друг DWG/DXF файл без разместване на координатите';
+  String get architectCadUnderlayReplaceTooltip =>
+      'Замени или обнови с друг DWG/DXF файл без разместване на координатите';
 
   @override
   String get architectCadUnderlayAutoReload => 'Авто-обновяване';
 
   @override
-  String get architectCadUnderlayAutoReloadTooltip => 'Автоматично презареждане при промяна на външния файл';
+  String get architectCadUnderlayAutoReloadTooltip =>
+      'Автоматично презареждане при промяна на външния файл';
 
   @override
   String get architectCadUnderlayOriginLocked => 'Фиксирана база';
 
   @override
-  String get architectCadUnderlayOriginLockedTooltip => 'Запазва базовата точка при обновяване или замяна на подложката, за да не се размества';
+  String get architectCadUnderlayOriginLockedTooltip =>
+      'Запазва базовата точка при обновяване или замяна на подложката, за да не се размества';
 
   @override
   String get architectCadUnderlayReloadNow => 'Обнови';
@@ -12336,31 +12879,37 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectCadUnderlayEmptyHint => 'Заредете външен DWG/DXF като фонова подложка за текущия етаж';
+  String get architectCadUnderlayEmptyHint =>
+      'Заредете външен DWG/DXF като фонова подложка за текущия етаж';
 
   @override
   String get architectRasterUnderlayImport => 'Вмъкни снимка / PDF';
 
   @override
-  String get architectRasterUnderlayEmptyHint => 'Вмъкнете сканирана геодезия, скица, JPG/PNG или PDF и калибрирайте по 2 точки';
+  String get architectRasterUnderlayEmptyHint =>
+      'Вмъкнете сканирана геодезия, скица, JPG/PNG или PDF и калибрирайте по 2 точки';
 
   @override
   String get architectRasterCalibrate2Pt => 'Калибрирай по 2 т.';
 
   @override
-  String get architectRasterCalibrateStep1 => 'Кликнете Точка 1 върху растерната подложка';
+  String get architectRasterCalibrateStep1 =>
+      'Кликнете Точка 1 върху растерната подложка';
 
   @override
-  String get architectRasterCalibrateStep2 => 'Кликнете Точка 2 върху растерната подложка';
+  String get architectRasterCalibrateStep2 =>
+      'Кликнете Точка 2 върху растерната подложка';
 
   @override
   String get architectRasterCalibrateCancel => 'Отказ от калибриране';
 
   @override
-  String get architectRasterCalibrateDialogTitle => '2-точково калибриране на мащаб и наклон';
+  String get architectRasterCalibrateDialogTitle =>
+      '2-точково калибриране на мащаб и наклон';
 
   @override
-  String get architectRasterCalibrateRealDistanceLabel => 'Реално разстояние между Точка 1 и Точка 2 (m)';
+  String get architectRasterCalibrateRealDistanceLabel =>
+      'Реално разстояние между Точка 1 и Точка 2 (m)';
 
   @override
   String architectRasterCalibrateCurrentDistance(String distance) {
@@ -12368,10 +12917,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectRasterAlignModeLabel => 'Ориентация / Изправяне (Точка 1 → Точка 2)';
+  String get architectRasterAlignModeLabel =>
+      'Ориентация / Изправяне (Точка 1 → Точка 2)';
 
   @override
-  String get architectRasterAlignKeepAngle => 'Запази текущия ъгъл (само мащабиране)';
+  String get architectRasterAlignKeepAngle =>
+      'Запази текущия ъгъл (само мащабиране)';
 
   @override
   String get architectRasterAlignHorizontal => 'Изправи хоризонтално (0°)';
@@ -12400,7 +12951,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRasterResetTransform => 'Нулирай';
 
   @override
-  String get architectRasterSelectPdfPageTitle => 'Избор на PDF страница за подложка';
+  String get architectRasterSelectPdfPageTitle =>
+      'Избор на PDF страница за подложка';
 
   @override
   String architectRasterPdfPageLabel(int page, int total) {
@@ -12435,10 +12987,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayMaskToggle => 'Включи/Изключи маска';
 
   @override
-  String get architectUnderlayMaskRectPrompt => 'Очертайте правоъгълната зона за изрязване на подложката';
+  String get architectUnderlayMaskRectPrompt =>
+      'Очертайте правоъгълната зона за изрязване на подложката';
 
   @override
-  String get architectUnderlayMaskPolyPrompt => 'Кликнете точки за контура на маската. Натиснете \'Готово\' за затваряне.';
+  String get architectUnderlayMaskPolyPrompt =>
+      'Кликнете точки за контура на маската. Натиснете \'Готово\' за затваряне.';
 
   @override
   String get architectUnderlayMaskFinish => 'Готово';
@@ -12447,7 +13001,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayMaskCancel => 'Отказ';
 
   @override
-  String get architectUnderlayCadScaleTitle => 'Мащаб и единици на CAD подложката';
+  String get architectUnderlayCadScaleTitle =>
+      'Мащаб и единици на CAD подложката';
 
   @override
   String get architectUnderlayCadScaleUnitsLabel => 'Мерни единици в чертежа';
@@ -12482,13 +13037,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayReposition => 'Репозиционирай';
 
   @override
-  String get architectUnderlayRepositionTooltip => 'Репозициониране на CAD подложката чрез избор на нова контролна точка';
+  String get architectUnderlayRepositionTooltip =>
+      'Репозициониране на CAD подложката чрез избор на нова контролна точка';
 
   @override
-  String get architectUnderlayPickPointTitle => 'Избор на контролна точка на подложката';
+  String get architectUnderlayPickPointTitle =>
+      'Избор на контролна точка на подложката';
 
   @override
-  String get architectUnderlayPickPointInstruction => 'Придвижете, мащабирайте и посочете пресечна точка на оси, ъгъл или точка за база на вмъкване';
+  String get architectUnderlayPickPointInstruction =>
+      'Придвижете, мащабирайте и посочете пресечна точка на оси, ъгъл или точка за база на вмъкване';
 
   @override
   String get architectUnderlayPickPointConfirm => 'Потвърди контролна точка';
@@ -12515,7 +13073,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayPresetCenter => 'Център на чертежа';
 
   @override
-  String get architectUnderlayInsertionPrompt => 'Посочете точка на вмъкване на чертежа';
+  String get architectUnderlayInsertionPrompt =>
+      'Посочете точка на вмъкване на чертежа';
 
   @override
   String get architectUnderlayInsertionConfirm => 'Постави подложката';
@@ -12524,22 +13083,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayInsertionCancel => 'Отказ';
 
   @override
-  String get architectUnderlayPlacedSuccess => 'CAD подложката е позиционирана успешно';
+  String get architectUnderlayPlacedSuccess =>
+      'CAD подложката е позиционирана успешно';
 
   @override
   String get architectUnderlayDrag => 'Премести със снап';
 
   @override
-  String get architectUnderlayDragTooltip => 'Преместване на подложката чрез избор на опорна точка и прилепване към чертежа';
+  String get architectUnderlayDragTooltip =>
+      'Преместване на подложката чрез избор на опорна точка и прилепване към чертежа';
 
   @override
-  String get architectUnderlayPickBasePoint => 'Изберете базова опорна точка от подложката';
+  String get architectUnderlayPickBasePoint =>
+      'Изберете базова опорна точка от подложката';
 
   @override
-  String get architectUnderlayPickTargetPoint => 'Прилепете към точка от чертежа за позициониране';
+  String get architectUnderlayPickTargetPoint =>
+      'Прилепете към точка от чертежа за позициониране';
 
   @override
-  String get architectUnderlayDragSuccess => 'Подложката е позиционирана успешно';
+  String get architectUnderlayDragSuccess =>
+      'Подложката е позиционирана успешно';
 
   @override
   String architectUnderlayCandidate(String fileName) {
@@ -12556,19 +13120,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayPositionAction => 'Позиционирай';
 
   @override
-  String get architectUnderlayPositionTooltip => 'Позициониране на подложката чрез избор на точка и придвижване на място';
+  String get architectUnderlayPositionTooltip =>
+      'Позициониране на подложката чрез избор на точка и придвижване на място';
 
   @override
   String get architectUnderlayHide => 'Скрий';
 
   @override
-  String get architectUnderlayHideTooltip => 'Скриване на подложката от работния плот';
+  String get architectUnderlayHideTooltip =>
+      'Скриване на подложката от работния плот';
 
   @override
   String get architectUnderlayHiddenNotice => 'Подложката е скрита';
 
   @override
-  String get architectUnderlayConverting => 'Конвертиране и зареждане на подложка...';
+  String get architectUnderlayConverting =>
+      'Конвертиране и зареждане на подложка...';
 
   @override
   String get commandIconPathway => 'Алея с бордюр';
@@ -12601,7 +13168,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainLandscapeUnderlayNone => 'Без връзка';
 
   @override
-  String get architectTerrainLandscapeUnderlayHint => 'При преместване на тази подложка в план съществуващият и проектният терен и всички ландшафтни елементи в ситуацията се местят заедно с нея.';
+  String get architectTerrainLandscapeUnderlayHint =>
+      'При преместване на тази подложка в план съществуващият и проектният терен и всички ландшафтни елементи в ситуацията се местят заедно с нея.';
 
   @override
   String get architectTerrainStateExisting => 'Съществуващ';
@@ -12720,7 +13288,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPathwaySelectChain => 'Избери верига';
 
   @override
-  String get architectPathwayNoSteepSlope => 'Наклонът е под 5% и не изисква автоматични стъпала';
+  String get architectPathwayNoSteepSlope =>
+      'Наклонът е под 5% и не изисква автоматични стъпала';
 
   @override
   String get architectPlantDeciduousCanopy => 'Широколистно дърво (с клони)';
@@ -12816,7 +13385,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainDatum => 'Кота ±0.00';
 
   @override
-  String get architectTerrainDatumDialogTitle => 'Абсолютна геодезическа кота за кота ±0.00';
+  String get architectTerrainDatumDialogTitle =>
+      'Абсолютна геодезическа кота за кота ±0.00';
 
   @override
   String get architectTerrainAbsoluteElevation => 'Абсолютна кота';
@@ -12828,7 +13398,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainPadRelativeElevation => 'Кота спрямо ±0,00';
 
   @override
-  String get architectPlantArtisticLowPoly => 'Артистично нискополигонално дърво';
+  String get architectPlantArtisticLowPoly =>
+      'Артистично нискополигонално дърво';
 
   @override
   String get architectTerrainContourMajor => 'Главен хоризонтал';
@@ -12906,22 +13477,26 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWizardStoreyOverlay => 'CAD Подложка';
 
   @override
-  String get architectNoProjects => 'Все още няма архитектурни проекти. Създайте нов проект или започнете с празен чертеж.';
+  String get architectNoProjects =>
+      'Все още няма архитектурни проекти. Създайте нов проект или започнете с празен чертеж.';
 
   @override
-  String get structuralNoProjects => 'Все още няма конструктивни проекти. Създайте нов проект за конструктивно и сеизмично моделиране.';
+  String get structuralNoProjects =>
+      'Все още няма конструктивни проекти. Създайте нов проект за конструктивно и сеизмично моделиране.';
 
   @override
   String get architectLineContinue => 'Продължи';
 
   @override
-  String get architectLineContinueTooltip => 'Продължи чертането от последната точка';
+  String get architectLineContinueTooltip =>
+      'Продължи чертането от последната точка';
 
   @override
   String get architectWallCurve => 'Извий в арка';
 
   @override
-  String get architectWallCurveTooltip => 'Преобразувай правата стена в извита арка';
+  String get architectWallCurveTooltip =>
+      'Преобразувай правата стена в извита арка';
 
   @override
   String get architectLineCurve => 'Извий линията';
@@ -12936,7 +13511,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSplineOpen => 'Отвори сплайн';
 
   @override
-  String get architectChamferFilletSelectSecond => 'Изберете втори елемент за закръгляване / фаска';
+  String get architectChamferFilletSelectSecond =>
+      'Изберете втори елемент за закръгляване / фаска';
 
   @override
   String get architectMirrorKeepOriginal => 'Запази оригинала';
@@ -12945,19 +13521,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPreserveWallPosition => 'Запази позицията';
 
   @override
-  String get architectEdgeExtendHint => 'Удължаване на съседните страни със запазване на ъглите.';
+  String get architectEdgeExtendHint =>
+      'Удължаване на съседните страни със запазване на ъглите.';
 
   @override
   String get architectCornerEdits => 'Ъгли';
 
   @override
-  String get bimExactDistanceInputHelp => 'Докосни стойността за точно разстояние.';
+  String get bimExactDistanceInputHelp =>
+      'Докосни стойността за точно разстояние.';
 
   @override
-  String get architectPolygonAngleUnlockHelp => 'Ъглите на съседните страни се запазват. Докосни за свободна промяна.';
+  String get architectPolygonAngleUnlockHelp =>
+      'Ъглите на съседните страни се запазват. Докосни за свободна промяна.';
 
   @override
-  String get architectPolygonAngleLockHelp => 'Докосни за запазване на ъглите на съседните страни при преместване на ръба.';
+  String get architectPolygonAngleLockHelp =>
+      'Докосни за запазване на ъглите на съседните страни при преместване на ръба.';
 
   @override
   String get architectPolygonAngleLocked => 'Заключени ъгли';
@@ -13039,7 +13619,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCopyNewStoreys => 'Нови етажи';
 
   @override
-  String get architectCopyTargetsEmpty => 'Добавете етаж, към който да копирате.';
+  String get architectCopyTargetsEmpty =>
+      'Добавете етаж, към който да копирате.';
 
   @override
   String architectCopySummary(int elements, int storeys) {
@@ -13070,7 +13651,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectCopyBatchInvalid => 'Въведете цял брой от 1 до 100 и височина над нула.';
+  String get architectCopyBatchInvalid =>
+      'Въведете цял брой от 1 до 100 и височина над нула.';
 
   @override
   String get architectCopyAction => 'Копирай';
@@ -13081,7 +13663,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectCopyNewStoreysHelp => 'Новите етажи се създават при копиране, включително неизбраните като цел.';
+  String get architectCopyNewStoreysHelp =>
+      'Новите етажи се създават при копиране, включително неизбраните като цел.';
 
   @override
   String architectCopyNewStoreysSummary(int count) {
@@ -13113,10 +13696,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectStoreyHeightInvalid => 'Въведете височина над нула.';
 
   @override
-  String get architectStoreyLevelsHelp => 'Промяната на височината преизчислява котите на горните етажи.';
+  String get architectStoreyLevelsHelp =>
+      'Промяната на височината преизчислява котите на горните етажи.';
 
   @override
-  String get architectStoreyRoofAuto => 'Котата на покрива следва най-горния етаж.';
+  String get architectStoreyRoofAuto =>
+      'Котата на покрива следва най-горния етаж.';
 
   @override
   String get architectUnderlayOriginalColors => 'Оригинални цветове';
@@ -13125,7 +13710,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayAdd => 'Добави';
 
   @override
-  String get architectUnderlayAddTooltip => 'Добави подложка от DWG, DXF, PDF, KCAD или изображение';
+  String get architectUnderlayAddTooltip =>
+      'Добави подложка от DWG, DXF, PDF, KCAD или изображение';
 
   @override
   String get architectRasterChooseUnderlay => 'Избери подложка';
@@ -13170,10 +13756,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCadOrientation => 'Ориентация като в CAD';
 
   @override
-  String get architectCadOrientationHelp => 'Преди смяна на ориентацията проверете съвпадението със съществуващите стени и оси.';
+  String get architectCadOrientationHelp =>
+      'Преди смяна на ориентацията проверете съвпадението със съществуващите стени и оси.';
 
   @override
-  String get architectCadImportEmpty => 'В моделното пространство на файла няма геометрия.';
+  String get architectCadImportEmpty =>
+      'В моделното пространство на файла няма геометрия.';
 
   @override
   String get architectUnderlayShowCrop => 'Включи изрязването';
@@ -13203,7 +13791,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectMaskRectangleHint => 'Посочете два срещуположни ъгъла.';
 
   @override
-  String get architectMaskGripHint => 'Посочете ръкохватка, после новата ѝ позиция. За да изберете друга зона, посочете точка в нея.';
+  String get architectMaskGripHint =>
+      'Посочете ръкохватка, после новата ѝ позиция. За да изберете друга зона, посочете точка в нея.';
 
   @override
   String get architectUnderlayUnsupportedFormat => 'Неподдържан файлов формат';
@@ -13265,10 +13854,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayChooseCad => 'Избери техническа CAD подложка';
 
   @override
-  String get architectUnderlayAddGeodeticTooltip => 'Добави геодезическа подложка за план Ситуация';
+  String get architectUnderlayAddGeodeticTooltip =>
+      'Добави геодезическа подложка за план Ситуация';
 
   @override
-  String get architectUnderlayAddTechnicalTooltip => 'Добави техническа подложка (Конструкции, ВиК, ЕЛ и др.)';
+  String get architectUnderlayAddTechnicalTooltip =>
+      'Добави техническа подложка (Конструкции, ВиК, ЕЛ и др.)';
 
   @override
   String get architectStoreyManagerTitle => 'Етажи';
@@ -13277,10 +13868,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectComponentReplace => 'Замени';
 
   @override
-  String get architectComponentReplaceHelp => 'Замени от библиотеката със запазване на позицията и завъртането.';
+  String get architectComponentReplaceHelp =>
+      'Замени от библиотеката със запазване на позицията и завъртането.';
 
   @override
-  String get architectComponentPlacementHelp => 'Тапни за позиция и потвърди поставянето. Тапни „Обект“ отново за край; избери обект, за да го преместиш.';
+  String get architectComponentPlacementHelp =>
+      'Тапни за позиция и потвърди поставянето. Тапни „Обект“ отново за край; избери обект, за да го преместиш.';
 
   @override
   String get stairTotalWidth => 'Обща широчина на стълбата';
@@ -13309,7 +13902,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectHatchPatternDeleted => 'Потребителската щриховка е изтрита.';
+  String get architectHatchPatternDeleted =>
+      'Потребителската щриховка е изтрита.';
 
   @override
   String architectDecorativeDeleteConfirm(String name) {
@@ -13317,10 +13911,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectDecorativeDeleted => 'Потребителският 3D декоративен елемент е изтрит.';
+  String get architectDecorativeDeleted =>
+      'Потребителският 3D декоративен елемент е изтрит.';
 
   @override
-  String get architectFactoryPresetProtected => 'Фабричните типове не могат да бъдат изтривани.';
+  String get architectFactoryPresetProtected =>
+      'Фабричните типове не могат да бъдат изтривани.';
 
   @override
   String get architectBackToPlan => 'Към плана';
@@ -13332,10 +13928,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectExitProjectTitle => 'Изход от проекта?';
 
   @override
-  String get architectExitProjectMessage => 'Проектът се запазва автоматично. Сигурни ли сте, че искате да излезете?';
+  String get architectExitProjectMessage =>
+      'Проектът се запазва автоматично. Сигурни ли сте, че искате да излезете?';
 
   @override
-  String get architectExitProjectUnattachedMessage => 'Този временен работен екран не е обвързан със запазен проект. Искате ли да излезете?';
+  String get architectExitProjectUnattachedMessage =>
+      'Този временен работен екран не е обвързан със запазен проект. Искате ли да излезете?';
 
   @override
   String get architectExitProjectConfirm => 'Изход';
@@ -13370,13 +13968,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get stairLandingOffset => 'Отместване на рамо';
 
   @override
-  String get stairLandingOffsetHelp => 'При П-образно стълбище всяко рамо се измества със зададеното разстояние в противоположна посока. Разминаването между рамената е двойно.';
+  String get stairLandingOffsetHelp =>
+      'При П-образно стълбище всяко рамо се измества със зададеното разстояние в противоположна посока. Разминаването между рамената е двойно.';
 
   @override
   String get stairManualLandingOffset => 'Разминаване при площадката';
 
   @override
-  String get stairManualLandingOffsetHelp => 'Мести следващото рамо по оста му и запазва размерите на стъпалата. При нула двете рамена се подравняват при площадката.';
+  String get stairManualLandingOffsetHelp =>
+      'Мести следващото рамо по оста му и запазва размерите на стъпалата. При нула двете рамена се подравняват при площадката.';
 
   @override
   String stairNumberedLandingOffset(int number) {
@@ -13414,7 +14014,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectExportGeodetic => 'Геодезически координати';
 
   @override
-  String get architectExportGeodeticHint => 'Експортира плановете в оригиналните координати на геодезическата подложка';
+  String get architectExportGeodeticHint =>
+      'Експортира плановете в оригиналните координати на геодезическата подложка';
 
   @override
   String get architectSiteSetbackClearance => 'Отстояние от ЗООЛ';
@@ -13423,7 +14024,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteBoundaryClearance => 'Отстояние от имотна граница';
 
   @override
-  String get architectSiteClearanceEditHint => 'Натисни за точен размер и изместване на ситуацията';
+  String get architectSiteClearanceEditHint =>
+      'Натисни за точен размер и изместване на ситуацията';
 
   @override
   String get bimProjectExportStoreyDwg => 'Етаж (DWG)';
@@ -13510,7 +14112,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCeilingPickOrigin => 'Начало растер';
 
   @override
-  String get architectCeilingPickOriginHint => 'Докосни точка за начало на Армстронг растера';
+  String get architectCeilingPickOriginHint =>
+      'Докосни точка за начало на Армстронг растера';
 
   @override
   String get architectCeilingTileSize => 'Модул пано';
@@ -13546,7 +14149,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCeilingUpperSlab => 'Долен ръб горна плоча';
 
   @override
-  String get architectCeilingUpperSlabEstimated => 'Оценка по височина на етажа';
+  String get architectCeilingUpperSlabEstimated =>
+      'Оценка по височина на етажа';
 
   @override
   String get architectCeilingElevation => 'Кота окачен таван';
@@ -13561,10 +14165,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCeilingShowElevation => 'Показвай кота';
 
   @override
-  String get architectCeilingPickRoomFailed => 'Не е намерено затворено помещение. Проверете стените или изберете Полигон.';
+  String get architectCeilingPickRoomFailed =>
+      'Не е намерено затворено помещение. Проверете стените или изберете Полигон.';
 
   @override
-  String get architectCeilingPlenumWarning => 'Недостатъчен пленум: спускането е по-малко от дебелината на конструкцията.';
+  String get architectCeilingPlenumWarning =>
+      'Недостатъчен пленум: спускането е по-малко от дебелината на конструкцията.';
 
   @override
   String architectCeilingBeamConflictDetails(Object count) {
@@ -13578,7 +14184,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCeilingAnchorClearHeight => 'От готов под (H)';
 
   @override
-  String get architectCeilingClearHeightLabel => 'Светла височина от готов под (H)';
+  String get architectCeilingClearHeightLabel =>
+      'Светла височина от готов под (H)';
 
   @override
   String get architectCeilingUnderRoof => 'Под покрив (автоматично изрязване)';
@@ -13590,7 +14197,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCeilingRoofClearance => 'Мин. хлабина до покрив';
 
   @override
-  String get architectCeilingClippedWarning => 'Котата е над долния ръб на покрива — таванът се изрязва изцяло.';
+  String get architectCeilingClippedWarning =>
+      'Котата е над долния ръб на покрива — таванът се изрязва изцяло.';
 
   @override
   String get architectCeilingSectionToUpper => 'До горна плоча';
@@ -13614,13 +14222,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainEditElevation => 'Кота Z';
 
   @override
-  String get architectTerrainPickContourHint => 'Задръж и насочи точката върху хоризонтал от подложката';
+  String get architectTerrainPickContourHint =>
+      'Задръж и насочи точката върху хоризонтал от подложката';
 
   @override
-  String get architectTerrainNoUnderlayHint => 'Първо импортирайте CAD подложка (DXF/DWG), за да извличате хоризонтали';
+  String get architectTerrainNoUnderlayHint =>
+      'Първо импортирайте CAD подложка (DXF/DWG), за да извличате хоризонтали';
 
   @override
-  String get architectTerrainCreateBoundaryFirst => 'Първо очертайте външната граница на терена';
+  String get architectTerrainCreateBoundaryFirst =>
+      'Първо очертайте външната граница на терена';
 
   @override
   String get architectTerrainContourElevationTitle => 'Кота на хоризонтал';
@@ -13632,22 +14243,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainSpotElevationTitle => 'Височинна кота';
 
   @override
-  String get architectTerrainSpotPropertiesTitle => 'Свойства на височинна кота';
+  String get architectTerrainSpotPropertiesTitle =>
+      'Свойства на височинна кота';
 
   @override
-  String get architectTerrainNoContourAtPoint => 'Не е открит хоризонтал под точката';
+  String get architectTerrainNoContourAtPoint =>
+      'Не е открит хоризонтал под точката';
 
   @override
-  String get architectTerrainProposedCloned => 'Проектният терен е създаден от съществуващия';
+  String get architectTerrainProposedCloned =>
+      'Проектният терен е създаден от съществуващия';
 
   @override
   String get architectSplineTraceContour => 'Авто-контур';
 
   @override
-  String get architectSplineTraceContourHint => 'Задръжте и насочете върху хоризонтал от подложката, крива или помещение';
+  String get architectSplineTraceContourHint =>
+      'Задръжте и насочете върху хоризонтал от подложката, крива или помещение';
 
   @override
-  String get architectSplineNoContourAtPoint => 'Не е открит контур под точката';
+  String get architectSplineNoContourAtPoint =>
+      'Не е открит контур под точката';
 
   @override
   String get architectSplineTraceReady => 'Проследи контур';
@@ -13686,7 +14302,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get checkRunning => 'Проверка…';
 
   @override
-  String get checkPreliminary => 'Предварителна еластична оценка, не е нормативна проверка.';
+  String get checkPreliminary =>
+      'Предварителна еластична оценка, не е нормативна проверка.';
 
   @override
   String checkAssumptionColumn(String ratio, String limit) {
@@ -13719,7 +14336,8 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get checkUnsupportedHint => 'Тази част от плочата няма опори. Добавете колони или шайби под нея.';
+  String get checkUnsupportedHint =>
+      'Тази част от плочата няма опори. Добавете колони или шайби под нея.';
 
   @override
   String checkSlabReaction(String value) {
@@ -13749,10 +14367,12 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get checkAssumptionDrift => 'Напукана коравина 0.5·E, граница по EC8 §4.4.3.2: d_r·ν ≤ α·h.';
+  String get checkAssumptionDrift =>
+      'Напукана коравина 0.5·E, граница по EC8 §4.4.3.2: d_r·ν ≤ α·h.';
 
   @override
-  String get checkAssumptionTorsion => 'Главни оси на коравина, срязваща деформация в шайбите и фасади в масата. Граници: e0 ≤ 0.30·r и r ≥ l_s.';
+  String get checkAssumptionTorsion =>
+      'Главни оси на коравина, срязваща деформация в шайбите и фасади в масата. Граници: e0 ≤ 0.30·r и r ≥ l_s.';
 
   @override
   String get designParamsAction => 'Данни';
@@ -13779,10 +14399,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get designParamsSoilTooltipA => 'Скала или скалоподобна почва';
 
   @override
-  String get designParamsSoilTooltipB => 'Много плътен пясък, чакъл или твърда глина';
+  String get designParamsSoilTooltipB =>
+      'Много плътен пясък, чакъл или твърда глина';
 
   @override
-  String get designParamsSoilTooltipC => 'Плътен до средноплътен пясък или глина';
+  String get designParamsSoilTooltipC =>
+      'Плътен до средноплътен пясък или глина';
 
   @override
   String get designParamsSoilTooltipD => 'Рохкави пясъци или меки глини';
@@ -13878,7 +14500,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get checkSummaryTorsion => 'Усукване';
 
   @override
-  String get checkSummarySeismicUnset => 'Въведете сеизмична зона за шайби и дрейф';
+  String get checkSummarySeismicUnset =>
+      'Въведете сеизмична зона за шайби и дрейф';
 
   @override
   String checkSummaryBaseShear(String fb, String t1, String mass) {
@@ -13886,22 +14509,27 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get checkNeeds3dWarning => 'Опростеният метод е само ориентир — препоръчва се 3D модален анализ.';
+  String get checkNeeds3dWarning =>
+      'Опростеният метод е само ориентир — препоръчва се 3D модален анализ.';
 
   @override
-  String get checkTorsionAdviceEcc => 'Добавете коравина от страната на центъра на масите.';
+  String get checkTorsionAdviceEcc =>
+      'Добавете коравина от страната на центъра на масите.';
 
   @override
-  String get checkTorsionAdviceFlex => 'Добавете шайби по периметъра от двете страни за по-голяма усуквателна коравина.';
+  String get checkTorsionAdviceFlex =>
+      'Добавете шайби по периметъра от двете страни за по-голяма усуквателна коравина.';
 
   @override
   String get checkSummaryAttentionList => 'Елементи за внимание';
 
   @override
-  String get checkSummaryAllOk => 'Всички оценени елементи са в предварителните граници.';
+  String get checkSummaryAllOk =>
+      'Всички оценени елементи са в предварителните граници.';
 
   @override
-  String get checkSummaryNoElements => 'Поставете плоча, колони или шайби за проверка.';
+  String get checkSummaryNoElements =>
+      'Поставете плоча, колони или шайби за проверка.';
 
   @override
   String get architectImportProject => 'Импорт на проект (ZIP)';
@@ -13910,7 +14538,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectImportProjectShort => 'Импорт (ZIP)';
 
   @override
-  String get architectImportProjectPreparing => 'Импортиране на проектния пакет…';
+  String get architectImportProjectPreparing =>
+      'Импортиране на проектния пакет…';
 
   @override
   String architectImportProjectSuccess(String name) {
@@ -13918,16 +14547,20 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get architectImportProjectInvalidArchive => 'Невалиден или повреден ZIP архив.';
+  String get architectImportProjectInvalidArchive =>
+      'Невалиден или повреден ZIP архив.';
 
   @override
-  String get architectImportProjectMissingManifest => 'Този архив не е валиден пакет на архитектурен проект.';
+  String get architectImportProjectMissingManifest =>
+      'Този архив не е валиден пакет на архитектурен проект.';
 
   @override
-  String get architectImportProjectUnsupportedType => 'Тук могат да се импортират само пакети на архитектурни проекти (.zip).';
+  String get architectImportProjectUnsupportedType =>
+      'Тук могат да се импортират само пакети на архитектурни проекти (.zip).';
 
   @override
-  String get architectImportProjectIntegrityFailed => 'Проверката за цялост на пакета е неуспешна или липсват файлове/подложки.';
+  String get architectImportProjectIntegrityFailed =>
+      'Проверката за цялост на пакета е неуспешна или липсват файлове/подложки.';
 
   @override
   String architectImportProjectFailed(String error) {
@@ -13941,7 +14574,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTerrainContourIntervalShort => 'Δh';
 
   @override
-  String get architectTerrainContourIntervalHint => 'Вертикална стъпка (Δh) между хоризонталите. 0.00 = автоматично след 2 хоризонтала.';
+  String get architectTerrainContourIntervalHint =>
+      'Вертикална стъпка (Δh) между хоризонталите. 0.00 = автоматично след 2 хоризонтала.';
 
   @override
   String get architectTerrainEdgeTransition => 'Преход по границата';
@@ -13973,7 +14607,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteOrientBuilding => 'Ориентация';
 
   @override
-  String get architectSiteOrientBuildingTooltip => 'Посочи страна от подложката за изправяне на етажите при запазен Истински север на Ситуация';
+  String get architectSiteOrientBuildingTooltip =>
+      'Посочи страна от подложката за изправяне на етажите при запазен Истински север на Ситуация';
 
   @override
   String get architectSiteOrientStartHint => 'Посочи начало на страната';
@@ -13982,7 +14617,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteOrientEndHint => 'Посочи край на страната';
 
   @override
-  String get architectSiteOrientReviewHint => 'Използвай 90° за посока нагоре на етажите';
+  String get architectSiteOrientReviewHint =>
+      'Използвай 90° за посока нагоре на етажите';
 
   @override
   String get architectSiteOrientRotate90 => '90°';
@@ -13997,13 +14633,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteOrientViewProjectNorth => 'Сграда';
 
   @override
-  String get architectSiteOrientToggleTooltip => 'Превключи Ситуация между Истински север и изправена сграда';
+  String get architectSiteOrientToggleTooltip =>
+      'Превключи Ситуация между Истински север и изправена сграда';
 
   @override
   String get architectSiteOrientExistingBuildingTitle => 'Има начертана сграда';
 
   @override
-  String get architectSiteOrientExistingBuildingBody => 'Запази положението на сградата спрямо имота или остави сградата на място в етажния план.';
+  String get architectSiteOrientExistingBuildingBody =>
+      'Запази положението на сградата спрямо имота или остави сградата на място в етажния план.';
 
   @override
   String get architectSiteOrientSiteOnly => 'Запази етажния план';
@@ -14035,7 +14673,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWallMoveExactDistance => 'Точно разстояние';
 
   @override
-  String get architectWallMoveExactDistanceHint => 'Разстояние от началната позиция по посоката на преместване. С ± обръщате посоката.';
+  String get architectWallMoveExactDistanceHint =>
+      'Разстояние от началната позиция по посоката на преместване. С ± обръщате посоката.';
 
   @override
   String get architectUnderlayEditOrientation => 'Редакция на ориентацията';
@@ -14047,10 +14686,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteOrientResetDone => 'Ориентацията е нулирана';
 
   @override
-  String get appInfoOverviewSummary => 'Бърз офлайн визуализатор за CAD чертежи, 3D инженерни модели, PCB Gerber пакети, векторна графика и стандартни офис документи.';
+  String get appInfoOverviewSummary =>
+      'Бърз офлайн визуализатор за CAD чертежи, 3D инженерни модели, PCB Gerber пакети, векторна графика и стандартни офис документи.';
 
   @override
-  String get appInfoLicensingSectionTitle => 'Лицензиране и библиотеки на трети страни';
+  String get appInfoLicensingSectionTitle =>
+      'Лицензиране и библиотеки на трети страни';
 
   @override
   String get appInfoCopyrightNotice => '© 2026 KoTo. Всички права запазени.';
@@ -14059,10 +14700,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get appInfoAcadrustNotice => 'DWG поддръжка чрез acadrust (MPL-2.0)';
 
   @override
-  String get appInfoOpenJpegNotice => 'JPEG 2000 DICOM декомпресия чрез OpenJPEG (2-Clause BSD)';
+  String get appInfoOpenJpegNotice =>
+      'JPEG 2000 DICOM декомпресия чрез OpenJPEG (2-Clause BSD)';
 
   @override
-  String get appInfoOfflinePrivateNotice => 'Без облачни зависимости • 100% офлайн и поверително';
+  String get appInfoOfflinePrivateNotice =>
+      'Без облачни зависимости • 100% офлайн и поверително';
 
   @override
   String get architectWizardSiteUnderlay => 'Ситуационна подложка (Геодезист)';
@@ -14080,7 +14723,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPathwayCurveSegment => 'Огъни алеята';
 
   @override
-  String get architectPathwayFlipTooltip => 'Обърни страната спрямо водещата линия';
+  String get architectPathwayFlipTooltip =>
+      'Обърни страната спрямо водещата линия';
 
   @override
   String get architectPathwayStopTooltip => 'Завърши чертането на алея';
