@@ -21,6 +21,7 @@ class ArchitectSiteCadVisibilityOverlay extends StatefulWidget {
   final ArchitectCanvasPalette palette;
   final void Function(Set<int> indices, bool hidden) onChange;
   final VoidCallback onClose;
+  final double toolbarRightInset;
 
   const ArchitectSiteCadVisibilityOverlay({
     super.key,
@@ -31,6 +32,7 @@ class ArchitectSiteCadVisibilityOverlay extends StatefulWidget {
     required this.palette,
     required this.onChange,
     required this.onClose,
+    this.toolbarRightInset = 8,
   });
 
   @override
@@ -161,7 +163,7 @@ class _VisibilityState extends State<ArchitectSiteCadVisibilityOverlay> {
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: widget.toolbarRightInset,
           child: Material(
             color: colors.surface,
             borderRadius: BorderRadius.circular(10),

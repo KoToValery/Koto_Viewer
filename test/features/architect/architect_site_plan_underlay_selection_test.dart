@@ -26,6 +26,9 @@ import 'architect_workspace_interaction_test.dart' as workspace;
 ArchitectToolPalette _palette(WidgetTester tester) =>
     tester.widget<ArchitectToolPalette>(find.byType(ArchitectToolPalette));
 
+final _addUnderlay = find.byKey(const ValueKey('architect-site-add-underlay'));
+final _siteQuickBar = find.byKey(const ValueKey('architect-site-quick-bar'));
+
 DxfDocument _cadDoc() => DxfDocument(
   entities: [
     DxfLine(layer: '0', p1: Offset.zero, p2: const Offset(6, 0)),
@@ -44,7 +47,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-    'Direct launch on Site Plan opens directly in the Underlays category',
+    'Direct launch on Site Plan shows Select and a floating Add button',
     (tester) async {
       final starter = ArchitectProject.starterWithCatalog(
         name: 'Site Category',
@@ -57,24 +60,18 @@ void main() {
       addTearDown(siteFirst.dispose);
       await workspace.open(tester, siteFirst);
       expect(
-        find.byKey(const ValueKey('architect-tools-underlays')),
+        find.byKey(const ValueKey('architect-tools-selection')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('architect-tool-cadUnderlay')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('architect-tool-rasterUnderlay')),
-        findsOneWidget,
-      );
+      expect(_addUnderlay.hitTestable(), findsOneWidget);
+      expect(_siteQuickBar, findsNothing);
       expect(_palette(tester).activeTool, ArchitectTool.pan);
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'Switching from a floor plan to Site Plan opens Underlays, and returning to a floor plan restores Edit',
+    'Switching between a floor and Site Plan shows Add only on Site Plan',
     (tester) async {
       final starter = ArchitectProject.starterWithCatalog(
         name: 'Site Category Switch',
@@ -92,6 +89,7 @@ void main() {
         find.byKey(const ValueKey('architect-tools-selection')),
         findsOneWidget,
       );
+      expect(_addUnderlay, findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('architect-view-plan')));
       await tester.pumpAndSettle();
@@ -100,17 +98,24 @@ void main() {
 
       expect(floorFirst.project.activeStorey.isSite, isTrue);
       expect(
-        find.byKey(const ValueKey('architect-tools-underlays')),
+        find.byKey(const ValueKey('architect-tools-selection')),
         findsOneWidget,
       );
+      expect(_addUnderlay.hitTestable(), findsOneWidget);
+      expect(_siteQuickBar, findsNothing);
       expect(_palette(tester).activeTool, ArchitectTool.pan);
 
       await tester.tap(find.byKey(const ValueKey('architect-view-plan')));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining(floorStorey.name).first);
+      final floorOption = find.byWidgetPredicate(
+        (widget) => widget is CheckedPopupMenuItem<String> &&
+            widget.value == floorStorey.id,
+      );
+      await tester.tap(floorOption);
       await tester.pumpAndSettle();
 
       expect(floorFirst.project.activeStorey.isSite, isFalse);
+      expect(_addUnderlay, findsNothing);
       expect(
         find.byKey(const ValueKey('architect-tools-selection')),
         findsOneWidget,
@@ -161,6 +166,8 @@ void main() {
         ArchitectInteractionMode.navigation,
       );
       expect(find.byType(ArchitectCadUnderlayBar), findsNothing);
+      expect(_siteQuickBar, findsNothing);
+      final addPosition = tester.getTopRight(_addUnderlay);
 
       // Tap inside the geodetic CAD underlay (touch).
       await tester.tapAt(workspace.screen(tester, const Offset(3, 2)));
@@ -172,6 +179,27 @@ void main() {
         ArchitectInteractionMode.contextEdit,
       );
       expect(find.byType(ArchitectCadUnderlayBar), findsOneWidget);
+      expect(_siteQuickBar, findsOneWidget);
+      expect(_addUnderlay.hitTestable(), findsOneWidget);
+      expect(tester.getTopRight(_addUnderlay), addPosition);
+      double? previousX;
+      for (final action in [
+        'align',
+        'parcel',
+        'setback',
+        'cadVisibility',
+        'terrain',
+        'contours',
+      ]) {
+        final button = find.descendant(
+          of: _siteQuickBar,
+          matching: find.byKey(ValueKey('architect-site-action-$action')),
+        );
+        expect(button, findsOneWidget);
+        final x = tester.getCenter(button).dx;
+        if (previousX != null) expect(x, greaterThan(previousX));
+        previousX = x;
+      }
       expect(
         find.byKey(const ValueKey('architect-underlay-crop')),
         findsOneWidget,
@@ -190,6 +218,12 @@ void main() {
         ArchitectInteractionMode.navigation,
       );
       expect(find.byType(ArchitectCadUnderlayBar), findsNothing);
+      expect(_siteQuickBar, findsNothing);
+      expect(_addUnderlay.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('architect-tools-selection')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('architect-underlay-crop')),
         findsNothing,
@@ -468,10 +502,9 @@ void main() {
         find.byKey(const ValueKey('architect-site-orient-pill')),
         findsNothing,
       );
-      expect(
-        find.byKey(const ValueKey('architect-site-north-toggle')),
-        findsOneWidget,
-      );
+      final north = find.byKey(const ValueKey('architect-site-north-toggle'));
+      expect(north.hitTestable(), findsOneWidget);
+      expect(tester.getRect(north).overlaps(tester.getRect(_addUnderlay)), isFalse);
 
       // Select the geodetic CAD underlay.
       await tester.tapAt(workspace.screen(tester, const Offset(3, 2)));
@@ -630,6 +663,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ArchitectRasterUnderlayBar), findsOneWidget);
+      expect(_siteQuickBar, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('architect-site-action-cadVisibility')),
+        findsNothing,
+      );
       expect(
         find.byKey(const ValueKey('architect-underlay-edit-orientation')),
         findsOneWidget,
@@ -640,6 +678,9 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('architect-underlay-edit-orientation')));
       await tester.pumpAndSettle();
+      final close = find.byKey(const ValueKey('architect-site-orientation-close'));
+      expect(_addUnderlay.hitTestable(), findsOneWidget);
+      expect(tester.getRect(close).overlaps(tester.getRect(_addUnderlay)), isFalse);
       expect(find.byKey(const ValueKey('architect-site-orientation-two-points')), findsNothing);
       await tester.tapAt(workspace.screen(tester, const Offset(8.5, 0.5)));
       await tester.pump();
@@ -706,11 +747,13 @@ void main() {
           .fit(const Rect.fromLTWH(-4, -3, 12, 10), padding: 60);
       await tester.pumpAndSettle();
 
+      final frame = cadCfg.frame(const BimCoordinateFrame());
+      await tester.tapAt(workspace.screen(tester, frame.toModel(const Offset(3, 0))));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('architect-site-action-align')));
       await tester.pumpAndSettle();
       expect(find.byType(ArchitectSiteOrientationOverlay), findsOneWidget);
 
-      final frame = cadCfg.frame(const BimCoordinateFrame());
       await tester.tapAt(workspace.screen(tester, frame.toModel(const Offset(3, 0))));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('architect-site-orientation-apply')));

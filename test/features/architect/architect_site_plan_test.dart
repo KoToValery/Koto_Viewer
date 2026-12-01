@@ -997,9 +997,27 @@ void main() {
         await workspace.wallTap(tester, const Offset(4, 0));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('architect-terrain-datum')), findsOneWidget);
-        expect(
+        final terrainControls = [
+          find.text(l.architectTerrainStateExisting),
+          find.text(l.architectTerrainStateProposed),
+          find.byKey(const ValueKey('architect-terrain-datum')),
           find.byKey(const ValueKey('architect-terrain-contour-interval')),
+          find.text(l.architectTerrainModeHole),
+        ];
+        double? previousX;
+        for (final control in terrainControls) {
+          expect(control, findsOneWidget);
+          final x = tester.getCenter(control).dx;
+          if (previousX != null) expect(x, greaterThan(previousX));
+          previousX = x;
+        }
+        expect(find.text(l.architectSiteAlign), findsNothing);
+        expect(
+          find.byKey(const ValueKey('architect-site-quick-bar')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('architect-site-add-underlay')).hitTestable(),
           findsOneWidget,
         );
         expect(
@@ -1007,7 +1025,6 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('architect-terrain-pad-elevation')), findsNothing);
-        expect(find.text(l.architectTerrainModeHole), findsOneWidget);
         expect(find.text(l.architectTerrainModeSpot), findsOneWidget);
         expect(find.text(l.architectTerrainModeContour), findsOneWidget);
         expect(find.text(l.architectTerrainModePickContour), findsOneWidget);

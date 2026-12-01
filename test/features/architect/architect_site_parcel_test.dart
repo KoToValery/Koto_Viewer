@@ -457,6 +457,8 @@ void main() {
       camera.fit(const Rect.fromLTWH(-2, -2, 14, 12), padding: 55);
       await tester.pumpAndSettle();
 
+      await tester.tapAt(workspace.screen(tester, const Offset(5, 4)));
+      await tester.pumpAndSettle();
       final parcelAction = find.byKey(
         const ValueKey('architect-site-action-parcel'),
       );
@@ -554,6 +556,14 @@ void main() {
           .camera(tester)
           .fit(const Rect.fromLTWH(-2, -2, 14, 12), padding: 62);
       await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
+      await tester.pumpAndSettle();
+      final landscape = find.byKey(const ValueKey('architect-category-landscape'));
+      await tester.ensureVisible(landscape);
+      await tester.tap(landscape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('architect-site-quick-bar')), findsNothing);
 
       Future<void> siteAction(String name) async {
         final button = find.byKey(ValueKey('architect-site-action-$name'));
@@ -705,7 +715,7 @@ void main() {
   );
 
   testWidgets(
-    'site plan bottom quick bar exposes all commands and tapping drawn parcel selects it for standard editing and properties',
+    'tapping a drawn parcel opens standard editing without showing underlay actions',
     (tester) async {
       final parcel = ArchitectSiteParcel(_rectangle);
       final controller = ArchitectCommandController(_project(parcel: parcel));
@@ -717,32 +727,13 @@ void main() {
           .fit(const Rect.fromLTWH(-2, -2, 14, 12), padding: 62);
       await tester.pumpAndSettle();
 
-      // Quick bar exposes all 7 site plan commands directly at the bottom.
-      expect(
-        find.byKey(const ValueKey('architect-site-quick-bar')),
-        findsOneWidget,
-      );
-      final orderedActions = [
-        'underlay',
-        'align',
-        'parcel',
-        'setback',
-        'cadVisibility',
-        'terrain',
-        'contours',
-      ];
-      double? previousX;
-      for (final action in orderedActions) {
-        final button = find.byKey(ValueKey('architect-site-action-$action'));
-        expect(button, findsOneWidget);
-        final x = tester.getCenter(button).dx;
-        if (previousX != null) expect(x, greaterThan(previousX));
-        previousX = x;
-      }
+      final quickBar = find.byKey(const ValueKey('architect-site-quick-bar'));
+      expect(quickBar, findsNothing);
 
       // Tapping the drawn parcel boundary selects site_parcel and opens standard editing controls.
       await tester.tapAt(workspace.screen(tester, const Offset(5, 0)));
       await tester.pumpAndSettle();
+      expect(quickBar, findsNothing);
       expect(
         find.byKey(const ValueKey('architect-selection-delete')),
         findsOneWidget,

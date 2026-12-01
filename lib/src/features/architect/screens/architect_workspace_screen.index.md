@@ -102,8 +102,11 @@ These are existing reference patterns, not mandatory templates. For a new featur
 
 ### Site plan tools
 
-`[TAG:SITE_PLAN_TOOLS]` connects the palette's site menu and import action to
-the survey and parcel overlays. Both reuse `ArchitectTransformPointInput` for
+`[TAG:SITE_PLAN_TOOLS]` connects `_onSiteAction` to the survey and parcel
+overlays. `_hasSelectedSiteUnderlay` enables the bottom shortcuts after a pick.
+The floating add button in `_build2DCanvasContent` calls `_addUnderlay` and
+reserves space beside the site toolbars. Both overlays reuse
+`ArchitectTransformPointInput` for
 pan, zoom and lifted touch aiming. Survey alignment and tracing a new parcel
 query visible finite CAD segments through `_siteUnderlaySegments` and
 `ArchitectSiteUnderlayPick`. The parcel overlay previews each full side, cycles

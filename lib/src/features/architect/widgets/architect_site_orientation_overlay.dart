@@ -17,6 +17,7 @@ class ArchitectSiteOrientationOverlay extends StatefulWidget {
   final void Function(Offset pivot, double deltaRad) onApply;
   final void Function(Offset delta, double factor, Offset focal) onNavigate;
   final VoidCallback onCancel;
+  final double toolbarRightInset;
 
   const ArchitectSiteOrientationOverlay({
     super.key,
@@ -27,6 +28,7 @@ class ArchitectSiteOrientationOverlay extends StatefulWidget {
     required this.onApply,
     required this.onNavigate,
     required this.onCancel,
+    this.toolbarRightInset = 8,
   });
 
   @override
@@ -143,7 +145,7 @@ class _ArchitectSiteOrientationOverlayState
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: widget.toolbarRightInset,
           child: Material(
             key: const ValueKey('architect-site-orientation-banner'),
             color: theme.colorScheme.surface,

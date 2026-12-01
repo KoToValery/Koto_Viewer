@@ -6067,6 +6067,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   // --- SUBSECTION: [TAG:SITE_PLAN_TOOLS] Survey alignment and parcel placement ---
+  static const double _siteAddButtonSize = 48;
+  static const double _siteToolbarRightInset = _siteAddButtonSize + 16;
+
+  bool get _isSitePlanCanvas => _isInPlanCanvas && _project.activeStorey.isSite;
+  double get _canvasToolbarRightInset =>
+      _isSitePlanCanvas ? _siteToolbarRightInset : 8;
+
+  bool get _hasSelectedSiteUnderlay =>
+      _isSitePlanCanvas &&
+      ((_isCadUnderlaySelected && _rawCurrentUnderlayDoc != null) ||
+          (_showUnderlay &&
+              _selectedRasterId != null &&
+              _selectedRasterUnderlay?.visible == true &&
+              _project.isLayerVisible(ArchitectLayer.rasterUnderlayLayerId)));
+
   bool get _hasVisibleSiteRaster => _showUnderlay &&
       _project.isLayerVisible(ArchitectLayer.rasterUnderlayLayerId) &&
       _project.rasterUnderlaysForStorey(_project.activeStoreyId).any((r) => r.visible);
@@ -6279,8 +6294,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _onSiteAction(ArchitectSiteAction action) {
     switch (action) {
-      case ArchitectSiteAction.underlay:
-        unawaited(_addUnderlay());
       case ArchitectSiteAction.align:
         _startSiteOrientation();
       case ArchitectSiteAction.cadVisibility:
@@ -35346,10 +35359,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   drawingOnly: !_commands.isPlan,
 
                   sitePlan: _commands.isPlan && _project.activeStorey.isSite,
+                  selectedSiteUnderlay: _hasSelectedSiteUnderlay,
                   onSiteAction: _onSiteAction,
-                  canEditSiteCadVisibility: _canEditSiteCadVisibility,
-                  canAlignSite: !_underlayBusy &&
-                      (_currentUnderlayDoc != null || _hasVisibleSiteRaster),
+                  canEditSiteCadVisibility:
+                      _isCadUnderlaySelected && _canEditSiteCadVisibility,
+                  canAlignSite: _hasSelectedSiteUnderlay && !_underlayBusy,
                   hasSiteParcel: _project.activeStorey.siteParcel != null,
 
                   viewSwitchEpoch: _paletteViewEpoch,
@@ -35866,9 +35880,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           onSyncTerrainFromGeodesy: _syncTerrainFromGeodesy,
                           onTriggerChamfer: _triggerChamfer,
                           onTriggerFillet: _triggerFillet,
-                          onOrientBuilding: _project.activeStorey.isSite
-                              ? _startSiteOrientation
-                              : null,
                           hasSelectedPathwaySegment:
                               _selectedPathwaySegment != null,
                           hasSelectedPathwayStairs:
@@ -40989,7 +41000,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           left: 8,
 
-          right: 8,
+          right: _canvasToolbarRightInset,
 
           child: Align(
 
@@ -41013,7 +41024,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: _canvasToolbarRightInset,
           child: Align(
             alignment: Alignment.topLeft,
             child: _buildPathwaySelectionActions(_selectedPathwayIds),
@@ -41036,7 +41047,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           left: 8,
 
-          right: 8,
+          right: _canvasToolbarRightInset,
 
           child: Material(
 
@@ -41078,7 +41089,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_editingGroupId != null)
 
-        Positioned(top: _offsetOptions == null ? 8 : 64, left: 8, right: 8, child: _groupEditBanner(),
+        Positioned(top: _offsetOptions == null ? 8 : 64, left: 8, right: _canvasToolbarRightInset, child: _groupEditBanner(),
         ),
 
       _buildUnderlayCropOverlay(),
@@ -41171,7 +41182,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           _effectiveSelection.isEmpty)
 
-        Positioned(top: 8, left: 8, right: 8, child: _buildDimensionBar()),
+        Positioned(top: 8, left: 8, right: _canvasToolbarRightInset, child: _buildDimensionBar()),
 
       if (_wallCutIds.isNotEmpty && !_wallCutStroke)
         _buildCutFloatingOverlay(),
@@ -41300,7 +41311,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: _canvasToolbarRightInset,
           child: Align(
             alignment: Alignment.topLeft,
             child: Material(
@@ -41386,7 +41397,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_activeTool == ArchitectTool.cadUnderlay && _effectiveSelection.isEmpty &&
           !_dragController.isActive && !_underlayMaskDrafting && _rotationUnderlay == null)
         Positioned(
-          top: 8, left: 8, right: 8,
+          top: 8,
+          left: 8,
+          right: _canvasToolbarRightInset,
           child: Align(
             alignment: Alignment.topLeft,
             child: ArchitectCadUnderlayBar(
@@ -41426,7 +41439,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_activeTool == ArchitectTool.rasterUnderlay && _effectiveSelection.isEmpty &&
           !_dragController.isActive && !_underlayMaskDrafting && _rotationUnderlay == null)
         Positioned(
-          top: 8, left: 8, right: 8,
+          top: 8,
+          left: 8,
+          right: _canvasToolbarRightInset,
           child: Align(
             alignment: Alignment.topLeft,
             child: ArchitectRasterUnderlayBar(
@@ -41469,7 +41484,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_underlayMaskDrafting)
         Positioned(
-          top: 8, left: 8, right: 8,
+          top: 8, left: 8, right: _canvasToolbarRightInset,
           child: Align(
             alignment: Alignment.topLeft,
             child: ArchitectUnderlayCropBar(
@@ -41605,7 +41620,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           left: 8,
 
-          right: 8,
+          right: _canvasToolbarRightInset,
 
           child: Align(
 
@@ -42093,7 +42108,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: _canvasToolbarRightInset,
           child: Align(
             alignment: Alignment.topLeft,
             child: ConstrainedBox(
@@ -42625,6 +42640,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned.fill(
           child: ArchitectSiteCadVisibilityOverlay(
             key: ValueKey(_cadRevisionKey(_currentCadUnderlayConfig!)),
+            toolbarRightInset: _siteToolbarRightInset,
             source: _rawCurrentUnderlayDoc!,
             config: _currentCadUnderlayConfig!,
             frame: _effectiveUnderlayFrame,
@@ -42640,6 +42656,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteOrientationOverlay(
               key: const ValueKey('architect-site-orientation-overlay'),
+              toolbarRightInset: _siteToolbarRightInset,
               toModel: _screenToModel,
               toScreen: _viewport.toScreen,
               pickSegments: _siteOrientationUseCad ? _siteUnderlaySegments : null,
@@ -42663,6 +42680,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteParcelOverlay(
               key: ValueKey(('architect-site-parcel', editing, _project.activeStoreyId)),
+              toolbarRightInset: _siteToolbarRightInset,
               project: _project,
               editingSetbacks: editing,
               scale: _currentScale,
@@ -42697,7 +42715,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               _effectiveSelection.isEmpty))
         Positioned(
           top: 8,
-          right: 8,
+          right: _siteToolbarRightInset,
           child: Tooltip(
             message: context.l10n.architectSiteOrientToggleTooltip,
             child: ActionChip(
@@ -42782,6 +42800,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           onCancel: _cancelGeometryCommand,
           onConfirm: _confirmGeometryCommand,
           position: _commandFloatingPosition(MediaQuery.sizeOf(context)),
+        ),
+      if (_isSitePlanCanvas)
+        Positioned(
+          top: 8,
+          right: 8,
+          child: SizedBox.square(
+            dimension: _siteAddButtonSize,
+            child: IconButton.filledTonal(
+              key: const ValueKey('architect-site-add-underlay'),
+              tooltip: context.l10n.architectUnderlayAddGeodeticTooltip,
+              onPressed: _underlayBusy ? null : _addUnderlay,
+              icon: const AppIcon(AppIconId.add),
+            ),
+          ),
         ),
     ],
 

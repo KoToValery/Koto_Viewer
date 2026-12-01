@@ -51,13 +51,29 @@ export 'architect_tool_catalog.dart' show ArchitectToolCategory;
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATIONS & PUBLIC API ===
 // --- SUBSECTION: [TAG:ARCH_PALETTE_WIDGET] Declarations: `ArchitectToolPalette` ---
-enum ArchitectSiteAction { underlay, align, parcel, setback, cadVisibility, terrain, contours }
+enum ArchitectSiteAction {
+  align,
+  parcel,
+  setback,
+  cadVisibility,
+  terrain,
+  contours,
+}
+
+typedef _SiteQuickAction = ({
+  ArchitectSiteAction action,
+  IconData icon,
+  String label,
+  bool enabled,
+  bool selected,
+});
 
 /// Responsive bottom bar for architectural drafting tools and contextual sub-options.
 class ArchitectToolPalette extends StatefulWidget {
   final ArchitectTool activeTool;
   final bool drawingOnly;
   final bool sitePlan;
+  final bool selectedSiteUnderlay;
   final ValueChanged<ArchitectSiteAction>? onSiteAction;
   final bool canAlignSite, hasSiteParcel;
   final bool canEditSiteCadVisibility;
@@ -205,6 +221,7 @@ class ArchitectToolPalette extends StatefulWidget {
     required this.activeTool,
     this.drawingOnly = false,
     this.sitePlan = false,
+    this.selectedSiteUnderlay = false,
     this.onSiteAction,
     this.canAlignSite = false,
     this.canEditSiteCadVisibility = false,
@@ -341,11 +358,6 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
   void initState() {
     super.initState();
     category = ArchitectToolCategory.of(widget.activeTool);
-    if (widget.sitePlan &&
-        (widget.activeTool == ArchitectTool.pan ||
-            widget.activeTool == ArchitectTool.select)) {
-      category = ArchitectToolCategory.underlays;
-    }
     if (widget.drawingOnly && !category.availableInDrawing) {
       category = ArchitectToolCategory.drawing;
     }
@@ -405,14 +417,17 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             widget.viewSwitchEpoch != oldWidget.viewSwitchEpoch) &&
         !widget.drawingOnly;
     final leftSitePlan = !widget.sitePlan && oldWidget.sitePlan;
+    final deselectedSiteUnderlay =
+        oldWidget.selectedSiteUnderlay && !widget.selectedSiteUnderlay &&
+        category == ArchitectToolCategory.underlays;
     if (widget.activeTool != oldWidget.activeTool &&
         widget.activeTool != ArchitectTool.pan &&
         widget.activeTool != ArchitectTool.select) {
       category = ArchitectToolCategory.of(widget.activeTool);
-    } else if (enteredSitePlan &&
+    } else if ((enteredSitePlan || deselectedSiteUnderlay) &&
         (widget.activeTool == ArchitectTool.pan ||
             widget.activeTool == ArchitectTool.select)) {
-      category = ArchitectToolCategory.underlays;
+      category = ArchitectToolCategory.of(widget.activeTool);
     } else if (leftSitePlan &&
         (category == ArchitectToolCategory.underlays ||
             category == ArchitectToolCategory.landscape) &&
@@ -436,22 +451,26 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           ? ArchitectInteractionMode.singleSelect
           : ArchitectInteractionMode.drawing);
 
+  List<_SiteQuickAction> _siteParcelActions(AppLocalizations l) => [
+    (
+      action: ArchitectSiteAction.parcel,
+      icon: Icons.crop_free,
+      label: l.architectSiteParcel,
+      enabled: true,
+      selected: widget.hasSiteParcel,
+    ),
+    (
+      action: ArchitectSiteAction.setback,
+      icon: Icons.border_inner,
+      label: l.architectSiteSetback,
+      enabled: widget.hasSiteParcel,
+      selected: false,
+    ),
+  ];
+
   Widget _buildSiteQuickBar(BuildContext context) {
     final l = context.l10n;
-    final items = <({
-      ArchitectSiteAction action,
-      IconData icon,
-      String label,
-      bool enabled,
-      bool selected,
-    })>[
-      (
-        action: ArchitectSiteAction.underlay,
-        icon: Icons.layers_outlined,
-        label: l.architectSiteUnderlay,
-        enabled: true,
-        selected: false,
-      ),
+    final items = <_SiteQuickAction>[
       (
         action: ArchitectSiteAction.align,
         icon: Icons.explore_outlined,
@@ -459,27 +478,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         enabled: widget.canAlignSite,
         selected: false,
       ),
-      (
-        action: ArchitectSiteAction.parcel,
-        icon: Icons.crop_free,
-        label: l.architectSiteParcel,
-        enabled: true,
-        selected: widget.hasSiteParcel,
-      ),
-      (
-        action: ArchitectSiteAction.setback,
-        icon: Icons.border_inner,
-        label: l.architectSiteSetback,
-        enabled: widget.hasSiteParcel,
-        selected: false,
-      ),
-      (
-        action: ArchitectSiteAction.cadVisibility,
-        icon: Icons.visibility_off_outlined,
-        label: l.architectSiteHideFromPlan,
-        enabled: widget.canEditSiteCadVisibility,
-        selected: false,
-      ),
+      ..._siteParcelActions(l),
+      if (widget.canEditSiteCadVisibility)
+        (
+          action: ArchitectSiteAction.cadVisibility,
+          icon: Icons.visibility_off_outlined,
+          label: l.architectSiteHideFromPlan,
+          enabled: true,
+          selected: false,
+        ),
       (
         action: ArchitectSiteAction.terrain,
         icon: Icons.terrain_outlined,
@@ -520,13 +527,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     );
   }
 
-  Widget _buildSiteQuickButton(({
-    ArchitectSiteAction action,
-    IconData icon,
-    String label,
-    bool enabled,
-    bool selected,
-  }) item) {
+  Widget _buildSiteQuickButton(_SiteQuickAction item) {
     final fg = !item.enabled
         ? colors.onSurface.withValues(alpha: 0.38)
         : item.selected
@@ -707,7 +708,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                     activeTool == ArchitectTool.elevation)
                   _buildViewsSubBar(context),
               ],
-              if (widget.sitePlan && widget.onSiteAction != null) ...[
+              if (widget.sitePlan &&
+                  widget.selectedSiteUnderlay &&
+                  widget.onSiteAction != null) ...[
                 _buildSiteQuickBar(context),
                 const SizedBox(height: 6),
               ] else
@@ -840,12 +843,22 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                                   ..._buildStairShapeButtons(context)
                                 else if (category !=
                                     ArchitectToolCategory.selection)
-                                  for (final tool in category.tools)
+                                  for (final tool in category.tools) ...[
                                     _buildToolButton(
                                       tool: tool,
                                       icon: tool.presentation(l10n).$1,
                                       label: tool.presentation(l10n).$2,
                                     ),
+                                    if (tool == ArchitectTool.contour &&
+                                        widget.sitePlan &&
+                                        !widget.selectedSiteUnderlay &&
+                                        widget.onSiteAction != null)
+                                      for (final item in _siteParcelActions(l10n))
+                                        Padding(
+                                          padding: const EdgeInsets.only(left: 4),
+                                          child: _buildSiteQuickButton(item),
+                                        ),
+                                  ],
                                 if (category == ArchitectToolCategory.drawing &&
                                     widget.onTerrain != null)
                                   IconButton(

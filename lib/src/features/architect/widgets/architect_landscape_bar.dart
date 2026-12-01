@@ -30,7 +30,6 @@ class ArchitectLandscapeBar extends StatelessWidget {
   final ValueChanged<ArchitectTerrainDraftMode>? onTerrainModeSelected;
   final VoidCallback? onTriggerChamfer;
   final VoidCallback? onTriggerFillet;
-  final VoidCallback? onOrientBuilding;
   final bool hasSelectedPathwaySegment;
   final bool hasSelectedPathwayStairs;
   final ValueChanged<PathwayReferenceLine>? onPathwayReferenceLineChanged;
@@ -60,7 +59,6 @@ class ArchitectLandscapeBar extends StatelessWidget {
     this.onTerrainModeSelected,
     this.onTriggerChamfer,
     this.onTriggerFillet,
-    this.onOrientBuilding,
     this.hasSelectedPathwaySegment = false,
     this.hasSelectedPathwayStairs = false,
     this.onPathwayReferenceLineChanged,
@@ -137,8 +135,7 @@ class ArchitectLandscapeBar extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildStateAndDatumPrefix(
-    BuildContext context,
+  List<Widget> _buildTerrainStateChips(
     AppLocalizations l,
     ColorScheme colors,
   ) {
@@ -156,9 +153,6 @@ class ArchitectLandscapeBar extends StatelessWidget {
         label: l.architectTerrainStateProposed,
         onTap: () => onTerrainStateChanged(ArchitectTerrainState.proposed),
       ),
-      const SizedBox(width: 6),
-      _divider(colors),
-      const SizedBox(width: 6),
     ];
   }
 
@@ -237,7 +231,7 @@ class ArchitectLandscapeBar extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildDatumAndQuickActionsSuffix(
+  Widget _buildDatumChip(
     BuildContext context,
     AppLocalizations l,
     ColorScheme colors,
@@ -245,44 +239,25 @@ class ArchitectLandscapeBar extends StatelessWidget {
     final datum = _effectiveDatum();
     final elevUnit = _elevUnit;
     final datumDisplay = elevUnit.toUnit(datum);
+    return ActionChip(
+      key: const ValueKey('architect-terrain-datum'),
+      visualDensity: VisualDensity.compact,
+      avatar: Icon(Icons.height_rounded, size: 15, color: colors.primary),
+      label: Text(
+        '±0.00: ${datumDisplay.toStringAsFixed(2)} ${elevUnit.symbol}',
+        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+      ),
+      onPressed: () => _promptDatumKeypad(context, l, datum),
+    );
+  }
+
+  List<Widget> _buildTerrainQuickActions(
+    AppLocalizations l,
+    ColorScheme colors,
+  ) {
+    final elevUnit = _elevUnit;
     final editDisplay = elevUnit.toUnit(controller.contourAbsoluteElevation);
     return [
-      ActionChip(
-        key: const ValueKey('architect-terrain-datum'),
-        visualDensity: VisualDensity.compact,
-        avatar: Icon(Icons.height_rounded, size: 15, color: colors.primary),
-        label: Text(
-          '±0.00: ${datumDisplay.toStringAsFixed(2)} ${elevUnit.symbol}',
-          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-        ),
-        onPressed: () => _promptDatumKeypad(context, l, datum),
-      ),
-      const SizedBox(width: 6),
-      _contourIntervalChip(context, l, colors),
-      if (onOrientBuilding != null) ...[
-        const SizedBox(width: 6),
-        Tooltip(
-          message: l.architectSiteOrientBuildingTooltip,
-          child: ActionChip(
-            key: const ValueKey('architect-site-orient-building'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            avatar: AppIcon(
-              AppIconId.compass,
-              size: 15,
-              color: colors.primary,
-            ),
-            label: Text(
-              l.architectSiteAlign,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            onPressed: onOrientBuilding,
-          ),
-        ),
-      ],
       if (onCreateProposedFromExisting != null &&
           project != null &&
           project!.existingTerrain.isNotEmpty &&
@@ -473,32 +448,19 @@ class ArchitectLandscapeBar extends StatelessWidget {
     ColorScheme colors,
   ) {
     final showObjectCommands = hasSelectedTerrain || terrainSubModeActive;
-    if (!showObjectCommands) {
-      return [
-        ..._buildStateAndDatumPrefix(context, l, colors),
-        for (final mode in _terrainDrawModes) ...[
-          _chip(
-            colors: colors,
-            selected: controller.terrainMode == mode,
-            label: _terrainModeLabel(l, mode),
-            onTap: () {
-              if (onTerrainModeSelected != null) {
-                onTerrainModeSelected!(mode);
-              } else {
-                controller.terrainMode = mode;
-                controller.clearDraft();
-                _notifyChanged();
-              }
-            },
-          ),
-          const SizedBox(width: 4),
-        ],
-      ];
-    }
-
+    final modes = showObjectCommands ? _terrainObjectModes : _terrainDrawModes;
     return [
-      ..._buildStateAndDatumPrefix(context, l, colors),
-      for (final mode in _terrainObjectModes) ...[
+      ..._buildTerrainStateChips(l, colors),
+      if (showObjectCommands) ...[
+        const SizedBox(width: 6),
+        _buildDatumChip(context, l, colors),
+        const SizedBox(width: 6),
+        _contourIntervalChip(context, l, colors),
+      ],
+      const SizedBox(width: 6),
+      _divider(colors),
+      const SizedBox(width: 6),
+      for (final mode in modes) ...[
         _chip(
           colors: colors,
           selected: controller.terrainMode == mode,
@@ -515,10 +477,7 @@ class ArchitectLandscapeBar extends StatelessWidget {
         ),
         const SizedBox(width: 4),
       ],
-      const SizedBox(width: 2),
-      _divider(colors),
-      const SizedBox(width: 6),
-      ..._buildDatumAndQuickActionsSuffix(context, l, colors),
+      if (showObjectCommands) ..._buildTerrainQuickActions(l, colors),
     ];
   }
 

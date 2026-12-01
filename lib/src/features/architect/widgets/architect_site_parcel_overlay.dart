@@ -23,6 +23,7 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
   final ValueChanged<ArchitectSiteParcel> onCommit;
   final ValueChanged<List<ArchitectSiteSegment>?> onSetbackPreview;
   final VoidCallback onCancel;
+  final double toolbarRightInset;
 
   const ArchitectSiteParcelOverlay({
     super.key,
@@ -37,6 +38,7 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
     required this.onSetbackPreview,
     required this.onCancel,
     this.pickSegments,
+    this.toolbarRightInset = 8,
   });
 
   @override
@@ -244,6 +246,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
         onNavigate: widget.onNavigate,
         onCommit: widget.onCommit,
         onCancel: widget.onCancel,
+        toolbarRightInset: widget.toolbarRightInset,
       );
     }
 
@@ -303,7 +306,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: widget.toolbarRightInset,
           child: Material(
             color: colors.surface,
             borderRadius: BorderRadius.circular(10),
@@ -366,6 +369,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
 }
 
 class _ParcelSegmentOverlay extends StatefulWidget {
+  final double toolbarRightInset;
   final Offset Function(Offset) toModel, toScreen;
   final List<ArchitectSiteSegment> Function(Offset, bool) pickSegments;
   final void Function(Offset, double, Offset) onNavigate;
@@ -373,6 +377,7 @@ class _ParcelSegmentOverlay extends StatefulWidget {
   final VoidCallback onCancel;
 
   const _ParcelSegmentOverlay({
+    required this.toolbarRightInset,
     required this.toModel,
     required this.toScreen,
     required this.pickSegments,
@@ -575,7 +580,7 @@ class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
         Positioned(
           top: 8,
           left: 8,
-          right: 8,
+          right: widget.toolbarRightInset,
           child: Material(
             color: colors.surface,
             borderRadius: BorderRadius.circular(10),

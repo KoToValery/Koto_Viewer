@@ -401,7 +401,7 @@ void main() {
       home: ArchitectWorkspaceScreen(commandController: model),
     ));
     await tester.pumpAndSettle();
-    final underlayBtn = find.byKey(const ValueKey('architect-site-action-underlay'));
+    final underlayBtn = find.byKey(const ValueKey('architect-site-add-underlay'));
     await tester.ensureVisible(underlayBtn);
     await tester.tap(underlayBtn);
     await _pumpUntil(tester, () =>

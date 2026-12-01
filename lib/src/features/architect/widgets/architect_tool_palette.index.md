@@ -18,9 +18,10 @@ Both supported ARB locales provide all labels.
 
 ## 1. How to use this map
 
-The Site Plan uses `_siteMenu` for underlay, object visibility, alignment, parcel, setback and
-terrain commands. The workspace owns command availability and activation.
-The existing category browser has an adjacent icon button.
+Site Plan opens in Select. `_buildSiteQuickBar` shows alignment, parcel,
+setback, CAD visibility when available, and terrain commands for a selected
+underlay. The Landscape category also exposes parcel and setback tools.
+The workspace owns selection, command activation, and the floating add button.
 
 Opening dimensions: `_buildDoorSubBar` and `_buildWindowSubBar` under
 `[TAG:ARCH_PALETTE_FENEST_OPENINGS]` share `_buildOpeningDimensionsRow` to show

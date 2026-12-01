@@ -142,6 +142,8 @@ void main() {
         .camera(tester)
         .fit(const Rect.fromLTWH(-1, -1, 9, 7), padding: 64);
     await tester.pumpAndSettle();
+    await tester.tapAt(workspace.screen(tester, const Offset(5, 2)));
+    await tester.pumpAndSettle();
     final cadVisibilityBtn = find.byKey(
       const ValueKey('architect-site-action-cadVisibility'),
     );

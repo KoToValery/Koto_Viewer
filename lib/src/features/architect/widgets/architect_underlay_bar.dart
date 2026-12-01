@@ -58,7 +58,8 @@ class ArchitectCadUnderlayBar extends StatelessWidget {
       children: cad == null
           ? [
               if (isSitePlan != null) _UnderlayRoleBadge(isSitePlan: site),
-              _addUnderlayButton(context, add, tooltip: addTooltip),
+              if (isSitePlan != true)
+                _addUnderlayButton(context, add, tooltip: addTooltip),
             ]
           : [
               _UnderlayRoleBadge(
@@ -84,12 +85,13 @@ class ArchitectCadUnderlayBar extends StatelessWidget {
                         onToggleVisibility: onToggleUnderlayVisibility,
                       ),
               ),
-              _addUnderlayButton(
-                context,
-                add,
-                compact: true,
-                tooltip: addTooltip,
-              ),
+              if (isSitePlan != true)
+                _addUnderlayButton(
+                  context,
+                  add,
+                  compact: true,
+                  tooltip: addTooltip,
+                ),
               _action(
                 context,
                 l.architectSelectionMove,
@@ -196,7 +198,8 @@ class ArchitectRasterUnderlayBar extends StatelessWidget {
       children: raster == null
           ? [
               if (isSitePlan != null) _UnderlayRoleBadge(isSitePlan: site),
-              _addUnderlayButton(context, add, tooltip: addTooltip),
+              if (isSitePlan != true)
+                _addUnderlayButton(context, add, tooltip: addTooltip),
             ]
           : [
               _UnderlayRoleBadge(
@@ -222,12 +225,13 @@ class ArchitectRasterUnderlayBar extends StatelessWidget {
                         onToggleVisibility: onToggleUnderlayVisibility,
                       ),
               ),
-              _addUnderlayButton(
-                context,
-                add,
-                compact: true,
-                tooltip: addTooltip,
-              ),
+              if (isSitePlan != true)
+                _addUnderlayButton(
+                  context,
+                  add,
+                  compact: true,
+                  tooltip: addTooltip,
+                ),
               _action(
                 context,
                 l.architectSelectionMove,
