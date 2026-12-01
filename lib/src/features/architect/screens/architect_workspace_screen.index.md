@@ -63,6 +63,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:ZONE_LOGIC] | Zone mutations, area updates, and schedules |
 | [TAG:WALL_DRAFT] | Wall drafting and chained wall placement |
 | [TAG:WALL_ENDPOINT_ANGLE] | Straight-wall endpoint angle constraint and compact unlock control |
+| [TAG:PATHWAY_JOINT_ANGLES] | Pathway joint dimensions and direct angle input |
 | [TAG:WALL_OPERATION_AXES] | Fillet/Chamfer core-axis geometry; wall-specific axis dimensions for corner edits and Offset |
 | [TAG:ARC_EXACT_PLACEMENT] | Shared wall/line/arc sequence: exact chord, shaping, exact rise, commit |
 | [TAG:WALL_SPLIT] | Wall splitting and cut sessions |
@@ -355,6 +356,7 @@ Regression coverage: `test/features/architect/architect_wall_angle_lock_test.dar
 - _selectedElementIds: current selection.
 - _activeWallChain: chained wall drafting state.
 - _landscapeTool: terrain, pathway, vegetation, fence, and related landscape interactions. `_pathwayWithStairLandings` shares rendered stair positions with handle hit testing and the drag preview.
+- `_buildPathwayAngleOverlay` anchors editable dimensions to the selected pathway's connected endpoints. `_editPathwayJointAngle` holds the selected pathway fixed, uses `ArchitectPathwayAngleEdit` for the connected branch, and commits the endpoint updates and automatic stairs together.
 - _dragController: the single two-point drag controller for elements and CAD/raster underlays; verify the active branch before changing preview or commit behavior.
 
 ## 5. Reference-first implementation checklist

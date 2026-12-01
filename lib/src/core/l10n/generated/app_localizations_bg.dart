@@ -4796,6 +4796,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectPropertyAngle => 'Ъгъл';
 
   @override
+  String get architectPathwayEditAngle => 'Редактирай ъгъла';
+
+  @override
+  String get architectPathwayAngleConflict =>
+      'Този ъгъл е несъвместим със съществуваща връзка или подравняване на алеите.';
+
+  @override
   String get architectPropertySteps => 'Стъпала';
 
   @override

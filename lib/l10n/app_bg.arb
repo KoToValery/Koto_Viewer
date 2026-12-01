@@ -1549,6 +1549,8 @@
   "architectPropertyCore": "Ядро",
   "architectPropertyInsulation": "Изол.",
   "architectPropertyAngle": "Ъгъл",
+  "architectPathwayEditAngle": "Редактирай ъгъла",
+  "architectPathwayAngleConflict": "Този ъгъл е несъвместим със съществуваща връзка или подравняване на алеите.",
   "architectPropertySteps": "Стъпала",
   "architectPropertySill": "hp",
   "architectPropertyOffset": "Отстъп",

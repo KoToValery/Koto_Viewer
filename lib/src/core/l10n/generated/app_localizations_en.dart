@@ -4778,6 +4778,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPropertyAngle => 'Angle';
 
   @override
+  String get architectPathwayEditAngle => 'Edit angle';
+
+  @override
+  String get architectPathwayAngleConflict =>
+      'This angle conflicts with an existing pathway connection or alignment.';
+
+  @override
   String get architectPropertySteps => 'Steps';
 
   @override

@@ -8333,6 +8333,18 @@ abstract class AppLocalizations {
   /// **'Angle'**
   String get architectPropertyAngle;
 
+  /// No description provided for @architectPathwayEditAngle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit angle'**
+  String get architectPathwayEditAngle;
+
+  /// No description provided for @architectPathwayAngleConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This angle conflicts with an existing pathway connection or alignment.'**
+  String get architectPathwayAngleConflict;
+
   /// No description provided for @architectPropertySteps.
   ///
   /// In en, this message translates to:

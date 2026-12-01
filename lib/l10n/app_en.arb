@@ -3433,6 +3433,8 @@
   "architectPropertyCore": "Core",
   "architectPropertyInsulation": "Insul.",
   "architectPropertyAngle": "Angle",
+  "architectPathwayEditAngle": "Edit angle",
+  "architectPathwayAngleConflict": "This angle conflicts with an existing pathway connection or alignment.",
   "architectPropertySteps": "Steps",
   "architectPropertySill": "Sill",
   "architectPropertyOffset": "Offset",

@@ -23,6 +23,7 @@ import '../widgets/architect_candidate_picker.dart';
 import '../widgets/architect_wall_reference_control.dart';
 import '../widgets/architect_wall_draft_controls.dart';
 import '../widgets/architect_pathway_draft_controls.dart';
+import '../widgets/architect_pathway_angle_control.dart';
 import '../widgets/architect_pathway_properties_dialog.dart';
 import '../services/architect_interaction_mode.dart';
 import '../services/architect_projection_loader.dart';
@@ -58,6 +59,7 @@ import '../widgets/architect_terrain_editor.dart';
 import '../services/architect_contour_interval_predictor.dart';
 import '../services/architect_landscape_tool.dart';
 import '../services/architect_pathway_geometry.dart';
+import '../services/architect_pathway_angle_edit.dart';
 import '../services/architect_terrain_composite.dart';
 import '../services/architect_automatic_pad_transitions.dart';
 import '../services/architect_spline_contour_tracer.dart';
@@ -430,6 +432,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-11-LAYOUT]  [TAG:BUILD_LAYOUT] Scaffold, Top/Bottom Bars & Sheet Panels
 // [SEC-12-LOGS]    [TAG:LOGGER_UI] Diagnostic Logger Dialog Modal
 // [SEC-13-VIEW2D]  [TAG:CANVAS_2D] 2D CustomPainter Canvas, Viewport & Draft Overlays
+//   ↳ [SUB]        [TAG:PATHWAY_JOINT_ANGLES] Connected pathway angle dimensions
 //   ↳ [SUB]        [TAG:DRAFT_DISTANCE_PANEL] One pending-segment panel and exclusive cancel ownership
 //   ↳ [SUB]        [TAG:CAD_EXPANSION_COMMITS] CAD EXPANSION COMMITS (ARC, MASK, SPLINE, ELLIPSE, LEADER, ROOF SLOP
 //   ↳ [SUB]        [TAG:ELLIPSE_DRAFT] Three-point axes, exact review and atomic placement
@@ -38473,6 +38476,91 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
+  // --- SUBSECTION: [TAG:PATHWAY_JOINT_ANGLES] Connected pathway angle dimensions ---
+  Widget _buildPathwayAngleOverlay() => Positioned.fill(
+    child: AnimatedBuilder(
+      animation: Listenable.merge([_viewport, _previewRevision]),
+      builder: (context, _) {
+        final selected = _selectedPathwaySegment;
+        if (!_commands.isPlan ||
+            _printPreview ||
+            selected == null ||
+            _isDraggingVertexOrHandle ||
+            _commandPreview != null ||
+            _moveSelection ||
+            _mirrorActive ||
+            _splitActive ||
+            _offsetOptions != null ||
+            _rotationSource != null ||
+            _newPointTargetId != null ||
+            _chamferFilletSourceId != null ||
+            _curvingEdgeElementId != null ||
+            _landscapeTool.draftPoints.isNotEmpty ||
+            _radialMenuScreenPosition != null) {
+          return const SizedBox.shrink();
+        }
+        final visible = [
+          for (final path in _project.activeStorey.pathways)
+            if (_project.isElementVisible(path.id, ArchitectLayer.pathwayLayerId))
+              path,
+        ];
+        return ArchitectPathwayAngleControl(
+          joints: ArchitectPathwayAngleEdit.joints(
+            _pathwayWithStairLandings(selected, _project),
+            visible,
+          ),
+          walls: _project.activeStorey.walls,
+          toScreen: _viewport.toScreen,
+          toModel: _screenToModel,
+          handleClearance: _handleOffsetLength,
+          onEdit: _editPathwayJointAngle,
+        );
+      },
+    ),
+  );
+
+  Future<void> _editPathwayJointAngle(ArchitectPathwayJointAngle joint) async {
+    final source = _project;
+    final storey = source.activeStorey;
+    final l = context.l10n;
+    final degrees = await BimNumericKeypad.showInputDialog(
+      context,
+      title: l.architectPropertyAngle,
+      unitLabel: '°',
+      initialText: joint.degrees.toStringAsFixed(2),
+      min: .01,
+      max: 180,
+      validate: (value) {
+        final updates = ArchitectPathwayAngleEdit.updates(
+          joint,
+          storey.pathways,
+          value,
+        );
+        return updates == null ? l.architectPathwayAngleConflict : null;
+      },
+    );
+    if (!mounted ||
+        degrees == null ||
+        !identical(source, _project) ||
+        _selectedPathwaySegment?.id != joint.selected.id) {
+      return;
+    }
+    final updates = ArchitectPathwayAngleEdit.updates(
+      joint,
+      storey.pathways,
+      degrees,
+    );
+    if (updates == null || updates.isEmpty) return;
+    final next = UpdateArchitectPathwayEndpoints(
+      storeyId: storey.id,
+      updates: updates,
+    ).apply(source);
+    _commands.commit(_withAutoPathwayStairs(next, baseline: source));
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    _repaintPreview();
+  }
+
   void _selectConnectedPathwayChain(String seedId) {
     final segs = _project.activeStorey.pathways
         .where((p) => p.isSegment)
@@ -40937,6 +41025,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _buildWallArcDimensionOverlay(),
         _buildWallAngleOverlay(),
         _buildPolygonAngleOverlay(),
+        _buildPathwayAngleOverlay(),
       ],
 
       if (_placingDownpipe)
