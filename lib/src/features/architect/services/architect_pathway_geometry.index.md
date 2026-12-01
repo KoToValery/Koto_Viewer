@@ -65,17 +65,21 @@
 | `stairGroupHandle` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_PLACEMENT]` | Computes the offset leader-line handle for moving a stair group along [path |
 | `buildMesh3D` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | Builds 3D solid triangles for [pathway] with transversely-leveled paving, |
 | `buildSectionPaths` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | Draws the paving section with vertical risers at the exact flight stations. |
-| `_localSlopeSign` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | static double _localSlopeSign( List<ArchitectPathwayStation> stations, doub |
 | `_interpHighTerrain` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | static double _interpHighTerrain( List<ArchitectPathwayStation> stations, d |
 | `_paving3DColor` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | static Color _paving3DColor(ArchitectPavingMaterial mat) => switch (mat) |
 | `_addPrismSpan` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | static void _addPrismSpan( List<Triangle3D> tris, |
 | `_addPolygonPrism` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | static void _addPolygonPrism( List<Triangle3D> tris, List<Offset> poly, |
+| `_addClippedPrismSpan` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | Extrudes boolean-clipped paving/curb spans with interpolated top/bottom elevations. |
+| `buildNetworkMeshes3D` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | Builds boolean-clean 3D solid triangles for an interconnected pathway network. |
+| `buildCornerMeshes3D` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | Builds 3D corner junction triangles for touching/intersecting pathways. |
 | `_safeOp` | `ArchitectPathwayGeometry` | `[TAG:PATHWAY_STAIR_SOLIDS]` | static Path _safeOp(PathOperation op, Path a, Path b) |
 | `ArchitectPathwayCorner` | `ArchitectPathwayCorner` | `[TAG:ARCH_GEOM_MAIN]` | const ArchitectPathwayCorner({ required this.node, required this.a, require |
 | `ArchitectPathwayNetwork._` | `ArchitectPathwayNetwork` | `[TAG:ARCH_GEOM_MAIN]` | ArchitectPathwayNetwork._() |
+| `landingBounds` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | Computes start/end longitudinal landing clearances for connected corners. |
 | `withStairLandings` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | Positions the rendered stair flights beyond the paving and curb junctions. |
 | `resolveCorners` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | static List<ArchitectPathwayCorner> resolveCorners( List<ArchitectPathway>  |
 | `_cornerBetween` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | static ArchitectPathwayCorner? _cornerBetween( ArchitectPathway a, Architec |
+| `_miteredBandCorner` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | Builds exact mitered paving and outer curb corner geometry for L-bends. |
 | `_parallelBridge` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | static ArchitectPathwayCorner? _parallelBridge( ArchitectPathway a, Archite |
 | `_curvedCorner` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | static ArchitectPathwayCorner? _curvedCorner( ArchitectPathway a, Architect |
 | `_stripCorner` | `ArchitectPathwayNetwork` | `[TAG:PATHWAY_STAIR_LANDINGS]` | static Path? _stripCorner( ArchitectPathway a, double lowA, double highA, A |

@@ -2343,6 +2343,27 @@ class ArchitectBuildingSection {
             pathway,
       ];
       final corners = ArchitectPathwayNetwork.resolveCorners(visiblePathways);
+      Path? mergedPaving;
+      if (visiblePathways.length > 1) {
+        var mask = Path();
+        for (final pathway in visiblePathways) {
+          if (pathway.pavingPolygon.length >= 3) {
+            try {
+              mask = Path.combine(
+                PathOperation.union,
+                mask,
+                Path()..addPolygon(pathway.pavingPolygon, true),
+              );
+            } catch (_) {}
+          }
+        }
+        for (final corner in corners) {
+          try {
+            mask = Path.combine(PathOperation.union, mask, corner.pavingCorner);
+          } catch (_) {}
+        }
+        if (!mask.getBounds().isEmpty) mergedPaving = mask;
+      }
       for (final pathway in visiblePathways) {
         final sectionPaths = ArchitectPathwayGeometry.buildSectionPaths(
           ArchitectPathwayNetwork.withStairLandings(pathway, corners),
@@ -2350,6 +2371,7 @@ class ArchitectBuildingSection {
           groundZAt: (pt) => terrainSampler.evaluateAt(pt) ?? floor.elevation,
           tryGroundZAt: terrainSampler.evaluateAt,
           cutIntervals: _polygonCutIntervals,
+          curbClipMask: mergedPaving,
         );
         for (final bed in sectionPaths.pavingBeds) {
           regions.add(

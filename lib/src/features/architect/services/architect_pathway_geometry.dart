@@ -209,6 +209,10 @@ class ArchitectPathwayGeometry {
     required double Function(Offset p) groundZAt,
     double? Function(Offset p)? tryGroundZAt,
     double stepMeters = 0.35,
+    double? startDeckZ,
+    double? endDeckZ,
+    double startLanding = 0.0,
+    double endLanding = 0.0,
   }) {
     final len = pathway.centerlineLength;
     if (len < 1e-4 || pathway.points.length < 2) {
@@ -268,10 +272,21 @@ class ArchitectPathwayGeometry {
       return (vals.reduce(math.max), vals.reduce(math.min));
     }
 
+    final hasStartAnchor = pathway.slopePercent == null && startDeckZ != null;
+    final hasEndAnchor = pathway.slopePercent == null && endDeckZ != null;
+    final effStartLanding = hasStartAnchor ? startLanding.clamp(0.0, len) : 0.0;
+    final effEndLanding = hasEndAnchor ? endLanding.clamp(0.0, len) : 0.0;
+
     final baseCount = math.max(2, (len / stepMeters).ceil());
     final ratios = <double>{
       for (var i = 0; i <= baseCount; i++) i / baseCount,
     };
+    if (hasStartAnchor && effStartLanding > 1e-4 && effStartLanding < len - 1e-4) {
+      ratios.add((effStartLanding / len).clamp(0.0, 1.0));
+    }
+    if (hasEndAnchor && effEndLanding > 1e-4 && effEndLanding < len - 1e-4) {
+      ratios.add(((len - effEndLanding) / len).clamp(0.0, 1.0));
+    }
 
     // Resolve non-overlapping longitudinal intervals for stair groups.
     final resolvedRanges = _resolveFlightRanges(pathway.stairGroups, len);
@@ -304,15 +319,81 @@ class ArchitectPathwayGeometry {
       );
     }
 
-    if (resolvedRanges.isEmpty) {
+    final z0Slope = rawStations.first.zHighTerrain;
+    final startDelta = hasStartAnchor
+        ? startDeckZ - _interpHighTerrain(rawStations, effStartLanding)
+        : 0.0;
+    final endDelta = hasEndAnchor
+        ? endDeckZ - _interpHighTerrain(rawStations, len - effEndLanding)
+        : 0.0;
+    final firstFlightStart =
+        resolvedRanges.isNotEmpty ? resolvedRanges.first.sStart : len;
+    final lastFlightEnd =
+        resolvedRanges.isNotEmpty ? resolvedRanges.last.sEnd : 0.0;
+    final startBlendEnd = hasStartAnchor
+        ? (resolvedRanges.isNotEmpty
+              ? math.max(
+                  effStartLanding,
+                  math.min(firstFlightStart, effStartLanding + 2.5),
+                )
+              : math.min(
+                  hasEndAnchor ? math.max(effStartLanding, len * 0.5) : len,
+                  effStartLanding + 2.5,
+                ))
+        : 0.0;
+    final endBlendStart = hasEndAnchor
+        ? (resolvedRanges.isNotEmpty
+              ? math.min(
+                  len - effEndLanding,
+                  math.max(lastFlightEnd, len - effEndLanding - 2.5),
+                )
+              : math.max(
+                  hasStartAnchor ? math.min(len - effEndLanding, len * 0.5) : 0.0,
+                  len - effEndLanding - 2.5,
+                ))
+        : len;
+
+    double evalTarget(double s) {
       if (pathway.slopePercent != null) {
-        final z0 = rawStations.first.zHighTerrain;
-        final slope = pathway.slopePercent! / 100.0;
+        return z0Slope + (pathway.slopePercent! / 100.0) * s;
+      }
+      if (hasStartAnchor &&
+          hasEndAnchor &&
+          effStartLanding >= len - effEndLanding - 1e-4) {
+        final t = (s / len).clamp(0.0, 1.0);
+        return startDeckZ + (endDeckZ - startDeckZ) * t;
+      }
+      if (hasStartAnchor && s <= effStartLanding + 1e-6) {
+        return startDeckZ;
+      }
+      if (hasEndAnchor && s >= len - effEndLanding - 1e-6) {
+        return endDeckZ;
+      }
+      var z = _interpHighTerrain(rawStations, s);
+      if (hasStartAnchor &&
+          s < startBlendEnd &&
+          startBlendEnd > effStartLanding + 1e-4) {
+        final t = ((startBlendEnd - s) / (startBlendEnd - effStartLanding))
+            .clamp(0.0, 1.0);
+        z += startDelta * t;
+      }
+      if (hasEndAnchor &&
+          s > endBlendStart &&
+          (len - effEndLanding) > endBlendStart + 1e-4) {
+        final t = ((s - endBlendStart) / (len - effEndLanding - endBlendStart))
+            .clamp(0.0, 1.0);
+        z += endDelta * t;
+      }
+      return z;
+    }
+
+    if (resolvedRanges.isEmpty) {
+      if (pathway.slopePercent != null || hasStartAnchor || hasEndAnchor) {
         return ArchitectPathwayProfile(
           pathway: pathway,
           totalLength: len,
           stations: [
-            for (final st in rawStations) st.withDeck(z0 + slope * st.s),
+            for (final st in rawStations) st.withDeck(evalTarget(st.s)),
           ],
           flights: const [],
         );
@@ -325,90 +406,256 @@ class ArchitectPathwayGeometry {
       );
     }
 
-    // Solve longitudinal terrain-hugging approaches + stair step elevations.
-    final z0 = rawStations.first.zHighTerrain;
-    final zL = pathway.slopePercent != null
-        ? z0 + (pathway.slopePercent! / 100.0) * len
-        : rawStations.last.zHighTerrain;
-
-    double evalTarget(double s) {
-      if (pathway.slopePercent != null) {
-        return z0 + (pathway.slopePercent! / 100.0) * s;
-      }
-      return _interpHighTerrain(rawStations, s);
-    }
-
+    // Solve coupled longitudinal approaches + equal-riser stair flights.
+    final z0 = evalTarget(0.0);
+    final zL = evalTarget(len);
+    final overallDz = zL - z0;
     final flightCount = resolvedRanges.length;
     final appStarts = List<double>.filled(flightCount + 1, 0.0);
     final appEnds = List<double>.filled(flightCount + 1, 0.0);
+    for (var m = 0; m <= flightCount; m++) {
+      appStarts[m] = m == 0 ? 0.0 : resolvedRanges[m - 1].sEnd;
+      appEnds[m] = m == flightCount ? len : resolvedRanges[m].sStart;
+    }
+
+    final signs = List<double>.filled(flightCount, 1.0);
+    for (var i = 0; i < flightCount; i++) {
+      final aMid = (appStarts[i] + appEnds[i]) * 0.5;
+      final bMid = (appStarts[i + 1] + appEnds[i + 1]) * 0.5;
+      var localDz = evalTarget(bMid) - evalTarget(aMid);
+      if (localDz.abs() < 0.02) {
+        localDz =
+            evalTarget(resolvedRanges[i].sEnd) -
+            evalTarget(resolvedRanges[i].sStart);
+      }
+      if (localDz.abs() < 0.01) {
+        localDz = overallDz;
+      }
+      signs[i] = localDz >= 0 ? 1.0 : -1.0;
+    }
+
+    double findActiveStartKnee(double a, double b, double sign) {
+      final startAt = hasStartAnchor ? math.max(a, effStartLanding) : a;
+      final w = b - startAt;
+      if (w < 0.2) return startAt;
+      final n = math.max(2, (w / 0.2).ceil());
+      var knee = startAt;
+      for (var k = 1; k <= n; k++) {
+        final sp = startAt + w * ((k - 1) / n);
+        final sc = startAt + w * (k / n);
+        final sl = (evalTarget(sc) - evalTarget(sp)) / (sc - sp);
+        if (sl * sign > 0.015) return knee;
+        knee = sc;
+      }
+      return b;
+    }
+
+    double findActiveEndKnee(double a, double b, double sign) {
+      final endAt = hasEndAnchor ? math.min(b, len - effEndLanding) : b;
+      final w = endAt - a;
+      if (w < 0.2) return endAt;
+      final n = math.max(2, (w / 0.2).ceil());
+      var knee = endAt;
+      for (var k = n - 1; k >= 0; k--) {
+        final sc = a + w * (k / n);
+        final sn = a + w * ((k + 1) / n);
+        final sl = (evalTarget(sn) - evalTarget(sc)) / (sn - sc);
+        if (sl * sign > 0.015) return knee;
+        knee = sc;
+      }
+      return a;
+    }
+
+    // Group consecutive same-sign flights into monotonic runs.
+    final runs = <({int p, int q, double sign})>[];
+    var runIdx = 0;
+    while (runIdx < flightCount) {
+      var j = runIdx;
+      while (j + 1 < flightCount && signs[j + 1] == signs[runIdx]) {
+        j++;
+      }
+      runs.add((p: runIdx, q: j, sign: signs[runIdx]));
+      runIdx = j + 1;
+    }
+
     final appStartZ = List<double>.filled(flightCount + 1, z0);
     final appEndZ = List<double>.filled(flightCount + 1, zL);
-    final appGentle = List<bool>.filled(flightCount + 1, true);
+    final risers = List<double>.filled(flightCount, 0.0);
+    double? kneeStart;
+    double? kneeEnd;
+    final appMidSplits = List<({double s, double z})?>.filled(
+      flightCount + 1,
+      null,
+    );
 
-    for (var m = 0; m <= flightCount; m++) {
-      final a = m == 0 ? 0.0 : resolvedRanges[m - 1].sEnd;
-      final b = m == flightCount ? len : resolvedRanges[m].sStart;
-      appStarts[m] = a;
-      appEnds[m] = b;
-      final w = b - a;
-      final zA = evalTarget(a);
-      final zB = evalTarget(b);
-      if (w < 1e-4) {
-        appStartZ[m] = zA;
-        appEndZ[m] = zA;
-        appGentle[m] = true;
-        continue;
-      }
-      final natSlope = (zB - zA) / w;
-      if (natSlope.abs() <= defaultMaxComfortableSlope) {
-        appStartZ[m] = zA;
-        appEndZ[m] = zB;
-        appGentle[m] = true;
+    const maxRampSlope = 0.045;
+    const comfortRamp = 0.035;
+    const minComfortRiser = 0.135;
+    const maxComfortRiser = 0.165;
+
+    for (final run in runs) {
+      final p = run.p;
+      final q = run.q;
+      final sign = run.sign;
+
+      final double sRunStart;
+      if (p == 0) {
+        sRunStart = findActiveStartKnee(appStarts[0], appEnds[0], sign);
+        kneeStart = sRunStart;
       } else {
-        final rampSlope = natSlope.sign * 0.035;
-        if (m == 0) {
-          appStartZ[m] = zA;
-          appEndZ[m] = zA + rampSlope * w;
-        } else if (m == flightCount) {
-          appEndZ[m] = zB;
-          appStartZ[m] = zB - rampSlope * w;
+        sRunStart = (appStarts[p] + appEnds[p]) * 0.5;
+      }
+      final zRunStart = evalTarget(sRunStart);
+
+      final double sRunEnd;
+      if (q == flightCount - 1) {
+        sRunEnd = findActiveEndKnee(
+          appStarts[flightCount],
+          appEnds[flightCount],
+          sign,
+        );
+        kneeEnd = sRunEnd;
+      } else {
+        sRunEnd = (appStarts[q + 1] + appEnds[q + 1]) * 0.5;
+      }
+      final zRunEnd = evalTarget(sRunEnd);
+
+      final mCount = (q - p + 1) + 1;
+      final rampLens = List<double>.filled(mCount, 0.0);
+      var totalRampRun = 0.0;
+      for (var idxR = 0; idxR < mCount; idxR++) {
+        final m = p + idxR;
+        final ra = idxR == 0 ? sRunStart : appStarts[m];
+        final rb = idxR == mCount - 1 ? sRunEnd : appEnds[m];
+        final w = math.max(0.0, rb - ra);
+        rampLens[idxR] = w;
+        totalRampRun += w;
+      }
+
+      final totalDz = (zRunEnd - zRunStart) * sign;
+      var fixedDz = 0.0;
+      var autoSteps = 0;
+      for (var k = p; k <= q; k++) {
+        final g = resolvedRanges[k].group;
+        final cnt = math.max(1, g.stepCount);
+        if (g.riserHeight != null) {
+          fixedDz += cnt * g.riserHeight!.abs();
         } else {
-          final zMid = evalTarget((a + b) * 0.5);
-          appStartZ[m] = zMid - rampSlope * (w * 0.5);
-          appEndZ[m] = zMid + rampSlope * (w * 0.5);
+          autoSteps += cnt;
         }
-        appGentle[m] = false;
+      }
+      final remDz = math.max(0.0, totalDz - fixedDz);
+
+      var rCommon = 0.0;
+      if (autoSteps > 0) {
+        final rMin =
+            math.max(0.0, remDz - maxRampSlope * totalRampRun) / autoSteps;
+        final rMax = remDz / autoSteps;
+        final rComfort =
+            math.max(0.0, remDz - comfortRamp * totalRampRun) / autoSteps;
+        final rDesired = rComfort.clamp(minComfortRiser, maxComfortRiser);
+        rCommon = rDesired.clamp(rMin, rMax);
+      }
+
+      final flightDzs = <double>[];
+      for (var k = p; k <= q; k++) {
+        final g = resolvedRanges[k].group;
+        final cnt = math.max(1, g.stepCount);
+        final rMag = g.riserHeight != null ? g.riserHeight!.abs() : rCommon;
+        risers[k] = sign * rMag;
+        flightDzs.add(sign * cnt * rMag);
+      }
+
+      final c = List<double>.filled(mCount, 0.0);
+      for (var idxF = 0; idxF < flightDzs.length; idxF++) {
+        c[idxF + 1] = c[idxF] + flightDzs[idxF];
+      }
+
+      final uFixed0 = zRunStart;
+      final uFixedM = zRunEnd - c.last;
+      final uTarget = List<double>.filled(mCount + 1, uFixed0);
+      for (var idxF = 0; idxF < q - p + 1; idxF++) {
+        final k = p + idxF;
+        final r = resolvedRanges[k];
+        final t0 = evalTarget(r.sStart) - c[idxF];
+        final t1 = evalTarget(r.sEnd) - c[idxF + 1];
+        uTarget[idxF + 1] = 0.5 * (t0 + t1);
+      }
+      uTarget[mCount] = uFixedM;
+
+      final vTarget = [for (final x in uTarget) x * sign];
+      final v0 = uFixed0 * sign;
+      final vM = uFixedM * sign;
+      final effMinSlope = math.min(
+        0.0,
+        (vM - v0) / math.max(1e-6, totalRampRun),
+      );
+      final effMaxSlope = math.max(
+        maxRampSlope,
+        (vM - v0) / math.max(1e-6, totalRampRun) + 1e-6,
+      );
+
+      final lo = List<double>.filled(mCount + 1, 0.0);
+      final hi = List<double>.filled(mCount + 1, 0.0);
+      lo[0] = hi[0] = v0;
+      for (var idxR = 1; idxR <= mCount; idxR++) {
+        lo[idxR] = lo[idxR - 1] + effMinSlope * rampLens[idxR - 1];
+        hi[idxR] = hi[idxR - 1] + effMaxSlope * rampLens[idxR - 1];
+      }
+      lo[mCount] = hi[mCount] = vM;
+      for (var idxR = mCount - 1; idxR >= 1; idxR--) {
+        lo[idxR] = math.max(lo[idxR], lo[idxR + 1] - effMaxSlope * rampLens[idxR]);
+        hi[idxR] = math.min(hi[idxR], hi[idxR + 1] - effMinSlope * rampLens[idxR]);
+      }
+
+      final v = List<double>.filled(mCount + 1, 0.0);
+      v[0] = v0;
+      v[mCount] = vM;
+      for (var idxR = 1; idxR < mCount; idxR++) {
+        final lCur = math.max(
+          lo[idxR],
+          v[idxR - 1] + effMinSlope * rampLens[idxR - 1],
+        );
+        final hCur = math.min(
+          hi[idxR],
+          v[idxR - 1] + effMaxSlope * rampLens[idxR - 1],
+        );
+        v[idxR] = vTarget[idxR].clamp(lCur, math.max(lCur, hCur));
+      }
+
+      final u = [for (final x in v) x * sign];
+      for (var idxR = 0; idxR < mCount; idxR++) {
+        final m = p + idxR;
+        final zA = u[idxR] + c[idxR];
+        final zB = u[idxR + 1] + c[idxR];
+        if (idxR == 0 && p == 0) {
+          appStartZ[0] = evalTarget(0.0);
+          appEndZ[0] = zB;
+        } else if (idxR == mCount - 1 && q == flightCount - 1) {
+          appStartZ[flightCount] = zA;
+          appEndZ[flightCount] = evalTarget(len);
+        } else if (idxR == 0 && p > 0) {
+          // Second half of a transition approach shared with the previous run.
+          appMidSplits[m] = (s: sRunStart, z: zA);
+          appEndZ[m] = zB;
+        } else if (idxR == mCount - 1 && q < flightCount - 1) {
+          // First half of a transition approach shared with the next run.
+          appStartZ[m] = zA;
+          appMidSplits[m] = (s: sRunEnd, z: zB);
+        } else {
+          appStartZ[m] = zA;
+          appEndZ[m] = zB;
+        }
       }
     }
 
     final flights = <ArchitectPathwayStairFlight>[];
     for (var i = 0; i < flightCount; i++) {
       final r = resolvedRanges[i];
-      var zStart = appEndZ[i];
-      var zEnd = appStartZ[i + 1];
+      final zStart = appEndZ[i];
+      final zEnd = appStartZ[i + 1];
       final count = math.max(1, r.group.stepCount);
-
-      if (r.group.riserHeight != null) {
-        final dir = _localSlopeSign(rawStations, r.sStart, r.sEnd);
-        final mid = (zStart + zEnd) * 0.5;
-        final dh = dir * count * r.group.riserHeight!.abs();
-        zStart = mid - dh * 0.5;
-        zEnd = mid + dh * 0.5;
-        appEndZ[i] = zStart;
-        appStartZ[i + 1] = zEnd;
-      } else {
-        final targetDh = evalTarget(r.sEnd) - evalTarget(r.sStart);
-        if (targetDh.abs() > 0.02 && ((zEnd - zStart) * targetDh) < 0) {
-          // Prevent stair flights from stepping opposite to local terrain grade
-          // when manual placement causes adjacent ramps to overlap in height.
-          zStart = evalTarget(r.sStart);
-          zEnd = evalTarget(r.sEnd);
-          appEndZ[i] = zStart;
-          appStartZ[i + 1] = zEnd;
-        }
-      }
-
-      final riser = (zEnd - zStart) / count;
+      final riser = risers[i];
       final steps = <ArchitectPathwayStep>[];
       for (var k = 0; k < count; k++) {
         final sA = r.sStart + (r.sEnd - r.sStart) * (k / count);
@@ -448,21 +695,40 @@ class ArchitectPathwayGeometry {
     }
 
     double evalDeckAt(double s) {
-      // The station shared with a flight keeps the approach elevation.
-      // A span inside the flight takes its elevation from the tread instead.
       for (var m = 0; m <= flightCount; m++) {
         final a = appStarts[m];
         final b = appEnds[m];
         if (s >= a - 1e-6 && s <= b + 1e-6) {
           final span = b - a;
           if (span < 1e-6) return appStartZ[m];
-          if (appGentle[m]) {
-            final tZ = evalTarget(s);
-            final zA = evalTarget(a);
-            final zB = evalTarget(b);
-            if ((appStartZ[m] - zA).abs() < 1e-5 &&
-                (appEndZ[m] - zB).abs() < 1e-5) {
-              return tZ;
+          if (m == 0 && kneeStart != null && kneeStart > a + 1e-4) {
+            if (s <= kneeStart + 1e-6) return evalTarget(s);
+            final rem = b - kneeStart;
+            if (rem < 1e-6) return appEndZ[0];
+            final zK = evalTarget(kneeStart);
+            final t = ((s - kneeStart) / rem).clamp(0.0, 1.0);
+            return zK + (appEndZ[0] - zK) * t;
+          }
+          if (m == flightCount && kneeEnd != null && kneeEnd < b - 1e-4) {
+            if (s >= kneeEnd - 1e-6) return evalTarget(s);
+            final rem = kneeEnd - a;
+            if (rem < 1e-6) return appStartZ[m];
+            final zK = evalTarget(kneeEnd);
+            final t = ((s - a) / rem).clamp(0.0, 1.0);
+            return appStartZ[m] + (zK - appStartZ[m]) * t;
+          }
+          final split = appMidSplits[m];
+          if (split != null) {
+            if (s <= split.s) {
+              final d = split.s - a;
+              if (d < 1e-6) return appStartZ[m];
+              final t = ((s - a) / d).clamp(0.0, 1.0);
+              return appStartZ[m] + (split.z - appStartZ[m]) * t;
+            } else {
+              final d = b - split.s;
+              if (d < 1e-6) return appEndZ[m];
+              final t = ((s - split.s) / d).clamp(0.0, 1.0);
+              return split.z + (appEndZ[m] - split.z) * t;
             }
           }
           final t = ((s - a) / span).clamp(0.0, 1.0);
@@ -521,6 +787,8 @@ class ArchitectPathwayGeometry {
     double maxSlope = defaultMaxComfortableSlope,
     double targetRiser = defaultTargetRiser,
     double treadDepth = defaultTreadDepth,
+    double startLanding = 0.0,
+    double endLanding = 0.0,
   }) {
     if (pathway.closed || pathway.points.length < 2) return const [];
     final baseProfile = resolveProfile(
@@ -533,8 +801,12 @@ class ArchitectPathwayGeometry {
     final stations = baseProfile.stations;
     if (len < treadDepth || stations.length < 2) return const [];
 
+    final usableStart = startLanding.clamp(0.0, len);
+    final usableEnd = (len - endLanding).clamp(usableStart, len);
+    if (usableEnd - usableStart < treadDepth) return const [];
+
     // Identify contiguous same-direction steep spans along the centerline.
-    final steepSpans = <({double s0, double s1, double dz, int sign})>[];
+    final rawSpans = <({double s0, double s1, double dz, int sign})>[];
     double? curStart;
     double curStartZ = 0.0;
     var curSign = 0;
@@ -552,7 +824,7 @@ class ArchitectPathwayGeometry {
           curStartZ = a.zDeck;
           curSign = stepSign;
         } else if (stepSign != curSign) {
-          steepSpans.add((
+          rawSpans.add((
             s0: curStart,
             s1: a.s,
             dz: a.zDeck - curStartZ,
@@ -563,7 +835,7 @@ class ArchitectPathwayGeometry {
           curSign = stepSign;
         }
       } else if (curStart != null) {
-        steepSpans.add((
+        rawSpans.add((
           s0: curStart,
           s1: a.s,
           dz: a.zDeck - curStartZ,
@@ -574,7 +846,7 @@ class ArchitectPathwayGeometry {
       }
     }
     if (curStart != null) {
-      steepSpans.add((
+      rawSpans.add((
         s0: curStart,
         s1: stations.last.s,
         dz: stations.last.zDeck - curStartZ,
@@ -582,13 +854,29 @@ class ArchitectPathwayGeometry {
       ));
     }
 
+    final steepSpans = <({double s0, double s1, double dz, int sign})>[];
+    for (final sp in rawSpans) {
+      final c0 = sp.s0.clamp(usableStart, usableEnd);
+      final c1 = sp.s1.clamp(usableStart, usableEnd);
+      if (c1 - c0 >= treadDepth) {
+        steepSpans.add((
+          s0: c0,
+          s1: c1,
+          dz: baseProfile.deckZAt(c1) - baseProfile.deckZAt(c0),
+          sign: sp.sign,
+        ));
+      }
+    }
+
     // Fallback: check overall end-to-end slope if local diffs fell below threshold.
     if (steepSpans.isEmpty) {
-      final overallRise = stations.last.zDeck - stations.first.zDeck;
-      if (overallRise.abs() / len > maxSlope) {
+      final usableSpan = usableEnd - usableStart;
+      final overallRise =
+          baseProfile.deckZAt(usableEnd) - baseProfile.deckZAt(usableStart);
+      if (usableSpan >= treadDepth && overallRise.abs() / usableSpan > maxSlope) {
         steepSpans.add((
-          s0: 0.0,
-          s1: len,
+          s0: usableStart,
+          s1: usableEnd,
           dz: overallRise,
           sign: overallRise >= 0 ? 1 : -1,
         ));
@@ -596,25 +884,31 @@ class ArchitectPathwayGeometry {
     }
     if (steepSpans.isEmpty) return const [];
 
-    // Merge same-sign steep spans separated by less than 0.80 m.
+    // Merge same-sign steep spans separated by a short gap or moderate saddle.
     final merged = <({double s0, double s1, double dz, int sign})>[];
     for (final span in steepSpans) {
-      if (merged.isNotEmpty &&
-          merged.last.sign == span.sign &&
-          span.s0 - merged.last.s1 < 0.80) {
-        final prev = merged.removeLast();
-        merged.add((
-          s0: prev.s0,
-          s1: span.s1,
-          dz: baseProfile.deckZAt(span.s1) - baseProfile.deckZAt(prev.s0),
-          sign: prev.sign,
-        ));
-      } else {
-        merged.add(span);
+      if (merged.isNotEmpty && merged.last.sign == span.sign) {
+        final gap = span.s0 - merged.last.s1;
+        final combDz =
+            baseProfile.deckZAt(span.s1) - baseProfile.deckZAt(merged.last.s0);
+        final combLen = span.s1 - merged.last.s0;
+        if (gap < 0.80 ||
+            (gap < 1.60 && combDz.abs() / math.max(1e-4, combLen) > maxSlope)) {
+          final prev = merged.removeLast();
+          merged.add((
+            s0: prev.s0,
+            s1: span.s1,
+            dz: combDz,
+            sign: prev.sign,
+          ));
+          continue;
+        }
       }
+      merged.add(span);
     }
 
     const comfortRamp = 0.035;
+    const minRiser = 0.125;
     const maxDeviation = 0.11;
     final netRisePerStep = math.max(
       0.05,
@@ -627,14 +921,29 @@ class ArchitectPathwayGeometry {
     for (final span in merged) {
       final spanLen = span.s1 - span.s0;
       if (spanLen < treadDepth) continue;
-      final excessRise = math.max(0.0, span.dz.abs() - comfortRamp * spanLen);
-      if (excessRise < 0.03) continue;
+      var excessRise = math.max(0.0, span.dz.abs() - comfortRamp * spanLen);
+      if (excessRise < 0.09) {
+        if (span.dz.abs() >= 0.12 && span.dz.abs() / spanLen > 0.08) {
+          excessRise = span.dz.abs() - 0.02 * spanLen;
+        } else {
+          continue;
+        }
+      }
 
       final maxFitSteps = math.max(1, ((spanLen - 0.10) / treadDepth).floor());
       var totalSteps = (excessRise / netRisePerStep).round().clamp(
         1,
         maxFitSteps,
       );
+      while (totalSteps > 1 &&
+          (span.dz.abs() - 0.02 * (spanLen - totalSteps * treadDepth)) /
+                  totalSteps <
+              minRiser) {
+        totalSteps--;
+      }
+      if (totalSteps == 1 && span.dz.abs() >= 0.26 && maxFitSteps >= 2) {
+        totalSteps = 2;
+      }
 
       final avgSlope = span.dz.abs() / spanLen;
       final excessSlope = math.max(0.0, avgSlope - comfortRamp);
@@ -643,19 +952,28 @@ class ArchitectPathwayGeometry {
           ? (excessSlope * rampRun / (2.0 * maxDeviation)).ceil()
           : 1;
       final maxGroups = math.max(1, (spanLen / (treadDepth + 0.30)).floor());
-      final groupCount = rawG
+      var groupCount = rawG
           .clamp(1, math.min(totalSteps, math.min(12, maxGroups)))
           .toInt();
 
-      // Upgrade 1-step tails to balanced 2+ step flights where comfortable risers hold.
-      if (groupCount >= 2 &&
-          totalSteps < groupCount * 2 &&
-          excessRise / (groupCount * 2) >= 0.085) {
-        totalSteps = math.min(maxFitSteps, groupCount * 2);
+      // Upgrade 1-step tails to balanced 2+ step flights when comfortable risers
+      // (>= 13 cm) still hold; otherwise reduce groups to keep flights balanced.
+      if (groupCount >= 2 && totalSteps < groupCount * 2) {
+        final candSteps = math.min(maxFitSteps, groupCount * 2);
+        final candRampRun = math.max(0.0, spanLen - candSteps * treadDepth);
+        if ((span.dz.abs() - 0.02 * candRampRun) / candSteps >= 0.13) {
+          totalSteps = candSteps;
+        } else {
+          final maxBalanced = math.max(1, totalSteps ~/ 2);
+          final newDev = excessSlope * rampRun / (2.0 * maxBalanced);
+          if (newDev <= 0.135) {
+            groupCount = maxBalanced;
+          }
+        }
       }
 
-      // Build cumulative absolute elevation progress across [s0, s1] so groups
-      // naturally sit where the terrain change actually happens.
+      // Build cumulative directional elevation progress across [s0, s1] so
+      // groups naturally sit where the terrain change actually happens.
       final fineCount = math.max(4, (spanLen / 0.10).ceil());
       final sSamples = <double>[];
       final cumDz = <double>[0.0];
@@ -665,7 +983,7 @@ class ArchitectPathwayGeometry {
         final sk = span.s0 + spanLen * (k / fineCount);
         final zk = baseProfile.deckZAt(sk);
         sSamples.add(sk);
-        cumDz.add(cumDz.last + (zk - prevZ).abs());
+        cumDz.add(cumDz.last + math.max(0.0, (zk - prevZ) * span.sign));
         prevZ = zk;
       }
       final totalCumDz = cumDz.last;
@@ -706,7 +1024,16 @@ class ArchitectPathwayGeometry {
         );
       }
     }
-    return clampStairGroups(groups, len);
+    final clamped = clampStairGroups(groups, len);
+    if (usableStart > 0.0 || usableEnd < len) {
+      return _fitStairGroups(
+        clamped,
+        len,
+        startLanding: usableStart,
+        endLanding: len - usableEnd,
+      );
+    }
+    return clamped;
   }
 
   /// Constrains the requested position and count of each saved flight.
@@ -859,6 +1186,12 @@ class ArchitectPathwayGeometry {
     ArchitectPathway pathway, {
     required double Function(Offset p) groundZAt,
     double? Function(Offset p)? tryGroundZAt,
+    Path? pavingClipMask,
+    Path? curbClipMask,
+    double? startDeckZ,
+    double? endDeckZ,
+    double startLanding = 0.0,
+    double endLanding = 0.0,
   }) {
     if (pathway.points.length < 2) return const [];
     final pavColor = _paving3DColor(pathway.material);
@@ -872,6 +1205,10 @@ class ArchitectPathwayGeometry {
       groundZAt: groundZAt,
       tryGroundZAt: tryGroundZAt,
       stepMeters: 0.35,
+      startDeckZ: startDeckZ,
+      endDeckZ: endDeckZ,
+      startLanding: startLanding,
+      endLanding: endLanding,
     );
 
     if (pathway.closed) {
@@ -925,6 +1262,8 @@ class ArchitectPathwayGeometry {
     final halfW = pathway.width * 0.5;
     final hasLeft = pathway.curbMode.hasLeft && pathway.curbWidth > 1e-4;
     final hasRight = pathway.curbMode.hasRight && pathway.curbWidth > 1e-4;
+    final pavClipBounds = pavingClipMask?.getBounds();
+    final curbClipBounds = curbClipMask?.getBounds();
 
     final spanSteps = [
       for (var i = 0; i + 1 < stations.length; i++)
@@ -955,50 +1294,99 @@ class ArchitectPathwayGeometry {
         required Color topColor,
         required Color sideColor,
         required Color riserColor,
+        Path? clipMask,
+        Rect? clipBounds,
       }) {
         final aLeft = a.center + a.normal * left;
         final aRight = a.center + a.normal * right;
-        _addPrismSpan(
-          tris,
-          bl0: aLeft,
-          bl1: b.center + b.normal * left,
-          br0: aRight,
-          br1: b.center + b.normal * right,
-          zB0: math.min(supportA, a.zLowTerrain - embedment),
-          zB1: math.min(supportB, b.zLowTerrain - embedment),
-          zT0: deckA + topOffset,
-          zT1: deckB + topOffset,
-          topColor: topColor,
-          sideColor: sideColor,
-          capStart: atStart,
-          capEnd: atEnd,
-        );
+        final bLeft = b.center + b.normal * left;
+        final bRight = b.center + b.normal * right;
+        final zB0 = math.min(supportA, a.zLowTerrain - embedment);
+        final zB1 = math.min(supportB, b.zLowTerrain - embedment);
+        final zT0 = deckA + topOffset;
+        final zT1 = deckB + topOffset;
+
+        var emittedClipped = false;
+        if (clipMask != null && clipBounds != null && !clipBounds.isEmpty) {
+          final quadPath = Path()
+            ..addPolygon([aLeft, bLeft, bRight, aRight], true);
+          if (clipBounds.overlaps(quadPath.getBounds())) {
+            emittedClipped = true;
+            final clipped = _safeOp(
+              PathOperation.difference,
+              quadPath,
+              clipMask,
+            );
+            if (!clipped.getBounds().isEmpty) {
+              final segVec = b.center - a.center;
+              final segLen2 = segVec.dx * segVec.dx + segVec.dy * segVec.dy;
+              double tAt(Offset p) {
+                if (segLen2 < 1e-12) return 0.5;
+                return (((p.dx - a.center.dx) * segVec.dx +
+                            (p.dy - a.center.dy) * segVec.dy) /
+                        segLen2)
+                    .clamp(0.0, 1.0);
+              }
+
+              _addClippedPrismSpan(
+                tris,
+                clipped,
+                zBotAt: (p) => zB0 + (zB1 - zB0) * tAt(p),
+                zTopAt: (p) => zT0 + (zT1 - zT0) * tAt(p),
+                topColor: topColor,
+                sideColor: sideColor,
+              );
+            }
+          }
+        }
+
+        if (!emittedClipped) {
+          _addPrismSpan(
+            tris,
+            bl0: aLeft,
+            bl1: bLeft,
+            br0: aRight,
+            br1: bRight,
+            zB0: zB0,
+            zB1: zB1,
+            zT0: zT0,
+            zT1: zT1,
+            topColor: topColor,
+            sideColor: sideColor,
+            capStart: atStart,
+            capEnd: atEnd,
+          );
+        }
+
         if ((before - deckA).abs() > 1e-6) {
-          final low = math.min(before, deckA) + topOffset;
-          final high = math.max(before, deckA) + topOffset;
-          final (left, right) = deckA > before
-              ? (aLeft, aRight)
-              : (aRight, aLeft);
-          final lowL = Vector3(left.dx, left.dy, low);
-          final lowR = Vector3(right.dx, right.dy, low);
-          final highL = Vector3(left.dx, left.dy, high);
-          final highR = Vector3(right.dx, right.dy, high);
-          tris.addAll([
-            Triangle3D(
-              v0: lowL,
-              v1: lowR,
-              v2: highR,
-              color: riserColor,
-              isDoubleSided: true,
-            ),
-            Triangle3D(
-              v0: lowL,
-              v1: highR,
-              v2: highL,
-              color: riserColor,
-              isDoubleSided: true,
-            ),
-          ]);
+          final riserMid = (aLeft + aRight) * 0.5;
+          if (clipMask == null || !clipMask.contains(riserMid)) {
+            final low = math.min(before, deckA) + topOffset;
+            final high = math.max(before, deckA) + topOffset;
+            final (leftPt, rightPt) = deckA > before
+                ? (aLeft, aRight)
+                : (aRight, aLeft);
+            final lowL = Vector3(leftPt.dx, leftPt.dy, low);
+            final lowR = Vector3(rightPt.dx, rightPt.dy, low);
+            final highL = Vector3(leftPt.dx, leftPt.dy, high);
+            final highR = Vector3(rightPt.dx, rightPt.dy, high);
+            tris.addAll([
+              Triangle3D(
+                v0: lowL,
+                v1: lowR,
+                v2: highR,
+                color: riserColor,
+                isDoubleSided: true,
+              ),
+              Triangle3D(
+                v0: lowL,
+                v1: highR,
+                v2: highL,
+                color: riserColor,
+                isDoubleSided: true,
+              ),
+            ]);
+          }
         }
       }
 
@@ -1010,6 +1398,8 @@ class ArchitectPathwayGeometry {
         topColor: pavColor,
         sideColor: pavSideColor,
         riserColor: stepRiserColor,
+        clipMask: pavingClipMask,
+        clipBounds: pavClipBounds,
       );
       for (final (left, right) in [
         if (hasLeft) (pathway.leftExtent, halfW),
@@ -1023,6 +1413,8 @@ class ArchitectPathwayGeometry {
           topColor: curbTopColor,
           sideColor: curbSideColor,
           riserColor: curbSideColor,
+          clipMask: curbClipMask,
+          clipBounds: curbClipBounds,
         );
       }
     }
@@ -1039,6 +1431,7 @@ class ArchitectPathwayGeometry {
     double? Function(Offset p)? tryGroundZAt,
     required List<(double, double)> Function(List<Offset> poly, ArchitectSection cut)
         cutIntervals,
+    Path? curbClipMask,
   }) {
     final pavingBeds = <Path>[];
     final curbs = <Path>[];
@@ -1138,24 +1531,48 @@ class ArchitectPathwayGeometry {
       }
     }
 
+    final clipBounds = curbClipMask?.getBounds();
     for (final curbPoly in [
       pathway.leftCurbPolygon,
       pathway.rightCurbPolygon,
     ]) {
       if (curbPoly.length < 3) continue;
-      for (final (s0, s1) in cutIntervals(curbPoly, cut)) {
-        final wMid = cut.pointAt((s0 + s1) * 0.5);
-        final zDeck = deckAtWorld(wMid);
-        final zGround = tryGroundZAt?.call(wMid) ?? groundZAt(wMid);
-        final zTop = zDeck + pathway.curbHeight;
-        final zBot = math.min(
-          zDeck + pathway.elevationOffset - pathway.thickness,
-          zGround - 0.10,
-        );
-        curbs.add(
-          Path()
-            ..addRect(Rect.fromLTRB(s0, zBot, s1, zTop)),
-        );
+      final List<List<Offset>> curbLoops;
+      if (curbClipMask != null && clipBounds != null && !clipBounds.isEmpty) {
+        final rawCurb = Path()..addPolygon(curbPoly, true);
+        if (clipBounds.overlaps(rawCurb.getBounds())) {
+          final clipped = _safeOp(
+            PathOperation.difference,
+            rawCurb,
+            curbClipMask,
+          );
+          if (clipped.getBounds().isEmpty) continue;
+          curbLoops = ArchitectPathSolid.contours(
+            clipped,
+            preserveShortEdges: true,
+          );
+        } else {
+          curbLoops = [curbPoly];
+        }
+      } else {
+        curbLoops = [curbPoly];
+      }
+      for (final loop in curbLoops) {
+        if (loop.length < 3) continue;
+        for (final (s0, s1) in cutIntervals(loop, cut)) {
+          final wMid = cut.pointAt((s0 + s1) * 0.5);
+          final zDeck = deckAtWorld(wMid);
+          final zGround = tryGroundZAt?.call(wMid) ?? groundZAt(wMid);
+          final zTop = zDeck + pathway.curbHeight;
+          final zBot = math.min(
+            zDeck + pathway.elevationOffset - pathway.thickness,
+            zGround - 0.10,
+          );
+          curbs.add(
+            Path()
+              ..addRect(Rect.fromLTRB(s0, zBot, s1, zTop)),
+          );
+        }
       }
     }
 
@@ -1184,16 +1601,6 @@ class ArchitectPathwayGeometry {
           );
         }(),
     ];
-  }
-
-  static double _localSlopeSign(
-    List<ArchitectPathwayStation> stations,
-    double s0,
-    double s1,
-  ) {
-    final za = _interpHighTerrain(stations, s0);
-    final zb = _interpHighTerrain(stations, s1);
-    return zb >= za ? 1.0 : -1.0;
   }
 
   static double _interpHighTerrain(
@@ -1312,6 +1719,346 @@ class ArchitectPathwayGeometry {
     }
   }
 
+  static void _addClippedPrismSpan(
+    List<Triangle3D> tris,
+    Path clipped, {
+    required double Function(Offset p) zBotAt,
+    required double Function(Offset p) zTopAt,
+    required Color topColor,
+    required Color sideColor,
+  }) {
+    final loops = ArchitectPathSolid.contours(
+      clipped,
+      preserveShortEdges: true,
+    );
+    if (loops.isEmpty) return;
+    for (final loop in loops) {
+      for (var i = 0; i < loop.length; i++) {
+        final p0 = loop[i];
+        final p1 = loop[(i + 1) % loop.length];
+        final v00 = Vector3(p0.dx, p0.dy, zBotAt(p0));
+        final v10 = Vector3(p1.dx, p1.dy, zBotAt(p1));
+        final v11 = Vector3(p1.dx, p1.dy, zTopAt(p1));
+        final v01 = Vector3(p0.dx, p0.dy, zTopAt(p0));
+        tris.add(Triangle3D(v0: v00, v1: v10, v2: v11, color: sideColor, isDoubleSided: true));
+        tris.add(Triangle3D(v0: v00, v1: v11, v2: v01, color: sideColor, isDoubleSided: true));
+      }
+    }
+    for (final (a, b, c) in ArchitectPathSolid.triangulateContours(
+      loops,
+      fillType: clipped.fillType,
+      compact: true,
+    )) {
+      tris.add(
+        Triangle3D(
+          v0: Vector3(a.dx, a.dy, zTopAt(a)),
+          v1: Vector3(b.dx, b.dy, zTopAt(b)),
+          v2: Vector3(c.dx, c.dy, zTopAt(c)),
+          color: topColor,
+          isDoubleSided: true,
+        ),
+      );
+      tris.add(
+        Triangle3D(
+          v0: Vector3(a.dx, a.dy, zBotAt(a)),
+          v1: Vector3(c.dx, c.dy, zBotAt(c)),
+          v2: Vector3(b.dx, b.dy, zBotAt(b)),
+          color: sideColor,
+          isDoubleSided: true,
+        ),
+      );
+    }
+  }
+
+  /// Builds boolean-clean 3D solid triangles for an interconnected [pathways]
+  /// network with unified junction elevations, clipped inner curbs, and outer
+  /// mitered corner wedges.
+  static List<({String sourceId, List<Triangle3D> tris})> buildNetworkMeshes3D(
+    List<ArchitectPathway> pathways, {
+    required double Function(Offset p) groundZAt,
+    double? Function(Offset p)? tryGroundZAt,
+  }) {
+    if (pathways.isEmpty) return const [];
+    const pavSideColor = Color(0xFF78716C);
+    const curbTopColor = Color(0xFFD6D3D1);
+    const curbSideColor = Color(0xFFA8A29E);
+
+    final corners = ArchitectPathwayNetwork.resolveCorners(pathways);
+    final landed = [
+      for (final p in pathways)
+        ArchitectPathwayNetwork.withStairLandings(p, corners),
+    ];
+
+    var mergedPaving = Path();
+    for (final p in landed) {
+      if (p.pavingPolygon.length >= 3) {
+        mergedPaving = _safeOp(
+          PathOperation.union,
+          mergedPaving,
+          Path()..addPolygon(p.pavingPolygon, true),
+        );
+      }
+    }
+    for (final c in corners) {
+      mergedPaving = _safeOp(PathOperation.union, mergedPaving, c.pavingCorner);
+    }
+
+    final landingsById = {
+      for (final p in landed)
+        p.id: ArchitectPathwayNetwork.landingBounds(p, corners),
+    };
+    final byId = {for (final p in landed) p.id: p};
+
+    double endpointNaturalZ(ArchitectPathway seg, bool isStart) {
+      if (seg.slopePercent != null) {
+        final prof = resolveProfile(
+          seg,
+          groundZAt: groundZAt,
+          tryGroundZAt: tryGroundZAt,
+        );
+        if (prof.stations.isNotEmpty) {
+          return isStart ? prof.stations.first.zDeck : prof.stations.last.zDeck;
+        }
+      }
+      final sample = sampleAtRatio(seg, isStart ? 0.0 : 1.0);
+      final leftW =
+          seg.width * 0.5 + (seg.curbMode.hasLeft ? seg.curbWidth : 0.0);
+      final rightW =
+          seg.width * 0.5 + (seg.curbMode.hasRight ? seg.curbWidth : 0.0);
+      final probes = <Offset>[
+        sample.center,
+        sample.center + sample.normal * (seg.width * 0.5),
+        sample.center - sample.normal * (seg.width * 0.5),
+        if (leftW > seg.width * 0.5 + 1e-4)
+          sample.center + sample.normal * leftW,
+        if (rightW > seg.width * 0.5 + 1e-4)
+          sample.center - sample.normal * rightW,
+      ];
+      final vals = <double>[
+        for (final pt in probes) tryGroundZAt?.call(pt) ?? groundZAt(pt),
+      ];
+      return vals.isEmpty ? groundZAt(sample.center) : vals.reduce(math.max);
+    }
+
+    // Cluster connected L-bend endpoints so both segments and the corner wedge
+    // share the exact same junction deck elevation.
+    final adjacency = <String, Set<String>>{};
+    final cornerEndpointKey = <ArchitectPathwayCorner, String>{};
+    final cornerClusters = <String, List<ArchitectPathwayCorner>>{};
+    for (final c in corners) {
+      final prox = 2.5 * math.max(c.a.totalHalfWidth, c.b.totalHalfWidth) + 0.05;
+      final dA0 = (c.a.centerStart - c.node).distance;
+      final dA1 = (c.a.centerEnd - c.node).distance;
+      final dB0 = (c.b.centerStart - c.node).distance;
+      final dB1 = (c.b.centerEnd - c.node).distance;
+      final aIsStart = dA0 <= dA1;
+      final bIsStart = dB0 <= dB1;
+      final aConnects = aIsStart ? c.a.connectStart : c.a.connectEnd;
+      final bConnects = bIsStart ? c.b.connectStart : c.b.connectEnd;
+      if (!c.a.isDetached &&
+          !c.b.isDetached &&
+          aConnects &&
+          bConnects &&
+          math.min(dA0, dA1) <= prox &&
+          math.min(dB0, dB1) <= prox) {
+        final keyA = '${c.a.id}:${aIsStart ? 0 : 1}';
+        final keyB = '${c.b.id}:${bIsStart ? 0 : 1}';
+        (adjacency[keyA] ??= <String>{}).add(keyB);
+        (adjacency[keyB] ??= <String>{}).add(keyA);
+        cornerEndpointKey[c] = keyA;
+        (cornerClusters[keyA] ??= <ArchitectPathwayCorner>[]).add(c);
+      }
+    }
+
+    final visited = <String>{};
+    final startDeckZ = <String, double>{};
+    final endDeckZ = <String, double>{};
+    final cornerZ = <ArchitectPathwayCorner, double>{};
+
+    for (final seed in adjacency.keys) {
+      if (!visited.add(seed)) continue;
+      final cluster = <String>[seed];
+      for (var q = 0; q < cluster.length; q++) {
+        for (final nb in adjacency[cluster[q]] ?? const <String>{}) {
+          if (visited.add(nb)) cluster.add(nb);
+        }
+      }
+      final explicitZs = <double>[];
+      final naturalZs = <double>[];
+      for (final key in cluster) {
+        final sep = key.lastIndexOf(':');
+        final id = key.substring(0, sep);
+        final isStart = key.endsWith(':0');
+        final seg = byId[id];
+        if (seg == null) continue;
+        final z = endpointNaturalZ(seg, isStart);
+        if (seg.slopePercent != null) {
+          explicitZs.add(z);
+        } else {
+          naturalZs.add(z);
+        }
+        for (final c in cornerClusters[key] ?? const <ArchitectPathwayCorner>[]) {
+          naturalZs.add(tryGroundZAt?.call(c.node) ?? groundZAt(c.node));
+          for (final loop in ArchitectPathSolid.contours(c.pavingCorner)) {
+            for (final pt in loop) {
+              naturalZs.add(tryGroundZAt?.call(pt) ?? groundZAt(pt));
+            }
+          }
+        }
+      }
+      final zJunction = explicitZs.isNotEmpty
+          ? explicitZs.reduce(math.max)
+          : naturalZs.reduce(math.max);
+      for (final key in cluster) {
+        final sep = key.lastIndexOf(':');
+        final id = key.substring(0, sep);
+        if (key.endsWith(':0')) {
+          startDeckZ[id] = zJunction;
+        } else {
+          endDeckZ[id] = zJunction;
+        }
+      }
+      for (final entry in cornerEndpointKey.entries) {
+        if (cluster.contains(entry.value)) {
+          cornerZ[entry.key] = zJunction;
+        }
+      }
+    }
+
+    final result = <({String sourceId, List<Triangle3D> tris})>[];
+    var emittedPaving = Path();
+    var emittedCurbs = Path();
+
+    for (final p in landed) {
+      final l = landingsById[p.id] ?? (start: 0.0, end: 0.0);
+      final curbClip = _safeOp(PathOperation.union, mergedPaving, emittedCurbs);
+      final tris = buildMesh3D(
+        p,
+        groundZAt: groundZAt,
+        tryGroundZAt: tryGroundZAt,
+        pavingClipMask: emittedPaving,
+        curbClipMask: curbClip,
+        startDeckZ: startDeckZ[p.id],
+        endDeckZ: endDeckZ[p.id],
+        startLanding: l.start,
+        endLanding: l.end,
+      );
+      if (tris.isNotEmpty) {
+        result.add((sourceId: p.id, tris: tris));
+      }
+      if (p.pavingPolygon.length >= 3) {
+        emittedPaving = _safeOp(
+          PathOperation.union,
+          emittedPaving,
+          Path()..addPolygon(p.pavingPolygon, true),
+        );
+      }
+      for (final curbPoly in [p.leftCurbPolygon, p.rightCurbPolygon]) {
+        if (curbPoly.length >= 3) {
+          final clipped = _safeOp(
+            PathOperation.difference,
+            Path()..addPolygon(curbPoly, true),
+            mergedPaving,
+          );
+          if (!clipped.getBounds().isEmpty) {
+            emittedCurbs = _safeOp(PathOperation.union, emittedCurbs, clipped);
+          }
+        }
+      }
+    }
+
+    double? endpointDeckZ(ArchitectPathway seg, Offset node) {
+      if (seg.slopePercent == null && seg.stairGroups.isEmpty) return null;
+      final l = landingsById[seg.id] ?? (start: 0.0, end: 0.0);
+      final prof = resolveProfile(
+        seg,
+        groundZAt: groundZAt,
+        tryGroundZAt: tryGroundZAt,
+        startDeckZ: startDeckZ[seg.id],
+        endDeckZ: endDeckZ[seg.id],
+        startLanding: l.start,
+        endLanding: l.end,
+      );
+      if (prof.stations.isEmpty) return null;
+      return (seg.startPoint - node).distance <= (seg.endPoint - node).distance
+          ? prof.stations.first.zDeck
+          : prof.stations.last.zDeck;
+    }
+
+    for (final c in corners) {
+      final tris = <Triangle3D>[];
+      final samplePts = <Offset>[
+        c.node,
+        for (final loop in ArchitectPathSolid.contours(c.pavingCorner)) ...loop,
+      ];
+      final zs = <double>[
+        for (final pt in samplePts) tryGroundZAt?.call(pt) ?? groundZAt(pt),
+      ];
+      final zHigh = cornerZ[c] ??
+          () {
+            final deckA = endpointDeckZ(c.a, c.node);
+            final deckB = endpointDeckZ(c.b, c.node);
+            final explicitDecks = [?deckA, ?deckB];
+            return explicitDecks.isNotEmpty
+                ? explicitDecks.reduce(math.max)
+                : (zs.isEmpty ? groundZAt(c.node) : zs.reduce(math.max));
+          }();
+      final zLow = zs.isEmpty ? zHigh : zs.reduce(math.min);
+      final src = c.a;
+      final zPavTop = zHigh + src.elevationOffset;
+      final zPavBot = math.min(zPavTop - src.thickness, zLow - 0.08);
+      final pavColor = _paving3DColor(src.material);
+      final outerWedge = _safeOp(
+        PathOperation.difference,
+        c.pavingCorner,
+        emittedPaving,
+      );
+      if (!outerWedge.getBounds().isEmpty && (zPavTop - zPavBot) > 1e-4) {
+        _addClippedPrismSpan(
+          tris,
+          outerWedge,
+          zBotAt: (_) => zPavBot,
+          zTopAt: (_) => zPavTop,
+          topColor: pavColor,
+          sideColor: pavSideColor,
+        );
+        emittedPaving = _safeOp(PathOperation.union, emittedPaving, outerWedge);
+      }
+
+      for (final curb in c.curbCorners) {
+        final curbClipMask = _safeOp(
+          PathOperation.union,
+          mergedPaving,
+          emittedCurbs,
+        );
+        final clipped = _safeOp(
+          PathOperation.difference,
+          curb.path,
+          curbClipMask,
+        );
+        if (clipped.getBounds().isEmpty) continue;
+        final zCTop = zHigh + curb.curbHeight;
+        final zCBot = math.min(zPavBot, zLow - 0.10);
+        if ((zCTop - zCBot) > 1e-4) {
+          _addClippedPrismSpan(
+            tris,
+            clipped,
+            zBotAt: (_) => zCBot,
+            zTopAt: (_) => zCTop,
+            topColor: curbTopColor,
+            sideColor: curbSideColor,
+          );
+          emittedCurbs = _safeOp(PathOperation.union, emittedCurbs, clipped);
+        }
+      }
+
+      if (tris.isNotEmpty) {
+        result.add((sourceId: src.id, tris: tris));
+      }
+    }
+    return result;
+  }
+
   /// Builds 3D corner junction triangles for all touching/intersecting [pathways]
   /// so turns have zero missing outer wedges in 3D.
   static List<({String sourceId, List<Triangle3D> tris})> buildCornerMeshes3D(
@@ -1424,6 +2171,7 @@ class ArchitectPathwayCorner {
   final ArchitectPathway b;
   final Path pavingCorner;
   final List<({Path path, double curbHeight})> curbCorners;
+  final List<Offset> clearancePoints;
 
   const ArchitectPathwayCorner({
     required this.node,
@@ -1431,6 +2179,7 @@ class ArchitectPathwayCorner {
     required this.b,
     required this.pavingCorner,
     required this.curbCorners,
+    this.clearancePoints = const [],
   });
 }
 
@@ -1440,15 +2189,13 @@ class ArchitectPathwayNetwork {
   ArchitectPathwayNetwork._();
 
   // --- SUBSECTION: [TAG:PATHWAY_STAIR_LANDINGS] Fit stairs outside end junctions ---
-  /// Positions the rendered stair flights beyond the paving and curb junctions.
-  /// The original groups retain their saved placement and step count.
-  static ArchitectPathway withStairLandings(
+  /// Returns the required start and end longitudinal landing clearances (in meters)
+  /// along [pathway] so stairs sit clear of connected paving and curb corners.
+  static ({double start, double end}) landingBounds(
     ArchitectPathway pathway,
     Iterable<ArchitectPathwayCorner> corners,
   ) {
-    if (pathway.stairGroups.isEmpty || !pathway.isSegment) {
-      return pathway;
-    }
+    if (!pathway.isSegment) return (start: 0.0, end: 0.0);
     final len = pathway.centerlineLength;
     var start = 0.0, end = 0.0;
     const tolerance = 0.002;
@@ -1461,6 +2208,13 @@ class ArchitectPathwayNetwork {
       if (other == null || other.isDetached || pathway.isDetached) continue;
 
       var first = len, last = 0.0;
+      void consider(Offset point) {
+        final (ratio, _) = pathway.projectPoint(point);
+        final station = ratio.clamp(0.0, 1.0) * len;
+        first = math.min(first, station);
+        last = math.max(last, station);
+      }
+
       for (final path in [
         corner.pavingCorner,
         for (final curb in corner.curbCorners) curb.path,
@@ -1470,12 +2224,12 @@ class ArchitectPathwayNetwork {
           preserveShortEdges: true,
         )) {
           for (final point in contour) {
-            final (ratio, _) = pathway.projectPoint(point);
-            final station = ratio.clamp(0.0, 1.0) * len;
-            first = math.min(first, station);
-            last = math.max(last, station);
+            consider(point);
           }
         }
+      }
+      for (final point in corner.clearancePoints) {
+        consider(point);
       }
       if (last - first <= tolerance) continue;
       if (pathway.connectStart && first <= tolerance) {
@@ -1485,12 +2239,25 @@ class ArchitectPathwayNetwork {
         end = math.max(end, len - first + tolerance);
       }
     }
+    return (start: start, end: end);
+  }
+
+  /// Positions the rendered stair flights beyond the paving and curb junctions.
+  /// The original groups retain their saved placement and step count.
+  static ArchitectPathway withStairLandings(
+    ArchitectPathway pathway,
+    Iterable<ArchitectPathwayCorner> corners,
+  ) {
+    if (pathway.stairGroups.isEmpty || !pathway.isSegment) {
+      return pathway;
+    }
+    final bounds = landingBounds(pathway, corners);
     return pathway.copyWith(
       stairGroups: ArchitectPathwayGeometry._fitStairGroups(
         pathway.stairGroups,
-        len,
-        startLanding: start,
-        endLanding: end,
+        pathway.centerlineLength,
+        startLanding: bounds.start,
+        endLanding: bounds.end,
       ),
     );
   }
@@ -1598,6 +2365,142 @@ class ArchitectPathwayNetwork {
       return null;
     }
 
+    final aNearEnd = dA <= proximityLimit &&
+        math.min((cNode - a0).distance, (cNode - a1).distance) <=
+            proximityLimit;
+    final bNearEnd = dB <= proximityLimit &&
+        math.min((cNode - b0).distance, (cNode - b1).distance) <=
+            proximityLimit;
+
+    if (aNearEnd && bNearEnd) {
+      final nearStartA = (a0 - cNode).distance < (a1 - cNode).distance;
+      final nearStartB = (b0 - cNode).distance < (b1 - cNode).distance;
+      final aCap = nearStartA ? a0 : a1;
+      final bCap = nearStartB ? b0 : b1;
+      final uAAway = nearStartA ? a.unitVector : -a.unitVector;
+      final uBAway = nearStartB ? b.unitVector : -b.unitVector;
+      final nA = a.normalVector;
+      final nB = b.normalVector;
+      final outSignA =
+          (nA.dx * uBAway.dx + nA.dy * uBAway.dy) < 0.0 ? 1.0 : -1.0;
+      final outSignB =
+          (nB.dx * uAAway.dx + nB.dy * uAAway.dy) < 0.0 ? 1.0 : -1.0;
+
+      final pavingCorner = _miteredBandCorner(
+        a: a,
+        aCap: aCap,
+        uAAway: uAAway,
+        inOffA: -outSignA * a.width * 0.5,
+        outOffA: outSignA * a.width * 0.5,
+        b: b,
+        bCap: bCap,
+        uBAway: uBAway,
+        inOffB: -outSignB * b.width * 0.5,
+        outOffB: outSignB * b.width * 0.5,
+        cNode: cNode,
+        maxReach: maxReach,
+      );
+      if (pavingCorner == null || pavingCorner.getBounds().isEmpty) return null;
+
+      final curbCorners = <({Path path, double curbHeight})>[];
+      final clearancePoints = <Offset>[];
+      final curbHeight = math.max(a.curbHeight, b.curbHeight);
+
+      final aHasOuter =
+          (outSignA > 0 ? a.curbMode.hasLeft : a.curbMode.hasRight) &&
+              a.curbWidth > 1e-4;
+      final bHasOuter =
+          (outSignB > 0 ? b.curbMode.hasLeft : b.curbMode.hasRight) &&
+              b.curbWidth > 1e-4;
+      if (aHasOuter && bHasOuter) {
+        final outerCurb = _miteredBandCorner(
+          a: a,
+          aCap: aCap,
+          uAAway: uAAway,
+          inOffA: outSignA * a.width * 0.5,
+          outOffA: outSignA * (a.width * 0.5 + a.curbWidth),
+          b: b,
+          bCap: bCap,
+          uBAway: uBAway,
+          inOffB: outSignB * b.width * 0.5,
+          outOffB: outSignB * (b.width * 0.5 + b.curbWidth),
+          cNode: cNode,
+          maxReach: maxReach,
+        );
+        if (outerCurb != null && !outerCurb.getBounds().isEmpty) {
+          curbCorners.add((path: outerCurb, curbHeight: curbHeight));
+        }
+      }
+
+      final aHasInner =
+          (outSignA > 0 ? a.curbMode.hasRight : a.curbMode.hasLeft) &&
+              a.curbWidth > 1e-4;
+      final bHasInner =
+          (outSignB > 0 ? b.curbMode.hasRight : b.curbMode.hasLeft) &&
+              b.curbWidth > 1e-4;
+      if (aHasInner || bHasInner) {
+        final inOffA = -outSignA * a.width * 0.5;
+        final outOffA = -outSignA * (a.width * 0.5 + (aHasInner ? a.curbWidth : 0.0));
+        final inOffB = -outSignB * b.width * 0.5;
+        final outOffB = -outSignB * (b.width * 0.5 + (bHasInner ? b.curbWidth : 0.0));
+
+        Offset? inter(double oA, double oB) => BimLineGeometry.intersection(
+          a0 + nA * oA,
+          a1 + nA * oA,
+          b0 + nB * oB,
+          b1 + nB * oB,
+          firstFinite: false,
+          secondFinite: false,
+        );
+
+        final mIn = inter(inOffA, inOffB);
+        final mOut = inter(outOffA, outOffB);
+        if (mIn != null && (mIn - cNode).distance <= maxReach) {
+          clearancePoints.add(mIn);
+        }
+        if (mOut != null && (mOut - cNode).distance <= maxReach) {
+          clearancePoints.add(mOut);
+        }
+
+        if (aHasInner && bHasInner && mIn != null && mOut != null) {
+          double dot(Offset v, Offset u) => v.dx * u.dx + v.dy * u.dy;
+          final needsBridge =
+              dot(mIn - aCap, uAAway) < -1e-4 ||
+              dot(mOut - aCap, uAAway) < -1e-4 ||
+              dot(mIn - bCap, uBAway) < -1e-4 ||
+              dot(mOut - bCap, uBAway) < -1e-4;
+          if (needsBridge) {
+            final innerCurb = _miteredBandCorner(
+              a: a,
+              aCap: aCap,
+              uAAway: uAAway,
+              inOffA: inOffA,
+              outOffA: outOffA,
+              b: b,
+              bCap: bCap,
+              uBAway: uBAway,
+              inOffB: inOffB,
+              outOffB: outOffB,
+              cNode: cNode,
+              maxReach: maxReach,
+            );
+            if (innerCurb != null && !innerCurb.getBounds().isEmpty) {
+              curbCorners.add((path: innerCurb, curbHeight: curbHeight));
+            }
+          }
+        }
+      }
+
+      return ArchitectPathwayCorner(
+        node: cNode,
+        a: a,
+        b: b,
+        pavingCorner: pavingCorner,
+        curbCorners: curbCorners,
+        clearancePoints: clearancePoints,
+      );
+    }
+
     final pavingCorner = _stripCorner(
       a,
       -a.width * 0.5,
@@ -1610,67 +2513,128 @@ class ArchitectPathwayNetwork {
     );
     if (pavingCorner == null || pavingCorner.getBounds().isEmpty) return null;
 
-    // Pair active curbs when both segments terminate near the corner.
-    final curbCorners = <({Path path, double curbHeight})>[];
-    final aNearEnd = dA <= proximityLimit &&
-        math.min((cNode - a0).distance, (cNode - a1).distance) <=
-            proximityLimit;
-    final bNearEnd = dB <= proximityLimit &&
-        math.min((cNode - b0).distance, (cNode - b1).distance) <=
-            proximityLimit;
-    if (aNearEnd && bNearEnd) {
-      final uAAway = (a0 - cNode).distance < (a1 - cNode).distance
-          ? a.unitVector
-          : -a.unitVector;
-      final uBAway = (b0 - cNode).distance < (b1 - cNode).distance
-          ? b.unitVector
-          : -b.unitVector;
-
-      final aStrips = <(double low, double high, Offset outN)>[
-        if (a.curbMode.hasLeft && a.curbWidth > 1e-4)
-          (a.width * 0.5, a.width * 0.5 + a.curbWidth, a.normalVector),
-        if (a.curbMode.hasRight && a.curbWidth > 1e-4)
-          (-(a.width * 0.5 + a.curbWidth), -a.width * 0.5, -a.normalVector),
-      ];
-      final bStrips = <(double low, double high, Offset outN)>[
-        if (b.curbMode.hasLeft && b.curbWidth > 1e-4)
-          (b.width * 0.5, b.width * 0.5 + b.curbWidth, b.normalVector),
-        if (b.curbMode.hasRight && b.curbWidth > 1e-4)
-          (-(b.width * 0.5 + b.curbWidth), -b.width * 0.5, -b.normalVector),
-      ];
-
-      for (final sa in aStrips) {
-        final dotA = sa.$3.dx * uBAway.dx + sa.$3.dy * uBAway.dy;
-        for (final sb in bStrips) {
-          final dotB = sb.$3.dx * uAAway.dx + sb.$3.dy * uAAway.dy;
-          if (dotA * dotB <= 0.0) continue;
-          final cp = _stripCorner(
-            a,
-            sa.$1,
-            sa.$2,
-            b,
-            sb.$1,
-            sb.$2,
-            cNode,
-            maxReach,
-          );
-          if (cp != null && !cp.getBounds().isEmpty) {
-            curbCorners.add((
-              path: cp,
-              curbHeight: math.max(a.curbHeight, b.curbHeight),
-            ));
-          }
-        }
-      }
-    }
-
     return ArchitectPathwayCorner(
       node: cNode,
       a: a,
       b: b,
       pavingCorner: pavingCorner,
-      curbCorners: curbCorners,
+      curbCorners: const [],
     );
+  }
+
+  static Path? _miteredBandCorner({
+    required ArchitectPathway a,
+    required Offset aCap,
+    required Offset uAAway,
+    required double inOffA,
+    required double outOffA,
+    required ArchitectPathway b,
+    required Offset bCap,
+    required Offset uBAway,
+    required double inOffB,
+    required double outOffB,
+    required Offset cNode,
+    required double maxReach,
+  }) {
+    final a0 = a.centerStart, a1 = a.centerEnd;
+    final b0 = b.centerStart, b1 = b.centerEnd;
+    final nA = a.normalVector, nB = b.normalVector;
+
+    Offset? inter(double oA, double oB) => BimLineGeometry.intersection(
+      a0 + nA * oA,
+      a1 + nA * oA,
+      b0 + nB * oB,
+      b1 + nB * oB,
+      firstFinite: false,
+      secondFinite: false,
+    );
+
+    final rawIn = inter(inOffA, inOffB);
+    final rawOut = inter(outOffA, outOffB);
+    if (rawIn == null || rawOut == null) return null;
+
+    final inDelta = rawIn - cNode;
+    final pIn = inDelta.distance > maxReach && inDelta.distance > 1e-6
+        ? cNode + inDelta * (maxReach / inDelta.distance)
+        : rawIn;
+
+    final outDelta = rawOut - cNode;
+    final outDist = outDelta.distance;
+    late final Offset bOutA;
+    late final Offset bOutB;
+    final beveled = outDist > maxReach && outDist > 1e-6;
+    if (beveled) {
+      final uOut = outDelta / outDist;
+      final bevelAnchor = cNode + uOut * maxReach;
+      final perp = Offset(-uOut.dy, uOut.dx);
+      bOutA =
+          BimLineGeometry.intersection(
+            a0 + nA * outOffA,
+            a1 + nA * outOffA,
+            bevelAnchor,
+            bevelAnchor + perp,
+            firstFinite: false,
+            secondFinite: false,
+          ) ??
+          bevelAnchor;
+      bOutB =
+          BimLineGeometry.intersection(
+            b0 + nB * outOffB,
+            b1 + nB * outOffB,
+            bevelAnchor,
+            bevelAnchor + perp,
+            firstFinite: false,
+            secondFinite: false,
+          ) ??
+          bevelAnchor;
+    } else {
+      bOutA = rawOut;
+      bOutB = rawOut;
+    }
+
+    double dot(Offset v, Offset u) => v.dx * u.dx + v.dy * u.dy;
+
+    final backA = math.max(
+      0.0,
+      math.max(dot(pIn - aCap, uAAway), dot(bOutA - aCap, uAAway)),
+    );
+    final backB = math.max(
+      0.0,
+      math.max(dot(pIn - bCap, uBAway), dot(bOutB - bCap, uBAway)),
+    );
+    final baseA = aCap + uAAway * backA;
+    final baseB = bCap + uBAway * backB;
+
+    Path? polyPath(List<Offset> raw) {
+      final clean = <Offset>[];
+      for (final p in raw) {
+        if (clean.isEmpty || (p - clean.last).distance > 1e-6) {
+          clean.add(p);
+        }
+      }
+      if (clean.length > 1 && (clean.first - clean.last).distance <= 1e-6) {
+        clean.removeLast();
+      }
+      if (clean.length < 3) return null;
+      return Path()..addPolygon(clean, true);
+    }
+
+    var combined = Path();
+    for (final pts in [
+      [baseA + nA * inOffA, baseA + nA * outOffA, bOutA, pIn],
+      [baseB + nB * inOffB, baseB + nB * outOffB, bOutB, pIn],
+      if (beveled) [pIn, bOutA, bOutB],
+    ]) {
+      final p = polyPath(pts);
+      if (p != null) {
+        combined = ArchitectPathwayGeometry._safeOp(
+          PathOperation.union,
+          combined,
+          p,
+        );
+      }
+    }
+    return combined.getBounds().isEmpty ? null : combined;
   }
 
   static ArchitectPathwayCorner? _parallelBridge(

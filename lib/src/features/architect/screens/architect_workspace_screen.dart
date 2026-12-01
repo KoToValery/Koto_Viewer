@@ -28814,17 +28814,34 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     ) {
       final byId = {for (final p in updated) p.id: p};
       final storey = base.activeStorey;
+      final editedAll = [
+        for (final p in storey.pathways) byId[p.id] ?? p,
+      ];
+      final corners = ArchitectPathwayNetwork.resolveCorners([
+        for (final p in editedAll)
+          if (base.isElementVisible(p.id, ArchitectLayer.pathwayLayerId)) p,
+      ]);
       final resolved = [
         for (final p in storey.pathways)
           if (byId[p.id] case final edited?)
             edited.isSegment && edited.autoStairs
-                ? edited.copyWith(
-                    stairGroups: ArchitectPathwayGeometry.autoGenerateStairGroups(
+                ? () {
+                    final bounds = ArchitectPathwayNetwork.landingBounds(
                       edited,
-                      groundZAt: (pt) => sampler.evaluateAt(pt) ?? storeyElev,
-                      tryGroundZAt: sampler.evaluateAt,
-                    ),
-                  )
+                      corners,
+                    );
+                    return edited.copyWith(
+                      stairGroups:
+                          ArchitectPathwayGeometry.autoGenerateStairGroups(
+                            edited,
+                            groundZAt: (pt) =>
+                                sampler.evaluateAt(pt) ?? storeyElev,
+                            tryGroundZAt: sampler.evaluateAt,
+                            startLanding: bounds.start,
+                            endLanding: bounds.end,
+                          ),
+                    );
+                  }()
                 : (!edited.autoStairs && p.autoStairs
                       ? edited.copyWith(stairGroups: const [])
                       : edited)
@@ -38907,10 +38924,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       respectLayerVisibility: true,
     );
     final storeyElev = _project.activeStorey.elevation;
+    final corners = ArchitectPathwayNetwork.resolveCorners([
+      for (final other in _project.activeStorey.pathways)
+        if (_project.isElementVisible(other.id, ArchitectLayer.pathwayLayerId))
+          other,
+    ], pathwayId: seg.id);
+    final bounds = ArchitectPathwayNetwork.landingBounds(seg, corners);
     final generated = ArchitectPathwayGeometry.autoGenerateStairGroups(
       seg,
       groundZAt: (p) => sampler.evaluateAt(p) ?? storeyElev,
       tryGroundZAt: sampler.evaluateAt,
+      startLanding: bounds.start,
+      endLanding: bounds.end,
     );
     if (generated.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -39020,16 +39045,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       respectLayerVisibility: true,
     );
     final storeyElev = storey.elevation;
+    final corners = ArchitectPathwayNetwork.resolveCorners([
+      for (final other in storey.pathways)
+        if (candidate.isElementVisible(other.id, ArchitectLayer.pathwayLayerId))
+          other,
+    ]);
     final nextPathways = [
       for (final p in storey.pathways)
         if (shouldResolve(p))
-          p.copyWith(
-            stairGroups: ArchitectPathwayGeometry.autoGenerateStairGroups(
-              p,
-              groundZAt: (pt) => sampler.evaluateAt(pt) ?? storeyElev,
-              tryGroundZAt: sampler.evaluateAt,
-            ),
-          )
+          () {
+            final bounds = ArchitectPathwayNetwork.landingBounds(p, corners);
+            return p.copyWith(
+              stairGroups: ArchitectPathwayGeometry.autoGenerateStairGroups(
+                p,
+                groundZAt: (pt) => sampler.evaluateAt(pt) ?? storeyElev,
+                tryGroundZAt: sampler.evaluateAt,
+                startLanding: bounds.start,
+                endLanding: bounds.end,
+              ),
+            );
+          }()
         else
           p,
     ];

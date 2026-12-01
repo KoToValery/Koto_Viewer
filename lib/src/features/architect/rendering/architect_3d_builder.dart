@@ -1561,6 +1561,7 @@ class Architect3dBuilder {
     double groundZ(Offset p, double fallback) =>
         terrainSampler.evaluateAt(p) ?? fallback;
 
+    final cornersByStorey = <String, List<ArchitectPathwayCorner>>{};
     List<ArchitectPathway> resolvePathways(ArchitectStorey storey) {
       final visible = [
         for (final pathway in storey.pathways)
@@ -1571,8 +1572,11 @@ class Architect3dBuilder {
               ))
             pathway,
       ];
+      final corners = visible.length >= 2
+          ? ArchitectPathwayNetwork.resolveCorners(visible)
+          : const <ArchitectPathwayCorner>[];
+      cornersByStorey[storey.id] = corners;
       if (!visible.any((p) => p.stairGroups.isNotEmpty)) return visible;
-      final corners = ArchitectPathwayNetwork.resolveCorners(visible);
       return [
         for (final pathway in visible)
           ArchitectPathwayNetwork.withStairLandings(pathway, corners),
@@ -1595,10 +1599,18 @@ class Architect3dBuilder {
     if (useExisting || useProposed) {
       final terrainCutouts = <List<Offset>>[
         // Terrain can stand above a level tread even when it meets the ramp.
-        for (final pathways in pathwaysByStorey.values)
-          for (final pathway in pathways)
+        for (final entry in pathwaysByStorey.entries) ...[
+          for (final pathway in entry.value)
             if (!pathway.closed && pathway.stairGroups.isNotEmpty)
               pathway.pavingPolygon,
+          for (final corner
+              in cornersByStorey[entry.key] ?? const <ArchitectPathwayCorner>[])
+            if (corner.a.stairGroups.isNotEmpty || corner.b.stairGroups.isNotEmpty)
+              ...ArchitectPathSolid.contours(
+                corner.pavingCorner,
+                preserveShortEdges: true,
+              ),
+        ],
       ];
       for (final s in project.storeys) {
         if (!s.isBuildingStorey || s.elevation.abs() > 0.6) continue;
@@ -1684,25 +1696,14 @@ class Architect3dBuilder {
 
       if (project.isLayerVisible(ArchitectLayer.pathwayLayerId)) {
         final resolvedPathways = pathwaysByStorey[storey.id]!;
-        for (final pathway in resolvedPathways) {
-          final first = allTris.length;
-          allTris.addAll(
-            ArchitectPathwayGeometry.buildMesh3D(
-              pathway,
-              groundZAt: (p) => groundZ(p, storey.elevation),
-              tryGroundZAt: terrainSampler.evaluateAt,
-            ),
-          );
-          mark(pathway.id, first);
-        }
-        for (final cornerMesh in ArchitectPathwayGeometry.buildCornerMeshes3D(
+        for (final mesh in ArchitectPathwayGeometry.buildNetworkMeshes3D(
           resolvedPathways,
           groundZAt: (p) => groundZ(p, storey.elevation),
           tryGroundZAt: terrainSampler.evaluateAt,
         )) {
           final first = allTris.length;
-          allTris.addAll(cornerMesh.tris);
-          mark(cornerMesh.sourceId, first);
+          allTris.addAll(mesh.tris);
+          mark(mesh.sourceId, first);
         }
 
         for (final street in storey.streets) {
