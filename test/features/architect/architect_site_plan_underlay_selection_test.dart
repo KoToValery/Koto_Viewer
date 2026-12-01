@@ -14,8 +14,10 @@ import 'package:kotoview/src/features/architect/services/architect_command_contr
 import 'package:kotoview/src/features/architect/services/architect_interaction_mode.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_site_orientation_overlay.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_transform_point_input.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_underlay_bar.dart';
 import 'package:kotoview/src/features/bim_editing/geometry/bim_coordinate_frame.dart';
+import 'package:kotoview/src/features/bim_editing/interaction/bim_pointer_interaction.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -513,9 +515,40 @@ void main() {
         greaterThan(5),
       );
 
-      // A single pick selects the actual CAD edge. Review still allows zoom.
+      // Keep the lifted marker active while moving onto and off the CAD edge.
       final frame = cadCfg.frame(const BimCoordinateFrame());
-      await tester.tapAt(workspace.screen(tester, frame.toModel(const Offset(3, 0))));
+      final edgePoint = frame.toModel(const Offset(3, 0));
+      final onEdge =
+          workspace.screen(tester, edgePoint) +
+          const Offset(0, BimPointerInteraction.touchClearancePx);
+      final offEdge = onEdge + const Offset(0, 32);
+      ArchitectTransformSnapPainter marker() {
+        final paint = tester.widget<CustomPaint>(
+          find.byKey(const ValueKey('architect-transform-snap')),
+        );
+        expect(paint.painter, isA<ArchitectTransformSnapPainter>());
+        return paint.painter! as ArchitectTransformSnapPainter;
+      }
+
+      final finger = await tester.startGesture(offEdge);
+      await tester.pump(kLongPressTimeout);
+      expect(marker().touch, isNotNull);
+      expect(marker().result.isSnapped, isFalse);
+
+      await finger.moveTo(onEdge);
+      await tester.pump();
+      expect(marker().touch, isNotNull);
+      expect(marker().result.isSnapped, isTrue);
+      expect((marker().result.point - edgePoint).distance, lessThan(1e-6));
+
+      await finger.moveTo(offEdge);
+      await tester.pump();
+      expect(marker().touch, isNotNull);
+      expect(marker().result.isSnapped, isFalse);
+
+      await finger.moveTo(onEdge);
+      await tester.pump();
+      await finger.up();
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('architect-site-orientation-apply')),

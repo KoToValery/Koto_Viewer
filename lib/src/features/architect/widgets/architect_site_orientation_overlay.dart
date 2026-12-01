@@ -120,7 +120,9 @@ class _ArchitectSiteOrientationOverlayState
               ),
             ),
           ),
+        // Keep the active hold when the hovered edge adds or removes its painter.
         Positioned.fill(
+          key: const ValueKey('architect-site-orientation-point-layer'),
           child: ArchitectTransformPointInput(
             key: ValueKey(
               selected != null
