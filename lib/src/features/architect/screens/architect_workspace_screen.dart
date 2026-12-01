@@ -13,6 +13,8 @@ import '../widgets/architect_polygon_angle_control.dart';
 import '../widgets/architect_slab_draft_bar.dart';
 import '../widgets/architect_terrain_move_overlay.dart';
 import '../widgets/architect_underlay_bar.dart';
+import '../widgets/architect_area_mask_overlay.dart';
+import '../models/architect_mask_regions.dart';
 import '../widgets/architect_cad_import_dialog.dart';
 import '../../bim_projects/services/bim_underlay_picker_helper.dart';
 import '../widgets/architect_dialog.dart';
@@ -401,6 +403,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:DRAG_TOOL] ARCHITECT 2-POINT SNAP DRAG CONTROLLER
 //   ↳ [SUB]        [TAG:UNDERLAY_DRAG] UNDERLAY 2-POINT SNAP DRAG & SELECTION
 //   ↳ [SUB]        [TAG:CAD_UNDERLAY_IMPORT] Choose and publish an underlay
+//   ↳ [SUB]        [TAG:UNDERLAY_MASK_EDITOR] Shared crop and area mask editor
 //   ↳ [SUB]        [TAG:SITE_PLAN_TOOLS] Survey alignment and parcel placement
 //   ↳ [SUB]        [TAG:SITE_LANDSCAPE_UNDERLAY] Site landscape follows its reference underlay
 //   ↳ [SUB]        [TAG:ARC_EXACT_PLACEMENT] Chord input, shaping, exact rise, commit
@@ -4430,12 +4433,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   String? _draggingTerrainId;
   Offset? _terrainDragStartModel;
   ArchitectProject? _terrainDragSource;
-  bool _underlayMaskDrafting = false;
-  String _underlayMaskMode = 'rect'; // 'rect' or 'polygon'
-  bool _underlayMaskTargetIsCad = true;
-  String? _underlayMaskTargetRasterId;
-  List<Offset> _underlayMaskPoints = [];
-  Offset? _underlayMaskDraftStart;
+  ({
+    ArchitectProject source,
+    ArchitectCadUnderlayConfig? cad,
+    ArchitectRasterUnderlay? raster,
+    ArchitectMaskShape? shape,
+    bool hideArea,
+  })? _underlayMaskEdit;
+  bool get _underlayMaskDrafting => _underlayMaskEdit != null;
 
   // --- SUBSECTION: [TAG:UNDERLAY_CROP] Selected underlay edge-grip clipping ---
   final _underlayCropEditor = ArchitectPolygonEditor();
@@ -4479,7 +4484,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _showUnderlay && _commands.isPlan && raster.visible &&
       _project.isLayerVisible(ArchitectLayer.rasterUnderlayLayerId) &&
       raster.containsLocalPoint(point) && ArchitectUnderlayClip.contains(
-          raster.hasActiveMask ? raster.maskPolygon : null, point);
+          raster.hasActiveMask ? raster.maskPolygon : null, point) &&
+      !ArchitectMaskRegions.contains(
+        raster.hiddenRegions, raster.localToPixel(point),
+      );
 
   bool get _canMoveSelectedUnderlay {
     if (_isCadUnderlaySelected) {
@@ -4910,7 +4918,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (doc == null) continue;
       result.add(
         ArchitectCadRenderLayer(
-          document: doc,
+          document: ArchitectCadEntityVisibility.visible(doc, cfg.siteHiddenEntities),
           frame: cfg.frame(fallback),
           visibility: cfg.layerOverrides,
           config: cfg,
@@ -4930,7 +4938,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             if (doc != null) {
               result.add(
                 ArchitectCadRenderLayer(
-                  document: doc,
+                  document: ArchitectCadEntityVisibility.visible(
+                    doc, siteCfg.siteHiddenEntities,
+                  ),
                   frame: siteCfg.frame(fallback),
                   visibility: siteCfg.layerOverrides,
                   config: siteCfg.copyWith(
@@ -4974,7 +4984,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final doc = _docForCadConfig(cfg);
       if (doc == null) continue;
       result.add((
-        document: doc,
+        document: ArchitectCadEntityVisibility.visible(doc, cfg.siteHiddenEntities),
         frame: cfg.frame(fallback),
         visibility: cfg.layerOverrides,
         mask: cfg.hasActiveMask ? cfg.maskPolygon : null,
@@ -5062,7 +5072,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   DxfDocument? get _currentUnderlayDoc {
     final source = _rawCurrentUnderlayDoc;
     final config = _currentCadUnderlayConfig;
-    return source != null && config != null && _project.activeStorey.isSite
+    return source != null && config != null
         ? ArchitectCadEntityVisibility.visible(source, config.siteHiddenEntities)
         : source;
   }
@@ -5875,62 +5885,88 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
+  // --- SUBSECTION: [TAG:UNDERLAY_MASK_EDITOR] Shared crop and area mask editor ---
   void _startUnderlayMaskDraft({
     required bool isCad,
-    required String mode, // 'rect' or 'polygon'
-    String? rasterId,
+    ArchitectMaskShape? shape,
+    bool hideArea = false,
   }) {
+    final cad = isCad ? _currentCadUnderlayConfig : null;
+    final raster = isCad ? null : _selectedRasterUnderlay;
+    if (isCad
+        ? cad == null || !cad.visible ||
+            _project.isSharedCadUnderlayForStorey(_project.activeStoreyId)
+        : raster == null || !raster.visible || (raster.locked && !hideArea)) {
+      return;
+    }
+    _discardGeometryCommand();
+    _cancelActiveDrags();
+    _cancelRasterCalibration();
     setState(() {
-      _underlayMaskDrafting = true;
-      _underlayMaskMode = mode;
-      _underlayMaskTargetIsCad = isCad;
-      _underlayMaskTargetRasterId = rasterId;
-      _underlayMaskPoints = [];
-      _underlayMaskDraftStart = null;
+      _underlayMaskEdit = (
+        source: _project, cad: cad, raster: raster, shape: shape, hideArea: hideArea,
+      );
     });
   }
 
-  void _commitUnderlayMask(List<Offset> polygon) {
-    if (polygon.length < 3) {
-      _cancelUnderlayMaskDraft();
-      return;
-    }
-    if (_underlayMaskTargetIsCad) {
-      final storeyId = _project.activeStorey.id;
-      final cfg = _project.cadUnderlayById(storeyId, _selectedCadUnderlayId);
-      if (cfg != null) {
-        final updated = cfg.copyWith(maskPolygon: polygon, maskEnabled: true);
-        _commands.commit(_project.withCadUnderlayUpdated(updated));
-        _saveBiMProjectIfAttached();
-      }
+  void _commitUnderlayMask(List<List<Offset>> regions) {
+    final edit = _underlayMaskEdit;
+    _cancelUnderlayMaskDraft();
+    if (edit == null || !identical(edit.source, _project)) return;
+    if (edit.cad case final cad?) {
+      _commands.commit(_project.withCadUnderlayUpdated(
+        cad.copyWith(maskPolygon: regions.single, maskEnabled: true),
+      ));
+      _saveBiMProjectIfAttached();
     } else {
-      final targetId = _underlayMaskTargetRasterId ?? _selectedRasterId;
-      if (targetId != null) {
-        final updatedList = [
-          for (final r in _project.rasterUnderlays)
-            if (r.id == targetId)
-              r.copyWith(maskPolygon: polygon, maskEnabled: true)
-            else
-              r,
-        ];
-        _commands.commit(_project.copyWith(rasterUnderlays: updatedList));
-        _saveBiMProjectIfAttached();
-      }
+      final raster = edit.raster!;
+      _updateSelectedRaster(edit.hideArea
+          ? raster.copyWith(hiddenRegions: [
+              for (final ring in regions)
+                ring.map(raster.localToPixel).toList(growable: false),
+            ])
+          : raster.copyWith(maskPolygon: regions.single, maskEnabled: true));
     }
-    setState(() {
-      _underlayMaskDrafting = false;
-      _underlayMaskDraftStart = null;
-      _underlayMaskPoints = [];
-    });
   }
 
   void _cancelUnderlayMaskDraft() {
-    setState(() {
-      _underlayMaskDrafting = false;
-      _underlayMaskDraftStart = null;
-      _underlayMaskPoints = [];
-    });
+    setState(() => _underlayMaskEdit = null);
   }
+
+  Widget _buildPlanMaskEditor({
+    required Key editorKey,
+    required List<List<Offset>> regions,
+    required ArchitectMaskShape? shape,
+    required bool singleRegion,
+    required ValueChanged<List<List<Offset>>> onApply,
+    required VoidCallback onCancel,
+    Widget? option,
+  }) => Positioned.fill(
+    child: AnimatedBuilder(
+      animation: _viewport,
+      builder: (_, _) => ArchitectAreaMaskOverlay(
+        key: editorKey,
+        regions: regions,
+        initialShape: shape,
+        singleRegion: singleRegion,
+        option: option,
+        toolbarRightInset: _canvasToolbarRightInset,
+        toModel: _screenToModel,
+        toScreen: _viewport.toScreen,
+        scale: _currentScale,
+        snap: (raw, touch, anchor) =>
+            _snapTransformPoint(raw, touch, anchor: anchor),
+        localizeSnap: _localizedSnapLabel,
+        onNavigate: (delta, factor, focal) => _viewport.navigate(
+          previousFocal: focal - delta,
+          focal: focal,
+          scaleFactor: factor,
+        ),
+        onApply: onApply,
+        onCancel: onCancel,
+      ),
+    ),
+  );
 
   Future<void> _openCadContextMenu(Offset globalPosition) async {
     final cfg = _currentCadUnderlayConfig;
@@ -5979,6 +6015,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _openCadScaleDialog();
       case 'layers':
         _openCadDxfLayersSheet();
+      case 'hide_geometry':
+        _startSiteCadVisibility();
       case 'mask':
         _openCadMaskMenu(globalPosition);
       case 'rotate':
@@ -6005,12 +6043,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       hasMask: cfg.maskPolygon != null && cfg.maskPolygon!.length >= 3,
       maskEnabled: cfg.maskEnabled,
     );
-    if (!mounted || action == null) return;
+    if (!mounted || action == null || _currentCadUnderlayConfig != cfg ||
+        _project.isSharedCadUnderlayForStorey(_project.activeStoreyId)) return;
     switch (action) {
       case 'mask_rect':
-        _startUnderlayMaskDraft(isCad: true, mode: 'rect');
+        _startUnderlayMaskDraft(isCad: true, shape: ArchitectMaskShape.rectangle);
       case 'mask_polygon':
-        _startUnderlayMaskDraft(isCad: true, mode: 'polygon');
+        _startUnderlayMaskDraft(isCad: true, shape: ArchitectMaskShape.polygon);
+      case 'mask_edit':
+        _startUnderlayMaskDraft(isCad: true);
       case 'mask_toggle':
         final updated = cfg.copyWith(maskEnabled: !cfg.maskEnabled);
         setState(() => _commands.commit(_project.withCadUnderlayUpdated(updated)));
@@ -6356,7 +6397,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   bool get _canEditSiteCadVisibility => !_underlayBusy && _isInPlanCanvas &&
-      _project.activeStorey.isSite && _currentCadUnderlayConfig != null &&
+      _currentCadUnderlayConfig != null &&
       _rawCurrentUnderlayDoc != null;
 
   void _startSiteCadVisibility() {
@@ -6615,6 +6656,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _openRasterEditDialog();
       case 'scale':
         _openRasterScaleDialog();
+      case 'hide_geometry':
+        _startUnderlayMaskDraft(isCad: false, hideArea: true);
       case 'mask':
         _openRasterMaskMenu(globalPosition);
       case 'rotate':
@@ -6635,16 +6678,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       hasMask: sel.maskPolygon != null && sel.maskPolygon!.length >= 3,
       maskEnabled: sel.maskEnabled,
     );
-    if (!mounted || action == null) return;
+    if (!mounted || action == null || _selectedRasterUnderlay != sel) return;
     switch (action) {
       case 'mask_rect':
-        _startUnderlayMaskDraft(isCad: false, mode: 'rect', rasterId: sel.id);
+        _startUnderlayMaskDraft(isCad: false, shape: ArchitectMaskShape.rectangle);
       case 'mask_polygon':
-        _startUnderlayMaskDraft(
-          isCad: false,
-          mode: 'polygon',
-          rasterId: sel.id,
-        );
+        _startUnderlayMaskDraft(isCad: false, shape: ArchitectMaskShape.polygon);
+      case 'mask_edit':
+        _startUnderlayMaskDraft(isCad: false);
       case 'mask_toggle':
         _updateSelectedRaster(sel.copyWith(maskEnabled: !sel.maskEnabled));
       case 'mask_clear':
@@ -6771,6 +6812,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _onModelChanged() {
     _syncCadRevisionHistory();
     _syncWorkspaceCameraRotation();
+    if (_underlayMaskEdit case final edit?
+        when !identical(edit.source, _project)) {
+      _underlayMaskEdit = null;
+    }
     if (_stairDraft != null && !identical(_stairDraftDocument, _modelCommands.project)) {
       _closeFreeStair();
     }
@@ -6968,6 +7013,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _cancelDrafting() {
     if (_underlayMaskDrafting) { _cancelUnderlayMaskDraft(); return; }
+    if (_siteCadVisibilityActive) {
+      setState(() => _siteCadVisibilityActive = false);
+      return;
+    }
+    if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty) {
+      _changeTool(ArchitectTool.pan, toggle: false);
+      return;
+    }
     if (_stairDraft != null) { _cancelFreeStair(); return; }
     if (_dragController.isActive) {
       _cancelDragPlacement();
@@ -11472,20 +11525,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
     }
 
-    if (_underlayMaskDrafting) {
-      if (_underlayMaskMode == 'rect') {
-        _underlayMaskDraftStart = rawModel;
-        _underlayMaskPoints = [rawModel, rawModel, rawModel, rawModel];
-        setState(() {});
-        return;
-      } else if (_underlayMaskMode == 'polygon') {
-        setState(() {
-          _underlayMaskPoints.add(rawModel);
-        });
-        return;
-      }
-    }
-
     if (_offsetOptions != null) {
 
       _previewOffset(_screenToModel(_placementPosition(event.localPosition)));
@@ -12699,25 +12738,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _updateDragAim(event.localPosition);
         setState(() {});
       }
-      return;
-    }
-    if (_underlayMaskDrafting &&
-        _underlayMaskMode == 'rect' &&
-        _underlayMaskDraftStart != null) {
-      final p1 = _underlayMaskDraftStart!;
-      final p2 = _screenToModel(event.localPosition);
-      final minX = math.min(p1.dx, p2.dx);
-      final maxX = math.max(p1.dx, p2.dx);
-      final minY = math.min(p1.dy, p2.dy);
-      final maxY = math.max(p1.dy, p2.dy);
-      setState(() {
-        _underlayMaskPoints = [
-          Offset(minX, minY),
-          Offset(maxX, minY),
-          Offset(maxX, maxY),
-          Offset(minX, maxY),
-        ];
-      });
       return;
     }
     if (_interactionMode == ArchitectInteractionMode.navigation && !_terrainDrafting) return;
@@ -15470,7 +15490,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ? '${traced.elevation!.toStringAsFixed(2)} m'
                 : context.l10n.architectSplineTraceReady);
       _activeMagneticGuides = [];
-    } else if ((_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.mask || _activeTool == ArchitectTool.spline) &&
+    } else if ((_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.spline) &&
 
         _elementTool.slabDraftPoints.isNotEmpty) {
       if (_wallDirectionLocked) return;
@@ -16025,30 +16045,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _repaintPreview();
       return;
     }
-    if (_underlayMaskDrafting) {
-      if (_underlayMaskMode == 'rect' && _underlayMaskDraftStart != null) {
-        final p1 = _underlayMaskDraftStart!;
-        final p2 = _screenToModel(event.localPosition);
-        final minX = math.min(p1.dx, p2.dx);
-        final maxX = math.max(p1.dx, p2.dx);
-        final minY = math.min(p1.dy, p2.dy);
-        final maxY = math.max(p1.dy, p2.dy);
-        if ((maxX - minX) > 0.05 && (maxY - minY) > 0.05) {
-          _commitUnderlayMask([
-            Offset(minX, minY),
-            Offset(maxX, minY),
-            Offset(maxX, maxY),
-            Offset(minX, maxY),
-          ]);
-        } else {
-          _cancelUnderlayMaskDraft();
-        }
-        return;
-      }
-      if (_underlayMaskMode == 'polygon') {
-        return;
-      }
-    }
     if (_interactionMode == ArchitectInteractionMode.navigation && !_terrainDrafting) {
       _handleTap(_screenToModel(event.localPosition));
       return;
@@ -16319,9 +16315,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _dragController.cancel();
     _dragTargetPlaced = false;
     _dragPointerOffset = Offset.zero;
-    _underlayMaskDrafting = false;
-    _underlayMaskDraftStart = null;
-    _underlayMaskPoints = [];
+    _underlayMaskEdit = null;
     _handleMoved = false;
     _handlePointerDown = null;
     _draggingElementId = null;
@@ -18672,7 +18666,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
-    if (_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.mask || _activeTool == ArchitectTool.spline) {
+    if (_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.spline) {
       if (_wallDirectionLocked) return;
 
       final pt = _resolveSlabPoint(rawModel);
@@ -18685,7 +18679,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
               math.min(16.0 / _currentScale, .20)) {
 
-        if (_activeTool == ArchitectTool.mask) { _commitMask(); return; }
 
         if (_activeTool == ArchitectTool.spline) { _commitSpline(closed: true); return; }
 
@@ -23668,7 +23661,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _activeTool == ArchitectTool.ceiling ||
         _activeTool == ArchitectTool.hatch ||
         _activeTool == ArchitectTool.floorDrain ||
-        _activeTool == ArchitectTool.mask ||
         _activeTool == ArchitectTool.spline ||
         _cutOpeningTargetId != null) {
       return _elementTool.slabDraftPoints.isNotEmpty ||
@@ -37037,12 +37029,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset? get _draftCancelAnchor {
 
-    if (_underlayMaskDrafting &&
-        _underlayMaskMode == 'polygon' &&
-        _underlayMaskPoints.isNotEmpty) {
-      return _underlayMaskPoints.last;
-    }
-
     if (_activeTool == ArchitectTool.opening && _draftStart != null && _draftEnd != null) {
       return _draftEnd!;
     }
@@ -37129,8 +37115,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       (_activeTool == ArchitectTool.slab ||
           _activeTool == ArchitectTool.ceiling ||
           _activeTool == ArchitectTool.hatch ||
-          _activeTool == ArchitectTool.floorDrain ||
-          _activeTool == ArchitectTool.mask) &&
+          _activeTool == ArchitectTool.floorDrain) &&
 
       ArchitectPolygonGeometry.valid(_elementTool.slabDraftPoints);
 
@@ -37138,11 +37123,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _activeTool == ArchitectTool.spline &&
       !_splineTraceMode &&
       _elementTool.slabDraftPoints.length >= 2;
-
-  bool get _canConfirmUnderlayMask =>
-      _underlayMaskDrafting &&
-      _underlayMaskMode == 'polygon' &&
-      _underlayMaskPoints.length >= 3;
 
   bool get _canConfirmPolyline =>
       _activeTool == ArchitectTool.cadLine &&
@@ -37160,7 +37140,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _activeTool.isLandscapeTool && _landscapeTool.canCommit(_activeTool.name);
 
   bool get _canConfirmDraft => _canConfirmDimension || _canConfirmRoofDraft || _canConfirmLandscapeDraft ||
-      _canConfirmContour || _canConfirmSpline || _canConfirmUnderlayMask || _canConfirmPolyline || _canConfirmZone ||
+      _canConfirmContour || _canConfirmSpline || _canConfirmPolyline || _canConfirmZone ||
       (_activeTool == ArchitectTool.opening && _draftStart != null && _draftEnd != null);
 
   void _commitColumnPlacement() {
@@ -39938,11 +39918,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _onConfirmDraft() {
-    if (_canConfirmUnderlayMask) {
-      _commitUnderlayMask(_underlayMaskPoints);
-      return;
-    }
-
     if (_canConfirmLandscapeDraft) {
       _commitLandscapeDraft();
       return;
@@ -39984,8 +39959,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_canConfirmContour) {
 
       if (_activeTool == ArchitectTool.hatch) { _commitHatch(); return; }
-
-      if (_activeTool == ArchitectTool.mask) { _commitMask(); return; }
 
       if (_activeTool == ArchitectTool.floorDrain) { _commitFloorDrain(); return; }
 
@@ -40232,7 +40205,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                       : _canConfirmContour ||
                               _canConfirmSpline ||
-                              _canConfirmUnderlayMask ||
                               _canConfirmPolyline ||
                               _canConfirmZone
 
@@ -40261,7 +40233,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 tooltip: _canConfirmRoofDraft ||
                         _canConfirmContour ||
                         _canConfirmSpline ||
-                        _canConfirmUnderlayMask ||
                         _canConfirmPolyline ||
                         _canConfirmZone
 
@@ -40549,8 +40520,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         ? _cursorModel
                         : null,
                     cadConfig: _paintCadUnderlayConfig,
-                    maskDraftPoints: _underlayMaskPoints,
-                    isMaskDrafting: _underlayMaskDrafting,
                     isPlacingCadUnderlay: _dragController.isDraggingToTarget &&
                         _dragController.isCadUnderlay,
                     ghostCadDocument: _dragController.isCadUnderlay ? _currentUnderlayDoc : null,
@@ -41440,53 +41409,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         Positioned(top: 8, left: 8, child: _hatchControl()),
 
-      if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty)
-        Positioned(
-          top: 8,
-          left: 8,
-          child: Material(
-            color: const Color(0xEE1E242C),
-            elevation: 4,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Colors.white24),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const AppIcon(AppIconId.mask, size: 20, color: Colors.cyanAccent),
-                  const SizedBox(width: 8),
-                  Text(context.l10n.architectToolMask, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 8),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: _maskBorder,
-                        onChanged: (v) => setState(() => _maskBorder = v ?? true),
-                      ),
-                      Text(context.l10n.architectMaskBorder, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                    ],
-                  ),
-                  if (_elementTool.slabDraftPoints.length >= 3)
-                    IconButton(
-                      tooltip: context.l10n.applyAction,
-                      icon: const AppIcon(AppIconId.confirm, color: Colors.cyanAccent),
-                      onPressed: _commitMask,
-                    ),
-                  IconButton(
-                    tooltip: context.l10n.cancel,
-                    icon: const AppIcon(AppIconId.close, color: Colors.white70),
-                    onPressed: () => setState(_elementTool.cancelSlabDrafting),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
       if (_activeTool == ArchitectTool.spline && _effectiveSelection.isEmpty)
         Positioned(
           top: 8,
@@ -41658,21 +41580,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                     )
                   : null,
               onOpenContextMenu: _openRasterContextMenu,
-            ),
-          ),
-        ),
-
-      if (_underlayMaskDrafting)
-        Positioned(
-          top: 8, left: 8, right: _canvasToolbarRightInset,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: ArchitectUnderlayCropBar(
-              polygon: _underlayMaskMode == 'polygon',
-              onApply: _underlayMaskPoints.length >= 3
-                  ? () => _commitUnderlayMask(_underlayMaskPoints)
-                  : null,
-              onCancel: _cancelUnderlayMaskDraft,
             ),
           ),
         ),
@@ -42816,11 +42723,44 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
         _buildOffsetFloatingOverlay(),
       ],
+      if (_underlayMaskEdit case final edit?)
+        _buildPlanMaskEditor(
+          editorKey: ValueKey(edit),
+          regions: edit.hideArea
+              ? [
+                  for (final ring in edit.raster!.hiddenRegions)
+                    ring.map(edit.raster!.pixelToLocal).toList(),
+                ]
+              : [
+                  if ((edit.cad?.maskPolygon ?? edit.raster?.maskPolygon)
+                      case final polygon? when polygon.length >= 3)
+                    polygon,
+                ],
+          shape: edit.shape,
+          singleRegion: !edit.hideArea,
+          onApply: _commitUnderlayMask,
+          onCancel: _cancelUnderlayMaskDraft,
+        )
+      else if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty)
+        _buildPlanMaskEditor(
+          editorKey: ObjectKey(_project),
+          regions: const [],
+          shape: ArchitectMaskShape.polygon,
+          singleRegion: true,
+          onApply: (regions) => _commitMask(regions.single),
+          onCancel: () => _changeTool(ArchitectTool.pan, toggle: false),
+          option: IconButton(
+            tooltip: context.l10n.architectMaskBorderShow,
+            isSelected: _maskBorder,
+            onPressed: () => setState(() => _maskBorder = !_maskBorder),
+            icon: const Icon(Icons.border_all),
+          ),
+        ),
       if (_siteCadVisibilityActive && _canEditSiteCadVisibility)
         Positioned.fill(
           child: ArchitectSiteCadVisibilityOverlay(
             key: ValueKey(_cadRevisionKey(_currentCadUnderlayConfig!)),
-            toolbarRightInset: _siteToolbarRightInset,
+            toolbarRightInset: _canvasToolbarRightInset,
             source: _rawCurrentUnderlayDoc!,
             config: _currentCadUnderlayConfig!,
             frame: _effectiveUnderlayFrame,
@@ -43108,9 +43048,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _commitMask() {
-    if (_elementTool.slabDraftPoints.length < 3) return;
-    final points = List<Offset>.from(_elementTool.slabDraftPoints);
+  void _commitMask(List<Offset> points) {
     final bounds = ArchitectSceneGeometry.boundsOf(points);
     final id = ArchitectElementId.next('mask');
     try {
@@ -43129,11 +43067,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
         applyDraftingDefaults: true,
       );
-      setState(() {
-        _elementTool.cancelSlabDrafting();
-        _draftStart = null;
-        _draftEnd = null;
-      });
       _saveBiMProjectIfAttached();
       HapticFeedback.lightImpact();
     } on ArgumentError {

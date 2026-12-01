@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../bim_projects/controllers/bim_viewport_controller.dart';
 import '../../bim_projects/models/bim_coordinate_frame.dart';
 import '../../dxf_viewer/models/dxf_models.dart';
+import '../models/architect_mask_regions.dart';
 import '../models/architect_underlay_models.dart';
 import 'architect_cad_underlay_renderer.dart';
 import 'architect_canvas_palette.dart';
@@ -45,8 +46,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
   final Offset? calibrationP2;
   final Offset? calibrationCursor;
   final ArchitectCadUnderlayConfig? cadConfig;
-  final List<Offset>? maskDraftPoints;
-  final bool isMaskDrafting;
   final bool isPlacingCadUnderlay;
   final DxfDocument? ghostCadDocument;
   final BimCoordinateFrame? ghostCadFrame;
@@ -82,8 +81,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
     this.calibrationP2,
     this.calibrationCursor,
     this.cadConfig,
-    this.maskDraftPoints,
-    this.isMaskDrafting = false,
     this.isPlacingCadUnderlay = false,
     this.ghostCadDocument,
     this.ghostCadFrame,
@@ -110,10 +107,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
         showGeodesyLayer &&
         (geodeticContours.isNotEmpty || geodeticPoints.isNotEmpty);
     final hasCalibration = calibrationP1 != null || calibrationCursor != null;
-    final hasMaskDraft =
-        isMaskDrafting &&
-        maskDraftPoints != null &&
-        maskDraftPoints!.isNotEmpty;
     final hasGhostCad =
         isPlacingCadUnderlay &&
         ghostCadDocument != null &&
@@ -123,7 +116,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
         !hasRaster &&
         !hasTopo &&
         !hasCalibration &&
-        !hasMaskDraft &&
         !hasGhostCad &&
         !isDragActive &&
         !isCadSelected) {
@@ -141,21 +133,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
         if (img == null) continue;
 
         canvas.save();
-        if (raster.hasActiveMask) {
-          final clipPath = Path()
-            ..moveTo(
-              raster.maskPolygon!.first.dx,
-              raster.maskPolygon!.first.dy,
-            );
-          for (var i = 1; i < raster.maskPolygon!.length; i++) {
-            clipPath.lineTo(
-              raster.maskPolygon![i].dx,
-              raster.maskPolygon![i].dy,
-            );
-          }
-          clipPath.close();
-          canvas.clipPath(clipPath);
-        }
+        _clipRaster(canvas, raster);
 
         canvas.translate(raster.position.dx, raster.position.dy);
         if (raster.rotationRad.abs() > 1e-7) {
@@ -194,7 +172,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
 
         // Draw mask boundary outline
         if (raster.hasActiveMask &&
-            (raster.id == selectedRasterId || isMaskDrafting)) {
+            raster.id == selectedRasterId) {
           final maskPath = Path()
             ..moveTo(
               raster.maskPolygon!.first.dx,
@@ -257,9 +235,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
     }
 
     // 5. Paint Mask Drafting Preview
-    if (hasMaskDraft) {
-      _paintMaskDraft(canvas);
-    }
 
     // 6. Paint Ghost CAD Underlay Placement Preview
     if (hasGhostCad) {
@@ -401,44 +376,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
       canvas.drawCircle(pt, 2.5 / viewport.scale, dotPaint);
     }
 
-    canvas.restore();
-  }
-
-  void _paintMaskDraft(Canvas canvas) {
-    if (maskDraftPoints == null || maskDraftPoints!.isEmpty) return;
-
-    canvas.save();
-    viewport.applyToCanvas(canvas);
-
-    final previewPath = Path()
-      ..moveTo(maskDraftPoints!.first.dx, maskDraftPoints!.first.dy);
-    for (var i = 1; i < maskDraftPoints!.length; i++) {
-      previewPath.lineTo(maskDraftPoints![i].dx, maskDraftPoints![i].dy);
-    }
-    if (maskDraftPoints!.length >= 3) {
-      previewPath.close();
-      final fillPaint = Paint()
-        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.12)
-        ..style = PaintingStyle.fill;
-      canvas.drawPath(previewPath, fillPaint);
-    }
-    final strokePaint = Paint()
-      ..color = const Color(0xFF00E5FF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8 / viewport.scale;
-    canvas.drawPath(previewPath, strokePaint);
-
-    final handlePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-    final handleBorder = Paint()
-      ..color = const Color(0xFF00E5FF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4 / viewport.scale;
-    for (final pt in maskDraftPoints!) {
-      canvas.drawCircle(pt, 4.0 / viewport.scale, handlePaint);
-      canvas.drawCircle(pt, 4.0 / viewport.scale, handleBorder);
-    }
     canvas.restore();
   }
 
@@ -759,6 +696,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
           .firstOrNull;
       if (img != null && raster != null) {
         canvas.save();
+        _clipRaster(canvas, raster, delta: ghostRasterPosition! - raster.position);
         canvas.translate(ghostRasterPosition!.dx, ghostRasterPosition!.dy);
         if (raster.rotationRad.abs() > 1e-7) {
           canvas.rotate(raster.rotationRad);
@@ -882,6 +820,24 @@ class ArchitectUnderlayPainter extends CustomPainter {
     canvas.restore();
   }
 
+  void _clipRaster(
+    Canvas canvas,
+    ArchitectRasterUnderlay raster, {
+    Offset delta = Offset.zero,
+  }) {
+    if (!raster.hasActiveMask && raster.hiddenRegions.isEmpty) return;
+    final path = Path()
+      ..addPolygon(
+        raster.hasActiveMask ? raster.maskPolygon! : raster.localCorners,
+        true,
+      );
+    canvas.clipPath(ArchitectMaskRegions.subtract(
+      delta == Offset.zero ? path : path.shift(delta),
+      raster.hiddenRegions,
+      (point) => raster.pixelToLocal(point) + delta,
+    ));
+  }
+
   void _drawDashedLine(
     Canvas canvas,
     Offset p1,
@@ -997,8 +953,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
       calibrationP2 != oldDelegate.calibrationP2 ||
       calibrationCursor != oldDelegate.calibrationCursor ||
       cadConfig != oldDelegate.cadConfig ||
-      isMaskDrafting != oldDelegate.isMaskDrafting ||
-      !listEquals(maskDraftPoints, oldDelegate.maskDraftPoints) ||
       isCadSelected != oldDelegate.isCadSelected ||
       isDragActive != oldDelegate.isDragActive ||
       isDragPickingBase != oldDelegate.isDragPickingBase ||

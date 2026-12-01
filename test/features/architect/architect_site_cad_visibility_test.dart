@@ -7,6 +7,8 @@ import 'package:kotoview/src/features/architect/services/architect_cad_entity_vi
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
 import 'package:kotoview/src/features/architect/services/architect_site_orientation.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_underlay_bar.dart';
+import 'package:kotoview/src/features/bim_editing/interaction/bim_pointer_interaction.dart';
 import 'package:kotoview/src/features/dxf_viewer/binary/kcad_reader.dart';
 import 'package:kotoview/src/features/dxf_viewer/binary/kcad_writer.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
@@ -23,10 +25,12 @@ const _label = DxfText(
   height: .3,
 );
 
-DxfDocument _source() => DxfDocument(
+const _circle = DxfCircle(center: Offset(4, 4), radius: .55);
+
+DxfDocument _source({bool extraCircle = false}) => DxfDocument(
   layers: {'0': DxfLayer(name: '0')},
   blocks: const {},
-  entities: const [_line, _crossing, _label],
+  entities: [_line, _crossing, _label, if (extraCircle) _circle],
   headerVars: const {},
   bounds: const Rect.fromLTWH(0, 0, 7, 5),
   entityStats: const {},
@@ -214,5 +218,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(hidden(), {2});
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('technical CAD picks circles and lines with lifted touch', (
+    tester,
+  ) async {
+    final starter = _project();
+    final floor = starter.storeys.firstWhere((s) => s.isBuildingStorey);
+    final project = starter
+        .copyWith(activeStoreyId: floor.id)
+        .withCadUnderlayAdded(
+          ArchitectCadUnderlayConfig(
+            id: 'technical',
+            storeyId: floor.id,
+            fileName: 'detail.dxf',
+            internalCopyPath: '',
+          ),
+        );
+    final model = ArchitectCommandController(project);
+    addTearDown(model.dispose);
+    final source = _source(extraCircle: true);
+    await workspace.open(tester, model, underlays: {floor.id: source});
+    workspace
+        .camera(tester)
+        .fit(const Rect.fromLTWH(-2, -2, 12, 9), padding: 120);
+    await tester.pumpAndSettle();
+    await tester.tapAt(workspace.screen(tester, const Offset(4, 2)));
+    await tester.pumpAndSettle();
+    tester
+        .widget<ArchitectCadUnderlayBar>(find.byType(ArchitectCadUnderlayBar))
+        .onOpenContextMenu!(const Offset(145, 100));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide objects'));
+    await tester.pumpAndSettle();
+
+    final lifted =
+        workspace.screen(tester, const Offset(4.55, 4)) +
+        const Offset(0, BimPointerInteraction.touchClearancePx);
+    final hold = await tester.startGesture(lifted);
+    await tester.pump(const Duration(milliseconds: 600));
+    await hold.up();
+    await tester.tapAt(workspace.screen(tester, const Offset(6.5, 2)));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('architect-site-cad-visibility-apply')),
+    );
+    await tester.pumpAndSettle();
+    expect(model.project.cadUnderlays[floor.id]!.siteHiddenEntities, {0, 3});
+    expect(
+      model.project.cadUnderlays[starter.activeStoreyId]!.siteHiddenEntities,
+      isEmpty,
+    );
+    final painter = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.painter)
+        .whereType<ArchitectUnderlayPainter>()
+        .first;
+    expect(painter.document!.entities, [_crossing, _label]);
+    final l = AppLocalizationsEn();
+    final drawing = ArchitectSavedDrawing(
+      id: 'plan:floor',
+      sourceId: floor.id,
+      kind: ArchitectDrawingKind.plan,
+    );
+    final sources = ArchitectPublicationSources(
+      underlays: {'technical': source},
+    );
+    expect(
+      ArchitectDrawingPublisher.build(
+        model.project,
+        drawing,
+        100,
+        l,
+        sources: sources,
+      ).operations.length,
+      ArchitectDrawingPublisher.build(
+            project,
+            drawing,
+            100,
+            l,
+            sources: sources,
+          ).operations.length -
+          2,
+    );
+    expect(model.undoCount, 1);
   });
 }

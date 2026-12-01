@@ -15,6 +15,14 @@ and save/ZIP handling.
 stream to `DwgExportService` for native DWG encoding; no project mutation or
 viewport/gesture routing change is involved.
 
+The selected placement's area mask opens `ArchitectAreaMaskOverlay` in
+`ArchitectSheetViewport`. The overlay uses the sheet's paper snaps and saves
+`ArchitectDrawingPlacement.hiddenRegions` in source metres. The viewport and
+`ArchitectSheetComposer` subtract the areas from the visible frame.
+`ArchitectDxfExport.exportSheets` also clips the model-space drawing block
+before writing it, including hatch loops and pattern segments. DWG encodes
+that same clipped geometry.
+
 1. Use this map to find the relevant section tag, class, or method name.
 2. Search the current Dart source with `rg -n "\[TAG:<NAME>\]|<SymbolName>" lib/src/features/architect/widgets/architect_sheets_screen.dart`.
 3. For behavior changes, read the target implementation and its immediate callers/callees; follow the Reference-First protocol in `AGENTS.md` / `GEMINI.md`.

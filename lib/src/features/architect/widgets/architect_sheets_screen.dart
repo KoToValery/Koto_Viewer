@@ -84,6 +84,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
   ArchitectDrawingPlacement? pendingPlacement;
   ArchitectSavedDrawing? pendingDrawing;
   bool cropMode = false;
+  ArchitectDrawingPlacement? maskTarget;
   bool busy = false;
   final viewportKey = GlobalKey<ArchitectSheetViewportState>();
   final drawingScenes = <Object, ArchitectVectorScene>{};
@@ -125,6 +126,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     pendingPlacement = null;
     pendingDrawing = null;
     cropMode = false;
+    maskTarget = null;
   });
 
   void message(String value) => ScaffoldMessenger.of(
@@ -278,6 +280,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
       pendingPlacement = null;
       pendingDrawing = null;
       cropMode = false;
+      maskTarget = null;
     });
   }
 
@@ -421,6 +424,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
       pendingDrawing = drawing;
       pendingPlacement = place;
       cropMode = false;
+      maskTarget = null;
     });
   }
 
@@ -512,6 +516,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
         frame: p.frame.shift(const Offset(10, 10)),
       );
       cropMode = false;
+      maskTarget = null;
     });
   }
 
@@ -830,7 +835,8 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     animation: widget.controller,
     builder: (context, _) {
       final l = context.l10n, s = sheet, p = placement;
-      final editing = pendingPlacement != null || cropMode;
+      final masking = maskTarget != null && identical(maskTarget, p);
+      final editing = pendingPlacement != null || cropMode || masking;
       final revision = ArchitectDrawingPublisher.sourceRevision(project);
       if (sceneRevision != revision ||
           !identical(sceneLabels, l) ||
@@ -1056,6 +1062,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                                 pendingPlacement = null;
                                 pendingDrawing = null;
                                 cropMode = false;
+                                maskTarget = null;
                               }),
                       ),
                     ),
@@ -1124,6 +1131,15 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                             ? null
                             : () => setState(() => cropMode = true),
                         icon: const AppIcon(AppIconId.cutOpening),
+                      ),
+                      IconButton(
+                        key: const ValueKey('architect-sheet-hide-area'),
+                        tooltip: l.architectMaskHideArea,
+                        onPressed: p.locked || busy ||
+                                !ArchitectSheetGeometry.valid(p)
+                            ? null
+                            : () => setState(() => maskTarget = p),
+                        icon: const AppIcon(AppIconId.mask),
                       ),
                       IconButton(
                         key: const ValueKey('architect-sheet-scale'),
@@ -1291,6 +1307,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                       onSelect: (id) => setState(() {
                         selected = id;
                         cropMode = false;
+                        maskTarget = null;
                       }),
                       onMove: savePlacement,
                       onOpenSource: (id) {
@@ -1314,6 +1331,16 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                         setState(() => cropMode = false);
                       },
                       onCancelCrop: () => setState(() => cropMode = false),
+                      maskMode: masking,
+                      resolvePlacement: (value) =>
+                          ArchitectSheetGeometry.resolveOrientation(value, project),
+                      onMask: (value) {
+                        if (identical(maskTarget, placement)) {
+                          savePlacement(value);
+                        }
+                        setState(() => maskTarget = null);
+                      },
+                      onCancelMask: () => setState(() => maskTarget = null),
                       busy: busy,
                       titleBlock: ArchitectSheetLayout.titleBlock(project, s),
                       drawingLabel: drawingLabel,

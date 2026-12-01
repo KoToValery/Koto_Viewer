@@ -12,8 +12,10 @@ import '../../bim_editing/widgets/bim_editing_viewport.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_vector_scene.dart';
 import '../rendering/architect_picture_cache.dart';
+import '../rendering/architect_snap_helper.dart';
 import '../services/architect_sheet_geometry.dart';
 import '../services/architect_sheet_layout.dart';
+import 'architect_area_mask_overlay.dart';
 
 /// Paper-space editing. Camera gestures share the plan's pointer owner, while
 /// temporary edits stay outside document history until explicitly completed.
@@ -37,6 +39,10 @@ class ArchitectSheetViewport extends StatefulWidget {
     this.cropMode = false,
     required this.onCrop,
     required this.onCancelCrop,
+    this.maskMode = false,
+    this.onMask,
+    this.onCancelMask,
+    this.resolvePlacement,
     this.titleBlock,
     this.drawingLabel,
     this.busy = false,
@@ -63,7 +69,11 @@ class ArchitectSheetViewport extends StatefulWidget {
   final ValueChanged<String> onOpenSource;
   final ArchitectDrawingPlacement? pendingPlacement;
   final VoidCallback onCancelPlacement, onCancelCrop;
-  final bool cropMode, busy;
+  final bool cropMode, maskMode, busy;
+  final ValueChanged<ArchitectDrawingPlacement>? onMask;
+  final VoidCallback? onCancelMask;
+  final ArchitectDrawingPlacement Function(ArchitectDrawingPlacement)?
+      resolvePlacement;
   final Rect? titleBlock;
   final String Function(ArchitectDrawingPlacement)? drawingLabel;
 
@@ -269,7 +279,7 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
     if (!ArchitectSheetGeometry.valid(p)) {
       return p.frame.isFinite && !p.frame.isEmpty && p.frame.contains(point);
     }
-    return ArchitectSheetGeometry.clipPath(p).contains(point) ||
+    return ArchitectSheetGeometry.framePath(p).contains(point) ||
         (_titleRect(p)?.contains(point) ?? false);
   }
 
@@ -665,7 +675,8 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
           ),
         );
       }
-      for (final place in shown.placements) {
+      for (final raw in shown.placements) {
+        final place = widget.resolvePlacement?.call(raw) ?? raw;
         if (!_visible(place, view)) continue;
         final drawing = _contentPicture(place);
         layers.add(
@@ -816,7 +827,9 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
       onKeyEvent: (_, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
-          if (widget.cropMode) {
+          if (widget.maskMode) {
+            widget.onCancelMask?.call();
+          } else if (widget.cropMode) {
             widget.onCancelCrop();
           } else if (_pending != null) {
             widget.onCancelPlacement();
@@ -837,6 +850,7 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
                 widget.sheet.id,
                 widget.selectedId,
                 widget.cropMode,
+                widget.maskMode,
                 widget.pendingPlacement?.id,
                 widget.busy,
               ),
@@ -854,6 +868,52 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
               ),
             ),
           ),
+          if (widget.maskMode && selected != null)
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: transform,
+                builder: (_, _) {
+                  final original = selected!;
+                  final place =
+                      widget.resolvePlacement?.call(original) ?? original;
+                  return ArchitectAreaMaskOverlay(
+                    key: ValueKey((widget.sheet.id, original.id)),
+                    regions: [
+                      for (final ring in place.hiddenRegions)
+                        [
+                          for (final point in ring)
+                            ArchitectSheetGeometry.sourceToPaper(place, point),
+                        ],
+                    ],
+                    toModel: screenToPaper,
+                    toScreen: paperToScreen,
+                    scale: pixelsPerMm,
+                    snap: (point, _, _) {
+                      final snapped = _snapPoint(point);
+                      return ArchitectSnapResult(
+                        point: snapped,
+                        isSnapped: snapped != point,
+                      );
+                    },
+                    onNavigate: (delta, factor, focal) => navigation.navigate(
+                      previousFocal: focal - delta,
+                      focal: focal,
+                      scaleFactor: factor,
+                    ),
+                    onApply: (rings) => widget.onMask?.call(
+                      original.copyWith(hiddenRegions: [
+                        for (final ring in rings)
+                          [
+                            for (final point in ring)
+                              ArchitectSheetGeometry.paperToSource(place, point),
+                          ],
+                      ]),
+                    ),
+                    onCancel: () => widget.onCancelMask?.call(),
+                  );
+                },
+              ),
+            ),
           if (_boundary != null)
             Positioned(
               top: 8,
@@ -1071,11 +1131,16 @@ class _PlacementCropClipper extends CustomClipper<Path> {
   final ArchitectDrawingPlacement place;
   @override
   Path getClip(Size size) =>
-      Path()..addPolygon(ArchitectSheetGeometry.localContour(place), true);
+      ArchitectSheetGeometry.clipPath(place).shift(-place.frame.topLeft);
   @override
   bool shouldReclip(covariant _PlacementCropClipper old) =>
       place.frame.size != old.place.frame.size ||
-      !identical(place.crop, old.place.crop);
+      !identical(place.crop, old.place.crop) ||
+      !identical(place.hiddenRegions, old.place.hiddenRegions) ||
+      (place.hiddenRegions.isNotEmpty &&
+          (place.anchor != old.place.anchor ||
+              place.rotation != old.place.rotation ||
+              place.scale != old.place.scale));
 }
 
 class _SheetViewportPainter extends CustomPainter {

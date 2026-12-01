@@ -58,6 +58,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:STATE_FIELDS] | Tool flags, drafting state, caches, and preview state |
 | [TAG:UNDERLAY_TOOLS] | CAD/raster underlay handlers and related state |
 | [TAG:UNDERLAY_CROP] | Selected CAD/raster clipping grips, isolated preview and one-release commit |
+| [TAG:UNDERLAY_MASK_EDITOR] | Shared mask input for drawing masks, CAD/raster crops and interior raster exclusions |
 | [TAG:SITE_LANDSCAPE_UNDERLAY] | Translate the Site Plan landscape when its linked CAD or raster underlay moves |
 | [TAG:CAD_UNDERLAY_IMPORT] | Choose an underlay file, review CAD units or choose a PDF page, then publish |
 | [TAG:UNDERLAY_DRAG] | Underlay snap and repositioning |
@@ -512,6 +513,18 @@ the preview. `ArchitectUnderlayClip` supplies inclusive mask hits and clipped
 CAD segments for shared/wall/endpoint snaps. Cropped areas cannot steal selection
 or snaps; selected boundary grips remain available for expansion. Raster direct
 drag also previews without mutation, translating its mask in the same final edit.
+
+`[TAG:UNDERLAY_MASK_EDITOR]` uses `ArchitectAreaMaskOverlay` for two-corner
+rectangles, polygons, and shared polygon grips. CAD and raster exterior crops
+commit to `maskPolygon`. Raster interior exclusions use image pixels so
+they follow scale, rotation, and translation. The standalone `ArchitectTool.mask`
+uses the same point input and creates one `PlaceArchitectCadPrimitive`.
+
+`_startSiteCadVisibility` also handles technical CAD from the underlay context
+menu. Its lifted touch target picks whole source entities and commits their
+revision-local indices. The active underlay, extra CAD layers, snaps and
+publication read the same filtered document. The original source is used for
+picking objects to restore.
 Regression coverage: `architect_drawing_controls_revision_test.dart`,
 `architect_ellipse_geometry_test.dart`, `architect_underlay_mask_snap_test.dart`
 and `architect_underlay_snapshot_test.dart`.

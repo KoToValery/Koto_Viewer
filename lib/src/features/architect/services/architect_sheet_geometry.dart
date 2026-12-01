@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../models/architect_mask_regions.dart';
 import '../models/architect_project.dart';
 import 'architect_site_orientation.dart';
 
@@ -49,7 +50,7 @@ abstract final class ArchitectSheetGeometry {
     for (final point in localContour(place)) point + place.frame.topLeft,
   ];
 
-  static Path clipPath(ArchitectDrawingPlacement place) {
+  static Path framePath(ArchitectDrawingPlacement place) {
     final points = contour(place);
     final path = Path();
     if (points.length >= 3 &&
@@ -58,6 +59,13 @@ abstract final class ArchitectSheetGeometry {
     }
     return path;
   }
+
+  static Path clipPath(ArchitectDrawingPlacement place) =>
+      ArchitectMaskRegions.subtract(
+        framePath(place),
+        place.hiddenRegions,
+        (point) => sourceToPaper(place, point),
+      );
 
   static bool valid(ArchitectDrawingPlacement place) {
     if (!place.frame.isFinite ||

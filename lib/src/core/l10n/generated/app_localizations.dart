@@ -24510,6 +24510,36 @@ abstract class AppLocalizations {
   /// **'Polygon'**
   String get architectUnderlayPolygonCrop;
 
+  /// No description provided for @architectUnderlayHideObjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide objects'**
+  String get architectUnderlayHideObjects;
+
+  /// No description provided for @architectMaskHideArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide area'**
+  String get architectMaskHideArea;
+
+  /// No description provided for @architectMaskEditCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit crop'**
+  String get architectMaskEditCrop;
+
+  /// No description provided for @architectMaskRectangleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick two opposite corners.'**
+  String get architectMaskRectangleHint;
+
+  /// No description provided for @architectMaskGripHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a grip, then pick its new position. Tap inside a different area to select it.'**
+  String get architectMaskGripHint;
+
   /// No description provided for @architectUnderlayUnsupportedFormat.
   ///
   /// In en, this message translates to:

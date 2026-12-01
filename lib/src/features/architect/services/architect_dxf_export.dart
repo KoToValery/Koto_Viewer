@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/painting.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../bim_projects/models/bim_coordinate_frame.dart';
+import '../models/architect_mask_regions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_path_solid.dart';
 import '../rendering/architect_vector_scene.dart';
@@ -192,6 +193,7 @@ abstract final class ArchitectDxfExport {
             factor: place.scale / 1000 / project.units.scaleToMeters,
             drawingScale: place.scale,
             geodeticFrame: geodeticFrame,
+            hiddenRegions: place.hiddenRegions,
             isCancelled: isCancelled,
           ),
         });
@@ -434,6 +436,7 @@ Future<List<Map<String, Object?>>> _prepare(
   double yOrigin = 0,
   int? drawingScale,
   BimCoordinateFrame? geodeticFrame,
+  List<List<Offset>> hiddenRegions = const [],
   bool Function()? isCancelled,
 }) async {
   final result = <Map<String, Object?>>[];
@@ -442,6 +445,13 @@ Future<List<Map<String, Object?>>> _prepare(
   _Pattern? lastPattern;
   var lastPatternIndex = -2;
   final clipContours = Map<Path, List<_Contour>>.identity();
+  final viewMask = hiddenRegions.isEmpty
+      ? null
+      : ArchitectMaskRegions.union(
+          hiddenRegions, (point) => point * (1000 / scene.denominator),
+        );
+  final viewMaskBounds = viewMask?.getBounds();
+  final clippedByMask = Map<Path, Path>.identity();
   final knockouts = <(int, Path, Rect)>[];
   final clippedByKnockouts = Map<Path, (int, Path)>.identity();
   var passedKnockouts = 0;
@@ -456,25 +466,40 @@ Future<List<Map<String, Object?>>> _prepare(
   }
 
   Path? effectiveClip(ArchitectVectorOp op) {
-    final original = op.clip;
+    final clip = op.clip;
+    final Path? original;
+    if (viewMask != null &&
+        (clip?.getBounds() ?? op.bounds).overlaps(viewMaskBounds!)) {
+      original = clip != null
+          ? clippedByMask.putIfAbsent(
+              clip, () => Path.combine(PathOperation.difference, clip, viewMask),
+            )
+          : Path.combine(
+              PathOperation.difference,
+              Path()..addRect(op.bounds.inflate(.001)),
+              viewMask,
+            );
+    } else {
+      original = clip;
+    }
     if (passedKnockouts == knockouts.length) return original;
     final cached = clippedByKnockouts[original];
     if (cached != null && cached.$1 == passedKnockouts) return cached.$2;
     final bounds = (original?.getBounds() ?? op.bounds).inflate(.001);
-    var clip = original;
+    var effective = original;
     for (var i = passedKnockouts; i < knockouts.length; i++) {
       final (_, path, area) = knockouts[i];
       if (!area.overlaps(bounds)) continue;
-      clip = Path.combine(
+      effective = Path.combine(
         PathOperation.difference,
-        clip ?? (Path()..addRect(bounds)),
+        effective ?? (Path()..addRect(bounds)),
         path,
       );
     }
     if (original != null) {
-      clippedByKnockouts[original] = (passedKnockouts, clip!);
+      clippedByKnockouts[original] = (passedKnockouts, effective!);
     }
-    return clip;
+    return effective;
   }
 
   List<_Contour> mask(Path clip) =>

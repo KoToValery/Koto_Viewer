@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'architect_mask_regions.dart';
+
 enum ArchitectAnnotationRole {
   ordinary,
   dimension,
@@ -300,6 +302,9 @@ class ArchitectDrawingPlacement {
   /// A null boundary retains the legacy rectangular viewport.
   final List<Offset>? crop;
 
+  /// Excluded contours in source metres. They follow the drawing on the sheet.
+  final List<List<Offset>> hiddenRegions;
+
   /// Sheet-instance visibility layered over the saved drawing defaults.
   final Map<String, bool> visibilityOverrides;
   const ArchitectDrawingPlacement({
@@ -314,6 +319,7 @@ class ArchitectDrawingPlacement {
     this.locked = false,
     this.showTitle = true,
     this.crop,
+    this.hiddenRegions = const [],
     this.visibilityOverrides = const {},
   });
   ArchitectDrawingPlacement copyWith({
@@ -329,6 +335,7 @@ class ArchitectDrawingPlacement {
     bool? showTitle,
     List<Offset>? crop,
     bool clearCrop = false,
+    List<List<Offset>>? hiddenRegions,
     Map<String, bool>? visibilityOverrides,
   }) => ArchitectDrawingPlacement(
     id: id ?? this.id,
@@ -342,6 +349,7 @@ class ArchitectDrawingPlacement {
     locked: locked ?? this.locked,
     showTitle: showTitle ?? this.showTitle,
     crop: clearCrop ? null : crop ?? this.crop,
+    hiddenRegions: hiddenRegions ?? this.hiddenRegions,
     visibilityOverrides: visibilityOverrides ?? this.visibilityOverrides,
   );
   Map<String, dynamic> toJson() => {
@@ -357,6 +365,8 @@ class ArchitectDrawingPlacement {
     'locked': locked,
     'showTitle': showTitle,
     if (crop != null) 'crop': crop!.map(_xy).toList(),
+    if (hiddenRegions.isNotEmpty)
+      'hiddenRegions': ArchitectMaskRegions.toJson(hiddenRegions),
     if (visibilityOverrides.isNotEmpty)
       'visibilityOverrides': visibilityOverrides,
   };
@@ -383,6 +393,7 @@ class ArchitectDrawingPlacement {
       locked: j['locked'] == true,
       showTitle: j['showTitle'] != false,
       crop: _crop(j['crop']),
+      hiddenRegions: ArchitectMaskRegions.fromJson(j['hiddenRegions']),
       visibilityOverrides: Map<String, bool>.from(
         j['visibilityOverrides'] as Map? ?? {},
       ),

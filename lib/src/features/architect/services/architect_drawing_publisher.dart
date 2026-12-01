@@ -266,7 +266,7 @@ class ArchitectDrawingPublisher {
           );
           ArchitectElementsPainterHelper.drawUnderlay(
             canvas: canvas,
-            underlayDoc: s.isSite && cad != null
+            underlayDoc: cad != null
                 ? ArchitectCadEntityVisibility.visible(underlayDoc, cad.siteHiddenEntities)
                 : underlayDoc,
             zoomScale: scope.renderScale / frame.unitsPerMeter,

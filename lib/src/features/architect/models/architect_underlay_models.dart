@@ -7,6 +7,7 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../../bim_editing/geometry/bim_coordinate_frame.dart';
 import '../../bim_editing/geometry/bim_transform_2d.dart';
 import '../../dxf_viewer/models/dxf_models.dart';
+import 'architect_mask_regions.dart';
 
 /// Role separation between the Site Plan geodetic survey underlay and floor-plan technical underlays.
 enum ArchitectUnderlayKind { geodetic, technical }
@@ -51,7 +52,8 @@ class ArchitectCadUnderlayConfig {
   final double rotationRad;
   final Set<String> hiddenDxfLayers;
   final Set<String> shownDxfLayers;
-  /// Root entity positions in this immutable CAD revision, hidden on Site Plan.
+  /// Hidden root entities in this CAD revision. The original property name is
+  /// retained for projects that used the Site Plan command.
   final Set<int> siteHiddenEntities;
   final ArchitectUnderlayKind kind;
   final ArchitectTechnicalUnderlayDiscipline discipline;
@@ -365,6 +367,8 @@ class ArchitectRasterUnderlay {
   final ArchitectTechnicalUnderlayDiscipline discipline;
   final List<Offset>? maskPolygon;
   final bool maskEnabled;
+  /// Interior exclusions in image pixels, independent of placement.
+  final List<List<Offset>> hiddenRegions;
 
   const ArchitectRasterUnderlay({
     required this.id,
@@ -385,6 +389,7 @@ class ArchitectRasterUnderlay {
     this.discipline = ArchitectTechnicalUnderlayDiscipline.general,
     this.maskPolygon,
     this.maskEnabled = true,
+    this.hiddenRegions = const [],
   });
 
   bool get hasActiveMask =>
@@ -528,6 +533,7 @@ class ArchitectRasterUnderlay {
     List<Offset>? maskPolygon,
     bool clearMask = false,
     bool? maskEnabled,
+    List<List<Offset>>? hiddenRegions,
   }) => ArchitectRasterUnderlay(
     id: id ?? this.id,
     storeyId: storeyId ?? this.storeyId,
@@ -547,6 +553,7 @@ class ArchitectRasterUnderlay {
     discipline: discipline ?? this.discipline,
     maskPolygon: clearMask ? null : (maskPolygon ?? this.maskPolygon),
     maskEnabled: maskEnabled ?? this.maskEnabled,
+    hiddenRegions: hiddenRegions ?? this.hiddenRegions,
   );
 
   Map<String, dynamic> toJson() => {
@@ -572,6 +579,8 @@ class ArchitectRasterUnderlay {
         for (final p in maskPolygon!) {'x': p.dx, 'y': p.dy},
       ],
     if (!maskEnabled) 'maskEnabled': false,
+    if (hiddenRegions.isNotEmpty)
+      'hiddenRegions': ArchitectMaskRegions.toJson(hiddenRegions),
   };
 
   factory ArchitectRasterUnderlay.fromJson(Map<String, dynamic> json) {
@@ -615,6 +624,7 @@ class ArchitectRasterUnderlay {
             ]
           : null,
       maskEnabled: json['maskEnabled'] != false,
+      hiddenRegions: ArchitectMaskRegions.fromJson(json['hiddenRegions']),
     );
   }
 }

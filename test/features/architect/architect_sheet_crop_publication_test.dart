@@ -6,13 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
+import 'package:kotoview/src/core/services/dwg_reader_service.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_dimension_layout.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
+import 'package:kotoview/src/features/architect/services/architect_dxf_export.dart';
+import 'package:kotoview/src/features/architect/services/architect_dwg_export.dart';
 import 'package:kotoview/src/features/architect/services/architect_pdf_export.dart';
 import 'package:kotoview/src/features/architect/services/architect_sheet_composer.dart';
+import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
+import 'package:kotoview/src/features/dxf_viewer/parser/dxf_parser.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 const _drawing = ArchitectSavedDrawing(
@@ -131,6 +136,69 @@ void main() {
     );
     expect(published.clip!.contains(const Offset(100, 100)), isFalse);
   });
+
+  test(
+    'sheet masks remove hatch interiors from native model-space CAD exports',
+    () async {
+      final project = _project();
+      final placement = _placement.copyWith(
+        hiddenRegions: const [
+          [Offset(2, 1), Offset(5, 1), Offset(5, 3), Offset(2, 3)],
+          [Offset(4, 2), Offset(7, 2), Offset(7, 4), Offset(4, 4)],
+        ],
+      );
+      final sheet = ArchitectSheet(id: 'sheet', placements: [placement]);
+      final saved = ArchitectSheet.fromJson(sheet.toJson());
+      expect(saved.placements.single.hiddenRegions, placement.hiddenRegions);
+      final scene = ArchitectSheetComposer.compose(project, saved, l);
+      final hatch = scene.operations.firstWhere(
+        (op) => op.sources.contains('hatch'),
+      );
+      expect(hatch.clip!.contains(const Offset(30, 40)), isTrue);
+      expect(hatch.clip!.contains(const Offset(65, 45)), isFalse);
+      expect(hatch.clip!.contains(const Offset(80, 55)), isFalse);
+
+      final files = await ArchitectDxfExport.exportSheets(project, [saved], l);
+      void check(DxfDocument cad) {
+        final hatches = cad.blocks['KOTO_DRAWING_1']!.entities
+            .whereType<DxfHatch>()
+            .toList();
+        expect(hatches, isNotEmpty);
+        expect(hatches.any((hatch) => hatch.isWipeout), isFalse);
+        final paths = hatches.map((hatch) {
+          final path = Path()..fillType = PathFillType.evenOdd;
+          for (final ring in hatch.boundaryPaths) {
+            path.addPolygon(ring, true);
+          }
+          return path;
+        }).toList();
+        expect(paths.any((path) => path.contains(const Offset(1, -2))), isTrue);
+        expect(
+          paths.any((path) => path.contains(const Offset(4.5, -2.5))),
+          isFalse,
+        );
+        expect(
+          paths.any((path) => path.contains(const Offset(6, -3.5))),
+          isFalse,
+        );
+      }
+
+      check(DxfParser.parseString(utf8.decode(files.values.single)));
+      if (const bool.fromEnvironment('RUN_DWG_EXPORT_INTEGRATION') &&
+          Platform.isWindows) {
+        final dwg = await ArchitectDwgExport.exportSheets(project, [saved], l);
+        final directory = await Directory.systemTemp.createTemp('sheet-mask-');
+        final file = File('${directory.path}/mask.dwg');
+        try {
+          await file.writeAsBytes(dwg.values.single);
+          check(await DwgReaderService.read(file.path));
+        } finally {
+          if (await file.exists()) await file.delete();
+          await directory.delete();
+        }
+      }
+    },
+  );
 
   test(
     'static preview excludes active geometry but keeps complete sheet metadata',

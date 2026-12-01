@@ -13534,6 +13534,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectUnderlayPolygonCrop => 'Полигон';
 
   @override
+  String get architectUnderlayHideObjects => 'Скрий обекти';
+
+  @override
+  String get architectMaskHideArea => 'Скрий зона';
+
+  @override
+  String get architectMaskEditCrop => 'Редактирай изрязването';
+
+  @override
+  String get architectMaskRectangleHint => 'Посочете два срещуположни ъгъла.';
+
+  @override
+  String get architectMaskGripHint =>
+      'Посочете ръкохватка, после новата ѝ позиция. За да изберете друга зона, посочете точка в нея.';
+
+  @override
   String get architectUnderlayUnsupportedFormat => 'Неподдържан файлов формат';
 
   @override

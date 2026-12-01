@@ -196,7 +196,7 @@ void main() {
     );
 
     testWidgets(
-      'Mask drafting displays floating X + green checkmark and commits mask',
+      'Mask drafting uses shared polygon input and commits one mask',
       (tester) async {
         final model = workspace.commands();
         addTearDown(model.dispose);
@@ -208,16 +208,10 @@ void main() {
         }
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const ValueKey('architect-draft-cancel')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('architect-draft-confirm')),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.byKey(const ValueKey('architect-draft-confirm')));
+        expect(find.byKey(const ValueKey('architect-mask-cancel')), findsOneWidget);
+        final apply = find.byKey(const ValueKey('architect-mask-save'));
+        expect(apply, findsOneWidget);
+        await tester.tap(apply);
         await tester.pumpAndSettle();
 
         final masks = model.project.activeStorey.cadPrimitives

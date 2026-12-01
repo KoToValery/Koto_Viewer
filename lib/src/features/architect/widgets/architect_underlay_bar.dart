@@ -496,48 +496,6 @@ class _UnderlayName extends StatelessWidget {
   }
 }
 
-class ArchitectUnderlayCropBar extends StatelessWidget {
-  final bool polygon;
-  final VoidCallback? onApply;
-  final VoidCallback onCancel;
-
-  const ArchitectUnderlayCropBar({
-    super.key,
-    required this.polygon,
-    required this.onApply,
-    required this.onCancel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return _UnderlayToolbar(
-      children: [
-        Flexible(
-          child: Tooltip(
-            message: polygon
-                ? l.architectUnderlayMaskPolyPrompt
-                : l.architectUnderlayMaskRectPrompt,
-            child: _UnderlayName(
-              polygon
-                  ? l.architectUnderlayPolygonCrop
-                  : l.architectUnderlayRectangleCrop,
-            ),
-          ),
-        ),
-        if (polygon)
-          _action(
-            context,
-            l.architectUnderlayMaskFinish,
-            AppIconId.confirm,
-            onApply,
-          ),
-        _action(context, l.cancel, AppIconId.close, onCancel),
-      ],
-    );
-  }
-}
-
 class _UnderlayToolbar extends StatelessWidget {
   final List<Widget> children;
   const _UnderlayToolbar({required this.children});
@@ -862,6 +820,12 @@ Future<String?> showArchitectUnderlayContextMenu({
     if (isCad)
       _entry('layers', AppIconId.layers, l.layers, enabled: hasDocument),
     _entry(
+      'hide_geometry',
+      isCad ? AppIconId.hidden : AppIconId.mask,
+      isCad ? l.architectUnderlayHideObjects : l.architectMaskHideArea,
+      enabled: visible && (!isCad || hasDocument),
+    ),
+    _entry(
       'mask',
       AppIconId.crop,
       l.architectUnderlayCrop,
@@ -903,6 +867,7 @@ Future<String?> showArchitectUnderlayMaskMenu({
     _entry('mask_rect', AppIconId.crop, l.architectUnderlayRectangleCrop),
     _entry('mask_polygon', AppIconId.spline, l.architectUnderlayPolygonCrop),
     if (hasMask) ...[
+      _entry('mask_edit', AppIconId.edit, l.architectMaskEditCrop),
       _entry(
         'mask_toggle',
         maskEnabled ? AppIconId.hidden : AppIconId.visible,

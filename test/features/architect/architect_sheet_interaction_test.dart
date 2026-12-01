@@ -146,6 +146,62 @@ Future<void> _press(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('a sheet mask edits the picked placement in one history step', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const drawing = ArchitectSavedDrawing(
+      id: 'plan:s',
+      sourceId: 's',
+      kind: ArchitectDrawingKind.plan,
+    );
+    final place = _place.copyWith(
+      orientation: ArchitectPlacementOrientation.custom,
+    );
+    final controller = ArchitectCommandController(
+      publication.fixture().copyWith(
+        document: ArchitectDocument(
+          drawings: const [drawing],
+          sheets: [
+            ArchitectSheet(id: 'sheet', placements: [place]),
+          ],
+        ),
+      ),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ArchitectSheetsScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(_global(tester, place.frame.center));
+    await tester.pumpAndSettle();
+    await _press(tester, 'architect-sheet-hide-area');
+    await tester.tapAt(_global(tester, const Offset(105, 105)));
+    await tester.tapAt(_global(tester, const Offset(135, 125)));
+    await tester.pumpAndSettle();
+    expect(controller.undoCount, 0);
+    await _press(tester, 'architect-mask-save');
+    final masked = controller.project.document.sheets.single.placements.single;
+    final path = ArchitectSheetGeometry.clipPath(masked);
+    expect(masked.frame, place.frame);
+    expect(masked.hiddenRegions, hasLength(1));
+    expect(path.contains(const Offset(120, 115)), isFalse);
+    expect(path.contains(const Offset(150, 115)), isTrue);
+    expect(controller.undoCount, 1);
+    controller.undo();
+    await tester.pumpAndSettle();
+    expect(
+      controller.project.document.sheets.single.placements.single.hiddenRegions,
+      isEmpty,
+    );
+  });
+
   testWidgets('pointer previews reuse the sheet and drawing content layers', (
     tester,
   ) async {

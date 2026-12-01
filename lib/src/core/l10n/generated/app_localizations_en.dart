@@ -13486,6 +13486,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayPolygonCrop => 'Polygon';
 
   @override
+  String get architectUnderlayHideObjects => 'Hide objects';
+
+  @override
+  String get architectMaskHideArea => 'Hide area';
+
+  @override
+  String get architectMaskEditCrop => 'Edit crop';
+
+  @override
+  String get architectMaskRectangleHint => 'Pick two opposite corners.';
+
+  @override
+  String get architectMaskGripHint =>
+      'Pick a grip, then pick its new position. Tap inside a different area to select it.';
+
+  @override
   String get architectUnderlayUnsupportedFormat => 'Unsupported file type';
 
   @override
