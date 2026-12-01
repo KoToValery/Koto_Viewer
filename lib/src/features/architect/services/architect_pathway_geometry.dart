@@ -7,6 +7,13 @@ import '../models/architect_landscape_models.dart';
 import '../models/architect_section.dart';
 import '../rendering/architect_path_solid.dart';
 
+// Pathway geometry
+// [TAG:PATHWAY_PROFILE] Approach elevations and stair risers
+// [TAG:PATHWAY_STAIR_PLACEMENT] Automatic flights and stair handles
+// [TAG:PATHWAY_STAIR_SOLIDS] Stair and curb meshes and section paths
+// [TAG:PATHWAY_STAIR_LANDINGS] Fit stairs outside end junctions
+
+// === SECTION: [SEC-PATHWAY-MODELS] Pathway stations, steps, and profiles ===
 /// A sampled longitudinal station along a pathway centerline with transversely
 /// leveled top elevation ([zDeck]) and grounded low-side terrain elevation ([zLowTerrain]).
 class ArchitectPathwayStation {
@@ -106,21 +113,25 @@ class ArchitectPathwayProfile {
   });
 
   /// Evaluates the transversely-leveled deck elevation at longitudinal station [s].
-  double deckZAt(double s) {
-    if (stations.isEmpty) return 0.0;
-    if (s <= stations.first.s) return stations.first.zDeck;
-    if (s >= stations.last.s) return stations.last.zDeck;
+  double deckZAt(double s) => _stepAt(s)?.zTop ?? _stationDeckZAt(s);
 
+  ArchitectPathwayStep? _stepAt(double s) {
     for (final flight in flights) {
       if (s >= flight.sStart - 1e-6 && s <= flight.sEnd + 1e-6) {
         for (final step in flight.steps) {
           if (s >= step.s0 - 1e-6 && s <= step.s1 + 1e-6) {
-            return step.zTop;
+            return step;
           }
         }
       }
     }
+    return null;
+  }
 
+  double _stationDeckZAt(double s) {
+    if (stations.isEmpty) return 0.0;
+    if (s <= stations.first.s) return stations.first.zDeck;
+    if (s >= stations.last.s) return stations.last.zDeck;
     for (var i = 0; i + 1 < stations.length; i++) {
       final a = stations[i];
       final b = stations[i + 1];
@@ -191,6 +202,7 @@ class ArchitectPathwayGeometry {
     return (center: center, tangent: tangent, normal: normal);
   }
 
+  // --- SUBSECTION: [TAG:PATHWAY_PROFILE] Approach elevations and stair risers ---
   /// Resolves the transversely-leveled & stair-stepped 2.5D profile of [pathway].
   static ArchitectPathwayProfile resolveProfile(
     ArchitectPathway pathway, {
@@ -436,15 +448,8 @@ class ArchitectPathwayGeometry {
     }
 
     double evalDeckAt(double s) {
-      for (final f in flights) {
-        if (s >= f.sStart - 1e-6 && s <= f.sEnd + 1e-6) {
-          for (final step in f.steps) {
-            if (s >= step.s0 - 1e-6 && s <= step.s1 + 1e-6) {
-              return step.zTop;
-            }
-          }
-        }
-      }
+      // The station shared with a flight keeps the approach elevation.
+      // A span inside the flight takes its elevation from the tread instead.
       for (var m = 0; m <= flightCount; m++) {
         final a = appStarts[m];
         final b = appEnds[m];
@@ -462,6 +467,13 @@ class ArchitectPathwayGeometry {
           }
           final t = ((s - a) / span).clamp(0.0, 1.0);
           return appStartZ[m] + (appEndZ[m] - appStartZ[m]) * t;
+        }
+      }
+      for (final flight in flights) {
+        for (final step in flight.steps) {
+          if (s >= step.s0 - 1e-6 && s <= step.s1 + 1e-6) {
+            return step.zTop;
+          }
         }
       }
       return zL;
@@ -498,6 +510,7 @@ class ArchitectPathwayGeometry {
     return (dz / profile.totalLength) * 100.0;
   }
 
+  // --- SUBSECTION: [TAG:PATHWAY_STAIR_PLACEMENT] Automatic flights and stair handles ---
   /// Automatically detects steep slope intervals (`> [maxSlope]`, default 5%)
   /// along [pathway] and distributes stair groups evenly across steep grades so
   /// approach ramps stay comfortable while the pathway tracks close to terrain.
@@ -696,7 +709,7 @@ class ArchitectPathwayGeometry {
     return clampStairGroups(groups, len);
   }
 
-  /// Ensures stair groups stay within `[0, totalLength]` and do not overlap.
+  /// Constrains the requested position and count of each saved flight.
   static List<ArchitectPathwayStairGroup> clampStairGroups(
     List<ArchitectPathwayStairGroup> groups,
     double totalLength,
@@ -723,6 +736,49 @@ class ArchitectPathwayGeometry {
       minCenter = center + halfRun + minGap;
     }
     return out;
+  }
+
+  /// Fits whole treads between the end landings without overlapping flights.
+  static List<ArchitectPathwayStairGroup> _fitStairGroups(
+    List<ArchitectPathwayStairGroup> groups,
+    double totalLength, {
+    double startLanding = 0,
+    double endLanding = 0,
+  }) {
+    final end = totalLength - endLanding;
+    if (groups.isEmpty || end - startLanding <= 1e-4) return const [];
+    final sorted = List<ArchitectPathwayStairGroup>.of(groups)
+      ..sort((a, b) => a.centerRatio.compareTo(b.centerRatio));
+    const minGap = 0.25;
+    final fitting = <ArchitectPathwayStairGroup>[];
+    var requiredRun = 0.0;
+    for (final g in sorted) {
+      final depth = g.treadDepth.clamp(0.20, 0.80);
+      final gap = fitting.isEmpty ? 0.0 : minGap;
+      final remaining = end - startLanding - requiredRun - gap;
+      final count = math.min(
+        math.max(1, g.stepCount),
+        ((remaining + 1e-8) / depth).floor(),
+      );
+      if (count < 1) continue;
+      fitting.add(g.copyWith(stepCount: count, treadDepth: depth));
+      requiredRun += gap + count * depth;
+    }
+
+    final result = <ArchitectPathwayStairGroup>[];
+    var minimum = startLanding;
+    for (final group in fitting) {
+      final halfRun = group.runLength * 0.5;
+      final maximum = math.max(minimum, end - requiredRun);
+      final center = (group.centerRatio * totalLength).clamp(
+        minimum + halfRun,
+        maximum + halfRun,
+      );
+      minimum = center + halfRun + minGap;
+      requiredRun -= group.runLength + minGap;
+      result.add(group.copyWith(centerRatio: center / totalLength));
+    }
+    return result;
   }
 
   /// Computes the offset leader-line handle for moving a stair group along [pathway].
@@ -796,6 +852,7 @@ class ArchitectPathwayGeometry {
     return null;
   }
 
+  // --- SUBSECTION: [TAG:PATHWAY_STAIR_SOLIDS] Stair and curb meshes and section paths ---
   /// Builds 3D solid triangles for [pathway] with transversely-leveled paving,
   /// stepped 3D stair flights, and grounded left/right curbs.
   static List<Triangle3D> buildMesh3D(
@@ -869,117 +926,103 @@ class ArchitectPathwayGeometry {
     final hasLeft = pathway.curbMode.hasLeft && pathway.curbWidth > 1e-4;
     final hasRight = pathway.curbMode.hasRight && pathway.curbWidth > 1e-4;
 
-    ArchitectPathwayStep? stepContaining(double sMid) {
-      for (final f in profile.flights) {
-        if (sMid >= f.sStart - 1e-6 && sMid <= f.sEnd + 1e-6) {
-          for (final st in f.steps) {
-            if (sMid >= st.s0 - 1e-6 && sMid <= st.s1 + 1e-6) return st;
-          }
-        }
-      }
-      return null;
-    }
+    final spanSteps = [
+      for (var i = 0; i + 1 < stations.length; i++)
+        profile._stepAt((stations[i].s + stations[i + 1].s) * 0.5),
+    ];
 
     for (var i = 0; i + 1 < stations.length; i++) {
       final a = stations[i];
       final b = stations[i + 1];
-      if ((b.s - a.s) < 1e-5) continue;
-      final sMid = (a.s + b.s) * 0.5;
-      final step = stepContaining(sMid);
+      if (b.s - a.s < 1e-9) continue;
+      final step = spanSteps[i];
+      final deckA = step?.zTop ?? a.zDeck;
+      final deckB = step?.zTop ?? b.zDeck;
+      final atStart = i == 0;
+      final atEnd = i == spanSteps.length - 1;
+      final before = atStart ? deckA : spanSteps[i - 1]?.zTop ?? a.zDeck;
+      final after = atEnd ? deckB : spanSteps[i + 1]?.zTop ?? b.zDeck;
+      final supportA =
+          math.min(deckA, before) + pathway.elevationOffset - pathway.thickness;
+      final supportB =
+          math.min(deckB, after) + pathway.elevationOffset - pathway.thickness;
 
-      final aLeft = a.center + a.normal * halfW;
-      final aRight = a.center - a.normal * halfW;
-      final bLeft = b.center + b.normal * halfW;
-      final bRight = b.center - b.normal * halfW;
-
-      final zTopA = step != null
-          ? step.zTop + pathway.elevationOffset
-          : a.zDeck + pathway.elevationOffset;
-      final zTopB = step != null
-          ? step.zTop + pathway.elevationOffset
-          : b.zDeck + pathway.elevationOffset;
-      final zBotA = math.min(
-        zTopA - pathway.thickness,
-        a.zLowTerrain - 0.08,
-      );
-      final zBotB = math.min(
-        zTopB - pathway.thickness,
-        b.zLowTerrain - 0.08,
-      );
-
-      _addPrismSpan(
-        tris,
-        bl0: aLeft,
-        bl1: bLeft,
-        br0: aRight,
-        br1: bRight,
-        zB0: zBotA,
-        zB1: zBotB,
-        zT0: zTopA,
-        zT1: zTopB,
-        topColor: pavColor,
-        sideColor: step != null ? stepRiserColor : pavSideColor,
-        capStart: i == 0 || step != null,
-        capEnd: i + 1 == stations.length - 1 || step != null,
-      );
-
-      if (hasLeft) {
-        final aOuterL = a.center + a.normal * (halfW + pathway.curbWidth);
-        final bOuterL = b.center + b.normal * (halfW + pathway.curbWidth);
-        final zCTopA = a.zDeck + pathway.curbHeight;
-        final zCTopB = b.zDeck + pathway.curbHeight;
-        final zCBotA = math.min(
-          a.zDeck + pathway.elevationOffset - pathway.thickness,
-          a.zLowTerrain - 0.10,
-        );
-        final zCBotB = math.min(
-          b.zDeck + pathway.elevationOffset - pathway.thickness,
-          b.zLowTerrain - 0.10,
-        );
+      void addStrip(
+        double left,
+        double right, {
+        required double topOffset,
+        required double embedment,
+        required Color topColor,
+        required Color sideColor,
+        required Color riserColor,
+      }) {
+        final aLeft = a.center + a.normal * left;
+        final aRight = a.center + a.normal * right;
         _addPrismSpan(
           tris,
-          bl0: aOuterL,
-          bl1: bOuterL,
-          br0: aLeft,
-          br1: bLeft,
-          zB0: zCBotA,
-          zB1: zCBotB,
-          zT0: zCTopA,
-          zT1: zCTopB,
-          topColor: curbTopColor,
-          sideColor: curbSideColor,
-          capStart: i == 0,
-          capEnd: i + 1 == stations.length - 1,
+          bl0: aLeft,
+          bl1: b.center + b.normal * left,
+          br0: aRight,
+          br1: b.center + b.normal * right,
+          zB0: math.min(supportA, a.zLowTerrain - embedment),
+          zB1: math.min(supportB, b.zLowTerrain - embedment),
+          zT0: deckA + topOffset,
+          zT1: deckB + topOffset,
+          topColor: topColor,
+          sideColor: sideColor,
+          capStart: atStart,
+          capEnd: atEnd,
         );
+        if ((before - deckA).abs() > 1e-6) {
+          final low = math.min(before, deckA) + topOffset;
+          final high = math.max(before, deckA) + topOffset;
+          final (left, right) = deckA > before
+              ? (aLeft, aRight)
+              : (aRight, aLeft);
+          final lowL = Vector3(left.dx, left.dy, low);
+          final lowR = Vector3(right.dx, right.dy, low);
+          final highL = Vector3(left.dx, left.dy, high);
+          final highR = Vector3(right.dx, right.dy, high);
+          tris.addAll([
+            Triangle3D(
+              v0: lowL,
+              v1: lowR,
+              v2: highR,
+              color: riserColor,
+              isDoubleSided: true,
+            ),
+            Triangle3D(
+              v0: lowL,
+              v1: highR,
+              v2: highL,
+              color: riserColor,
+              isDoubleSided: true,
+            ),
+          ]);
+        }
       }
 
-      if (hasRight) {
-        final aOuterR = a.center - a.normal * (halfW + pathway.curbWidth);
-        final bOuterR = b.center - b.normal * (halfW + pathway.curbWidth);
-        final zCTopA = a.zDeck + pathway.curbHeight;
-        final zCTopB = b.zDeck + pathway.curbHeight;
-        final zCBotA = math.min(
-          a.zDeck + pathway.elevationOffset - pathway.thickness,
-          a.zLowTerrain - 0.10,
-        );
-        final zCBotB = math.min(
-          b.zDeck + pathway.elevationOffset - pathway.thickness,
-          b.zLowTerrain - 0.10,
-        );
-        _addPrismSpan(
-          tris,
-          bl0: aRight,
-          bl1: bRight,
-          br0: aOuterR,
-          br1: bOuterR,
-          zB0: zCBotA,
-          zB1: zCBotB,
-          zT0: zCTopA,
-          zT1: zCTopB,
+      addStrip(
+        halfW,
+        -halfW,
+        topOffset: pathway.elevationOffset,
+        embedment: 0.08,
+        topColor: pavColor,
+        sideColor: pavSideColor,
+        riserColor: stepRiserColor,
+      );
+      for (final (left, right) in [
+        if (hasLeft) (pathway.leftExtent, halfW),
+        if (hasRight) (-halfW, -pathway.rightExtent),
+      ]) {
+        addStrip(
+          left,
+          right,
+          topOffset: pathway.curbHeight,
+          embedment: 0.10,
           topColor: curbTopColor,
           sideColor: curbSideColor,
-          capStart: i == 0,
-          capEnd: i + 1 == stations.length - 1,
+          riserColor: curbSideColor,
         );
       }
     }
@@ -1060,23 +1103,34 @@ class ArchitectPathwayGeometry {
           for (final step in f.steps) {
             for (final edgeS in [step.s0, step.s1]) {
               final u = (edgeS - st0) / dSt;
-              if (u > 1e-4 && u < 1.0 - 1e-4) {
-                cuts.add((u - 1e-4).clamp(0.0, 1.0));
-                cuts.add(u.clamp(0.0, 1.0));
-                cuts.add((u + 1e-4).clamp(0.0, 1.0));
-              }
+              if (u > 0 && u < 1) cuts.add(u);
             }
           }
         }
         final sorted = cuts.toList()..sort();
         final topPts = <Offset>[];
         final botPts = <Offset>[];
-        for (final u in sorted) {
-          final sc = s0 + (s1 - s0) * u;
-          final st = st0 + dSt * u;
-          final zTop = profile.deckZAt(st) + pathway.elevationOffset;
-          topPts.add(Offset(sc, zTop));
-          botPts.add(Offset(sc, zTop - pathway.thickness));
+        for (var i = 0; i + 1 < sorted.length; i++) {
+          final a = sorted[i], b = sorted[i + 1];
+          if (b - a < 1e-9) continue;
+          final tread = profile._stepAt(st0 + dSt * ((a + b) * 0.5));
+          for (final u in [a, b]) {
+            final sc = s0 + (s1 - s0) * u;
+            final st = st0 + dSt * u;
+            final zTop =
+                (tread?.zTop ?? profile._stationDeckZAt(st)) +
+                pathway.elevationOffset;
+            final point = Offset(sc, zTop);
+            if (topPts.isEmpty || (topPts.last - point).distance >= 1e-8) {
+              topPts.add(point);
+            }
+            final zBot = zTop - pathway.thickness;
+            if (botPts.isNotEmpty && (botPts.last.dx - sc).abs() < 1e-8) {
+              botPts.last = Offset(sc, math.min(botPts.last.dy, zBot));
+            } else {
+              botPts.add(Offset(sc, zBot));
+            }
+          }
         }
         pavingBeds.add(
           Path()..addPolygon([...topPts, ...botPts.reversed], true),
@@ -1114,7 +1168,7 @@ class ArchitectPathwayGeometry {
     double totalLength,
   ) {
     if (groups.isEmpty || totalLength <= 1e-4) return const [];
-    final clamped = clampStairGroups(groups, totalLength);
+    final clamped = _fitStairGroups(groups, totalLength);
     return [
       for (final g in clamped)
         () {
@@ -1361,6 +1415,7 @@ class ArchitectPathwayGeometry {
   }
 }
 
+// === SECTION: [SEC-PATHWAY-JUNCTIONS] Pathway junctions and stair landings ===
 /// Resolved corner miter geometry connecting two touching/intersecting pathway
 /// segments across paving and left/right curbs.
 class ArchitectPathwayCorner {
@@ -1384,9 +1439,66 @@ class ArchitectPathwayCorner {
 class ArchitectPathwayNetwork {
   ArchitectPathwayNetwork._();
 
-  static List<ArchitectPathwayCorner> resolveCorners(
-    List<ArchitectPathway> pathways,
+  // --- SUBSECTION: [TAG:PATHWAY_STAIR_LANDINGS] Fit stairs outside end junctions ---
+  /// Positions the rendered stair flights beyond the paving and curb junctions.
+  /// The original groups retain their saved placement and step count.
+  static ArchitectPathway withStairLandings(
+    ArchitectPathway pathway,
+    Iterable<ArchitectPathwayCorner> corners,
   ) {
+    if (pathway.stairGroups.isEmpty || !pathway.isSegment) {
+      return pathway;
+    }
+    final len = pathway.centerlineLength;
+    var start = 0.0, end = 0.0;
+    const tolerance = 0.002;
+    for (final corner in corners) {
+      final other = corner.a.id == pathway.id
+          ? corner.b
+          : corner.b.id == pathway.id
+          ? corner.a
+          : null;
+      if (other == null || other.isDetached || pathway.isDetached) continue;
+
+      var first = len, last = 0.0;
+      for (final path in [
+        corner.pavingCorner,
+        for (final curb in corner.curbCorners) curb.path,
+      ]) {
+        for (final contour in ArchitectPathSolid.contours(
+          path,
+          preserveShortEdges: true,
+        )) {
+          for (final point in contour) {
+            final (ratio, _) = pathway.projectPoint(point);
+            final station = ratio.clamp(0.0, 1.0) * len;
+            first = math.min(first, station);
+            last = math.max(last, station);
+          }
+        }
+      }
+      if (last - first <= tolerance) continue;
+      if (pathway.connectStart && first <= tolerance) {
+        start = math.max(start, last + tolerance);
+      }
+      if (pathway.connectEnd && last >= len - tolerance) {
+        end = math.max(end, len - first + tolerance);
+      }
+    }
+    return pathway.copyWith(
+      stairGroups: ArchitectPathwayGeometry._fitStairGroups(
+        pathway.stairGroups,
+        len,
+        startLanding: start,
+        endLanding: end,
+      ),
+    );
+  }
+
+  static List<ArchitectPathwayCorner> resolveCorners(
+    List<ArchitectPathway> pathways, {
+    String? pathwayId,
+  }) {
     final segs = [
       for (final p in pathways)
         if (p.isSegment && p.chordLength >= 1e-4) p,
@@ -1398,6 +1510,9 @@ class ArchitectPathwayNetwork {
       final a = segs[i];
       for (var j = i + 1; j < segs.length; j++) {
         final b = segs[j];
+        if (pathwayId != null && a.id != pathwayId && b.id != pathwayId) {
+          continue;
+        }
         final c = _cornerBetween(a, b);
         if (c != null) corners.add(c);
       }

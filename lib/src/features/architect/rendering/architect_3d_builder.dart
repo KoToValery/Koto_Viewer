@@ -1561,8 +1561,31 @@ class Architect3dBuilder {
     double groundZ(Offset p, double fallback) =>
         terrainSampler.evaluateAt(p) ?? fallback;
 
-    // 1. Single Final Composite Terrain 2.5D Surface (Existing clipped outside
-    //    Proposed modification zones ∪ Proposed inside, minus building cutouts).
+    List<ArchitectPathway> resolvePathways(ArchitectStorey storey) {
+      final visible = [
+        for (final pathway in storey.pathways)
+          if (pathway.points.length >= 2 &&
+              project.isElementVisible(
+                pathway.id,
+                ArchitectLayer.pathwayLayerId,
+              ))
+            pathway,
+      ];
+      if (!visible.any((p) => p.stairGroups.isNotEmpty)) return visible;
+      final corners = ArchitectPathwayNetwork.resolveCorners(visible);
+      return [
+        for (final pathway in visible)
+          ArchitectPathwayNetwork.withStairLandings(pathway, corners),
+      ];
+    }
+
+    final pathwaysByStorey = {
+      for (final storey in project.storeys)
+        if (!storey.isRoof && project.isLayerVisible(ArchitectLayer.pathwayLayerId))
+          storey.id: resolvePathways(storey),
+    };
+
+    // 1. Composite terrain with cutouts for ground-floor slabs and stair paving.
     final useExisting =
         project.isLayerVisible(ArchitectLayer.terrainExistingLayerId) &&
         project.existingTerrain.isNotEmpty;
@@ -1570,13 +1593,18 @@ class Architect3dBuilder {
         project.isLayerVisible(ArchitectLayer.terrainProposedLayerId) &&
         project.proposedTerrain.isNotEmpty;
     if (useExisting || useProposed) {
-      // Collect ground-floor slabs so terrain does not poke into building interior
-      final buildingCutouts = <List<Offset>>[];
+      final terrainCutouts = <List<Offset>>[
+        // Terrain can stand above a level tread even when it meets the ramp.
+        for (final pathways in pathwaysByStorey.values)
+          for (final pathway in pathways)
+            if (!pathway.closed && pathway.stairGroups.isNotEmpty)
+              pathway.pavingPolygon,
+      ];
       for (final s in project.storeys) {
         if (!s.isBuildingStorey || s.elevation.abs() > 0.6) continue;
         for (final slab in s.slabs) {
           if (slab.polygon.length >= 3) {
-            buildingCutouts.add(slab.polygon);
+            terrainCutouts.add(slab.polygon);
           }
         }
       }
@@ -1584,7 +1612,7 @@ class Architect3dBuilder {
       final first = allTris.length;
       final tinTris = ArchitectTerrainComposite.buildCompositeMesh3D(
         project,
-        buildingCutouts: buildingCutouts,
+        buildingCutouts: terrainCutouts,
         topColor: const Color(0xFF7FA66C),
         sideColor: const Color(0xFF8B6F4E),
         bottomColor: const Color(0xFF6E553A),
@@ -1626,7 +1654,7 @@ class Architect3dBuilder {
             );
           } catch (_) {}
         }
-        for (final cutout in buildingCutouts) {
+        for (final cutout in terrainCutouts) {
           try {
             terrainFootprint = Path.combine(
               PathOperation.difference,
@@ -1655,8 +1683,8 @@ class Architect3dBuilder {
       if (storey.isRoof) continue;
 
       if (project.isLayerVisible(ArchitectLayer.pathwayLayerId)) {
-        for (final pathway in storey.pathways) {
-          if (pathway.points.length < 2) continue;
+        final resolvedPathways = pathwaysByStorey[storey.id]!;
+        for (final pathway in resolvedPathways) {
           final first = allTris.length;
           allTris.addAll(
             ArchitectPathwayGeometry.buildMesh3D(
@@ -1668,7 +1696,7 @@ class Architect3dBuilder {
           mark(pathway.id, first);
         }
         for (final cornerMesh in ArchitectPathwayGeometry.buildCornerMeshes3D(
-          storey.pathways,
+          resolvedPathways,
           groundZAt: (p) => groundZ(p, storey.elevation),
           tryGroundZAt: terrainSampler.evaluateAt,
         )) {

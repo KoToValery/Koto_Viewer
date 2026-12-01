@@ -2337,15 +2337,15 @@ class ArchitectBuildingSection {
     for (final floor in project.storeys) {
       if (floor.isRoof) continue;
       // 1. Pathways & Automatic Curbs (transversely leveled & stair-stepped)
-      for (final pathway in floor.pathways) {
-        if (!project.isElementVisible(
-          pathway.id,
-          ArchitectLayer.pathwayLayerId,
-        )) {
-          continue;
-        }
+      final visiblePathways = [
+        for (final pathway in floor.pathways)
+          if (project.isElementVisible(pathway.id, ArchitectLayer.pathwayLayerId))
+            pathway,
+      ];
+      final corners = ArchitectPathwayNetwork.resolveCorners(visiblePathways);
+      for (final pathway in visiblePathways) {
         final sectionPaths = ArchitectPathwayGeometry.buildSectionPaths(
-          pathway,
+          ArchitectPathwayNetwork.withStairLandings(pathway, corners),
           cut,
           groundZAt: (pt) => terrainSampler.evaluateAt(pt) ?? floor.elevation,
           tryGroundZAt: terrainSampler.evaluateAt,

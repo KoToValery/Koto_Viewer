@@ -54,7 +54,7 @@ pad edge on retaining spans and shares the same footprint with profiles and 3D.
 | `drawTerrain` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_CORE_LOGIC]` | static void drawTerrain( |
 | `_drawTerrainSurface` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_PAINT_RENDER]` | static void _drawTerrainSurface( |
 | `_drawBoundaryGrassTicks` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_PAINT_RENDER]` | static void _drawBoundaryGrassTicks( Canvas canvas, List<Offset> polygon, d |
-| `drawPathways` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_PAINT_RENDER]` | static void drawPathways( |
+| `drawPathways` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_PAINT_RENDER]` | Fills pathway corners and draws nosings from the fitted stairs. `drawSelectedPathwayHandles` uses the same landing bounds. |
 | `_drawCurbJointTicks` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_DRAW_STREETS]` | static void _drawCurbJointTicks( |
 | `_pavingFillTint` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_DRAW_STREETS]` | static Color _pavingFillTint(ArchitectPavingMaterial material) => switch (m |
 | `_pavingHatchPattern` | `ArchitectLandscapePainterHelper` | `[TAG:ARCH_PAINTER_DRAW_STREETS]` | static ArchitectHatchPattern? _pavingHatchPattern( ArchitectPavingMaterial  |

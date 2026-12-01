@@ -9,6 +9,6 @@
 | `[TAG:ROOF_DIAGONAL_TIMBER]` | Builds hip and valley beams through `ArchitectRoofFraming`, splits triangle ownership between adjoining slopes and omits internal seam faces. |
 | `buildRoofBody` | Builds closed per-roof bodies for BIM exchange using the same framing layout. |
 | `_buildRoofMesh` | Builds roof layers and timber, including the rafter solids from the shared layout. |
-| `_appendLandscape3D` | Adds terrain and vegetation to the scene. |
+| `_appendLandscape3D` | Adds landscape elements. Resolves pathway stair landings before meshing and clips terrain below stepped paving. |
 
 `[TAG:ROOF_FRAMING_SECTIONS]` in `architect_roof_geometry.dart` uses the same beam and rafter solids for section cuts.

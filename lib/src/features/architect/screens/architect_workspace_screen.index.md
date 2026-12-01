@@ -354,7 +354,7 @@ Regression coverage: `test/features/architect/architect_wall_angle_lock_test.dar
 - _activeTool and _cursorModel: active drafting mode and current model-space pointer.
 - _selectedElementIds: current selection.
 - _activeWallChain: chained wall drafting state.
-- _landscapeTool: terrain, pathway, vegetation, fence, and related landscape interactions.
+- _landscapeTool: terrain, pathway, vegetation, fence, and related landscape interactions. `_pathwayWithStairLandings` shares rendered stair positions with handle hit testing and the drag preview.
 - _dragController: the single two-point drag controller for elements and CAD/raster underlays; verify the active branch before changing preview or commit behavior.
 
 ## 5. Reference-first implementation checklist

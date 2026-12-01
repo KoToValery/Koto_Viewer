@@ -1560,6 +1560,11 @@ class Architect2dPainter extends CustomPainter {
         ArchitectLandscapePainterHelper.drawSelectedPathwayHandles(
           canvas: canvas,
           pathway: selectedPathway,
+          visiblePathways: [
+            for (final pathway in _project.activeStorey.pathways)
+              if (_project.isElementVisible(pathway.id, ArchitectLayer.pathwayLayerId))
+                pathway,
+          ],
           zoomScale: zoomScale,
           handleOffsetLength: handleOffsetLength,
           activeLeaderLine: wallEndpointLeaderLine,

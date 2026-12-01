@@ -45,7 +45,7 @@ while the numeric dialog is open.
 | `_filterElements` | `[TAG:ARCH_PAINTER_CORE_LOGIC]` | Storey element filtering by visibility/layer |
 | `_drawSelectedElement`, `_drawDecorativeElements` | `[TAG:ARCH_PAINTER_DRAW_SELECTED]` | Selection highlights and decorative CAD elements |
 | `_drawSelectedWallHandles`, `_drawTouchGrip`, `_drawWallEndpointLeaderLine` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Selected wall grips and leader lines |
-| `_drawNewPointPreview`, `_drawPolygonEditing`, `_drawZones` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Polygon edit handles and zone fills |
+| `_drawNewPointPreview`, `_drawPolygonEditing`, `_drawZones` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Polygon edit handles and zone fills. Selected stair grips use the visible pathway network. |
 | `_drawZoneSchedule`, `_drawZoneDrafting`, `_drawZoneExtrudePreview` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Zone schedule table and zone drafting previews |
 | `_drawDraftingGrid`, `_drawGridAxes` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Background drafting grid and axis lines/bubbles |
 | `_drawWalls`, `_drawWallLayers` | `[TAG:ARCH_PAINTER_DRAW_WALLS]` | Wall geometry and material hatches. Midpoint handles are workspace-only; fenestration painters record opening masks for CAD clipping. |

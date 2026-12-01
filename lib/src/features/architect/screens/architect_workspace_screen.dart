@@ -11917,7 +11917,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         !_splitActive &&
         _newPointTargetId == null) {
       final stairHit = ArchitectPathwayGeometry.hitTestStairGroup(
-        selectedPathwaySeg,
+        _pathwayWithStairLandings(selectedPathwaySeg, _project),
         rawModel,
         _currentScale,
         offsetLengthPx: _handleOffsetLength,
@@ -14364,8 +14364,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             g,
       ];
       final clamped = ArchitectPathwayGeometry.clampStairGroups(nextRaw, len);
+      final resolved = _pathwayWithStairLandings(
+        original.copyWith(stairGroups: clamped),
+        base,
+      );
       final movedGroup =
-          clamped.where((g) => g.id == _pathwayStairGroupId).firstOrNull;
+          resolved.stairGroups.where((g) => g.id == _pathwayStairGroupId).firstOrNull;
       if (movedGroup != null) {
         final handle = ArchitectPathwayGeometry.stairGroupHandle(
           original,
@@ -38536,6 +38540,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _saveBiMProjectIfAttached();
     setState(() {});
     _repaintPreview();
+  }
+
+  ArchitectPathway _pathwayWithStairLandings(
+    ArchitectPathway pathway,
+    ArchitectProject project,
+  ) {
+    if (pathway.stairGroups.isEmpty) return pathway;
+    final corners = ArchitectPathwayNetwork.resolveCorners(
+      [
+        for (final other in project.activeStorey.pathways)
+          if (project.isElementVisible(other.id, ArchitectLayer.pathwayLayerId))
+            other,
+      ],
+      pathwayId: pathway.id,
+    );
+    return ArchitectPathwayNetwork.withStairLandings(pathway, corners);
   }
 
   void _autoGenerateSelectedPathwaySteps() {

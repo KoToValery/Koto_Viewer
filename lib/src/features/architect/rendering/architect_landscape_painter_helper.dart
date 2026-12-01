@@ -682,7 +682,7 @@ class ArchitectLandscapePainterHelper {
         if (polyPath != null) {
           _drawPathwayStairGroups(
             canvas: canvas,
-            pathway: pathway,
+            pathway: ArchitectPathwayNetwork.withStairLandings(pathway, corners),
             pavingPath: polyPath,
             zoomScale: zoomScale,
             isSelected: isSelected,
@@ -802,6 +802,7 @@ class ArchitectLandscapePainterHelper {
   static void drawSelectedPathwayHandles({
     required Canvas canvas,
     required ArchitectPathway pathway,
+    required List<ArchitectPathway> visiblePathways,
     required double zoomScale,
     required double handleOffsetLength,
     (Offset, Offset)? activeLeaderLine,
@@ -861,7 +862,16 @@ class ArchitectLandscapePainterHelper {
       drawGrip(edgeAnchor, edgeGrip, edgeColor);
 
       // 3. Stair-group leader grips (on right side clear of curb)
-      for (final g in pathway.stairGroups) {
+      final fitted = pathway.stairGroups.isEmpty
+          ? pathway
+          : ArchitectPathwayNetwork.withStairLandings(
+              pathway,
+              ArchitectPathwayNetwork.resolveCorners(
+                visiblePathways,
+                pathwayId: pathway.id,
+              ),
+            );
+      for (final g in fitted.stairGroups) {
         final h = ArchitectPathwayGeometry.stairGroupHandle(
           pathway,
           g,

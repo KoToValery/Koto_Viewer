@@ -16,6 +16,7 @@
 | `ArchitectSectionRegion` | Section cut region bounds and orientation data |
 | `[TAG:SECTION_DRAWING_REGIONS]` | `effectiveHatch` and `drawingRegions` share material contours only when cut weights match. See `[TAG:SECTION_PLOT_STYLE]` in `architect_building_sections_screen.dart` for the painter shared by the workspace and `ArchitectDrawingPublisher`. |
 | `ArchitectBuildingSection` | Main section and elevation builder (`build(...)`) |
+| `_appendLandscapeCutRegions` | Uses resolved pathway landings and vertical riser breaks from `ArchitectPathwayGeometry.buildSectionPaths`. |
 | `[TAG:SECTION_PAD_PROFILES]` | Open paths for exposed flat pad spans, keyed by terrain boundary ID. Station offsets and view reflection match the drawn terrain. The projection editor uses these paths for selection and elevation edits. |
 | Roof framing | `ArchitectRoofFraming` builds hip and valley timber and paired rafter layouts. `[TAG:ROOF_FRAMING_SECTIONS]` in `architect_roof_geometry.dart` slices the same solids that `[TAG:ROOF_DIAGONAL_TIMBER]` in `architect_3d_builder.dart` renders. |
 | `cutMasks` in `ArchitectBuildingSection.build` | Triangulates cut contours for projection occlusion. Roof masks preserve the short end edges of thin layers. |
