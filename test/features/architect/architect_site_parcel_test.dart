@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations_en.dart';
@@ -21,6 +22,7 @@ import 'package:kotoview/src/features/architect/services/architect_rotation.dart
 import 'package:kotoview/src/features/architect/services/architect_site_orientation.dart';
 import 'package:kotoview/src/features/architect/services/architect_site_underlay_pick.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_transform_point_input.dart';
 import 'package:kotoview/src/features/bim_editing/geometry/bim_coordinate_frame.dart';
 import 'package:kotoview/src/features/bim_editing/interaction/bim_pointer_interaction.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
@@ -408,6 +410,135 @@ void main() {
         pdf.PdfTextExtractor(document).extractText(),
         contains('Area 80.00'),
       );
+    },
+  );
+
+  testWidgets(
+    'phone traces whole CAD sides with lifted aim, review actions and one undo',
+    (tester) async {
+      final project = _project();
+      final siteId = project.siteStorey!.id;
+      const competingSideY = .25;
+      final doc = DxfDocument(
+        entities: [
+          for (var i = 0; i < _rectangle.length; i++)
+            DxfLine(
+              layer: '0',
+              p1: _rectangle[i],
+              p2: _rectangle[(i + 1) % _rectangle.length],
+            ),
+          DxfLine(
+            layer: '0',
+            p1: const Offset(0, competingSideY),
+            p2: const Offset(10, competingSideY),
+          ),
+        ],
+        layers: {'0': DxfLayer(name: '0')},
+        blocks: const {},
+        bounds: const Rect.fromLTWH(0, 0, 10, 8),
+        entityStats: const {},
+        headerVars: const {},
+      );
+      final controller = ArchitectCommandController(
+        project.withCadUnderlayAdded(
+          ArchitectCadUnderlayConfig(
+            storeyId: siteId,
+            fileName: 'parcel.dxf',
+            internalCopyPath: '',
+            unitsPerMeter: 1,
+          ),
+        ),
+      );
+      addTearDown(controller.dispose);
+      await workspace.open(tester, controller, underlays: {siteId: doc});
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      final camera = workspace.camera(tester);
+      camera.fit(const Rect.fromLTWH(-2, -2, 14, 12), padding: 55);
+      await tester.pumpAndSettle();
+
+      final parcelAction = find.byKey(
+        const ValueKey('architect-site-action-parcel'),
+      );
+      await tester.ensureVisible(parcelAction);
+      await tester.tap(parcelAction);
+      await tester.pumpAndSettle();
+
+      Finder key(String suffix) =>
+          find.byKey(ValueKey('architect-site-parcel-$suffix'));
+      Future<void> press(String suffix) async {
+        await tester.tap(key(suffix));
+        await tester.pump();
+      }
+
+      Future<void> pick(Offset point) async {
+        await tester.tapAt(workspace.screen(tester, point));
+        await tester.pump();
+      }
+
+      ArchitectTransformSnapPainter marker(Finder finder) =>
+          tester.widget<CustomPaint>(finder).painter!
+              as ArchitectTransformSnapPainter;
+      Offset fingerAt(Offset point) =>
+          workspace.screen(tester, point) +
+          const Offset(0, BimPointerInteraction.touchClearancePx);
+
+      final finger = await tester.startGesture(fingerAt(const Offset(5, 2)));
+      await tester.pump(kLongPressTimeout);
+      final aim = find.byKey(const ValueKey('architect-transform-snap'));
+      expect(marker(aim).touch, isNotNull);
+      expect(marker(aim).result.isSnapped, isFalse);
+      await finger.moveTo(fingerAt(const Offset(5, competingSideY)));
+      await tester.pump();
+      expect(marker(aim).touch, isNotNull);
+      expect(marker(aim).result.isSnapped, isTrue);
+      await finger.up();
+      await tester.pump();
+
+      final review = key('review-marker');
+      expect(marker(review).touch, isNotNull);
+      expect(marker(review).result.point.dy, closeTo(competingSideY, 1e-8));
+      await press('next-side');
+      expect(marker(review).touch, isNotNull);
+      expect(marker(review).result.point.dy, closeTo(0, 1e-8));
+      final preview = key('segment-preview');
+      expect(
+        (Canvas canvas) => tester
+            .widget<CustomPaint>(preview)
+            .painter!
+            .paint(canvas, tester.getSize(preview)),
+        paints..line(
+          p1: camera.toScreen(Offset.zero),
+          p2: camera.toScreen(const Offset(10, 0)),
+          color: Colors.white,
+          strokeWidth: 6,
+        ),
+      );
+      await press('reject-side');
+      expect(review, findsNothing);
+      expect(controller.project.siteStorey!.siteParcel, isNull);
+
+      await pick(const Offset(5, 0));
+      await press('accept-side');
+      await pick(const Offset(5, competingSideY));
+      expect(tester.widget<IconButton>(key('accept-side')).onPressed, isNull);
+      await press('reject-side');
+
+      // Extend from either end. The parcel is saved only with the closing side.
+      for (final point in const [Offset(0, 4), Offset(10, 4), Offset(5, 8)]) {
+        expect(controller.project.siteStorey!.siteParcel, isNull);
+        await pick(point);
+        await press('accept-side');
+      }
+      await tester.pumpAndSettle();
+      final parcel = controller.project.siteStorey!.siteParcel!;
+      expect(parcel.vertices, unorderedEquals(_rectangle));
+      expect(parcel.area, 80);
+      expect(key('input'), findsNothing);
+      controller.undo();
+      await tester.pumpAndSettle();
+      expect(controller.project.siteStorey!.siteParcel, isNull);
+      expect(tester.takeException(), isNull);
     },
   );
 

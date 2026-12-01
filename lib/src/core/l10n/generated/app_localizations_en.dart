@@ -6878,6 +6878,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSitePickBoundary => 'Pick a parcel side';
 
   @override
+  String get architectSiteParcelConnectSide => 'Pick a connected side';
+
+  @override
+  String get architectSiteParcelConfirmSide => 'Confirm side';
+
+  @override
+  String get architectSiteParcelRejectSide => 'Discard side';
+
+  @override
+  String get architectSiteParcelSideDoesNotFit =>
+      'Side doesn\'t fit the boundary';
+
+  @override
   String get architectSiteInvalidSetback =>
       'The line does not fit inside the parcel';
 

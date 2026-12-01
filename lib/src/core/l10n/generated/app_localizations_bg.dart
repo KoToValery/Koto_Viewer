@@ -6905,6 +6905,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSitePickBoundary => 'Посочи имотна страна';
 
   @override
+  String get architectSiteParcelConnectSide => 'Посочи съседна отсечка';
+
+  @override
+  String get architectSiteParcelConfirmSide => 'Потвърди отсечката';
+
+  @override
+  String get architectSiteParcelRejectSide => 'Отхвърли отсечката';
+
+  @override
+  String get architectSiteParcelSideDoesNotFit =>
+      'Отсечката не пасва на контура';
+
+  @override
   String get architectSiteInvalidSetback => 'Линията не се побира в имота';
 
   @override

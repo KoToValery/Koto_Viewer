@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../../bim_editing/interaction/bim_pointer_interaction.dart';
 import '../../bim_editing/properties/bim_numeric_rule.dart';
 import '../../bim_editing/widgets/bim_numeric_keypad.dart';
 import '../models/architect_project.dart';
@@ -16,6 +18,7 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
   final double scale;
   final Offset Function(Offset) toModel, toScreen;
   final ArchitectTransformSnap snap;
+  final List<ArchitectSiteSegment> Function(Offset, bool)? pickSegments;
   final void Function(Offset, double, Offset) onNavigate;
   final ValueChanged<ArchitectSiteParcel> onCommit;
   final ValueChanged<List<ArchitectSiteSegment>?> onSetbackPreview;
@@ -33,6 +36,7 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
     required this.onCommit,
     required this.onSetbackPreview,
     required this.onCancel,
+    this.pickSegments,
   });
 
   @override
@@ -231,6 +235,18 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final pickSegments = widget.pickSegments;
+    if (!widget.editingSetbacks && _parcel == null && pickSegments != null) {
+      return _ParcelSegmentOverlay(
+        toModel: widget.toModel,
+        toScreen: widget.toScreen,
+        pickSegments: pickSegments,
+        onNavigate: widget.onNavigate,
+        onCommit: widget.onCommit,
+        onCancel: widget.onCancel,
+      );
+    }
+
     final l = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final editing = _parcel != null;
@@ -349,16 +365,291 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
   }
 }
 
+class _ParcelSegmentOverlay extends StatefulWidget {
+  final Offset Function(Offset) toModel, toScreen;
+  final List<ArchitectSiteSegment> Function(Offset, bool) pickSegments;
+  final void Function(Offset, double, Offset) onNavigate;
+  final ValueChanged<ArchitectSiteParcel> onCommit;
+  final VoidCallback onCancel;
+
+  const _ParcelSegmentOverlay({
+    required this.toModel,
+    required this.toScreen,
+    required this.pickSegments,
+    required this.onNavigate,
+    required this.onCommit,
+    required this.onCancel,
+  });
+
+  @override
+  State<_ParcelSegmentOverlay> createState() => _ParcelSegmentOverlayState();
+}
+
+class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
+  final _history = <List<Offset>>[const []];
+  List<ArchitectSiteSegment> _choices = const [];
+  Offset _aim = Offset.zero;
+  int? _reviewIndex;
+  bool _lifted = false;
+
+  List<Offset> get _vertices => _history.last;
+  ArchitectSiteSegment? get _candidate =>
+      _reviewIndex == null ? _choices.firstOrNull : _choices[_reviewIndex!];
+
+  ArchitectSnapResult _snapTo(ArchitectSiteSegment? line) =>
+      ArchitectSnapResult(
+        point: line == null
+            ? _aim
+            : BimLineGeometry.closest(_aim, line.$1, line.$2),
+        isSnapped: line != null,
+      );
+
+  ArchitectSnapResult _resolve(Offset raw, bool touch) {
+    if (_reviewIndex == null) {
+      _aim = raw;
+      _choices = widget.pickSegments(raw, touch);
+    }
+    return _snapTo(_candidate);
+  }
+
+  void _review({required bool lifted}) {
+    if (_choices.isEmpty) return;
+    setState(() {
+      _reviewIndex = 0;
+      _lifted = lifted;
+    });
+  }
+
+  void _clearReview() {
+    _reviewIndex = null;
+    _choices = const [];
+    _lifted = false;
+  }
+
+  void _nextCandidate() {
+    final index = _reviewIndex;
+    if (index == null || _choices.length < 2) return;
+    setState(() => _reviewIndex = (index + 1) % _choices.length);
+  }
+
+  ({List<Offset> vertices, bool closed})? _including(
+    ArchitectSiteSegment line,
+  ) {
+    if (_vertices.isEmpty) return (vertices: [line.$1, line.$2], closed: false);
+
+    // Join source endpoints in model space, independent of the snap radius.
+    bool same(Offset a, Offset b) => (a - b).distanceSquared <= 1e-12;
+    final first = _vertices.first;
+    final last = _vertices.last;
+    final (a, b) = line;
+    if ((same(a, first) && same(b, last)) ||
+        (same(b, first) && same(a, last))) {
+      return BimPolygonGeometry.valid(_vertices)
+          ? (vertices: _vertices, closed: true)
+          : null;
+    }
+
+    final bool prepend;
+    final Offset point;
+    if (same(a, last) || same(b, last)) {
+      prepend = false;
+      point = same(a, last) ? b : a;
+    } else if (same(a, first) || same(b, first)) {
+      prepend = true;
+      point = same(a, first) ? b : a;
+    } else {
+      return null;
+    }
+
+    final end = prepend ? first : last;
+    final adjacentSide = prepend ? 0 : _vertices.length - 2;
+    final neighbor = prepend ? _vertices[1] : _vertices[adjacentSide];
+    final incoming = end - neighbor;
+    final outgoing = point - end;
+    if (same(point, end) ||
+        (BimLineGeometry.dot(incoming, outgoing) < 0 &&
+            BimLineGeometry.cross(incoming, outgoing).abs() <=
+                BimPolygonGeometry.epsilon * incoming.distance)) {
+      return null;
+    }
+    for (var i = 0; i < _vertices.length - 1; i++) {
+      if (i != adjacentSide &&
+          BimPolygonGeometry.segmentsIntersect(
+            _vertices[i],
+            _vertices[i + 1],
+            end,
+            point,
+          )) {
+        return null;
+      }
+    }
+    if (_vertices.length == 2048) return null;
+    return (
+      vertices: prepend ? [point, ..._vertices] : [..._vertices, point],
+      closed: false,
+    );
+  }
+
+  void _accept() {
+    final index = _reviewIndex;
+    if (index == null) return;
+    final next = _including(_choices[index]);
+    if (next == null) return;
+    setState(() {
+      if (!next.closed) _history.add(next.vertices);
+      _clearReview();
+    });
+    if (next.closed) widget.onCommit(ArchitectSiteParcel(next.vertices));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final reviewing = _reviewIndex != null;
+    final candidate = _candidate;
+    final next = reviewing && candidate != null ? _including(candidate) : null;
+    final hint = reviewing
+        ? next == null
+              ? l.architectSiteParcelSideDoesNotFit
+              : l.architectSiteParcelConfirmSide
+        : _vertices.isEmpty
+        ? l.architectSitePickBoundary
+        : l.architectSiteParcelConnectSide;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _ParcelPreview(
+                _vertices.map(widget.toScreen).toList(),
+                false,
+                candidate == null
+                    ? null
+                    : (
+                        widget.toScreen(candidate.$1),
+                        widget.toScreen(candidate.$2),
+                      ),
+                colors.primary,
+                highlightSide: true,
+              ),
+              key: const ValueKey('architect-site-parcel-segment-preview'),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: ArchitectTransformPointInput(
+            key: const ValueKey('architect-site-parcel-input'),
+            toModel: widget.toModel,
+            toScreen: widget.toScreen,
+            snap: _resolve,
+            localizeSnap: (_) => null,
+            onAim: (_) => setState(() {}),
+            onPick: (_) => _review(lifted: false),
+            onHeldPick: (_) => _review(lifted: true),
+            onNavigate: widget.onNavigate,
+            pickingEnabled: !reviewing,
+            singlePointerPan: true,
+          ),
+        ),
+        if (reviewing)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                key: const ValueKey('architect-site-parcel-review-marker'),
+                painter: ArchitectTransformSnapPainter(
+                  result: _snapTo(candidate),
+                  toScreen: widget.toScreen,
+                  touch: _lifted
+                      ? widget.toScreen(_aim) +
+                            const Offset(
+                              0,
+                              BimPointerInteraction.touchClearancePx,
+                            )
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 8,
+          left: 8,
+          right: 8,
+          child: Material(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(10),
+            elevation: 3,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Expanded(child: Text(hint, maxLines: 2)),
+                  if (reviewing) ...[
+                    IconButton(
+                      key: const ValueKey('architect-site-parcel-reject-side'),
+                      tooltip: l.architectSiteParcelRejectSide,
+                      onPressed: () => setState(_clearReview),
+                      icon: const AppIcon(AppIconId.close),
+                    ),
+                    IconButton(
+                      key: const ValueKey('architect-site-parcel-accept-side'),
+                      tooltip: next?.closed == true
+                          ? l.architectSiteParcelClose
+                          : l.architectSiteParcelConfirmSide,
+                      onPressed: next == null ? null : _accept,
+                      icon: const AppIcon(AppIconId.confirm),
+                    ),
+                    IconButton(
+                      key: const ValueKey('architect-site-parcel-next-side'),
+                      tooltip: l.architectSiteNextLine,
+                      onPressed: _choices.length < 2 ? null : _nextCandidate,
+                      icon: const AppIcon(AppIconId.chevronRight),
+                    ),
+                  ] else ...[
+                    if (_vertices.isNotEmpty)
+                      IconButton(
+                        tooltip: l.undoAction,
+                        onPressed: () => setState(() {
+                          _history.removeLast();
+                          _clearReview();
+                        }),
+                        icon: const AppIcon(AppIconId.undo),
+                      ),
+                    IconButton(
+                      tooltip: l.cancel,
+                      onPressed: widget.onCancel,
+                      icon: const AppIcon(AppIconId.close),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ParcelPreview extends CustomPainter {
   final List<Offset> points;
   final bool closed;
   final ArchitectSiteSegment? side;
   final Color color;
+  final bool highlightSide;
 
-  _ParcelPreview(this.points, this.closed, this.side, this.color);
+  _ParcelPreview(
+    this.points,
+    this.closed,
+    this.side,
+    this.color, {
+    this.highlightSide = false,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
     final ink = Paint()
       ..color = color
       ..strokeWidth = 2
@@ -371,6 +662,15 @@ class _ParcelPreview extends CustomPainter {
       canvas.drawCircle(p, 4, ink);
     }
     if (side case final line?) {
+      if (highlightSide) {
+        canvas.drawLine(
+          line.$1,
+          line.$2,
+          Paint()
+            ..color = Colors.white
+            ..strokeWidth = 6,
+        );
+      }
       canvas.drawLine(line.$1, line.$2, ink..strokeWidth = 4);
     }
   }

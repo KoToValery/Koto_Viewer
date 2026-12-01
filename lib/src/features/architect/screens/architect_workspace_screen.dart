@@ -42559,6 +42559,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               scale: _currentScale,
               toModel: _screenToModel,
               toScreen: _viewport.toScreen,
+              pickSegments:
+                  _currentUnderlayDoc == null ? null : _siteUnderlaySegments,
               snap: (raw, touch) => _snapSitePoint(raw, touch, useCad: true),
               onCommit: _commitSiteParcel,
               onSetbackPreview: (segments) =>

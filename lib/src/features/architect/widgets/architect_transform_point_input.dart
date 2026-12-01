@@ -15,6 +15,7 @@ class ArchitectTransformPointInput extends StatefulWidget {
   final Offset Function(Offset) toModel, toScreen;
   final ArchitectTransformSnap snap;
   final ValueChanged<ArchitectSnapResult> onAim, onPick;
+  final ValueChanged<ArchitectSnapResult>? onHeldPick;
   final void Function(Offset delta, double factor, Offset focal) onNavigate;
   final String? Function(String?) localizeSnap;
   final bool pickingEnabled;
@@ -28,6 +29,7 @@ class ArchitectTransformPointInput extends StatefulWidget {
     required this.onPick,
     required this.onNavigate,
     required this.localizeSnap,
+    this.onHeldPick,
     this.pickingEnabled = true,
     this.singlePointerPan = false,
   });
@@ -135,7 +137,7 @@ class _PointInputState extends State<ArchitectTransformPointInput> {
                 setState(() {
                   holding = false;
                 });
-                widget.onPick(result);
+                (widget.onHeldPick ?? widget.onPick)(result);
               }
             : null,
         onLongPressCancel: widget.pickingEnabled

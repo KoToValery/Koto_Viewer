@@ -12221,6 +12221,30 @@ abstract class AppLocalizations {
   /// **'Pick a parcel side'**
   String get architectSitePickBoundary;
 
+  /// No description provided for @architectSiteParcelConnectSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a connected side'**
+  String get architectSiteParcelConnectSide;
+
+  /// No description provided for @architectSiteParcelConfirmSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm side'**
+  String get architectSiteParcelConfirmSide;
+
+  /// No description provided for @architectSiteParcelRejectSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard side'**
+  String get architectSiteParcelRejectSide;
+
+  /// No description provided for @architectSiteParcelSideDoesNotFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Side doesn\'t fit the boundary'**
+  String get architectSiteParcelSideDoesNotFit;
+
   /// No description provided for @architectSiteInvalidSetback.
   ///
   /// In en, this message translates to:

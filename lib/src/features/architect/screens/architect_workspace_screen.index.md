@@ -103,10 +103,13 @@ These are existing reference patterns, not mandatory templates. For a new featur
 
 `[TAG:SITE_PLAN_TOOLS]` connects the palette's site menu and import action to
 the survey and parcel overlays. Both reuse `ArchitectTransformPointInput` for
-pan, zoom and lifted touch aiming. Survey picking queries visible finite CAD
-segments through `ArchitectSiteUnderlayPick`. Parcel drafts preview locally
-and commit through the workspace history and BIM save path. Setback inputs send
-the combined trimmed preview to the model painter.
+pan, zoom and lifted touch aiming. Survey alignment and tracing a new parcel
+query visible finite CAD segments through `_siteUnderlaySegments` and
+`ArchitectSiteUnderlayPick`. The parcel overlay previews each full side, cycles
+nearby candidates and stages confirmed sides until the contour closes. Raster
+and free tracing use vertex picks. `_commitSiteParcel` uses workspace history
+and BIM saving. Setback inputs send the combined trimmed preview to the model
+painter.
 
 `_startSiteCadVisibility` opens an exclusive point overlay with hover, candidate
 cycling, staged multi-selection, and a temporary hidden-object view. One
