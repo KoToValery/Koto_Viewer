@@ -35,7 +35,15 @@ ArchitectProject snapProject({
 }
 
 void main() {
-  for (final degrees in [0.0, 31.7, 44.8, 90.0, 181.3]) {
+  for (final (degrees, label) in [
+    (0.0, '0.0°'),
+    (-.02, '0.0°'),
+    (-4.0, '-4.0°'),
+    (31.7, '31.7°'),
+    (44.8, '44.8°'),
+    (90.0, '90.0°'),
+    (181.3, '-178.7°'),
+  ]) {
     for (final atStart in [false, true]) {
       test('Locked endpoint preserves $degrees degrees (start=$atStart)', () {
         final u = Offset(
@@ -69,10 +77,38 @@ void main() {
           angleLocked: true,
         );
         expect((result.point - target).distance, lessThan(1e-9));
+        expect(result.snapLabel, label);
         expect(result.magneticGuides, isNotEmpty);
       });
     }
   }
+
+  testWidgets('Wall angle badge reads both directions from zero', (tester) async {
+    const origin = Offset(300, 240);
+    for (final (rise, label) in [
+      (.03, '0.4°'),
+      (-.03, '-0.4°'),
+      (-.001, '0.0°'),
+    ]) {
+      final wall = editing.wall('w', const Offset(-2, 0), Offset(2, rise));
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ArchitectWallAngleControl(
+            wall: wall,
+            walls: [wall],
+            locked: false,
+            toScreen: (point) => point * 40 + origin,
+            toModel: (point) => (point - origin) / 40,
+            handleClearance: 50,
+            onToggle: () {},
+          ),
+        ),
+      ));
+      expect(find.text(label), findsOneWidget);
+    }
+  });
 
   for (final delta in [-.03, .03]) {
     test(

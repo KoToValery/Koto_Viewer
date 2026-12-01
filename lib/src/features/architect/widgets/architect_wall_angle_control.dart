@@ -63,10 +63,8 @@ class ArchitectWallAngleControl extends StatelessWidget {
           Rect.fromPoints(toModel(r.topLeft), toModel(r.bottomRight)),
         ),
       );
-      final degrees =
-          (math.atan2(wall.unitVector.dy, wall.unitVector.dx) * 180 / math.pi +
-              360) %
-          360;
+      final direction = wall.unitVector.direction * 180 / math.pi;
+      final degrees = (direction * 10).round() / 10;
       return Stack(
         children: [
           Positioned.fromRect(

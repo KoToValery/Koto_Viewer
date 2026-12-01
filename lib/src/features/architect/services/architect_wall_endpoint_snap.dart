@@ -55,8 +55,10 @@ class ArchitectWallEndpointSnap {
     var target = projected;
     var bestDistance = radius + 1e-9;
     var bestRank = 3;
-    final degrees = (math.atan2(u.dy, u.dx) * 180 / math.pi + 360) % 360;
-    var label = '${degrees.toStringAsFixed(1)}°';
+    final direction = u.direction * 180 / math.pi;
+    final degrees = direction % 360;
+    final roundedDirection = (direction * 10).round() / 10;
+    var label = '${roundedDirection.toStringAsFixed(1)}°';
     List<(Offset, Offset)> targetGuides = const [];
 
     void consider(
@@ -223,7 +225,8 @@ class ArchitectWallEndpointSnap {
             (projected - raw).distance > radius) {
           continue;
         }
-        final degrees = (target * 180 / math.pi + 360) % 360;
+        final direction = target * 180 / math.pi;
+        final degrees = direction % 360;
         final crossing = _unlockedRayCrossing(
           anchor: anchor,
           origin: origin,
@@ -239,7 +242,7 @@ class ArchitectWallEndpointSnap {
         return ArchitectSnapResult(
           point: projected,
           isSnapped: true,
-          snapLabel: '${degrees.round()}°',
+          snapLabel: '${direction.round()}°',
           angleDeg: degrees,
           magneticGuides: [(anchor, projected + u * overshoot)],
         );
