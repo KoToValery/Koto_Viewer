@@ -598,7 +598,9 @@ Future<List<Map<String, Object?>>> _prepare(
         'underline': op.decoration.contains(TextDecoration.underline),
         'overline': op.decoration.contains(TextDecoration.overline),
         'strike': op.decoration.contains(TextDecoration.lineThrough),
-        'style': op.weight.value >= 600
+        'style': architectUsesChineseFont(op.text)
+            ? 'KOTO_CJK'
+            : op.weight.value >= 600
             ? (op.fontStyle == FontStyle.italic
                   ? 'KOTO_BOLD_ITALIC'
                   : 'KOTO_BOLD')

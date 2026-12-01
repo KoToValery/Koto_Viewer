@@ -6,6 +6,7 @@ import '../rendering/architect_vector_scene.dart';
 import 'architect_drawing_publisher.dart';
 import 'architect_sheet_geometry.dart';
 import 'architect_sheet_layout.dart';
+import 'architect_title_blocks.dart';
 
 class ArchitectSheetComposer {
   static ArchitectVectorScene _sourceScene(
@@ -206,64 +207,49 @@ class ArchitectSheetComposer {
         tp.paint(canvas, place.frame.bottomLeft + const Offset(0, 1));
       }
     }
-    final template = p.document.templates
-        .where((e) => e.id == sheet.templateId)
-        .firstOrNull;
-    if (template != null && template.items.isNotEmpty) {
+    final template = ArchitectSheetLayout.template(p, sheet);
+    final block = ArchitectSheetLayout.titleBlock(p, sheet);
+    if (template != null && block != null && block.isFinite && !block.isEmpty) {
       canvas.sources(const {}, 'sheet-title-block');
-      final width = template.items.map((e) => e.rect.right).reduce(math.max);
-      final height = template.items.map((e) => e.rect.bottom).reduce(math.max);
-      final origin = Offset(
-        sheet.widthMm - sheet.marginMm - width,
-        sheet.heightMm - sheet.marginMm - height,
-      );
-      architectDrawKnockout(
-        canvas,
-        Path()..addRect(Rect.fromLTWH(origin.dx, origin.dy, width, height)),
-        Colors.white,
-      );
-      for (final item in template.items) {
-        final r = item.rect.shift(origin);
-        if (item.border) {
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = Colors.black
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = .18,
-          );
-        }
-        final value = ArchitectSheetLayout.fieldValue(p, sheet, item, l);
-        if (value.isEmpty) continue;
-        final tp = ArchitectSheetLayout.textPainter(
-          value,
-          item.textMm,
-          r.width - 2,
+      architectDrawKnockout(canvas, Path()..addRect(block), Colors.white);
+      final rules = ArchitectTitleBlocks.rules(template.items);
+      if (rules.computeMetrics().isNotEmpty) {
+        canvas.drawPath(
+          rules.shift(block.topLeft),
+          Paint()
+            ..color = const Color(0xFF424242)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .16,
         );
-        final overflow =
-            tp.height + 2 > r.height ||
-            width > sheet.widthMm - 2 * sheet.marginMm ||
-            height > sheet.heightMm - 2 * sheet.marginMm;
-        if (overflow && !allowMissing) {
-          throw StateError(l.architectSheetTemplateOverflow);
+      }
+      for (final item in template.items) {
+        final r = item.rect.shift(block.topLeft);
+        if (!r.isFinite ||
+            r.isEmpty ||
+            !item.textMm.isFinite ||
+            item.textMm <= 0) {
+          continue;
         }
-        // Keep all title-block content; long values wrap and the editor exposes
-        // cell dimensions so the author can enlarge the template.
-        var y = r.top + 1;
-        var start = 0;
-        for (final line in tp.computeLineMetrics()) {
-          final boundary = tp.getLineBoundary(TextPosition(offset: start));
-          final end = boundary.end.clamp(start, value.length);
-          text(
-            value.substring(start, end).replaceAll('\n', ''),
-            Offset(r.left + 1, y),
-            item.textMm,
-            color: overflow ? Colors.red : Colors.black,
-          );
-          y += line.height;
-          start = end;
-          if (start < value.length && value[start] == '\n') start++;
+        final at = r.topLeft + const Offset(1, 1);
+        if (item.field == ArchitectTitleField.logo &&
+            p.document.dossier.logo != null) {
+          ArchitectTitleBlocks.paintLogo(canvas, p.document.dossier.logo!, r);
+          continue;
         }
+        final text = ArchitectSheetLayout.cellText(
+          p,
+          sheet,
+          item,
+          l,
+          chineseCaptions: template.chineseCaptions,
+        );
+        if (text.overflow) {
+          canvas.save();
+          canvas.clipRect(r.deflate(.15));
+        }
+        text.caption?.paint(canvas, at);
+        text.value?.paint(canvas, at + Offset(0, text.caption?.height ?? 0));
+        if (text.overflow) canvas.restore();
       }
     }
     return ArchitectVectorScene(canvas.operations, 1);

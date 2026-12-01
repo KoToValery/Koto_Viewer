@@ -30,7 +30,9 @@ class ArchitectPdfExport {
     final bold = (await rootBundle.load(
       'assets/fonts/NotoSans-Bold.ttf',
     )).buffer.asUint8List();
+    Uint8List? chinese;
     final document = PdfDocument();
+    final fonts = <String, PdfTrueTypeFont>{};
     try {
       for (final sheet in sheets) {
         final scene = ArchitectSheetComposer.compose(
@@ -49,7 +51,6 @@ class ArchitectPdfExport {
         );
         section.pageSettings.margins.all = 0;
         final graphics = section.pages.add().graphics;
-        final fonts = <String, PdfTrueTypeFont>{};
         for (final op in scene.operations) {
           final state = graphics.save();
           if (op.clip != null) graphics.setClip(path: _path(op.clip!));
@@ -63,12 +64,26 @@ class ArchitectPdfExport {
                 brush: op.fill ? PdfSolidBrush(color) : null,
               );
             case ArchitectVectorText():
-              final isBold = op.weight.value >= 600;
-              final key = '${op.size}/$isBold/${op.fontStyle}/${op.decoration}';
+              final usesChinese = architectUsesChineseFont(op.text);
+              if (usesChinese && chinese == null) {
+                final data = await rootBundle.load(
+                  'assets/fonts/NotoSansSC-Regular.ttf',
+                );
+                chinese = data.buffer.asUint8List(
+                  data.offsetInBytes,
+                  data.lengthInBytes,
+                );
+              }
+              final isBold = !usesChinese && op.weight.value >= 600;
+              final fontData = usesChinese
+                  ? chinese!
+                  : (isBold ? bold : regular);
+              final key =
+                  '${op.size}/$usesChinese/$isBold/${op.fontStyle}/${op.decoration}';
               final font = fonts.putIfAbsent(
                 key,
                 () => PdfTrueTypeFont(
-                  isBold ? bold : regular,
+                  fontData,
                   op.size * pointsPerMm,
                   multiStyle: [
                     if (isBold) PdfFontStyle.bold,

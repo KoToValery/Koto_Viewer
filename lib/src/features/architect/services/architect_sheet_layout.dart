@@ -4,6 +4,7 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_vector_scene.dart';
 import 'architect_sheet_geometry.dart';
+import 'architect_title_blocks.dart';
 
 class ArchitectSheetFitException implements Exception {}
 
@@ -37,7 +38,7 @@ class ArchitectSheetLayout {
   static ArchitectSheetTemplate? template(
     ArchitectProject p,
     ArchitectSheet s,
-  ) => p.document.templates.where((t) => t.id == s.templateId).firstOrNull;
+  ) => ArchitectTitleBlocks.resolve(p.document, s.templateId);
 
   static Rect? titleBlock(ArchitectProject p, ArchitectSheet s) {
     final items = template(p, s)?.items;
@@ -174,12 +175,20 @@ class ArchitectSheetLayout {
     ArchitectProject p,
     ArchitectSheet s,
     ArchitectTitleItem item,
-    AppLocalizations l,
-  ) => switch (item.field) {
+    AppLocalizations l, {
+    bool chineseCaptions = false,
+  }) => switch (item.field) {
     ArchitectTitleField.text => item.text,
-    ArchitectTitleField.project => p.name,
+    ArchitectTitleField.project =>
+      p.document.dossier.objectName.isEmpty
+          ? p.name
+          : p.document.dossier.objectName,
     ArchitectTitleField.drawing =>
-      s.name.isEmpty ? l.architectSheetName : s.name,
+      s.name.isNotEmpty
+          ? s.name
+          : (chineseCaptions
+                ? l.architectTitlePaperZhUntitled
+                : l.architectSheetName),
     ArchitectTitleField.number => s.number,
     ArchitectTitleField.author => s.author,
     ArchitectTitleField.date => s.date,
@@ -188,22 +197,100 @@ class ArchitectSheetLayout {
         .toSet()) {
       final scales when scales.length == 1 => '1:${scales.single}',
       final scales when scales.isEmpty => '—',
-      _ => l.architectSheetMixedScales,
+      _ =>
+        chineseCaptions
+            ? l.architectTitlePaperZhMixedScales
+            : l.architectSheetMixedScales,
     },
+    ArchitectTitleField.client => p.document.dossier.client,
+    ArchitectTitleField.site => p.document.dossier.location,
+    ArchitectTitleField.year => p.document.dossier.year,
+    ArchitectTitleField.disciplines => p.document.dossier.disciplines,
+    ArchitectTitleField.studio => p.document.dossier.studio,
+    ArchitectTitleField.studioDetails => p.document.dossier.studioDetails,
+    ArchitectTitleField.projectNumber => p.document.dossier.projectNumber,
+    ArchitectTitleField.documentOwner =>
+      s.titleDetails[item.field] ?? p.document.dossier.studio,
+    ArchitectTitleField.logo ||
+    ArchitectTitleField.seal ||
+    ArchitectTitleField.signerName ||
+    ArchitectTitleField.signature => '',
+    _ => s.titleDetails[item.field] ?? '',
   };
+
+  static ({
+    ArchitectTextPainter? caption,
+    ArchitectTextPainter? value,
+    bool overflow,
+  })
+  cellText(
+    ArchitectProject p,
+    ArchitectSheet s,
+    ArchitectTitleItem item,
+    AppLocalizations l, {
+    required bool chineseCaptions,
+  }) {
+    final width = item.rect.width - 2;
+    final label =
+        item.caption &&
+            item.field != ArchitectTitleField.text &&
+            !(item.field == ArchitectTitleField.logo &&
+                p.document.dossier.logo != null)
+        ? ArchitectTitleBlocks.paperLabel(
+            l,
+            item.field,
+            chinese: chineseCaptions,
+          )
+        : '';
+    final value = fieldValue(p, s, item, l, chineseCaptions: chineseCaptions);
+    final caption = label.isEmpty
+        ? null
+        : textPainter(label, 1.4, width, color: const Color(0xFF414141));
+    final available = item.rect.height - 2 - (caption?.height ?? 0);
+    ArchitectTextPainter? body;
+    if (value.isNotEmpty) {
+      final caps = <double>{
+        item.textMm,
+        if (item.caption && item.textMm > 1.7) ...[
+          math.max(1.7, item.textMm * .85),
+          1.7,
+        ],
+      };
+      for (final cap in caps) {
+        body = textPainter(
+          value,
+          cap,
+          width,
+          bold: item.emphasis,
+          color: Colors.black,
+        );
+        if (body.height <= available) break;
+      }
+    }
+    final overflow =
+        (caption != null || body != null) &&
+        (width <= 0 || (body?.height ?? 0) > available);
+    return (caption: caption, value: body, overflow: overflow);
+  }
 
   static ArchitectTextPainter textPainter(
     String text,
     double capMm,
     double width, {
     ArchitectAnnotationRole role = ArchitectAnnotationRole.ordinary,
+    bool bold = false,
+    Color? color,
   }) => ArchitectTextPainter(
     role: role,
     text: TextSpan(
       text: text,
       style: TextStyle(
-        fontFamily: 'ArchitectNoto',
+        fontFamily: architectUsesChineseFont(text)
+            ? 'ArchitectNotoSC'
+            : 'ArchitectNoto',
         fontSize: capMm / ArchitectDrawingScale.fontCapRatio,
+        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+        color: color,
       ),
     ),
     textDirection: TextDirection.ltr,
@@ -253,7 +340,6 @@ class ArchitectSheetLayout {
       messages.add(l.architectSheetTemplateOverflow);
     }
     for (final item in t?.items ?? <ArchitectTitleItem>[]) {
-      final value = fieldValue(p, s, item, l);
       if (!item.rect.isFinite ||
           item.rect.width < 0 ||
           item.rect.height < 0 ||
@@ -262,10 +348,13 @@ class ArchitectSheetLayout {
           item.rect.left < 0 ||
           item.rect.top < 0) {
         messages.add(l.architectSheetInvalid);
-      } else if (value.isNotEmpty &&
-          (item.rect.width <= 2 ||
-              textPainter(value, item.textMm, item.rect.width - 2).height + 2 >
-                  item.rect.height)) {
+      } else if (cellText(
+        p,
+        s,
+        item,
+        l,
+        chineseCaptions: t!.chineseCaptions,
+      ).overflow) {
         messages.add(l.architectSheetTemplateOverflow);
       }
     }

@@ -13121,6 +13121,408 @@ abstract class AppLocalizations {
   /// **'Title block'**
   String get architectSheetTemplate;
 
+  /// No description provided for @architectDossier.
+  ///
+  /// In en, this message translates to:
+  /// **'Project dossier'**
+  String get architectDossier;
+
+  /// No description provided for @architectDossierObjectName.
+  ///
+  /// In en, this message translates to:
+  /// **'Project name'**
+  String get architectDossierObjectName;
+
+  /// No description provided for @architectDossierClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Client'**
+  String get architectDossierClient;
+
+  /// No description provided for @architectDossierLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Site address'**
+  String get architectDossierLocation;
+
+  /// No description provided for @architectDossierYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get architectDossierYear;
+
+  /// No description provided for @architectDossierDisciplines.
+  ///
+  /// In en, this message translates to:
+  /// **'Disciplines'**
+  String get architectDossierDisciplines;
+
+  /// No description provided for @architectDossierClientEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Client email'**
+  String get architectDossierClientEmail;
+
+  /// No description provided for @architectDossierClientPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Client phone'**
+  String get architectDossierClientPhone;
+
+  /// No description provided for @architectDossierProjectNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Project number'**
+  String get architectDossierProjectNumber;
+
+  /// No description provided for @architectDossierStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Studio / architect'**
+  String get architectDossierStudio;
+
+  /// No description provided for @architectDossierStudioDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Studio contacts'**
+  String get architectDossierStudioDetails;
+
+  /// No description provided for @architectDossierLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Logo'**
+  String get architectDossierLogo;
+
+  /// No description provided for @architectDossierLogoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a dark logo on a light or transparent background (PNG or JPG). It prints in black.'**
+  String get architectDossierLogoHint;
+
+  /// No description provided for @architectDossierRemoveLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove logo'**
+  String get architectDossierRemoveLogo;
+
+  /// No description provided for @architectDossierInvalidLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'This image has no usable dark artwork or could not be opened.'**
+  String get architectDossierInvalidLogo;
+
+  /// No description provided for @architectTitleBlockClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get architectTitleBlockClassic;
+
+  /// No description provided for @architectTitleBlockIso.
+  ///
+  /// In en, this message translates to:
+  /// **'International · ISO 7200'**
+  String get architectTitleBlockIso;
+
+  /// No description provided for @architectTitleBlockUs.
+  ///
+  /// In en, this message translates to:
+  /// **'United States · NCS'**
+  String get architectTitleBlockUs;
+
+  /// No description provided for @architectTitleBlockChina.
+  ///
+  /// In en, this message translates to:
+  /// **'China · GB/T 50001'**
+  String get architectTitleBlockChina;
+
+  /// No description provided for @architectTitleBlockBulgaria.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulgaria · Design project'**
+  String get architectTitleBlockBulgaria;
+
+  /// No description provided for @architectTitleBlockIsoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Document ID, issue date, creator and approver.'**
+  String get architectTitleBlockIsoDescription;
+
+  /// No description provided for @architectTitleBlockUsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Project and sheet IDs, issue data and professional seal.'**
+  String get architectTitleBlockUsDescription;
+
+  /// No description provided for @architectTitleBlockChinaDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Project, subproject, design stage and a separate signature column. Paper labels are in Chinese.'**
+  String get architectTitleBlockChinaDescription;
+
+  /// No description provided for @architectTitleBlockBulgariaDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Client, site, discipline, design stage, signature and seal.'**
+  String get architectTitleBlockBulgariaDescription;
+
+  /// No description provided for @architectTitleEditLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit layout'**
+  String get architectTitleEditLayout;
+
+  /// No description provided for @architectTitleSeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional seal'**
+  String get architectTitleSeal;
+
+  /// No description provided for @architectTitleDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing title'**
+  String get architectTitleDrawing;
+
+  /// No description provided for @architectTitleSheetNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet no.'**
+  String get architectTitleSheetNumber;
+
+  /// No description provided for @architectTitleSubproject.
+  ///
+  /// In en, this message translates to:
+  /// **'Subproject'**
+  String get architectTitleSubproject;
+
+  /// No description provided for @architectTitleDiscipline.
+  ///
+  /// In en, this message translates to:
+  /// **'Discipline'**
+  String get architectTitleDiscipline;
+
+  /// No description provided for @architectTitlePhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Design stage'**
+  String get architectTitlePhase;
+
+  /// No description provided for @architectTitleRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision'**
+  String get architectTitleRevision;
+
+  /// No description provided for @architectTitleDocumentOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Document owner'**
+  String get architectTitleDocumentOwner;
+
+  /// No description provided for @architectTitlePaperZhProject.
+  ///
+  /// In en, this message translates to:
+  /// **'工程名称'**
+  String get architectTitlePaperZhProject;
+
+  /// No description provided for @architectTitlePaperZhDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'图纸名称'**
+  String get architectTitlePaperZhDrawing;
+
+  /// No description provided for @architectTitlePaperZhNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'图号'**
+  String get architectTitlePaperZhNumber;
+
+  /// No description provided for @architectTitlePaperZhScale.
+  ///
+  /// In en, this message translates to:
+  /// **'比例'**
+  String get architectTitlePaperZhScale;
+
+  /// No description provided for @architectTitlePaperZhMixedScales.
+  ///
+  /// In en, this message translates to:
+  /// **'见各图'**
+  String get architectTitlePaperZhMixedScales;
+
+  /// No description provided for @architectTitlePaperZhUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'未命名图纸'**
+  String get architectTitlePaperZhUntitled;
+
+  /// No description provided for @architectTitlePaperZhDesigner.
+  ///
+  /// In en, this message translates to:
+  /// **'设计人'**
+  String get architectTitlePaperZhDesigner;
+
+  /// No description provided for @architectTitlePaperZhDate.
+  ///
+  /// In en, this message translates to:
+  /// **'出图日期'**
+  String get architectTitlePaperZhDate;
+
+  /// No description provided for @architectTitlePaperZhStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'设计单位'**
+  String get architectTitlePaperZhStudio;
+
+  /// No description provided for @architectTitlePaperZhProjectNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'工程编号'**
+  String get architectTitlePaperZhProjectNumber;
+
+  /// No description provided for @architectTitlePaperZhLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'标志'**
+  String get architectTitlePaperZhLogo;
+
+  /// No description provided for @architectTitlePaperZhSeal.
+  ///
+  /// In en, this message translates to:
+  /// **'执业印章'**
+  String get architectTitlePaperZhSeal;
+
+  /// No description provided for @architectTitlePaperZhSubproject.
+  ///
+  /// In en, this message translates to:
+  /// **'子项名称'**
+  String get architectTitlePaperZhSubproject;
+
+  /// No description provided for @architectTitlePaperZhDiscipline.
+  ///
+  /// In en, this message translates to:
+  /// **'专业'**
+  String get architectTitlePaperZhDiscipline;
+
+  /// No description provided for @architectTitlePaperZhPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'设计阶段'**
+  String get architectTitlePaperZhPhase;
+
+  /// No description provided for @architectTitlePaperZhRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'版次'**
+  String get architectTitlePaperZhRevision;
+
+  /// No description provided for @architectTitlePaperZhProjectLead.
+  ///
+  /// In en, this message translates to:
+  /// **'项目负责人'**
+  String get architectTitlePaperZhProjectLead;
+
+  /// No description provided for @architectTitlePaperZhDisciplineLead.
+  ///
+  /// In en, this message translates to:
+  /// **'专业负责人'**
+  String get architectTitlePaperZhDisciplineLead;
+
+  /// No description provided for @architectTitlePaperZhChecker.
+  ///
+  /// In en, this message translates to:
+  /// **'校对'**
+  String get architectTitlePaperZhChecker;
+
+  /// No description provided for @architectTitlePaperZhReviewer.
+  ///
+  /// In en, this message translates to:
+  /// **'审核'**
+  String get architectTitlePaperZhReviewer;
+
+  /// No description provided for @architectTitlePaperZhApprover.
+  ///
+  /// In en, this message translates to:
+  /// **'审定'**
+  String get architectTitlePaperZhApprover;
+
+  /// No description provided for @architectTitlePaperZhName.
+  ///
+  /// In en, this message translates to:
+  /// **'实名'**
+  String get architectTitlePaperZhName;
+
+  /// No description provided for @architectTitlePaperZhSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'签名'**
+  String get architectTitlePaperZhSignature;
+
+  /// No description provided for @architectTitleDocumentId.
+  ///
+  /// In en, this message translates to:
+  /// **'Document ID'**
+  String get architectTitleDocumentId;
+
+  /// No description provided for @architectTitleDocumentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Document type'**
+  String get architectTitleDocumentType;
+
+  /// No description provided for @architectTitleProjectLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Project lead'**
+  String get architectTitleProjectLead;
+
+  /// No description provided for @architectTitleDisciplineLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Discipline lead'**
+  String get architectTitleDisciplineLead;
+
+  /// No description provided for @architectTitleChecker.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked by'**
+  String get architectTitleChecker;
+
+  /// No description provided for @architectTitleReviewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed by'**
+  String get architectTitleReviewer;
+
+  /// No description provided for @architectTitleApprover.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by'**
+  String get architectTitleApprover;
+
+  /// No description provided for @architectTitleSignerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get architectTitleSignerName;
+
+  /// No description provided for @architectTitleSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature'**
+  String get architectTitleSignature;
+
+  /// No description provided for @architectTitleShowCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Show field label'**
+  String get architectTitleShowCaption;
+
+  /// No description provided for @architectTitleBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold text'**
+  String get architectTitleBold;
+
   /// No description provided for @architectSheetExport.
   ///
   /// In en, this message translates to:

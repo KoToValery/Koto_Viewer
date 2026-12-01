@@ -468,7 +468,9 @@ class _Document {
       t.add(41, e['width']!);
       t.add(71, e['attachment'] ?? 1);
       t.add(72, 1);
-      t.add(7, e['style'] ?? 'KOTO_REGULAR');
+      final style = e['style'] as String? ?? 'KOTO_REGULAR';
+      styles.putIfAbsent(style, next);
+      t.add(7, style);
       // An explicit direction vector avoids differing historical meanings of
       // MTEXT group 50 in CAD APIs versus exchanged DXF files.
       final angle = ((e['rotation'] as num?)?.toDouble() ?? 0) * math.pi / 180;
@@ -702,6 +704,7 @@ class _Document {
           'KOTO_BOLD' => 'arialbd.ttf',
           'KOTO_ITALIC' => 'ariali.ttf',
           'KOTO_BOLD_ITALIC' => 'arialbi.ttf',
+          'KOTO_CJK' => 'simsun.ttc',
           _ => 'arial.ttf',
         });
         t.add(4, '');

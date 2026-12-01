@@ -23,6 +23,15 @@ The selected placement's area mask opens `ArchitectAreaMaskOverlay` in
 before writing it, including hatch loops and pattern segments. DWG encodes
 that same clipped geometry.
 
+`[TAG:ARCH_SHEETS_TITLE_BLOCKS]` opens `ArchitectTitleBlockPicker` and
+`ArchitectProjectDossierDialog`. These dialogs follow `sheetProperties`:
+they return a value to `_SheetsState`, which commits through the shared
+`ArchitectCommandController`. The dossier is shared by the project's sheets,
+while `ArchitectSheet.titleDetails` belongs to the individual sheet.
+`ArchitectTitleBlocks` resolves built-in profiles and custom templates.
+`ArchitectSheetLayout` and `ArchitectSheetComposer` share cell measurements
+and use the same print geometry for layout checks, preview, and export.
+
 1. Use this map to find the relevant section tag, class, or method name.
 2. Search the current Dart source with `rg -n "\[TAG:<NAME>\]|<SymbolName>" lib/src/features/architect/widgets/architect_sheets_screen.dart`.
 3. For behavior changes, read the target implementation and its immediate callers/callees; follow the Reference-First protocol in `AGENTS.md` / `GEMINI.md`.
@@ -38,10 +47,11 @@ that same clipped geometry.
 | `[SEC-02-STATE]` | `[TAG:ARCH_SHEETS_STATE]` | `_SheetsState` state fields (16 fields: `selected`, `pendingPlacement`, `pendingDrawing`, `cropMode`, `busy`) |
 | `[SEC-03-CORE]` | `[TAG:ARCH_SHEETS_CORE_LOGIC]` | Core Operations & Helpers: `_sourceOptions`, `fitView`, `checkLayout`, `fitPlacement` (13 methods) |
 | `[SEC-04-COMMITS]` | `[TAG:ARCH_SHEETS_COMMIT_HANDLERS]` | Placement & Geometry Commit Handlers: `placeView`, `template`, `placementProperties`, `placePending` (7 methods) |
+| `[SEC-04-COMMITS]` | `[TAG:ARCH_SHEETS_TITLE_BLOCKS]` | `template` and `editDossier` |
 | `[SEC-05-CORE]` | `[TAG:ARCH_SHEETS_OUTPUT]` | Core Operations & Helpers: `output`, `visibility`, `renameDrawing` (3 methods) |
 | `[SEC-06-BUILD]` | `[TAG:ARCH_SHEETS_BUILD_LAYOUT]` | Widget Build & HUD Layout: `build` (1 methods) |
 | `[SEC-07-WIDGET]` | `[TAG:ARCH_SHEETS_WIDGET_2]` | Declarations: `_SheetDialog`, `_SheetDialogState`, `_PlacementDialog`, `_PlacementDialogState` (+4 more) |
-| `[SEC-08-MODELS]` | `[TAG:ARCH_SHEETS_TEMPLATE]` | Declarations: `_TemplateDialogState`, `_fieldLabel` |
+| `[SEC-08-MODELS]` | `[TAG:ARCH_SHEETS_TEMPLATE]` | `_TemplateDialogState` edits custom title-block cells |
 
 ---
 
@@ -64,7 +74,6 @@ that same clipped geometry.
 | `_ScaleDialogState` | class | 4 | `class _ScaleDialogState extends State<_ScaleDialog>` |
 | `_TemplateDialog` | class | 3 | `class _TemplateDialog extends StatefulWidget` |
 | `_TemplateDialogState` | class | 5 | `class _TemplateDialogState extends State<_TemplateDialog>` |
-| `_fieldLabel` | function | 0 | `String _fieldLabel(AppLocalizations l, ArchitectTitleField f) => switch (f)` |
 
 ---
 
@@ -97,7 +106,8 @@ that same clipped geometry.
 | `duplicate` | `_SheetsState` | `[TAG:ARCH_SHEETS_COMMIT_HANDLERS]` | void duplicate() |
 | `changeScale` | `_SheetsState` | `[TAG:ARCH_SHEETS_COMMIT_HANDLERS]` | Future<void> changeScale() async |
 | `align` | `_SheetsState` | `[TAG:ARCH_SHEETS_COMMIT_HANDLERS]` | void align(String side) |
-| `template` | `_SheetsState` | `[TAG:ARCH_SHEETS_COMMIT_HANDLERS]` | Future<void> template() async |
+| `template` | `_SheetsState` | `[TAG:ARCH_SHEETS_TITLE_BLOCKS]` | Future<void> template() async |
+| `editDossier` | `_SheetsState` | `[TAG:ARCH_SHEETS_TITLE_BLOCKS]` | Future<void> editDossier() async |
 | `renameDrawing` | `_SheetsState` | `[TAG:ARCH_SHEETS_OUTPUT]` | Future<void> renameDrawing() async |
 | `visibility` | `_SheetsState` | `[TAG:ARCH_SHEETS_OUTPUT]` | Future<void> visibility() async |
 | `output` | `_SheetsState` | `[TAG:ARCH_SHEETS_OUTPUT]` | Future<void> output( |
@@ -120,7 +130,6 @@ that same clipped geometry.
 | `dispose` | `_TemplateDialogState` | `[TAG:ARCH_SHEETS_TEMPLATE]` | void dispose() |
 | `edit` | `_TemplateDialogState` | `[TAG:ARCH_SHEETS_TEMPLATE]` | Future<void> edit(ArchitectTitleItem item) async |
 | `build` | `_TemplateDialogState` | `[TAG:ARCH_SHEETS_TEMPLATE]` | Widget build(BuildContext context) |
-| `_fieldLabel` | `(top-level)` | `[TAG:ARCH_SHEETS_TEMPLATE]` | String _fieldLabel(AppLocalizations l, ArchitectTitleField f) => switch (f) |
 
 ---
 

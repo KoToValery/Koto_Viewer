@@ -1,6 +1,9 @@
 import 'dart:ui';
 
 import 'architect_mask_regions.dart';
+import 'architect_project_dossier.dart';
+
+export 'architect_project_dossier.dart';
 
 enum ArchitectAnnotationRole {
   ordinary,
@@ -33,7 +36,53 @@ enum ArchitectDrawingKind { plan, section, elevation }
 
 enum ArchitectPlacementOrientation { projectNorth, trueNorth, custom }
 
-enum ArchitectTitleField { text, project, drawing, number, scale, author, date }
+enum ArchitectTitleField {
+  text,
+  project,
+  drawing,
+  number,
+  scale,
+  author,
+  date,
+  client,
+  site,
+  year,
+  disciplines,
+  studio,
+  studioDetails,
+  projectNumber,
+  logo,
+  seal,
+  subproject,
+  discipline,
+  phase,
+  revision,
+  documentOwner,
+  documentId,
+  documentType,
+  projectLead,
+  disciplineLead,
+  checker,
+  reviewer,
+  approver,
+  signerName,
+  signature;
+
+  static const sheetDetails = [
+    subproject,
+    discipline,
+    phase,
+    revision,
+    documentOwner,
+    documentId,
+    documentType,
+    projectLead,
+    disciplineLead,
+    checker,
+    reviewer,
+    approver,
+  ];
+}
 
 double _number(Object? value, double fallback) =>
     value is num && value.isFinite ? value.toDouble() : fallback;
@@ -406,7 +455,7 @@ class ArchitectTitleItem {
   final ArchitectTitleField field;
   final Rect rect;
   final double textMm;
-  final bool border;
+  final bool border, caption, emphasis;
   const ArchitectTitleItem({
     required this.id,
     required this.rect,
@@ -414,6 +463,8 @@ class ArchitectTitleItem {
     this.text = '',
     this.textMm = 2.2,
     this.border = true,
+    this.caption = false,
+    this.emphasis = false,
   });
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -422,6 +473,8 @@ class ArchitectTitleItem {
     'text': text,
     'textMm': textMm,
     'border': border,
+    if (caption) 'caption': true,
+    if (emphasis) 'emphasis': true,
   };
   factory ArchitectTitleItem.fromJson(Map j) => ArchitectTitleItem(
     id: j['id'] as String,
@@ -430,16 +483,20 @@ class ArchitectTitleItem {
     text: j['text'] as String? ?? '',
     textMm: _number(j['textMm'], 2.2),
     border: j['border'] != false,
+    caption: j['caption'] == true,
+    emphasis: j['emphasis'] == true,
   );
 }
 
 class ArchitectSheetTemplate {
   final String id, name;
   final List<ArchitectTitleItem> items;
+  final bool chineseCaptions;
   const ArchitectSheetTemplate({
     required this.id,
     this.name = '',
     this.items = const [],
+    this.chineseCaptions = false,
   });
   static const standard = ArchitectSheetTemplate(
     id: 'standard',
@@ -481,10 +538,12 @@ class ArchitectSheetTemplate {
     'id': id,
     'name': name,
     'items': items.map((e) => e.toJson()).toList(),
+    if (chineseCaptions) 'chineseCaptions': true,
   };
   factory ArchitectSheetTemplate.fromJson(Map j) => ArchitectSheetTemplate(
     id: j['id'] as String,
     name: j['name'] as String? ?? '',
+    chineseCaptions: j['chineseCaptions'] == true,
     items: (j['items'] as List? ?? [])
         .map((e) => ArchitectTitleItem.fromJson(e as Map))
         .toList(),
@@ -495,6 +554,7 @@ class ArchitectSheet {
   final String id, name, number, templateId, author, date;
   final double widthMm, heightMm, marginMm;
   final List<ArchitectDrawingPlacement> placements;
+  final Map<ArchitectTitleField, String> titleDetails;
   const ArchitectSheet({
     required this.id,
     this.name = '',
@@ -506,6 +566,7 @@ class ArchitectSheet {
     this.heightMm = 297,
     this.marginMm = 10,
     this.placements = const [],
+    this.titleDetails = const {},
   });
   ArchitectSheet copyWith({
     String? name,
@@ -517,6 +578,7 @@ class ArchitectSheet {
     double? heightMm,
     double? marginMm,
     List<ArchitectDrawingPlacement>? placements,
+    Map<ArchitectTitleField, String>? titleDetails,
   }) => ArchitectSheet(
     id: id,
     name: name ?? this.name,
@@ -528,6 +590,7 @@ class ArchitectSheet {
     heightMm: heightMm ?? this.heightMm,
     marginMm: marginMm ?? this.marginMm,
     placements: placements ?? this.placements,
+    titleDetails: titleDetails ?? this.titleDetails,
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -540,6 +603,10 @@ class ArchitectSheet {
     'heightMm': heightMm,
     'marginMm': marginMm,
     'placements': placements.map((e) => e.toJson()).toList(),
+    if (titleDetails.isNotEmpty)
+      'titleDetails': {
+        for (final e in titleDetails.entries) e.key.name: e.value,
+      },
   };
   factory ArchitectSheet.fromJson(Map j) => ArchitectSheet(
     id: j['id'] as String,
@@ -554,6 +621,11 @@ class ArchitectSheet {
     placements: (j['placements'] as List? ?? [])
         .map((e) => ArchitectDrawingPlacement.fromJson(e as Map))
         .toList(),
+    titleDetails: Map.unmodifiable({
+      for (final field in ArchitectTitleField.sheetDetails)
+        if ((j['titleDetails'] as Map?)?[field.name] case final String value)
+          field: value,
+    }),
   );
 }
 
@@ -565,6 +637,7 @@ class ArchitectDocument {
   final List<ArchitectSavedDrawing> drawings;
   final List<ArchitectSheet> sheets;
   final List<ArchitectSheetTemplate> templates;
+  final ArchitectProjectDossier dossier;
   const ArchitectDocument({
     this.viewScales = const {},
     this.profileMm = const {},
@@ -572,6 +645,7 @@ class ArchitectDocument {
     this.drawings = const [],
     this.sheets = const [],
     this.templates = const [ArchitectSheetTemplate.standard],
+    this.dossier = const ArchitectProjectDossier(),
   });
   ArchitectDocument copyWith({
     Map<String, int>? viewScales,
@@ -580,6 +654,7 @@ class ArchitectDocument {
     List<ArchitectSavedDrawing>? drawings,
     List<ArchitectSheet>? sheets,
     List<ArchitectSheetTemplate>? templates,
+    ArchitectProjectDossier? dossier,
   }) => ArchitectDocument(
     viewScales: viewScales ?? this.viewScales,
     profileMm: profileMm ?? this.profileMm,
@@ -587,6 +662,7 @@ class ArchitectDocument {
     drawings: drawings ?? this.drawings,
     sheets: sheets ?? this.sheets,
     templates: templates ?? this.templates,
+    dossier: dossier ?? this.dossier,
   );
   ArchitectDocument copyElementOverrides(Map<String, String> ids) {
     final sizes = Map<String, double>.of(overrideMm);
@@ -629,6 +705,7 @@ class ArchitectDocument {
     'drawings': drawings.map((e) => e.toJson()).toList(),
     'sheets': sheets.map((e) => e.toJson()).toList(),
     'templates': templates.map((e) => e.toJson()).toList(),
+    if (!dossier.isEmpty) 'dossier': dossier.toJson(),
   };
   factory ArchitectDocument.fromProjectJson(Map json) {
     if (json['document'] is Map) {
@@ -659,6 +736,7 @@ class ArchitectDocument {
     return ArchitectDocument(overrideMm: overrides);
   }
   factory ArchitectDocument.fromJson(Map j) => ArchitectDocument(
+    dossier: ArchitectProjectDossier.fromJson(j['dossier']),
     viewScales: (j['viewScales'] as Map? ?? {}).map(
       (k, v) => MapEntry(k as String, (v as num).toInt()),
     ),

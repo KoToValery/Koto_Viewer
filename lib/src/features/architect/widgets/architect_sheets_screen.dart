@@ -17,9 +17,12 @@ import 'architect_numeric_keypad.dart';
 import '../services/architect_sheet_layout.dart';
 import '../services/architect_sheet_geometry.dart';
 import '../services/architect_site_orientation.dart';
+import '../services/architect_title_blocks.dart';
 import 'architect_sheet_viewport.dart';
 import 'architect_annotation_settings.dart';
 import 'architect_exchange_export_dialog.dart';
+import 'architect_project_dossier_dialog.dart';
+import 'architect_title_block_picker.dart';
 
 // ============================================================================
 // MASTER ARCHITECT SHEETS SCREEN LLM SEARCH INDEX & TABLE OF CONTENTS
@@ -31,10 +34,11 @@ import 'architect_exchange_export_dialog.dart';
 // [SEC-02-STATE]   [TAG:ARCH_SHEETS_STATE] `_SheetsState` state fields (16 fields: `selected`, `pendingPlacemen
 // [SEC-03-CORE]    [TAG:ARCH_SHEETS_CORE_LOGIC] Core Operations & Helpers: `_sourceOptions`, `fitView`, `checkLayout
 // [SEC-04-COMMITS] [TAG:ARCH_SHEETS_COMMIT_HANDLERS] Placement & Geometry Commit Handlers: `placeView`, `template`, `plac
+//   ↳ [SUB]        [TAG:ARCH_SHEETS_TITLE_BLOCKS] Sheet title blocks and project dossier
 // [SEC-05-CORE]    [TAG:ARCH_SHEETS_OUTPUT] Core Operations & Helpers: `output`, `visibility`, `renameDrawing` (
 // [SEC-06-BUILD]   [TAG:ARCH_SHEETS_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods)
 // [SEC-07-WIDGET]  [TAG:ARCH_SHEETS_WIDGET_2] Declarations: `_SheetDialog`, `_SheetDialogState`, `_PlacementDialog
-// [SEC-08-MODELS]  [TAG:ARCH_SHEETS_TEMPLATE] Declarations: `_TemplateDialogState`, `_fieldLabel`
+// [SEC-08-MODELS]  [TAG:ARCH_SHEETS_TEMPLATE] Custom template field editor
 // ============================================================================
 
 
@@ -259,6 +263,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     final initial = create
         ? ArchitectSheet(
             id: _id(),
+            templateId: ArchitectTitleBlocks.isoId,
             number:
                 'A-${(document.sheets.length + 1).toString().padLeft(2, '0')}',
           )
@@ -266,7 +271,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     if (initial == null) return;
     final result = await showDialog<ArchitectSheet>(
       context: context,
-      builder: (_) => _SheetDialog(initial),
+      builder: (_) => _SheetDialog(initial, document),
     );
     if (result == null || !mounted) return;
     if (create) {
@@ -544,23 +549,15 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     savePlacement(p.copyWith(frame: r.shift(delta)));
   }
 
+// --- SUBSECTION: [TAG:ARCH_SHEETS_TITLE_BLOCKS] Sheet title blocks and project dossier ---
   Future<void> template() async {
-    final l = context.l10n;
+    final initial = sheet;
+    if (initial == null) return;
     final chosen = await showDialog<String>(
       context: context,
-      builder: (c) => SimpleDialog(
-        title: Text(l.architectSheetTemplate),
-        children: [
-          for (final t in document.templates)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, t.id),
-              child: Text(t.name.isEmpty ? l.architectSheetTemplate : t.name),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, '@edit'),
-            child: Text(l.architectSheetEdit),
-          ),
-        ],
+      builder: (_) => ArchitectTitleBlockPicker(
+        document: document,
+        selected: initial.templateId,
       ),
     );
     if (chosen == null || !mounted || sheet == null) return;
@@ -568,14 +565,12 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
       saveSheet(sheet!.copyWith(templateId: chosen));
       return;
     }
-    final initial =
-        document.templates
-            .where((e) => e.id == sheet?.templateId)
-            .firstOrNull ??
-        ArchitectSheetTemplate.standard;
     final result = await showDialog<ArchitectSheetTemplate>(
       context: context,
-      builder: (_) => _TemplateDialog(initial),
+      builder: (_) => _TemplateDialog(
+        ArchitectSheetLayout.template(project, initial) ??
+            ArchitectSheetTemplate.standard,
+      ),
     );
     if (result == null || !mounted || sheet == null) return;
     commit(
@@ -592,8 +587,16 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
     );
   }
 
-// === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
-// --- SUBSECTION: [TAG:ARCH_SHEETS_OUTPUT] Core Operations & Helpers: `output`, `visibility`, `renameDrawing` (3 methods) ---
+  Future<void> editDossier() async {
+    final result = await showDialog<ArchitectProjectDossier>(
+      context: context,
+      builder: (_) => ArchitectProjectDossierDialog(project: project),
+    );
+    if (result != null && mounted) commit(document.copyWith(dossier: result));
+  }
+
+  // === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
+  // --- SUBSECTION: [TAG:ARCH_SHEETS_OUTPUT] Core Operations & Helpers: `output`, `visibility`, `renameDrawing` (3 methods) ---
   Future<void> renameDrawing() async {
     final drawing = document.drawings
         .where((d) => d.id == placement?.drawingId)
@@ -978,6 +981,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
               onSelected: (v) {
                 if (v == 'properties') sheetProperties();
                 if (v == 'template') template();
+                if (v == 'dossier') editDossier();
                 if (v == 'print') output(print: true);
                 if (v == 'delete') {
                   commit(
@@ -1008,6 +1012,14 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                   child: AppMenuLabel(
                     icon: AppIconId.layoutGrid,
                     child: Text(l.architectSheetTemplate),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'dossier',
+                  key: const ValueKey('architect-project-dossier'),
+                  child: AppMenuLabel(
+                    icon: AppIconId.info,
+                    child: Text(l.architectDossier),
                   ),
                 ),
                 PopupMenuItem(
@@ -1357,12 +1369,18 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
 // --- SUBSECTION: [TAG:ARCH_SHEETS_WIDGET_2] Declarations: `_SheetDialog`, `_SheetDialogState`, `_PlacementDialog`, `_PlacementDialogState` (+4 more) ---
 class _SheetDialog extends StatefulWidget {
   final ArchitectSheet initial;
-  const _SheetDialog(this.initial);
+  final ArchitectDocument document;
+  const _SheetDialog(this.initial, this.document);
   @override
   State<_SheetDialog> createState() => _SheetDialogState();
 }
 
 class _SheetDialogState extends State<_SheetDialog> {
+  late String templateId = widget.initial.templateId;
+  late final details = {
+    for (final field in ArchitectTitleField.sheetDetails)
+      field: TextEditingController(text: widget.initial.titleDetails[field]),
+  };
   late final values = [
     widget.initial.name,
     widget.initial.number,
@@ -1375,7 +1393,7 @@ class _SheetDialogState extends State<_SheetDialog> {
   bool invalid = false;
   @override
   void dispose() {
-    for (final c in values) {
+    for (final c in [...values, ...details.values]) {
       c.dispose();
     }
     super.dispose();
@@ -1384,6 +1402,11 @@ class _SheetDialogState extends State<_SheetDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final templates = ArchitectTitleBlocks.available(widget.document);
+    final titleFields = ArchitectTitleBlocks.resolve(
+      widget.document,
+      templateId,
+    )?.items.map((e) => e.field).toSet();
     final labels = [
       l.architectSheetNameField,
       l.architectSheetNumber,
@@ -1401,6 +1424,26 @@ class _SheetDialogState extends State<_SheetDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              DropdownButtonFormField<String>(
+                initialValue: templates.any((t) => t.id == templateId)
+                    ? templateId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: l.architectSheetTemplate,
+                ),
+                items: [
+                  for (final t in templates)
+                    DropdownMenuItem(
+                      value: t.id,
+                      child: Text(
+                        ArchitectTitleBlocks.name(t, l),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (id) => setState(() => templateId = id!),
+              ),
               DropdownButtonFormField<String>(
                 key: ValueKey(
                   _paperFormat(
@@ -1463,6 +1506,15 @@ class _SheetDialogState extends State<_SheetDialog> {
                         )
                       : null,
                 ),
+              for (final MapEntry(key: field, value: controller)
+                  in details.entries)
+                if (titleFields?.contains(field) ?? false)
+                  TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      labelText: ArchitectTitleBlocks.fieldLabel(l, field),
+                    ),
+                  ),
               if (invalid)
                 Text(
                   l.architectSheetInvalid,
@@ -1502,6 +1554,12 @@ class _SheetDialogState extends State<_SheetDialog> {
                 number: values[1].text,
                 author: values[2].text,
                 date: values[3].text,
+                templateId: templateId,
+                titleDetails: Map.unmodifiable({
+                  for (final e in details.entries)
+                    if (e.value.text.trim().isNotEmpty)
+                      e.key: e.value.text.trim(),
+                }),
                 widthMm: w,
                 heightMm: h,
                 marginMm: m,
@@ -1833,7 +1891,7 @@ class _TemplateDialog extends StatefulWidget {
 }
 
 // === SECTION: [SEC-08-MODELS] CLASSES & HELPERS (_TemplateDialogState) ===
-// --- SUBSECTION: [TAG:ARCH_SHEETS_TEMPLATE] Declarations: `_TemplateDialogState`, `_fieldLabel` ---
+// --- SUBSECTION: [TAG:ARCH_SHEETS_TEMPLATE] Custom template field editor ---
 class _TemplateDialogState extends State<_TemplateDialog> {
   late final name = TextEditingController(text: widget.initial.name);
   late List<ArchitectTitleItem> items = [...widget.initial.items];
@@ -1854,6 +1912,7 @@ class _TemplateDialogState extends State<_TemplateDialog> {
       '${item.textMm}',
     ].map((e) => TextEditingController(text: e)).toList();
     var field = item.field, border = item.border, invalid = false;
+    var caption = item.caption, emphasis = item.emphasis;
     final result = await showDialog<ArchitectTitleItem>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -1871,29 +1930,42 @@ class _TemplateDialogState extends State<_TemplateDialog> {
                       for (final f in ArchitectTitleField.values)
                         DropdownMenuItem(
                           value: f,
-                          child: Text(_fieldLabel(l, f)),
+                          child: Text(ArchitectTitleBlocks.fieldLabel(l, f)),
                         ),
                     ],
-                    onChanged: (v) => field = v!,
+                    isExpanded: true,
+                    onChanged: (v) => update(() => field = v!),
                   ),
                   for (var i = 0; i < fields.length; i++)
-                    TextField(
-                      controller: fields[i],
-                      decoration: InputDecoration(
-                        labelText: [
-                          l.architectSheetText,
-                          l.architectSheetX,
-                          l.architectSheetY,
-                          l.architectSheetWidth,
-                          l.architectSheetHeight,
-                          l.architectAnnotationSize,
-                        ][i],
+                    if (i != 0 || field == ArchitectTitleField.text)
+                      TextField(
+                        controller: fields[i],
+                        decoration: InputDecoration(
+                          labelText: [
+                            l.architectSheetText,
+                            l.architectSheetX,
+                            l.architectSheetY,
+                            l.architectSheetWidth,
+                            l.architectSheetHeight,
+                            l.architectAnnotationSize,
+                          ][i],
+                        ),
                       ),
-                    ),
                   SwitchListTile(
                     title: Text(l.architectSheetBorder),
                     value: border,
                     onChanged: (v) => update(() => border = v),
+                  ),
+                  if (field != ArchitectTitleField.text)
+                    SwitchListTile(
+                      title: Text(l.architectTitleShowCaption),
+                      value: caption,
+                      onChanged: (v) => update(() => caption = v),
+                    ),
+                  SwitchListTile(
+                    title: Text(l.architectTitleBold),
+                    value: emphasis,
+                    onChanged: (v) => update(() => emphasis = v),
                   ),
                   if (invalid) Text(l.architectSheetInvalid),
                 ],
@@ -1909,6 +1981,8 @@ class _TemplateDialogState extends State<_TemplateDialog> {
               onPressed: () {
                 final n = fields.skip(1).map((e) => _parse(e.text)).toList();
                 if (n.any((v) => v == null || !v.isFinite) ||
+                    n[0]! < 0 ||
+                    n[1]! < 0 ||
                     n[2]! < 0 ||
                     n[3]! < 0 ||
                     n[4]! <= 0) {
@@ -1924,6 +1998,8 @@ class _TemplateDialogState extends State<_TemplateDialog> {
                     textMm: n[4]!,
                     field: field,
                     border: border,
+                    caption: caption,
+                    emphasis: emphasis,
                   ),
                 );
               },
@@ -1969,7 +2045,9 @@ class _TemplateDialogState extends State<_TemplateDialog> {
                 children: [
                   for (final item in items)
                     ListTile(
-                      title: Text(_fieldLabel(l, item.field)),
+                      title: Text(
+                        ArchitectTitleBlocks.fieldLabel(l, item.field),
+                      ),
                       subtitle: Text(
                         item.field == ArchitectTitleField.text
                             ? item.text
@@ -2007,9 +2085,14 @@ class _TemplateDialogState extends State<_TemplateDialog> {
           onPressed: () => Navigator.pop(
             context,
             ArchitectSheetTemplate(
-              id: widget.initial.id == 'standard' ? _id() : widget.initial.id,
+              id:
+                  widget.initial.id == 'standard' ||
+                      ArchitectTitleBlocks.isProfile(widget.initial.id)
+                  ? _id()
+                  : widget.initial.id,
               name: name.text,
               items: items,
+              chineseCaptions: widget.initial.chineseCaptions,
             ),
           ),
           child: Text(l.architectSheetSave),
@@ -2018,13 +2101,3 @@ class _TemplateDialogState extends State<_TemplateDialog> {
     );
   }
 }
-
-String _fieldLabel(AppLocalizations l, ArchitectTitleField f) => switch (f) {
-  ArchitectTitleField.text => l.architectSheetText,
-  ArchitectTitleField.project => l.architectSheetProject,
-  ArchitectTitleField.drawing => l.architectSheetDrawing,
-  ArchitectTitleField.number => l.architectSheetNumber,
-  ArchitectTitleField.scale => l.architectSheetScale,
-  ArchitectTitleField.author => l.architectSheetAuthor,
-  ArchitectTitleField.date => l.architectSheetDate,
-};

@@ -7,6 +7,15 @@ import 'package:flutter/material.dart';
 import '../models/architect_document.dart';
 import '../../bim_editing/properties/bim_distance_unit.dart';
 
+bool architectUsesChineseFont(String value) => value.runes.any(
+  (code) =>
+      (code >= 0x3000 && code <= 0x30ff) ||
+      (code >= 0x3400 && code <= 0x9fff) ||
+      (code >= 0xf900 && code <= 0xfaff) ||
+      (code >= 0xff00 && code <= 0xffef) ||
+      (code >= 0x20000 && code <= 0x323af),
+);
+
 /// One synchronous publication scope, never a mutable global rendering setting.
 class ArchitectTextScope {
   static final _key = Object();
@@ -324,7 +333,9 @@ class ArchitectVectorText extends ArchitectVectorOp {
       text: TextSpan(
         text: text,
         style: TextStyle(
-          fontFamily: 'ArchitectNoto',
+          fontFamily: architectUsesChineseFont(text)
+              ? 'ArchitectNotoSC'
+              : 'ArchitectNoto',
           fontSize: size,
           color: color,
           fontWeight: weight,
@@ -464,7 +475,7 @@ class ArchitectVectorCanvas implements Canvas {
         style.fontWeight ?? FontWeight.normal,
         _clip,
         id == null ? (_owners ?? sourceIds) : {id},
-        role.name,
+        _role == 'sheet-title-block' ? _role! : role.name,
         fontStyle: style.fontStyle ?? FontStyle.normal,
         decoration: style.decoration ?? TextDecoration.none,
         cadCenter: cadCenter == null ? null : _point(cadCenter),
@@ -487,6 +498,7 @@ class ArchitectVectorCanvas implements Canvas {
     if (!knockout &&
         paint.style == PaintingStyle.fill &&
         _role != 'cadFill' &&
+        _role != 'sheet-title-block' &&
         transformed.getBounds().size.width *
                 transformed.getBounds().size.height >
             2 &&

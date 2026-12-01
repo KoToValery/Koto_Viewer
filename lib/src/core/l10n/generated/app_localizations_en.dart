@@ -7373,6 +7373,213 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetTemplate => 'Title block';
 
   @override
+  String get architectDossier => 'Project dossier';
+
+  @override
+  String get architectDossierObjectName => 'Project name';
+
+  @override
+  String get architectDossierClient => 'Client';
+
+  @override
+  String get architectDossierLocation => 'Site address';
+
+  @override
+  String get architectDossierYear => 'Year';
+
+  @override
+  String get architectDossierDisciplines => 'Disciplines';
+
+  @override
+  String get architectDossierClientEmail => 'Client email';
+
+  @override
+  String get architectDossierClientPhone => 'Client phone';
+
+  @override
+  String get architectDossierProjectNumber => 'Project number';
+
+  @override
+  String get architectDossierStudio => 'Studio / architect';
+
+  @override
+  String get architectDossierStudioDetails => 'Studio contacts';
+
+  @override
+  String get architectDossierLogo => 'Logo';
+
+  @override
+  String get architectDossierLogoHint =>
+      'Import a dark logo on a light or transparent background (PNG or JPG). It prints in black.';
+
+  @override
+  String get architectDossierRemoveLogo => 'Remove logo';
+
+  @override
+  String get architectDossierInvalidLogo =>
+      'This image has no usable dark artwork or could not be opened.';
+
+  @override
+  String get architectTitleBlockClassic => 'Classic';
+
+  @override
+  String get architectTitleBlockIso => 'International · ISO 7200';
+
+  @override
+  String get architectTitleBlockUs => 'United States · NCS';
+
+  @override
+  String get architectTitleBlockChina => 'China · GB/T 50001';
+
+  @override
+  String get architectTitleBlockBulgaria => 'Bulgaria · Design project';
+
+  @override
+  String get architectTitleBlockIsoDescription =>
+      'Document ID, issue date, creator and approver.';
+
+  @override
+  String get architectTitleBlockUsDescription =>
+      'Project and sheet IDs, issue data and professional seal.';
+
+  @override
+  String get architectTitleBlockChinaDescription =>
+      'Project, subproject, design stage and a separate signature column. Paper labels are in Chinese.';
+
+  @override
+  String get architectTitleBlockBulgariaDescription =>
+      'Client, site, discipline, design stage, signature and seal.';
+
+  @override
+  String get architectTitleEditLayout => 'Edit layout';
+
+  @override
+  String get architectTitleSeal => 'Professional seal';
+
+  @override
+  String get architectTitleDrawing => 'Drawing title';
+
+  @override
+  String get architectTitleSheetNumber => 'Sheet no.';
+
+  @override
+  String get architectTitleSubproject => 'Subproject';
+
+  @override
+  String get architectTitleDiscipline => 'Discipline';
+
+  @override
+  String get architectTitlePhase => 'Design stage';
+
+  @override
+  String get architectTitleRevision => 'Revision';
+
+  @override
+  String get architectTitleDocumentOwner => 'Document owner';
+
+  @override
+  String get architectTitlePaperZhProject => '工程名称';
+
+  @override
+  String get architectTitlePaperZhDrawing => '图纸名称';
+
+  @override
+  String get architectTitlePaperZhNumber => '图号';
+
+  @override
+  String get architectTitlePaperZhScale => '比例';
+
+  @override
+  String get architectTitlePaperZhMixedScales => '见各图';
+
+  @override
+  String get architectTitlePaperZhUntitled => '未命名图纸';
+
+  @override
+  String get architectTitlePaperZhDesigner => '设计人';
+
+  @override
+  String get architectTitlePaperZhDate => '出图日期';
+
+  @override
+  String get architectTitlePaperZhStudio => '设计单位';
+
+  @override
+  String get architectTitlePaperZhProjectNumber => '工程编号';
+
+  @override
+  String get architectTitlePaperZhLogo => '标志';
+
+  @override
+  String get architectTitlePaperZhSeal => '执业印章';
+
+  @override
+  String get architectTitlePaperZhSubproject => '子项名称';
+
+  @override
+  String get architectTitlePaperZhDiscipline => '专业';
+
+  @override
+  String get architectTitlePaperZhPhase => '设计阶段';
+
+  @override
+  String get architectTitlePaperZhRevision => '版次';
+
+  @override
+  String get architectTitlePaperZhProjectLead => '项目负责人';
+
+  @override
+  String get architectTitlePaperZhDisciplineLead => '专业负责人';
+
+  @override
+  String get architectTitlePaperZhChecker => '校对';
+
+  @override
+  String get architectTitlePaperZhReviewer => '审核';
+
+  @override
+  String get architectTitlePaperZhApprover => '审定';
+
+  @override
+  String get architectTitlePaperZhName => '实名';
+
+  @override
+  String get architectTitlePaperZhSignature => '签名';
+
+  @override
+  String get architectTitleDocumentId => 'Document ID';
+
+  @override
+  String get architectTitleDocumentType => 'Document type';
+
+  @override
+  String get architectTitleProjectLead => 'Project lead';
+
+  @override
+  String get architectTitleDisciplineLead => 'Discipline lead';
+
+  @override
+  String get architectTitleChecker => 'Checked by';
+
+  @override
+  String get architectTitleReviewer => 'Reviewed by';
+
+  @override
+  String get architectTitleApprover => 'Approved by';
+
+  @override
+  String get architectTitleSignerName => 'Full name';
+
+  @override
+  String get architectTitleSignature => 'Signature';
+
+  @override
+  String get architectTitleShowCaption => 'Show field label';
+
+  @override
+  String get architectTitleBold => 'Bold text';
+
+  @override
   String get architectSheetExport => 'Export PDF';
 
   @override
