@@ -278,9 +278,9 @@ class ArchitectSiteParcel {
     return result;
   }
 
-  /// Remove the strip between each configured side and its setback. Taking
-  /// the boundary of the remaining region joins the dashed lines where they
-  /// intersect and supports disconnected regions in a concave parcel.
+  /// Extract the setback fronts from the boundary of the remaining region.
+  /// Convex parcels use full-width cuts. Concave parcels keep local bands so
+  /// a setback across an indentation cannot trim an unrelated wing.
   List<({int sideIndex, ArchitectSiteSegment segment})>
   _trimSetbacksWithSides() {
     final active = {
@@ -308,10 +308,22 @@ class ArchitectSiteParcel {
     Offset shift(int index) =>
         -BimPolygonGeometry.normal(vertices, index) * (active[index] ?? 0);
 
+    const edgeTolerance = 1e-6;
+    final boundaries = List.generate(vertices.length, side);
+    final winding = BimPolygonGeometry.signedArea(vertices).sign;
+    final convex = boundaries.indexed.every((entry) {
+      final (index, (a, b)) = entry;
+      final incoming = b - a;
+      final outgoing = vertices[(index + 2) % vertices.length] - b;
+      return winding * BimLineGeometry.cross(incoming, outgoing) >=
+          -1e-10 * incoming.distance * outgoing.distance;
+    });
+
     final cutters = <List<clip.PointD>>[];
     final fronts = <(int, Offset, Offset)>[];
-    for (final index in active.keys) {
-      final (a, b) = side(index);
+    for (final entry in active.entries) {
+      final index = entry.key;
+      final (a, b) = boundaries[index];
       final length = (b - a).distance;
       if (length < 1e-8) continue;
       final shiftVector = shift(index);
@@ -322,6 +334,48 @@ class ArchitectSiteParcel {
         final t = BimLineGeometry.dot(vertex - start, along);
         minimum = math.min(minimum, t);
         maximum = math.max(maximum, t);
+      }
+
+      final previous = (index - 1 + vertices.length) % vertices.length;
+      final next = (index + 1) % vertices.length;
+      bool onSameBoundary(int other) {
+        final (p, q) = boundaries[other];
+        return BimLineGeometry.cross(along, p - a).abs() <= edgeTolerance &&
+            BimLineGeometry.cross(along, q - a).abs() <= edgeTolerance;
+      }
+
+      final distance = entry.value;
+      final steppedSide =
+          convex &&
+          active.entries.any(
+            (entry) =>
+                (entry.value - distance).abs() > edgeTolerance &&
+                onSameBoundary(entry.key),
+          );
+      if (convex && !steppedSide) {
+        // A tapered strip can leave an island at an acute corner. Span the
+        // entire parcel projection so this cut implements the half-plane.
+        final first = start + along * (minimum - edgeTolerance);
+        final last = start + along * (maximum + edgeTolerance);
+        final baseShift = shiftVector + shiftVector / distance * edgeTolerance;
+        cutters.add(
+          polygon([first - baseShift, last - baseShift, last, first]),
+        );
+
+        // Keep ownership of equal setbacks on either side of a CAD vertex.
+        bool sharedFront(int other) {
+          final otherDistance = active[other];
+          return otherDistance != null &&
+              (otherDistance - distance).abs() <= edgeTolerance &&
+              onSameBoundary(other);
+        }
+
+        fronts.add((
+          index,
+          sharedFront(previous) ? start : first,
+          sharedFront(next) ? end : last,
+        ));
+        continue;
       }
 
       double corner(int neighbour, double limit, {required bool atStart}) {
@@ -347,8 +401,6 @@ class ArchitectSiteParcel {
         return result;
       }
 
-      final previous = (index - 1 + vertices.length) % vertices.length;
-      final next = (index + 1) % vertices.length;
       final first = start + along * corner(previous, 0, atStart: true);
       final last = start + along * corner(next, length, atStart: false);
       cutters.add(polygon([a, b, last, first]));
@@ -362,79 +414,76 @@ class ArchitectSiteParcel {
       clip.ClipType.difference,
       clip.FillRule.nonZero,
     );
-    final boundaries = List.generate(vertices.length, side);
-    final frontSegments = [for (final f in fronts) (f.$2, f.$3)];
     final result = <({int sideIndex, ArchitectSiteSegment segment})>[];
     for (final loop in loops ?? const <List<clip.PointD>>[]) {
       for (var i = 0; i < loop.length; i++) {
         final first = loop[i], last = loop[(i + 1) % loop.length];
         final a = origin + Offset(first.x, first.y);
         final b = origin + Offset(last.x, last.y);
-        if ((b - a).distance < 1e-7) continue;
-        List<(double, double)> overlap(List<ArchitectSiteSegment> segments) {
-          final parts = <(double, double)>[];
-          final direction = (b - a) / (b - a).distance;
-          for (final (p, q) in segments) {
-            if (BimLineGeometry.cross(direction, p - a).abs() > 1e-6 ||
-                BimLineGeometry.cross(direction, q - a).abs() > 1e-6) {
-              continue;
-            }
-            final u = BimLineGeometry.parameter(p, a, b);
-            final v = BimLineGeometry.parameter(q, a, b);
-            if ((u - v).abs() > 1e-8) {
-              parts.add((math.min(u, v), math.max(u, v)));
-            }
+        final delta = b - a;
+        final length = delta.distance;
+        if (length < 1e-7) continue;
+        final direction = delta / length;
+        (double, double)? overlap(Offset p, Offset q) {
+          final span = q - p;
+          final spanLength = span.distance;
+          if (spanLength < 1e-7) return null;
+          final spanDirection = span / spanLength;
+          if (BimLineGeometry.cross(spanDirection, a - p).abs() >
+                  edgeTolerance ||
+              BimLineGeometry.cross(spanDirection, b - p).abs() >
+                  edgeTolerance) {
+            return null;
           }
-          return parts;
+          final u = BimLineGeometry.dot(p - a, direction).clamp(0.0, length);
+          final v = BimLineGeometry.dot(q - a, direction).clamp(0.0, length);
+          return (u - v).abs() > 1e-7 ? (math.min(u, v), math.max(u, v)) : null;
         }
 
-        int? sideForSpan(double lo, double hi) {
-          final mid = a + (b - a) * ((lo + hi) / 2);
-          final direction = (b - a) / (b - a).distance;
-          for (final (idx, p, q) in fronts) {
-            if (BimLineGeometry.cross(direction, p - a).abs() > 1e-6 ||
-                BimLineGeometry.cross(direction, q - a).abs() > 1e-6) {
-              continue;
-            }
-            final t = BimLineGeometry.parameter(mid, p, q);
-            if (t >= -1e-6 && t <= 1 + 1e-6) return idx;
-          }
-          return null;
-        }
-
-        final offsets = overlap(frontSegments);
+        final offsets = [
+          for (final (index, p, q) in fronts)
+            if (overlap(p, q) case final span?) (index, span.$1, span.$2),
+        ];
         if (offsets.isEmpty) continue;
-        final parcelEdges = overlap(boundaries);
+        final parcelEdges = [
+          for (final (p, q) in boundaries) ?overlap(p, q),
+        ];
         final cuts = <double>{
-          for (final (lo, hi) in [...offsets, ...parcelEdges]) ...[lo, hi],
+          for (final (_, lo, hi) in offsets) ...[lo, hi],
+          for (final (lo, hi) in parcelEdges) ...[lo, hi],
         }.toList()..sort();
-        bool covers(List<(double, double)> segments, double t) =>
-            segments.any((part) => t >= part.$1 && t <= part.$2);
-        double? start;
+
+        int? owner;
+        var start = cuts.first;
+        void addSpan(double end) {
+          final index = owner;
+          if (index == null || end - start <= 1e-7) return;
+          result.add((
+            sideIndex: index,
+            segment: (
+              start == 0 ? a : a + direction * start,
+              end == length ? b : a + direction * end,
+            ),
+          ));
+        }
+
         for (var j = 1; j < cuts.length; j++) {
           final lo = cuts[j - 1], hi = cuts[j], mid = (lo + hi) / 2;
-          if (covers(offsets, mid) && !covers(parcelEdges, mid)) {
-            start ??= lo;
-          } else if (start != null) {
-            final idx = sideForSpan(start, lo);
-            if (idx != null) {
-              result.add((
-                sideIndex: idx,
-                segment: (a + (b - a) * start, a + (b - a) * lo),
-              ));
+          int? nextOwner;
+          if (!parcelEdges.any((part) => mid >= part.$1 && mid <= part.$2)) {
+            for (final (index, from, to) in offsets) {
+              if (mid >= from && mid <= to) {
+                nextOwner = index;
+                break;
+              }
             }
-            start = null;
           }
+          if (owner == nextOwner) continue;
+          addSpan(lo);
+          owner = nextOwner;
+          start = lo;
         }
-        if (start != null) {
-          final idx = sideForSpan(start, cuts.last);
-          if (idx != null) {
-            result.add((
-              sideIndex: idx,
-              segment: (a + (b - a) * start, a + (b - a) * cuts.last),
-            ));
-          }
-        }
+        addSpan(cuts.last);
       }
     }
     return result;
