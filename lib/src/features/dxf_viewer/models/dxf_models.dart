@@ -15,6 +15,7 @@ import '../rendering/dxf_quadtree.dart';
 // [SEC-03-BLOCKS] [TAG:DXF_M_BLOCKS] DxfBlock definition container
 // [SEC-04-BASE] [TAG:DXF_M_BASE] DxfEntity abstract base entity
 // [SEC-05-CURVES] [TAG:DXF_M_CURVES] DxfLine, Circle, Arc, Ellipse, Polyline, Spline
+//   [TAG:DXF_M_POLYLINE_ARC_BOUNDS] Bounds for straight and bulged polyline sides
 // [SEC-06-TEXT] [TAG:DXF_M_TEXT] DxfText & DxfMText models
 // [SEC-07-HATCHES] [TAG:DXF_M_HATCHES] DxfSolid, DxfHatch & boundary loops
 //   [TAG:DWG_WIPEOUT_MASK] Opaque polygon mask semantics
@@ -699,6 +700,7 @@ class DxfEllipse extends DxfEntity {
   }
 }
 
+// --- SUBSECTION: [TAG:DXF_M_POLYLINE_ARC_BOUNDS] Polyline bounds include bulge arc extrema ---
 /// LWPOLYLINE (Lightweight Polyline) Entity.
 class DxfLwPolyline extends DxfEntity {
   final List<DxfPolylineVertex> vertices;
@@ -723,21 +725,8 @@ class DxfLwPolyline extends DxfEntity {
   String get typeName => 'LWPOLYLINE';
 
   @override
-  Rect? getBoundingBox(Map<String, DxfBlock> blocks) {
-    if (vertices.isEmpty) return null;
-    double minX = double.infinity;
-    double maxX = -double.infinity;
-    double minY = double.infinity;
-    double maxY = -double.infinity;
-
-    for (final v in vertices) {
-      minX = math.min(minX, v.x);
-      maxX = math.max(maxX, v.x);
-      minY = math.min(minY, v.y);
-      maxY = math.max(maxY, v.y);
-    }
-    return Rect.fromLTRB(minX, minY, maxX, maxY);
-  }
+  Rect? getBoundingBox(Map<String, DxfBlock> blocks) =>
+      DxfMath.polylineBounds(vertices, isClosed);
 }
 
 /// POLYLINE (2D or 3D Polyline) Entity.
@@ -768,21 +757,8 @@ class DxfPolyline extends DxfEntity {
   String get typeName => 'POLYLINE';
 
   @override
-  Rect? getBoundingBox(Map<String, DxfBlock> blocks) {
-    if (vertices.isEmpty) return null;
-    double minX = double.infinity;
-    double maxX = -double.infinity;
-    double minY = double.infinity;
-    double maxY = -double.infinity;
-
-    for (final v in vertices) {
-      minX = math.min(minX, v.x);
-      maxX = math.max(maxX, v.x);
-      minY = math.min(minY, v.y);
-      maxY = math.max(maxY, v.y);
-    }
-    return Rect.fromLTRB(minX, minY, maxX, maxY);
-  }
+  Rect? getBoundingBox(Map<String, DxfBlock> blocks) =>
+      DxfMath.polylineBounds(vertices, isClosed);
 }
 
 /// SPLINE (NURBS / B-Spline) Entity.

@@ -299,6 +299,46 @@ void main() {
     },
   );
 
+  test('picks a CAD polyline arc at its apex and respects the crop', () {
+    const vertices = [
+      DxfPolylineVertex(x: 0, y: 0, bulge: -1),
+      DxfPolylineVertex(x: 10, y: 0),
+    ];
+    for (final entity in const [
+      DxfLwPolyline(vertices: vertices),
+      DxfPolyline(vertices: vertices),
+    ]) {
+      final doc = DxfDocument(
+        entities: [entity],
+        layers: {'0': DxfLayer(name: '0')},
+        blocks: const {},
+        bounds: const Rect.fromLTWH(0, 0, 10, 5),
+        entityStats: const {},
+        headerVars: const {},
+      );
+      List<ArchitectSiteBoundarySide> pick(Offset point, {List<Offset>? mask}) =>
+          ArchitectSiteUnderlayPick.nearbySides(
+            document: doc,
+            frame: const BimCoordinateFrame(),
+            point: point,
+            tolerance: .02,
+            visibility: const {},
+            mask: mask,
+          );
+      final side = pick(const Offset(5, 5)).single;
+      expect(side.points.first, Offset.zero);
+      expect(side.points.last, const Offset(10, 0));
+      expect(side.points.length, greaterThan(20));
+      expect(pick(const Offset(5, 0)), isEmpty);
+      final clipped = pick(
+        const Offset(5, 5),
+        mask: const [Offset(3, 0), Offset(7, 0), Offset(7, 6), Offset(3, 6)],
+      ).single;
+      expect(clipped.points.first.dx, closeTo(3, 1e-8));
+      expect(clipped.points.last.dx, closeTo(7, 1e-8));
+    }
+  });
+
   test(
     'persists site-only geometry and rotates it through command history',
     () {
@@ -337,6 +377,35 @@ void main() {
       );
     },
   );
+
+  test('automatic parcel tracing stops at CAD gaps and branches', () {
+    final paths = [
+      for (var i = 0; i < _rectangle.length; i++)
+        [_rectangle[i], _rectangle[(i + 1) % _rectangle.length]],
+    ];
+    ArchitectSiteParcel? trace(List<List<Offset>> sides) =>
+        ArchitectSiteUnderlayPick.traceContour(
+          ArchitectSiteBoundarySide(sides.first, sides.first.first),
+          (point) => [
+            for (final side in sides)
+              if (side.any(
+                (endpoint) => ArchitectSiteUnderlayPick.sameEndpoint(
+                  endpoint, point,
+                ),
+              ))
+                ArchitectSiteBoundarySide(side, point),
+          ],
+        );
+    expect(trace(paths)?.vertices, _rectangle);
+    expect(
+      trace([paths.first, [const Offset(10, .003), _rectangle[2]], ...paths.skip(2)]),
+      isNull,
+    );
+    expect(
+      trace([...paths, [Offset.zero, const Offset(-1, -1)]]),
+      isNull,
+    );
+  });
 
   test(
     'publishes parcel and setbacks while making sheet measurements optional',
@@ -438,7 +507,7 @@ void main() {
   );
 
   testWidgets(
-    'phone traces whole CAD sides with lifted aim, review actions and one undo',
+    'phone reviews and confirms an exact CAD outline with terrain controls',
     (tester) async {
       final project = _project();
       final siteId = project.siteStorey!.id;
@@ -456,6 +525,7 @@ void main() {
             p1: const Offset(0, competingSideY),
             p2: const Offset(10, competingSideY),
           ),
+          DxfLine(layer: '0', p1: const Offset(2, 2), p2: const Offset(8, 2)),
         ],
         layers: {'0': DxfLayer(name: '0')},
         blocks: const {},
@@ -509,7 +579,7 @@ void main() {
           workspace.screen(tester, point) +
           const Offset(0, BimPointerInteraction.touchClearancePx);
 
-      final finger = await tester.startGesture(fingerAt(const Offset(5, 2)));
+      final finger = await tester.startGesture(fingerAt(const Offset(5, 3.5)));
       await tester.pump(kLongPressTimeout);
       final aim = find.byKey(const ValueKey('architect-transform-snap'));
       expect(marker(aim).touch, isNotNull);
@@ -524,38 +594,25 @@ void main() {
       final review = key('review-marker');
       expect(marker(review).touch, isNotNull);
       expect(marker(review).result.point.dy, closeTo(competingSideY, 1e-8));
-      await press('next-side');
-      expect(marker(review).touch, isNotNull);
-      expect(marker(review).result.point.dy, closeTo(0, 1e-8));
+      expect(key('next-side'), findsNothing);
+      await press('reject-side');
+      expect(review, findsNothing);
+      expect(controller.project.siteStorey!.siteParcel, isNull);
+
+      await pick(const Offset(5, 0));
       final preview = key('segment-preview');
       expect(
         (Canvas canvas) => tester
             .widget<CustomPaint>(preview)
             .painter!
             .paint(canvas, tester.getSize(preview)),
-        paints..line(
-          p1: camera.toScreen(Offset.zero),
-          p2: camera.toScreen(const Offset(10, 0)),
-          color: Colors.white,
-          strokeWidth: 6,
-        ),
+        paints..path(color: Colors.white, strokeWidth: 6),
       );
-      await press('reject-side');
-      expect(review, findsNothing);
       expect(controller.project.siteStorey!.siteParcel, isNull);
-
-      await pick(const Offset(5, 0));
+      expect(tester.getSize(key('accept-side')), const Size(40, 40));
+      expect(tester.getRect(key('accept-side')).top,
+          lessThan(workspace.screen(tester, const Offset(5, 0)).dy));
       await press('accept-side');
-      await pick(const Offset(5, competingSideY));
-      expect(tester.widget<IconButton>(key('accept-side')).onPressed, isNull);
-      await press('reject-side');
-
-      // Extend from either end. The parcel is saved only with the closing side.
-      for (final point in const [Offset(0, 4), Offset(10, 4), Offset(5, 8)]) {
-        expect(controller.project.siteStorey!.siteParcel, isNull);
-        await pick(point);
-        await press('accept-side');
-      }
       await tester.pumpAndSettle();
       final parcel = controller.project.siteStorey!.siteParcel!;
       expect(parcel.vertices, unorderedEquals(_rectangle));
@@ -567,6 +624,128 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('CAD parcel preserves survey chords and offsets them in one step', (
+    tester,
+  ) async {
+    final project = _project();
+    final siteId = project.siteStorey!.id;
+    final curve = [
+      const Offset(10, 0),
+      for (var i = 1; i < 64; i++)
+        const Offset(5, 0) + Offset.fromDirection(math.pi * i / 64, 5),
+      Offset.zero,
+    ];
+    final doc = DxfDocument(
+      entities: [
+        DxfLine(layer: '0', p1: Offset.zero, p2: const Offset(10, 0)),
+        for (var i = 0; i < curve.length - 1; i++)
+          DxfLine(layer: '0', p1: curve[i], p2: curve[i + 1]),
+      ],
+      layers: {'0': DxfLayer(name: '0')},
+      blocks: const {},
+      bounds: const Rect.fromLTWH(0, 0, 10, 5),
+      entityStats: const {},
+      headerVars: const {},
+    );
+    final controller = ArchitectCommandController(
+      project.withCadUnderlayAdded(
+        ArchitectCadUnderlayConfig(
+          storeyId: siteId,
+          fileName: 'curved-parcel.dxf',
+          internalCopyPath: '',
+          unitsPerMeter: 1,
+        ),
+      ),
+    );
+    addTearDown(controller.dispose);
+    await workspace.open(tester, controller, underlays: {siteId: doc});
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    workspace
+        .camera(tester)
+        .fit(const Rect.fromLTWH(-2, -2, 14, 9), padding: 55);
+    await tester.pumpAndSettle();
+
+    Future<void> tapPoint(Offset point) async {
+      await tester.tapAt(workspace.screen(tester, point));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> press(String suffix) async {
+      await tester.tap(find.byKey(ValueKey('architect-site-parcel-$suffix')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> startParcel() async {
+      final action = find.byKey(const ValueKey('architect-site-action-parcel'));
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
+    await tester.pumpAndSettle();
+    final landscape = find.byKey(const ValueKey('architect-category-landscape'));
+    await tester.ensureVisible(landscape);
+    await tester.tap(landscape);
+    await tester.pumpAndSettle();
+    await startParcel();
+    await press('manual');
+    await tapPoint(Offset.zero);
+    await tapPoint(const Offset(10, 0));
+    await press('automatic');
+    await press('manual');
+    await tapPoint(const Offset(5, 3));
+    await press('apply');
+    expect(controller.project.siteStorey!.siteParcel!.vertices, hasLength(3));
+    controller.undo();
+    await tester.pumpAndSettle();
+
+    await startParcel();
+    await tapPoint(const Offset(5, 0));
+    await press('accept-side');
+    final parcel = controller.project.siteStorey!.siteParcel!;
+    final expected = [Offset.zero, ...curve.take(64)];
+    expect(parcel.vertices, hasLength(expected.length));
+    for (final (i, vertex) in parcel.vertices.indexed) {
+      expect((vertex - expected[i]).distance, lessThan(1e-9));
+    }
+    expect(parcel.area, closeTo(math.pi * 25 / 2, .03));
+    final restored = ArchitectSiteParcel.fromJson(parcel.toJson())!;
+    expect(restored.arcInteriorVertices, hasLength(parcel.vertices.length - 2));
+    final clearances = restored.perpendicularClearances(const [
+      [Offset(4, 2), Offset(6, 2), Offset(6, 3), Offset(4, 3)],
+    ]);
+    expect(clearances, hasLength(2));
+    final setbackAction = find.byKey(const ValueKey('architect-site-action-setback'));
+    await tester.ensureVisible(setbackAction);
+    await tester.tap(setbackAction);
+    await tester.pumpAndSettle();
+    await tapPoint(const Offset(5, 5));
+    await tester.tap(find.byKey(const ValueKey('architect-site-setback-key-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Apply').last);
+    await tester.pumpAndSettle();
+    final offsetParcel = controller.project.siteStorey!.siteParcel!;
+    expect(offsetParcel.setbacks, hasLength(64));
+    expect(offsetParcel.setbacks.values, everyElement(1.0));
+    final fronts = offsetParcel.trimmedSetbacks;
+    expect(fronts, hasLength(64));
+    final gaps = fronts.indexed.where((entry) {
+      final (index, (_, end)) = entry;
+      return (end - fronts[(index + 1) % fronts.length].$1).distance > 1e-6;
+    });
+    expect(gaps, hasLength(1));
+    for (final (a, b) in fronts) {
+      expect(((a + b) / 2 - const Offset(5, 0)).distance, closeTo(4, .005));
+    }
+    controller.undo();
+    expect(controller.project.siteStorey!.siteParcel!.setbacks, isEmpty);
+    controller.undo();
+    expect(controller.project.siteStorey!.siteParcel, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'phone menu traces through the held aim point and edits a setback',

@@ -35,6 +35,7 @@ import '../services/architect_drafting_seed.dart';
 import '../widgets/architect_selection_control.dart';
 import '../widgets/architect_selection_move_button.dart';
 import '../widgets/architect_selection_action_bar.dart';
+import '../widgets/architect_draft_action_button.dart';
 import '../widgets/architect_floating_command_overlay.dart';
 import '../widgets/architect_canvas_hint.dart';
 import '../widgets/architect_curving_edge_overlay.dart';
@@ -4458,7 +4459,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final fallback = _restoredUnderlayFrame ?? widget.underlayFrame;
     final frame = cfg.frame(fallback);
     final mask = cfg.hasActiveMask ? cfg.maskPolygon : null;
-    return doc.bounds.contains(frame.toCad(point)) &&
+    return doc.bounds
+            .inflate(BimPrecisionPolicy.numericalEpsilonMeters * frame.unitsPerMeter)
+            .contains(frame.toCad(point)) &&
         ArchitectUnderlayClip.contains(mask, point);
   }
 
@@ -4475,8 +4478,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _cadUnderlayContains(Offset point) {
     if (_hitCadUnderlayConfig(point) != null) return true;
     final doc = _currentUnderlayDoc;
+    final frame = _effectiveUnderlayFrame;
     return doc != null &&
-        doc.bounds.contains(_effectiveUnderlayFrame.toCad(point)) &&
+        doc.bounds
+            .inflate(BimPrecisionPolicy.numericalEpsilonMeters * frame.unitsPerMeter)
+            .contains(frame.toCad(point)) &&
         ArchitectUnderlayClip.contains(ArchitectUnderlayClip.of(_project), point);
   }
 
@@ -5950,7 +5956,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         initialShape: shape,
         singleRegion: singleRegion,
         option: option,
-        toolbarRightInset: _canvasToolbarRightInset,
         toModel: _screenToModel,
         toScreen: _viewport.toScreen,
         scale: _currentScale,
@@ -6135,12 +6140,59 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   // --- SUBSECTION: [TAG:SITE_PLAN_TOOLS] Survey alignment and parcel placement ---
-  static const double _siteAddButtonSize = 48;
-  static const double _siteToolbarRightInset = _siteAddButtonSize + 16;
-
   bool get _isSitePlanCanvas => _isInPlanCanvas && _project.activeStorey.isSite;
-  double get _canvasToolbarRightInset =>
-      _isSitePlanCanvas ? _siteToolbarRightInset : 8;
+
+  Widget _buildSiteControls() {
+    final l = context.l10n;
+    final showNorth = !_siteOrientationActive &&
+        !_siteCadVisibilityActive &&
+        _siteParcelEditingSetbacks == null &&
+        _rotationSource == null &&
+        !_dragController.isActive &&
+        !_underlayMaskDrafting &&
+        (_project.northSymbol?.angle ?? 0.0).abs() > 1e-4 &&
+        !((_activeTool == ArchitectTool.cadUnderlay ||
+                _activeTool == ArchitectTool.rasterUnderlay) &&
+            _effectiveSelection.isEmpty);
+    return Material(
+      color: const Color(0xFF1E1E26),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (showNorth) ...[
+              ActionChip(
+                key: const ValueKey('architect-site-north-toggle'),
+                tooltip: l.architectSiteOrientToggleTooltip,
+                avatar: AppIcon(
+                  AppIconId.compass,
+                  size: 14,
+                  color: _siteTrueNorthView
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                label: Text(
+                  _siteTrueNorthView
+                      ? l.architectSiteOrientViewTrueNorth
+                      : l.architectSiteOrientViewProjectNorth,
+                ),
+                onPressed: _toggleSiteNorthMode,
+              ),
+              const SizedBox(width: 8),
+            ],
+            IconButton(
+              key: const ValueKey('architect-site-add-underlay'),
+              tooltip: l.architectUnderlayAddGeodeticTooltip,
+              onPressed: _underlayBusy ? null : _addUnderlay,
+              color: Colors.white,
+              icon: const AppIcon(AppIconId.add),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   bool get _hasSelectedSiteUnderlay =>
       _isSitePlanCanvas &&
@@ -6203,6 +6255,34 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       mask: ArchitectUnderlayClip.of(_project),
     );
   }
+
+  List<ArchitectSiteBoundarySide> _siteUnderlaySides(
+    Offset raw,
+    bool touch, {
+    double? tolerance,
+  }) {
+    final doc = _currentUnderlayDoc;
+    if (doc == null) return const [];
+    final config = _currentCadUnderlayConfig;
+    return ArchitectSiteUnderlayPick.nearbySides(
+      document: doc,
+      frame: _effectiveUnderlayFrame,
+      point: raw,
+      tolerance: tolerance ?? (touch ? 12 : 8) / _currentScale,
+      visibility: _effectiveUnderlayLayerVisibility,
+      mask: config != null && config.hasActiveMask ? config.maskPolygon : null,
+    );
+  }
+
+  ArchitectSiteParcel? _traceSiteParcel(ArchitectSiteBoundarySide seed) =>
+      ArchitectSiteUnderlayPick.traceContour(
+        seed,
+        (endpoint) => _siteUnderlaySides(
+          endpoint,
+          false,
+          tolerance: ArchitectSiteUnderlayPick.endpointTolerance,
+        ),
+      );
 
   ArchitectSnapResult _snapSitePoint(Offset raw, bool touch, {required bool useCad}) {
     if (!useCad || !_magnetEnabled) return ArchitectSnapResult(point: raw);
@@ -36730,6 +36810,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _workspaceNavigationBar(
               onBrowseTools: showTools ? browseTools : null,
             ),
+            if (_isSitePlanCanvas) _buildSiteControls(),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40093,7 +40174,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     builder: (context, _) {
 
-      if (_commandPreview != null || _dragController.isActive) {
+      if (_commandPreview != null ||
+          _dragController.isActive ||
+          _siteParcelEditingSetbacks != null) {
         _renderedDraftCancelRect = null;
         _renderedDraftConfirmRect = null;
         return const SizedBox.shrink();
@@ -40108,184 +40191,41 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       final confirm = _draftConfirmRect;
 
+      final confirmUsesFinish = _canConfirmRoofDraft ||
+          _canConfirmContour ||
+          _canConfirmSpline ||
+          _canConfirmPolyline ||
+          _canConfirmZone;
       return Stack(
-
         children: [
-
-          Positioned(
-
-            left: rect.left,
-
-            top: rect.top,
-
-            child: IconButton(
-
-              key: const ValueKey('architect-draft-cancel'),
-
-              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-
-              padding: EdgeInsets.zero,
-
-              style: const ButtonStyle(
-
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-
-              ),
-
+          Positioned.fromRect(
+            rect: rect,
+            child: ArchitectDraftActionButton(
+              buttonKey: const ValueKey('architect-draft-cancel'),
               tooltip: context.l10n.cancel,
-
-              icon: SizedBox(
-
-                width: 40,
-
-                height: 40,
-
-                child: Align(
-
-                  alignment: Alignment.bottomCenter,
-
-                  child: Container(
-
-                    key: const ValueKey('architect-draft-cancel-mark'),
-
-                    width: 22,
-
-                    height: 22,
-
-                    decoration: BoxDecoration(
-
-                      shape: BoxShape.circle,
-
-                      color: _activeTool == ArchitectTool.column
-
-                          ? Colors.white
-
-                          : Theme.of(context).colorScheme.secondaryContainer,
-
-                    ),
-
-                    child: AppIcon(
-                      AppIconId.close,
-
-                      size: 13,
-
-                      color: _activeTool == ArchitectTool.column
-
-                          ? Colors.red
-
-                          : Theme.of(context).colorScheme.onSecondaryContainer,
-
-                    ),
-
-                  ),
-
-                ),
-
-              ),
-
               onPressed: _cancelDrafting,
-
+              columnCancel: _activeTool == ArchitectTool.column,
             ),
-
           ),
-
           if (confirm != null)
-
             Positioned.fromRect(
-
               rect: confirm,
-
-              child: IconButton(
-
-                key: ValueKey(
-
+              child: ArchitectDraftActionButton(
+                buttonKey: ValueKey(
                   _canConfirmRoofDraft
-
                       ? 'architect-roof-confirm'
-
-                      : _canConfirmContour ||
-                              _canConfirmSpline ||
-                              _canConfirmPolyline ||
-                              _canConfirmZone
-
+                      : confirmUsesFinish
                       ? 'architect-draft-confirm'
-
                       : 'architect-dimension-confirm',
-
                 ),
-
-                constraints: const BoxConstraints.tightFor(
-
-                  width: 40,
-
-                  height: 40,
-
-                ),
-
-                padding: EdgeInsets.zero,
-
-                style: const ButtonStyle(
-
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-
-                ),
-
-                tooltip: _canConfirmRoofDraft ||
-                        _canConfirmContour ||
-                        _canConfirmSpline ||
-                        _canConfirmPolyline ||
-                        _canConfirmZone
-
+                tooltip: confirmUsesFinish
                     ? context.l10n.architectDimensionFinish
-
                     : context.l10n.architectDimensionConfirm,
-
                 onPressed: _onConfirmDraft,
-
-                icon: const SizedBox(
-
-                  width: 40,
-
-                  height: 40,
-
-                  child: Align(
-
-                    alignment: Alignment.bottomCenter,
-
-                    child: DecoratedBox(
-
-                      decoration: BoxDecoration(
-
-                        shape: BoxShape.circle,
-
-                        color: Color(0xFF16A34A),
-
-                      ),
-
-                      child: SizedBox(
-
-                        width: 22,
-
-                        height: 22,
-
-                        child: AppIcon(
-                          AppIconId.confirm, size: 16, color: Colors.white,
-                        ),
-
-                      ),
-
-                    ),
-
-                  ),
-
-                ),
-
+                confirm: true,
               ),
-
             ),
-
         ],
-
       );
 
     },
@@ -41149,7 +41089,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           left: 8,
 
-          right: _canvasToolbarRightInset,
+          right: 8,
 
           child: Align(
 
@@ -41173,7 +41113,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: _canvasToolbarRightInset,
+          right: 8,
           child: Align(
             alignment: Alignment.topLeft,
             child: _buildPathwaySelectionActions(_selectedPathwayIds),
@@ -41196,7 +41136,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           left: 8,
 
-          right: _canvasToolbarRightInset,
+          right: 8,
 
           child: Material(
 
@@ -41238,7 +41178,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_editingGroupId != null)
 
-        Positioned(top: _offsetOptions == null ? 8 : 64, left: 8, right: _canvasToolbarRightInset, child: _groupEditBanner(),
+        Positioned(top: _offsetOptions == null ? 8 : 64, left: 8, right: 8, child: _groupEditBanner(),
         ),
 
       _buildUnderlayCropOverlay(),
@@ -41331,7 +41271,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           _effectiveSelection.isEmpty)
 
-        Positioned(top: 8, left: 8, right: _canvasToolbarRightInset, child: _buildDimensionBar()),
+        Positioned(top: 8, left: 8, right: 8, child: _buildDimensionBar()),
 
       if (_wallCutIds.isNotEmpty && !_wallCutStroke)
         _buildCutFloatingOverlay(),
@@ -41413,7 +41353,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: _canvasToolbarRightInset,
+          right: 8,
           child: Align(
             alignment: Alignment.topLeft,
             child: Material(
@@ -41501,7 +41441,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: _canvasToolbarRightInset,
+          right: 8,
           child: Align(
             alignment: Alignment.topLeft,
             child: ArchitectCadUnderlayBar(
@@ -41543,7 +41483,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: _canvasToolbarRightInset,
+          right: 8,
           child: Align(
             alignment: Alignment.topLeft,
             child: ArchitectRasterUnderlayBar(
@@ -41707,7 +41647,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           left: 8,
 
-          right: _canvasToolbarRightInset,
+          right: 8,
 
           child: Align(
 
@@ -42195,7 +42135,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned(
           top: 8,
           left: 8,
-          right: _canvasToolbarRightInset,
+          right: 8,
           child: Align(
             alignment: Alignment.topLeft,
             child: ConstrainedBox(
@@ -42760,7 +42700,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned.fill(
           child: ArchitectSiteCadVisibilityOverlay(
             key: ValueKey(_cadRevisionKey(_currentCadUnderlayConfig!)),
-            toolbarRightInset: _canvasToolbarRightInset,
             source: _rawCurrentUnderlayDoc!,
             config: _currentCadUnderlayConfig!,
             frame: _effectiveUnderlayFrame,
@@ -42776,7 +42715,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteOrientationOverlay(
               key: const ValueKey('architect-site-orientation-overlay'),
-              toolbarRightInset: _siteToolbarRightInset,
               toModel: _screenToModel,
               toScreen: _viewport.toScreen,
               pickSegments: _siteOrientationUseCad ? _siteUnderlaySegments : null,
@@ -42800,14 +42738,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteParcelOverlay(
               key: ValueKey(('architect-site-parcel', editing, _project.activeStoreyId)),
-              toolbarRightInset: _siteToolbarRightInset,
               project: _project,
               editingSetbacks: editing,
               scale: _currentScale,
               toModel: _screenToModel,
               toScreen: _viewport.toScreen,
-              pickSegments:
-                  _currentUnderlayDoc == null ? null : _siteUnderlaySegments,
+              pickSides:
+                  _currentUnderlayDoc == null ? null : _siteUnderlaySides,
+              traceContour: _traceSiteParcel,
               snap: (raw, touch) => _snapSitePoint(raw, touch, useCad: true),
               onCommit: _commitSiteParcel,
               onSetbackPreview: (segments) =>
@@ -42818,47 +42756,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 scaleFactor: factor,
               ),
               onCancel: () => setState(() => _siteParcelEditingSetbacks = null),
-            ),
-          ),
-        ),
-      if (_commands.isPlan &&
-          _project.activeStorey.isSite &&
-          !_siteOrientationActive &&
-          !_siteCadVisibilityActive &&
-          _siteParcelEditingSetbacks == null &&
-          _rotationSource == null &&
-          !_dragController.isActive &&
-          !_underlayMaskDrafting &&
-          (_project.northSymbol?.angle ?? 0.0).abs() > 1e-4 &&
-          !((_activeTool == ArchitectTool.cadUnderlay ||
-                  _activeTool == ArchitectTool.rasterUnderlay) &&
-              _effectiveSelection.isEmpty))
-        Positioned(
-          top: 8,
-          right: _siteToolbarRightInset,
-          child: Tooltip(
-            message: context.l10n.architectSiteOrientToggleTooltip,
-            child: ActionChip(
-              key: const ValueKey('architect-site-north-toggle'),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              avatar: AppIcon(
-                AppIconId.compass,
-                size: 14,
-                color: _siteTrueNorthView
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              label: Text(
-                _siteTrueNorthView
-                    ? context.l10n.architectSiteOrientViewTrueNorth
-                    : context.l10n.architectSiteOrientViewProjectNorth,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onPressed: _toggleSiteNorthMode,
             ),
           ),
         ),
@@ -42920,20 +42817,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           onCancel: _cancelGeometryCommand,
           onConfirm: _confirmGeometryCommand,
           position: _commandFloatingPosition(MediaQuery.sizeOf(context)),
-        ),
-      if (_isSitePlanCanvas)
-        Positioned(
-          top: 8,
-          right: 8,
-          child: SizedBox.square(
-            dimension: _siteAddButtonSize,
-            child: IconButton.filledTonal(
-              key: const ValueKey('architect-site-add-underlay'),
-              tooltip: context.l10n.architectUnderlayAddGeodeticTooltip,
-              onPressed: _underlayBusy ? null : _addUnderlay,
-              icon: const AppIcon(AppIconId.add),
-            ),
-          ),
         ),
     ],
 

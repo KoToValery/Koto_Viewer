@@ -114,16 +114,18 @@ These are existing reference patterns, not mandatory templates. For a new featur
 
 `[TAG:SITE_PLAN_TOOLS]` connects `_onSiteAction` to the survey and parcel
 overlays. `_hasSelectedSiteUnderlay` enables the bottom shortcuts after a pick.
-The floating add button in `_build2DCanvasContent` calls `_addUnderlay` and
-reserves space beside the site toolbars. Both overlays reuse
-`ArchitectTransformPointInput` for
-pan, zoom and lifted touch aiming. Survey alignment and tracing a new parcel
-query visible finite CAD segments through `_siteUnderlaySegments` and
-`ArchitectSiteUnderlayPick`. The parcel overlay previews each full side, cycles
-nearby candidates and stages confirmed sides until the contour closes. Raster
-and free tracing use vertex picks. `_commitSiteParcel` uses workspace history
-and BIM saving. Setback inputs send the combined trimmed preview to the model
-painter.
+The controls row in `_buildSiteControls` places North and `_addUnderlay`
+outside the canvas toolbars. Both overlays reuse `ArchitectTransformPointInput`
+for pan, zoom and lifted touch aiming. Survey alignment and manual vertex snaps
+query visible finite CAD segments through `_siteUnderlaySegments`.
+Automatic parcel tracing uses `_siteUnderlaySides` and
+`_traceSiteParcel` to preview an unambiguous closed chain from a picked edge
+without changing its CAD vertices. Open or branching geometry still offers
+side or manual point picks. The parcel overlay uses the same
+`ArchitectDraftActionButton` controls as `_buildDraftCancel` for terrain.
+`_commitSiteParcel` uses workspace history and BIM saving. The parcel groups
+collinear subdivisions and gently turning runs for setback selection and
+clearance labels. Setback inputs send the combined trimmed preview to the model painter.
 
 `_startSiteCadVisibility` opens an exclusive point overlay with hover, candidate
 cycling, staged multi-selection, and a temporary hidden-object view. One

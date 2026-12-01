@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/icons/app_icon.dart';
@@ -8,8 +10,10 @@ import '../../bim_editing/interaction/bim_pointer_interaction.dart';
 import '../../bim_editing/properties/bim_numeric_rule.dart';
 import '../../bim_editing/widgets/bim_numeric_keypad.dart';
 import '../models/architect_project.dart';
-import '../models/architect_site_parcel.dart';
 import '../rendering/architect_snap_helper.dart';
+import '../services/architect_site_underlay_pick.dart';
+import 'architect_canvas_hint.dart';
+import 'architect_draft_action_button.dart';
 import 'architect_transform_point_input.dart';
 
 class ArchitectSiteParcelOverlay extends StatefulWidget {
@@ -18,12 +22,12 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
   final double scale;
   final Offset Function(Offset) toModel, toScreen;
   final ArchitectTransformSnap snap;
-  final List<ArchitectSiteSegment> Function(Offset, bool)? pickSegments;
+  final List<ArchitectSiteBoundarySide> Function(Offset, bool)? pickSides;
+  final ArchitectSiteParcel? Function(ArchitectSiteBoundarySide)? traceContour;
   final void Function(Offset, double, Offset) onNavigate;
   final ValueChanged<ArchitectSiteParcel> onCommit;
   final ValueChanged<List<ArchitectSiteSegment>?> onSetbackPreview;
   final VoidCallback onCancel;
-  final double toolbarRightInset;
 
   const ArchitectSiteParcelOverlay({
     super.key,
@@ -37,8 +41,8 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
     required this.onCommit,
     required this.onSetbackPreview,
     required this.onCancel,
-    this.pickSegments,
-    this.toolbarRightInset = 8,
+    this.pickSides,
+    this.traceContour,
   });
 
   @override
@@ -53,6 +57,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
   Offset? _aim;
   int? _vertex, _side;
   bool _dialogOpen = false, _invalid = false;
+  bool _manual = false;
 
   double _tolerance(bool touch) => (touch ? 12 : 8) / widget.scale;
 
@@ -93,10 +98,8 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
   }
 
   void _finish() {
-    final parcel = ArchitectSiteParcel(
-      _vertices,
-      setbacks: _parcel?.setbacks ?? {},
-    );
+    final parcel =
+        _parcel?.withVertices(_vertices) ?? ArchitectSiteParcel(_vertices);
     if (!BimPolygonGeometry.valid(_vertices) ||
         (parcel.setbacks.isNotEmpty &&
             (parcel.trimmedSetbacks.isEmpty ||
@@ -135,16 +138,14 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
     final parcel = _parcel!;
     final l = context.l10n;
     final unit = widget.project.units;
-    final current = parcel.setbacks[index];
+    final current = parcel.boundarySetback(index);
+    final hasSetback = parcel.hasBoundarySetback(index);
     final rule = BimNumericRule(unitToModel: unit.scaleToMeters);
     var input = current == null
         ? ''
         : (current / unit.scaleToMeters).toStringAsFixed(4);
     var starting = current != null;
-    var valid =
-        current != null &&
-        parcel.trimmedSetbacks.isNotEmpty &&
-        parcel.setbackSegments(index, current).isNotEmpty;
+    var valid = current != null && parcel.hasTrimmedBoundarySetback(index);
     setState(() => _dialogOpen = true);
     final result = await showDialog<double>(
       context: context,
@@ -189,14 +190,16 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
                         );
                         starting = false;
                         final value = rule.parse(input);
+                        final candidate = parcel.withBoundarySetback(
+                          index,
+                          value,
+                        );
                         valid =
                             value != null &&
-                            parcel.setbackSegments(index, value).isNotEmpty;
-                        final preview = valid
-                            ? parcel.withSetback(index, value).trimmedSetbacks
-                            : parcel.withSetback(index, null).trimmedSetbacks;
-                        valid = valid && preview.isNotEmpty;
-                        widget.onSetbackPreview(preview);
+                            candidate.hasTrimmedBoundarySetback(index);
+                        widget.onSetbackPreview(
+                          valid ? candidate.trimmedSetbacks : null,
+                        );
                       });
                     },
                   ),
@@ -204,7 +207,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
               ),
             ),
             actions: [
-              if (current != null)
+              if (hasSetback)
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext, 0.0),
                   child: Text(l.delete),
@@ -231,25 +234,43 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
       _side = null;
     });
     if (result != null && identical(parcel, _parcel)) {
-      widget.onCommit(parcel.withSetback(index, result == 0 ? null : result));
+      widget.onCommit(
+        parcel.withBoundarySetback(index, result == 0 ? null : result),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final pickSegments = widget.pickSegments;
-    if (!widget.editingSetbacks && _parcel == null && pickSegments != null) {
-      return _ParcelSegmentOverlay(
-        toModel: widget.toModel,
-        toScreen: widget.toScreen,
-        pickSegments: pickSegments,
-        onNavigate: widget.onNavigate,
-        onCommit: widget.onCommit,
-        onCancel: widget.onCancel,
-        toolbarRightInset: widget.toolbarRightInset,
+    final pickSides = widget.pickSides;
+    if (!widget.editingSetbacks && _parcel == null && pickSides != null) {
+      return IndexedStack(
+        index: _manual ? 1 : 0,
+        sizing: StackFit.expand,
+        children: [
+          _ParcelSegmentOverlay(
+            toModel: widget.toModel,
+            toScreen: widget.toScreen,
+            pickSides: pickSides,
+            traceContour: widget.traceContour,
+            onNavigate: widget.onNavigate,
+            onCommit: widget.onCommit,
+            onCancel: widget.onCancel,
+            onManual: () => setState(() => _manual = true),
+          ),
+          _pointOverlay(
+            onAutomatic: () => setState(() {
+              _manual = false;
+              _aim = null;
+            }),
+          ),
+        ],
       );
     }
+    return _pointOverlay();
+  }
 
+  Widget _pointOverlay({VoidCallback? onAutomatic}) {
     final l = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final editing = _parcel != null;
@@ -261,7 +282,14 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
         draft.add(_aim!);
       }
     }
-    final side = _side == null ? null : _parcel?.side(_side!);
+    final parcel = _parcel;
+    final edges = _side == null ? null : parcel?.boundarySideEdges(_side!);
+    final side = edges == null
+        ? null
+        : [
+            widget.toScreen(parcel!.side(edges.first).$1),
+            for (final edge in edges) widget.toScreen(parcel.side(edge).$2),
+          ];
     final hint = _invalid
         ? l.architectSiteParcelInvalid
         : widget.editingSetbacks
@@ -271,6 +299,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
         : _vertex == null
         ? l.architectSiteParcelEdit
         : l.architectSiteParcelMoveVertex;
+    final anchor = widget.editingSetbacks ? null : _vertices.lastOrNull;
     return Stack(
       children: [
         Positioned.fill(
@@ -281,9 +310,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
                     ? []
                     : draft.map(widget.toScreen).toList(),
                 editing,
-                side == null
-                    ? null
-                    : (widget.toScreen(side.$1), widget.toScreen(side.$2)),
+                side,
                 _invalid ? colors.error : colors.primary,
               ),
             ),
@@ -303,65 +330,37 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
             singlePointerPan: true,
           ),
         ),
-        Positioned(
-          top: 8,
-          left: 8,
-          right: widget.toolbarRightInset,
-          child: Material(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(10),
-            elevation: 3,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(hint)),
-                      if (!editing && !widget.editingSetbacks)
-                        Tooltip(
-                          message: l.architectSiteParcelCalibrationHint,
-                          child: const Icon(Icons.help_outline, size: 18),
-                        ),
-                      IconButton(
-                        tooltip: l.cancel,
-                        onPressed: widget.onCancel,
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  if (!widget.editingSetbacks)
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        if (!editing && _vertices.isNotEmpty)
-                          IconButton(
-                            tooltip: l.undoPoint,
-                            icon: const Icon(Icons.undo),
-                            onPressed: () => setState(() {
-                              _vertices.removeLast();
-                              _aim = null;
-                              _invalid = false;
-                            }),
-                          ),
-                        FilledButton(
-                          key: const ValueKey('architect-site-parcel-apply'),
-                          onPressed: _vertices.length >= 3 && _vertex == null
-                              ? _finish
-                              : null,
-                          child: Text(
-                            editing
-                                ? l.applyAction
-                                : l.architectSiteParcelClose,
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
+        _ParcelToolbar(
+          help: !editing && widget.pickSides == null
+              ? l.architectSiteParcelCalibrationHint
+              : hint,
+          error: _invalid ? hint : null,
+          mode: onAutomatic == null
+              ? null
+              : TextButton(
+                  key: const ValueKey('architect-site-parcel-automatic'),
+                  onPressed: onAutomatic,
+                  child: Text(l.architectSiteParcelSideMode),
+                ),
+          onUndo: !editing && _vertices.isNotEmpty
+              ? () => setState(() {
+                  _vertices.removeLast();
+                  _aim = null;
+                  _invalid = false;
+                })
+              : null,
+        ),
+        _ParcelDraftControls(
+          anchor: anchor == null ? null : widget.toScreen(anchor),
+          onCancel: widget.onCancel,
+          onConfirm:
+              !widget.editingSetbacks &&
+                  _vertices.length >= 3 &&
+                  _vertex == null
+              ? _finish
+              : null,
+          confirmKey: const ValueKey('architect-site-parcel-apply'),
+          confirmTooltip: editing ? l.applyAction : l.architectSiteParcelClose,
         ),
       ],
     );
@@ -369,155 +368,217 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
 }
 
 class _ParcelSegmentOverlay extends StatefulWidget {
-  final double toolbarRightInset;
   final Offset Function(Offset) toModel, toScreen;
-  final List<ArchitectSiteSegment> Function(Offset, bool) pickSegments;
+  final List<ArchitectSiteBoundarySide> Function(Offset, bool) pickSides;
+  final ArchitectSiteParcel? Function(ArchitectSiteBoundarySide)? traceContour;
   final void Function(Offset, double, Offset) onNavigate;
   final ValueChanged<ArchitectSiteParcel> onCommit;
-  final VoidCallback onCancel;
+  final VoidCallback onCancel, onManual;
 
   const _ParcelSegmentOverlay({
-    required this.toolbarRightInset,
     required this.toModel,
     required this.toScreen,
-    required this.pickSegments,
+    required this.pickSides,
+    required this.traceContour,
     required this.onNavigate,
     required this.onCommit,
     required this.onCancel,
+    required this.onManual,
   });
 
   @override
   State<_ParcelSegmentOverlay> createState() => _ParcelSegmentOverlayState();
 }
 
+typedef _ParcelDraft = ({
+  List<Offset> vertices,
+  Set<int> arcInteriorVertices,
+  bool closed,
+});
+
 class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
-  final _history = <List<Offset>>[const []];
-  List<ArchitectSiteSegment> _choices = const [];
+  final _history = <_ParcelDraft>[
+    (vertices: const [], arcInteriorVertices: const {}, closed: false),
+  ];
+  ArchitectSiteBoundarySide? _candidate;
+  _ParcelDraft? _next;
   Offset _aim = Offset.zero;
-  int? _reviewIndex;
-  bool _lifted = false;
+  bool _reviewing = false, _lifted = false, _incompatible = false;
 
-  List<Offset> get _vertices => _history.last;
-  ArchitectSiteSegment? get _candidate =>
-      _reviewIndex == null ? _choices.firstOrNull : _choices[_reviewIndex!];
+  List<Offset> get _vertices => _history.last.vertices;
 
-  ArchitectSnapResult _snapTo(ArchitectSiteSegment? line) =>
-      ArchitectSnapResult(
-        point: line == null
-            ? _aim
-            : BimLineGeometry.closest(_aim, line.$1, line.$2),
-        isSnapped: line != null,
-      );
+  ArchitectSnapResult get _snap => ArchitectSnapResult(
+    point: _candidate?.snapPoint ?? _aim,
+    isSnapped: _candidate != null,
+  );
 
   ArchitectSnapResult _resolve(Offset raw, bool touch) {
-    if (_reviewIndex == null) {
-      _aim = raw;
-      _choices = widget.pickSegments(raw, touch);
+    _aim = raw;
+    _incompatible = false;
+    final choices = widget.pickSides(raw, touch);
+    _candidate = choices.firstOrNull;
+    _next = null;
+    for (final side in choices) {
+      final next = _including(side.points);
+      if (next != null) {
+        _candidate = side;
+        _next = next;
+        break;
+      }
     }
-    return _snapTo(_candidate);
+    return _snap;
   }
 
   void _review({required bool lifted}) {
-    if (_choices.isEmpty) return;
+    final candidate = _candidate;
+    final contour = _vertices.isEmpty && candidate != null
+        ? widget.traceContour?.call(candidate)
+        : null;
     setState(() {
-      _reviewIndex = 0;
+      if (contour != null && candidate != null) {
+        _next = (
+          vertices: contour.vertices,
+          arcInteriorVertices: contour.arcInteriorVertices,
+          closed: true,
+        );
+        _candidate = ArchitectSiteBoundarySide([
+          ...contour.vertices,
+          contour.vertices.first,
+        ], candidate.snapPoint);
+      }
+      _reviewing = _next != null;
+      _incompatible = _candidate != null && !_reviewing;
       _lifted = lifted;
     });
   }
 
   void _clearReview() {
-    _reviewIndex = null;
-    _choices = const [];
+    _reviewing = false;
+    _candidate = null;
+    _next = null;
     _lifted = false;
+    _incompatible = false;
   }
 
-  void _nextCandidate() {
-    final index = _reviewIndex;
-    if (index == null || _choices.length < 2) return;
-    setState(() => _reviewIndex = (index + 1) % _choices.length);
-  }
-
-  ({List<Offset> vertices, bool closed})? _including(
-    ArchitectSiteSegment line,
-  ) {
-    if (_vertices.isEmpty) return (vertices: [line.$1, line.$2], closed: false);
-
-    // Join source endpoints in model space, independent of the snap radius.
-    bool same(Offset a, Offset b) => (a - b).distanceSquared <= 1e-12;
-    final first = _vertices.first;
-    final last = _vertices.last;
-    final (a, b) = line;
-    if ((same(a, first) && same(b, last)) ||
-        (same(b, first) && same(a, last))) {
-      return BimPolygonGeometry.valid(_vertices)
-          ? (vertices: _vertices, closed: true)
-          : null;
+  _ParcelDraft? _including(List<Offset> side) {
+    if (_vertices.isEmpty) {
+      final closed = ArchitectSiteUnderlayPick.sameEndpoint(
+        side.first,
+        side.last,
+      );
+      final vertices = closed ? side.sublist(0, side.length - 1) : side;
+      if (closed && !BimPolygonGeometry.valid(vertices)) return null;
+      return (
+        vertices: vertices,
+        arcInteriorVertices: {for (var i = 1; i < side.length - 1; i++) i},
+        closed: closed,
+      );
     }
 
-    final bool prepend;
-    final Offset point;
-    if (same(a, last) || same(b, last)) {
-      prepend = false;
-      point = same(a, last) ? b : a;
-    } else if (same(a, first) || same(b, first)) {
-      prepend = true;
-      point = same(a, first) ? b : a;
-    } else {
+    return _join(_vertices, side, prepend: false) ??
+        _join(_vertices, side, prepend: true);
+  }
+
+  _ParcelDraft? _join(
+    List<Offset> vertices,
+    List<Offset> side, {
+    required bool prepend,
+  }) {
+    final end = prepend ? vertices.first : vertices.last;
+    final start = prepend ? vertices.last : vertices.first;
+    final fromFirst = (side.first - end).distanceSquared;
+    final fromLast = (side.last - end).distanceSquared;
+    if (!ArchitectSiteUnderlayPick.sameEndpoint(side.first, end) &&
+        !ArchitectSiteUnderlayPick.sameEndpoint(side.last, end)) {
       return null;
     }
 
-    final end = prepend ? first : last;
-    final adjacentSide = prepend ? 0 : _vertices.length - 2;
-    final neighbor = prepend ? _vertices[1] : _vertices[adjacentSide];
+    final extension = (fromFirst <= fromLast ? side : side.reversed)
+        .skip(1)
+        .toList();
+    final closed = ArchitectSiteUnderlayPick.sameEndpoint(
+      extension.last,
+      start,
+    );
+    if (closed) extension.removeLast();
+    final next = prepend
+        ? [...extension.reversed, ...vertices]
+        : [...vertices, ...extension];
+    if (closed && !BimPolygonGeometry.valid(next)) return null;
+    if (next.length > 2048) return null;
+
+    final adjacentSide = prepend ? 0 : vertices.length - 2;
+    final neighbor = prepend ? vertices[1] : vertices[adjacentSide];
     final incoming = end - neighbor;
-    final outgoing = point - end;
-    if (same(point, end) ||
+    final outgoing = (extension.firstOrNull ?? start) - end;
+    if (outgoing.distance < BimPolygonGeometry.epsilon ||
         (BimLineGeometry.dot(incoming, outgoing) < 0 &&
             BimLineGeometry.cross(incoming, outgoing).abs() <=
                 BimPolygonGeometry.epsilon * incoming.distance)) {
       return null;
     }
-    for (var i = 0; i < _vertices.length - 1; i++) {
-      if (i != adjacentSide &&
-          BimPolygonGeometry.segmentsIntersect(
-            _vertices[i],
-            _vertices[i + 1],
-            end,
+
+    if (!closed) {
+      var previous = end;
+      for (final point in extension) {
+        if ((point - previous).distance < BimPolygonGeometry.epsilon) {
+          return null;
+        }
+        for (var i = 0; i < vertices.length - 1; i++) {
+          if (previous == end && i == adjacentSide) continue;
+          if (BimPolygonGeometry.segmentsIntersect(
+            vertices[i],
+            vertices[i + 1],
+            previous,
             point,
           )) {
-        return null;
+            return null;
+          }
+        }
+        previous = point;
       }
     }
-    if (_vertices.length == 2048) return null;
+    final shift = prepend ? extension.length : 0;
+    // The points between the original CAD endpoints belong to a single arc.
+    final firstInterior = prepend ? (closed ? 0 : 1) : vertices.length;
+    final lastInterior = firstInterior + side.length - 2;
+    final interiors = {
+      for (final i in _history.last.arcInteriorVertices) i + shift,
+      for (var i = firstInterior; i < lastInterior; i++) i,
+    };
     return (
-      vertices: prepend ? [point, ..._vertices] : [..._vertices, point],
-      closed: false,
+      vertices: next,
+      arcInteriorVertices: closed
+          ? ArchitectSiteUnderlayPick.groupedInteriorVertices(next, interiors)
+          : interiors,
+      closed: closed,
     );
   }
 
   void _accept() {
-    final index = _reviewIndex;
-    if (index == null) return;
-    final next = _including(_choices[index]);
-    if (next == null) return;
+    final next = _next;
+    if (!_reviewing || next == null) return;
     setState(() {
-      if (!next.closed) _history.add(next.vertices);
+      if (!next.closed) _history.add(next);
       _clearReview();
     });
-    if (next.closed) widget.onCommit(ArchitectSiteParcel(next.vertices));
+    if (next.closed) {
+      widget.onCommit(
+        ArchitectSiteParcel(
+          next.vertices,
+          arcInteriorVertices: next.arcInteriorVertices,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final reviewing = _reviewIndex != null;
     final candidate = _candidate;
-    final next = reviewing && candidate != null ? _including(candidate) : null;
-    final hint = reviewing
-        ? next == null
-              ? l.architectSiteParcelSideDoesNotFit
-              : l.architectSiteParcelConfirmSide
+    final hint = _incompatible
+        ? l.architectSiteParcelSideDoesNotFit
         : _vertices.isEmpty
         ? l.architectSitePickBoundary
         : l.architectSiteParcelConnectSide;
@@ -530,12 +591,7 @@ class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
               painter: _ParcelPreview(
                 _vertices.map(widget.toScreen).toList(),
                 false,
-                candidate == null
-                    ? null
-                    : (
-                        widget.toScreen(candidate.$1),
-                        widget.toScreen(candidate.$2),
-                      ),
+                candidate?.points.map(widget.toScreen).toList(),
                 colors.primary,
                 highlightSide: true,
               ),
@@ -554,17 +610,17 @@ class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
             onPick: (_) => _review(lifted: false),
             onHeldPick: (_) => _review(lifted: true),
             onNavigate: widget.onNavigate,
-            pickingEnabled: !reviewing,
+            pickingEnabled: !_reviewing,
             singlePointerPan: true,
           ),
         ),
-        if (reviewing)
+        if (_reviewing)
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
                 key: const ValueKey('architect-site-parcel-review-marker'),
                 painter: ArchitectTransformSnapPainter(
-                  result: _snapTo(candidate),
+                  result: _snap,
                   toScreen: widget.toScreen,
                   touch: _lifted
                       ? widget.toScreen(_aim) +
@@ -577,70 +633,162 @@ class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
               ),
             ),
           ),
-        Positioned(
-          top: 8,
-          left: 8,
-          right: widget.toolbarRightInset,
-          child: Material(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(10),
-            elevation: 3,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  Expanded(child: Text(hint, maxLines: 2)),
-                  if (reviewing) ...[
-                    IconButton(
-                      key: const ValueKey('architect-site-parcel-reject-side'),
-                      tooltip: l.architectSiteParcelRejectSide,
-                      onPressed: () => setState(_clearReview),
-                      icon: const AppIcon(AppIconId.close),
-                    ),
-                    IconButton(
-                      key: const ValueKey('architect-site-parcel-accept-side'),
-                      tooltip: next?.closed == true
-                          ? l.architectSiteParcelClose
-                          : l.architectSiteParcelConfirmSide,
-                      onPressed: next == null ? null : _accept,
-                      icon: const AppIcon(AppIconId.confirm),
-                    ),
-                    IconButton(
-                      key: const ValueKey('architect-site-parcel-next-side'),
-                      tooltip: l.architectSiteNextLine,
-                      onPressed: _choices.length < 2 ? null : _nextCandidate,
-                      icon: const AppIcon(AppIconId.chevronRight),
-                    ),
-                  ] else ...[
-                    if (_vertices.isNotEmpty)
-                      IconButton(
-                        tooltip: l.undoAction,
-                        onPressed: () => setState(() {
-                          _history.removeLast();
-                          _clearReview();
-                        }),
-                        icon: const AppIcon(AppIconId.undo),
-                      ),
-                    IconButton(
-                      tooltip: l.cancel,
-                      onPressed: widget.onCancel,
-                      icon: const AppIcon(AppIconId.close),
-                    ),
-                  ],
-                ],
-              ),
+        if (!_reviewing)
+          _ParcelToolbar(
+            help: hint,
+            error: _incompatible ? hint : null,
+            mode: TextButton(
+              key: const ValueKey('architect-site-parcel-manual'),
+              onPressed: widget.onManual,
+              child: Text(l.architectSiteParcelPointMode),
             ),
+            onUndo: _vertices.isEmpty
+                ? null
+                : () => setState(() {
+                    _history.removeLast();
+                    _clearReview();
+                  }),
           ),
+        _ParcelDraftControls(
+          anchor: _reviewing
+              ? widget.toScreen(_snap.point)
+              : _vertices.isEmpty
+              ? null
+              : widget.toScreen(_vertices.last),
+          cancelKey: _reviewing
+              ? const ValueKey('architect-site-parcel-reject-side')
+              : null,
+          cancelTooltip: _reviewing ? l.architectSiteParcelRejectSide : null,
+          onCancel: _reviewing ? () => setState(_clearReview) : widget.onCancel,
+          onConfirm: _reviewing ? _accept : null,
+          confirmKey: const ValueKey('architect-site-parcel-accept-side'),
+          confirmTooltip: _next?.closed == true
+              ? l.architectSiteParcelClose
+              : l.architectSiteParcelConfirmSide,
         ),
       ],
     );
   }
 }
 
+class _ParcelDraftControls extends StatelessWidget {
+  final Offset? anchor;
+  final Key? cancelKey, confirmKey;
+  final String? cancelTooltip;
+  final String confirmTooltip;
+  final VoidCallback onCancel;
+  final VoidCallback? onConfirm;
+
+  const _ParcelDraftControls({
+    required this.anchor,
+    required this.onCancel,
+    required this.confirmTooltip,
+    this.cancelKey,
+    this.confirmKey,
+    this.cancelTooltip,
+    this.onConfirm,
+  });
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final width = onConfirm == null ? 40.0 : 84.0;
+        final point = anchor ?? const Offset(7, 100);
+        final topLimit = math.max(4.0, constraints.maxHeight - 40);
+        return Stack(
+          children: [
+            Positioned(
+              left: (point.dx + 1).clamp(
+                4.0,
+                math.max(4.0, constraints.maxWidth - width - 4),
+              ),
+              top: (point.dy - 48).clamp(math.min(52.0, topLimit), topLimit),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ArchitectDraftActionButton(
+                    buttonKey:
+                        cancelKey ??
+                        const ValueKey('architect-site-parcel-cancel'),
+                    tooltip: cancelTooltip ?? context.l10n.cancel,
+                    onPressed: onCancel,
+                  ),
+                  if (onConfirm case final confirm?) ...[
+                    const SizedBox(width: 4),
+                    ArchitectDraftActionButton(
+                      buttonKey: confirmKey,
+                      tooltip: confirmTooltip,
+                      onPressed: confirm,
+                      confirm: true,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _ParcelToolbar extends StatelessWidget {
+  final String help;
+  final String? error;
+  final Widget? mode;
+  final VoidCallback? onUndo;
+
+  const _ParcelToolbar({
+    required this.help,
+    this.error,
+    this.mode,
+    this.onUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 8,
+    left: 8,
+    right: 8,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: help,
+                triggerMode: TooltipTriggerMode.tap,
+                child: const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Icon(Icons.help_outline, size: 18),
+                ),
+              ),
+              ?mode,
+              if (onUndo != null)
+                IconButton(
+                  tooltip: context.l10n.undoPoint,
+                  onPressed: onUndo,
+                  icon: const AppIcon(AppIconId.undo),
+                ),
+            ],
+          ),
+        ),
+        if (error case final message?)
+          IgnorePointer(child: ArchitectCanvasHint(message: message)),
+      ],
+    ),
+  );
+}
+
 class _ParcelPreview extends CustomPainter {
   final List<Offset> points;
   final bool closed;
-  final ArchitectSiteSegment? side;
+  final List<Offset>? side;
   final Color color;
   final bool highlightSide;
 
@@ -662,21 +810,30 @@ class _ParcelPreview extends CustomPainter {
     if (points.length > 1) {
       canvas.drawPath(Path()..addPolygon(points, closed), ink);
     }
-    for (final p in points) {
+    final markers = highlightSide && points.length > 1
+        ? [points.first, points.last]
+        : points;
+    for (final p in markers) {
       canvas.drawCircle(p, 4, Paint()..color = Colors.white);
       canvas.drawCircle(p, 4, ink);
     }
-    if (side case final line?) {
+    if (side case final points?) {
+      void drawSide(Paint paint) {
+        if (points.length == 2) {
+          canvas.drawLine(points.first, points.last, paint);
+        } else {
+          canvas.drawPath(Path()..addPolygon(points, false), paint);
+        }
+      }
+
       if (highlightSide) {
-        canvas.drawLine(
-          line.$1,
-          line.$2,
+        drawSide(
           Paint()
             ..color = Colors.white
             ..strokeWidth = 6,
         );
       }
-      canvas.drawLine(line.$1, line.$2, ink..strokeWidth = 4);
+      drawSide(ink..strokeWidth = 4);
     }
   }
 

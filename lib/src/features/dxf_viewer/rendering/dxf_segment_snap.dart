@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
-import '../models/dxf_models.dart';
 
-/// Local straight CAD geometry, including visible, transformed block children.
+import '../models/dxf_models.dart';
+import 'dxf_math.dart';
+
+/// Local CAD geometry, including visible, transformed block children.
 class DxfSegmentSnap {
   static List<(Offset, Offset)> nearby({
     required DxfDocument document,
@@ -10,22 +12,70 @@ class DxfSegmentSnap {
     required double radius,
     bool continuousOnly = false,
     Map<String, bool> layerVisibility = const {},
+  }) => [
+    for (final side in nearbySides(
+      document: document,
+      point: point,
+      radius: radius,
+      continuousOnly: continuousOnly,
+      layerVisibility: layerVisibility,
+    ))
+      (side.first, side.last),
+  ];
+
+  /// Each straight side or sampled arc is returned as one selectable path.
+  static List<List<Offset>> nearbySides({
+    required DxfDocument document,
+    required Offset point,
+    required double radius,
+    bool continuousOnly = false,
+    Map<String, bool> layerVisibility = const {},
+    double? curveTolerance,
   }) {
     if (!radius.isFinite || radius <= 0) return [];
     final query = Rect.fromCircle(center: point, radius: radius);
-    final result = <(Offset, Offset)>[];
+    final result = <List<Offset>>[];
     var visited = 0, tested = 0;
-    void add(Offset a, Offset b) {
-      if (++tested > 8000 ||
-          result.length >= 256 ||
-          (b - a).distanceSquared < 1e-18) {
-        return;
-      }
+    bool near(Offset a, Offset b) {
       final d = b - a;
+      if (d.distanceSquared < 1e-18) return false;
       final t =
           (((point - a).dx * d.dx + (point - a).dy * d.dy) / d.distanceSquared)
               .clamp(0.0, 1.0);
-      if ((point - a - d * t).distance <= radius) result.add((a, b));
+      return (point - a - d * t).distanceSquared <= radius * radius;
+    }
+
+    void add(List<Offset> side) {
+      if (++tested > 8000 || result.length >= 256) return;
+      for (var i = 1; i < side.length; i++) {
+        if (near(side[i - 1], side[i])) {
+          result.add(side);
+          return;
+        }
+      }
+    }
+
+    void addLine(Offset a, Offset b) {
+      if (++tested <= 8000 && result.length < 256 && near(a, b)) {
+        result.add([a, b]);
+      }
+    }
+
+    int curveSegments(double sourceRadius, Offset Function(Offset) transform) {
+      final origin = transform(Offset.zero);
+      final x = transform(Offset(sourceRadius, 0)) - origin;
+      final y = transform(Offset(0, sourceRadius)) - origin;
+      final transformedRadius = math.sqrt(
+        x.distanceSquared + y.distanceSquared,
+      );
+      if (!transformedRadius.isFinite || transformedRadius <= 0) return 16;
+      final step =
+          2 *
+          math.acos((1 - curveTolerance! / transformedRadius).clamp(0.0, 1.0));
+      return (2 * math.pi / math.max(step, math.pi / 180)).ceil().clamp(
+        16,
+        360,
+      );
     }
 
     void visit(
@@ -44,7 +94,8 @@ class DxfSegmentSnap {
       final layer = e.layer == '0' ? inheritedLayer : e.layer;
       final sourceLayer = document.layers[layer];
       if (!(layerVisibility[layer] ??
-          (sourceLayer == null || (sourceLayer.isVisible && !sourceLayer.isFrozen)))) {
+          (sourceLayer == null ||
+              (sourceLayer.isVisible && !sourceLayer.isFrozen)))) {
         return;
       }
       var type = (e.lineType ?? 'BYLAYER').toUpperCase();
@@ -77,7 +128,28 @@ class DxfSegmentSnap {
         return;
       }
       if (e is DxfLine) {
-        add(transform(e.p1), transform(e.p2));
+        addLine(transform(e.p1), transform(e.p2));
+      } else if (e is DxfArc && curveTolerance != null) {
+        if (!e.radius.isFinite ||
+            e.radius <= 0 ||
+            !e.startAngleDeg.isFinite ||
+            !e.endAngleDeg.isFinite) {
+          return;
+        }
+        final start = e.startAngleDeg * math.pi / 180;
+        final sweepDeg = (e.endAngleDeg - e.startAngleDeg) % 360;
+        final fraction = sweepDeg == 0 ? 1.0 : sweepDeg / 360;
+        final sweep = fraction * 2 * math.pi;
+        final steps = (fraction * curveSegments(e.radius, transform))
+            .ceil()
+            .clamp(4, 360);
+        add([
+          for (var i = 0; i <= steps; i++)
+            transform(
+              e.center +
+                  Offset.fromDirection(start + sweep * i / steps, e.radius),
+            ),
+        ]);
       } else if (e is DxfLwPolyline || e is DxfPolyline) {
         final (vertices, closed) = e is DxfLwPolyline
             ? (e.vertices, e.isClosed)
@@ -89,8 +161,19 @@ class DxfSegmentSnap {
           i++
         ) {
           final a = vertices[i], b = vertices[(i + 1) % vertices.length];
-          if (a.bulge.abs() < 1e-10) {
-            add(transform(a.offset), transform(b.offset));
+          if (a.bulge.abs() < (curveTolerance == null ? 1e-10 : 1e-6)) {
+            addLine(transform(a.offset), transform(b.offset));
+          } else if (curveTolerance != null) {
+            final arc = DxfMath.bulgeArc(a.offset, b.offset, a.bulge);
+            if (arc == null) continue;
+            add(
+              DxfMath.generateBulgeArcPoints(
+                a.offset,
+                b.offset,
+                a.bulge,
+                maxSegments: curveSegments(arc.radius, transform),
+              ).map(transform).toList(),
+            );
           }
         }
       }
@@ -197,8 +280,9 @@ class DxfSegmentSnap {
         if (cross2 * cross2 > tolerance * tolerance * lenSq2) continue;
 
         final ext = extendedIntersection(s1, s2, maxExtension: effectiveMaxExt);
-        if (ext == null || (pointFilter != null && !pointFilter(ext.point)))
+        if (ext == null || (pointFilter != null && !pointFilter(ext.point))) {
           continue;
+        }
         final distance = (ext.point - point).distance;
         if (distance <= best) {
           best = distance;

@@ -12,8 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairLandingPart => 'Landing';
 
   @override
-  String get stairPerimeterHint =>
-      'Trace the outside edge. Choose flight or landing.';
+  String get stairPerimeterHint => 'Trace the outside edge. Choose flight or landing.';
 
   @override
   String get stairPerimeterPickEndpoint => 'Pick the end of the segment.';
@@ -53,34 +52,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get stairPickStart =>
-      'Pick the flight start; after a landing, pick its exit edge.';
+  String get stairPickStart => 'Pick the flight start; after a landing, pick its exit edge.';
 
   @override
-  String get stairPickEnd =>
-      'Pick the flight end. Its length follows the common going.';
+  String get stairPickEnd => 'Pick the flight end. Its length follows the common going.';
 
   @override
-  String get stairDrawCell =>
-      'Draw the clear cell boundary, then close the contour.';
+  String get stairDrawCell => 'Draw the clear cell boundary, then close the contour.';
 
   @override
-  String get stairDrawLanding =>
-      'Draw the landing boundary, including both connection edges.';
+  String get stairDrawLanding => 'Draw the landing boundary, including both connection edges.';
 
   @override
   String get stairEditHint => 'Select a part.';
 
   @override
-  String get stairEditHelp =>
-      'Drag grips, tap for exact dimensions; hold a vertex to remove it.';
+  String get stairEditHelp => 'Drag grips, tap for exact dimensions; hold a vertex to remove it.';
 
   @override
   String get stairInsertVertex => 'Add vertex';
 
   @override
-  String get stairLayoutClearanceError =>
-      'The landing has a narrow passage between the flights.';
+  String get stairLayoutClearanceError => 'The landing has a narrow passage between the flights.';
 
   @override
   String get stairCloseContour => 'Close contour';
@@ -107,31 +100,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairAcceptFit => 'Accept fit';
 
   @override
-  String get stairFitProposal =>
-      'Review the proposed going and riser counts before accepting.';
+  String get stairFitProposal => 'Review the proposed going and riser counts before accepting.';
 
   @override
-  String get stairLayoutPolygonError =>
-      'The contour must be closed, with no crossing edges.';
+  String get stairLayoutPolygonError => 'The contour must be closed, with no crossing edges.';
 
   @override
-  String get stairLayoutConnectionError =>
-      'Connect the full flight width to a landing edge.';
+  String get stairLayoutConnectionError => 'Connect the full flight width to a landing edge.';
 
   @override
   String get stairLayoutCellError => 'This part extends outside the cell.';
 
   @override
-  String get stairLayoutLengthError =>
-      'The fixed lengths do not fit a common going. Adjust a length or unlock a parameter.';
+  String get stairLayoutLengthError => 'The fixed lengths do not fit a common going. Adjust a length or unlock a parameter.';
 
   @override
-  String get stairLayoutTotalError =>
-      'The flights do not match the fixed total riser count.';
+  String get stairLayoutTotalError => 'The flights do not match the fixed total riser count.';
 
   @override
-  String get stairLayoutCollisionError =>
-      'A landing overlaps its adjoining flight.';
+  String get stairLayoutCollisionError => 'A landing overlaps its adjoining flight.';
 
   @override
   String stairSuggestedRun(String length) {
@@ -139,8 +126,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get stairHeadroomModelHelp =>
-      'Checks modelled slabs, their openings and upper stair parts. Other obstacles still require review.';
+  String get stairHeadroomModelHelp => 'Checks modelled slabs, their openings and upper stair parts. Other obstacles still require review.';
 
   @override
   String get architectWallAxisSpacing => 'Between axes';
@@ -152,8 +138,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallAxisSetback => 'Axis setback';
 
   @override
-  String get architectWallOperationAxisHelp =>
-      'Wall operations use the core axes, independently of the drawing reference. Clear dimensions are measured between finished faces.';
+  String get architectWallOperationAxisHelp => 'Wall operations use the core axes, independently of the drawing reference. Clear dimensions are measured between finished faces.';
 
   @override
   String get architectWallAngleLocked => 'Angle locked';
@@ -162,12 +147,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallAngleFree => 'Free angle';
 
   @override
-  String get architectWallAngleUnlockHelp =>
-      'Unlock the angle for a small sideways correction of the endpoint. Moving the whole wall remains available.';
+  String get architectWallAngleUnlockHelp => 'Unlock the angle for a small sideways correction of the endpoint. Moving the whole wall remains available.';
 
   @override
-  String get architectWallAngleLockHelp =>
-      'Lock the current angle to lengthen or shorten the wall without rotating it. Moving the whole wall remains available.';
+  String get architectWallAngleLockHelp => 'Lock the current angle to lengthen or shorten the wall without rotating it. Moving the whole wall remains available.';
 
   @override
   String get appTitle => 'KoToViewer';
@@ -332,19 +315,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusScanningSeries => 'Scanning series, slices & metadata...';
 
   @override
-  String get statusTriangulatingMesh =>
-      'Triangulating and building polygon mesh...';
+  String get statusTriangulatingMesh => 'Triangulating and building polygon mesh...';
 
   @override
-  String get statusIndexingWorksheet =>
-      'Indexing worksheets, cells, and formulas...';
+  String get statusIndexingWorksheet => 'Indexing worksheets, cells, and formulas...';
 
   @override
   String get statusDecodingEbook => 'Decoding text, chapters, and content...';
 
   @override
-  String get statusAnalyzingCad =>
-      'Analyzing CAD layers, blocks, and geometry...';
+  String get statusAnalyzingCad => 'Analyzing CAD layers, blocks, and geometry...';
 
   @override
   String get statusParsingWord => 'Parsing pages, formatting, and tables...';
@@ -504,20 +484,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get fileNotFoundOrInaccessible =>
-      'File not found or cannot be accessed.';
+  String get fileNotFoundOrInaccessible => 'File not found or cannot be accessed.';
 
   @override
-  String get comicRar5NotSupported =>
-      'This CBR file is compressed using RAR5, which is not supported by the built-in decompressor. Please convert to .cbz (ZIP) for full compatibility.';
+  String get comicRar5NotSupported => 'This CBR file is compressed using RAR5, which is not supported by the built-in decompressor. Please convert to .cbz (ZIP) for full compatibility.';
 
   @override
-  String get comicRarNotSupported =>
-      'This CBR file uses RAR compression, which is not supported by the built-in decompressor. Please convert to .cbz (ZIP) format.';
+  String get comicRarNotSupported => 'This CBR file uses RAR compression, which is not supported by the built-in decompressor. Please convert to .cbz (ZIP) format.';
 
   @override
-  String get comicArchiveCorrupted =>
-      'Comic book archive is corrupted or unreadable.';
+  String get comicArchiveCorrupted => 'Comic book archive is corrupted or unreadable.';
 
   @override
   String get comicAutoplay => 'Autoplay';
@@ -580,8 +556,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get convertingPresentationTitle => 'Converting Presentation...';
 
   @override
-  String get convertingPresentationMessage =>
-      'Converting presentation to PDF for viewing';
+  String get convertingPresentationMessage => 'Converting presentation to PDF for viewing';
 
   @override
   String errorLoadingSpreadsheet(String error) {
@@ -607,8 +582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resumedReadingPosition => 'Resumed reading position';
 
   @override
-  String get woffNotSupported =>
-      'WOFF/WOFF2 preview is not supported. Please convert to TTF or OTF first.';
+  String get woffNotSupported => 'WOFF/WOFF2 preview is not supported. Please convert to TTF or OTF first.';
 
   @override
   String errorLoading3dModel(String error) {
@@ -764,8 +738,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pleaseSelectSupportedFile =>
-      'Please select a supported CAD, PCB, 3D, Vector, or Document file.';
+  String get pleaseSelectSupportedFile => 'Please select a supported CAD, PCB, 3D, Vector, or Document file.';
 
   @override
   String couldNotOpenFilePicker(String error) {
@@ -807,8 +780,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openArchiveFile => 'Open';
 
   @override
-  String get unsupportedArchiveFormat =>
-      'Direct preview is not supported for this file format.';
+  String get unsupportedArchiveFormat => 'Direct preview is not supported for this file format.';
 
   @override
   String extractingFile(String name) {
@@ -843,8 +815,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiveFiles => 'Receive Files';
 
   @override
-  String get receiveFilesSubtitle =>
-      'Upload files from browser over local network';
+  String get receiveFilesSubtitle => 'Upload files from browser over local network';
 
   @override
   String get receivedFiles => 'Received Files';
@@ -875,8 +846,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unhideAllFiles => 'Include all files';
 
   @override
-  String get allFilesIncludedNotification =>
-      'All files are now included in the presentation';
+  String get allFilesIncludedNotification => 'All files are now included in the presentation';
 
   @override
   String hiddenFilesFilter(int count) {
@@ -884,8 +854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get allFilesHiddenWarning =>
-      'All files are hidden from the presentation. Please include at least one file.';
+  String get allFilesHiddenWarning => 'All files are hidden from the presentation. Please include at least one file.';
 
   @override
   String get fileSkippedInPresentation => 'Skipped in presentation';
@@ -900,15 +869,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateAvailableTitle => 'Update Available';
 
   @override
-  String get updateAvailableMessage =>
-      'A new version of KoToViewer is available on Google Play.';
+  String get updateAvailableMessage => 'A new version of KoToViewer is available on Google Play.';
 
   @override
   String get updateNow => 'Update Now';
 
   @override
-  String get updateDownloadedSnackbar =>
-      'A new version has been downloaded. Restart the app to apply it.';
+  String get updateDownloadedSnackbar => 'A new version has been downloaded. Restart the app to apply it.';
 
   @override
   String get restartToUpdate => 'Restart';
@@ -917,15 +884,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpToDate => 'You are using the latest version of KoToViewer.';
 
   @override
-  String get updateCheckFailed =>
-      'Could not check for updates via Google Play.';
+  String get updateCheckFailed => 'Could not check for updates via Google Play.';
 
   @override
   String get openPlayStore => 'Open Google Play';
 
   @override
-  String get debugTestingNote =>
-      'In debug / local build, Google Play In-App Updates require installation via Play Store (Internal Testing track or Internal App Sharing).';
+  String get debugTestingNote => 'In debug / local build, Google Play In-App Updates require installation via Play Store (Internal Testing track or Internal App Sharing).';
 
   @override
   String get simulateUpdate => 'Simulate Update (Debug)';
@@ -962,8 +927,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pdfNoFormFields =>
-      'This document contains no interactive form fields.';
+  String get pdfNoFormFields => 'This document contains no interactive form fields.';
 
   @override
   String get pdfFormSaved => 'Form saved successfully!';
@@ -972,8 +936,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pdfFormFlatten => 'Flatten form after saving (Lock fields)';
 
   @override
-  String get pdfFormFlattenTooltip =>
-      'Values will become static text and fields cannot be edited further.';
+  String get pdfFormFlattenTooltip => 'Values will become static text and fields cannot be edited further.';
 
   @override
   String get pdfFormSaveAsCopy => 'Save as new file...';
@@ -985,8 +948,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pdfDigitalCertificates => 'Digital Certificates & Signatures';
 
   @override
-  String get pdfNoDigitalCertificates =>
-      'This document does not contain a digital certificate or embedded electronic signature.';
+  String get pdfNoDigitalCertificates => 'This document does not contain a digital certificate or embedded electronic signature.';
 
   @override
   String get pdfSignedBy => 'Signed by:';
@@ -1031,8 +993,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rotationUnlocked => 'Auto-rotation restored';
 
   @override
-  String get dwgMemoryLimitError =>
-      'This DWG drawing requires more memory than available on this device. Please convert it to DXF on a PC or clean it with the PURGE command in CAD software.';
+  String get dwgMemoryLimitError => 'This DWG drawing requires more memory than available on this device. Please convert it to DXF on a PC or clean it with the PURGE command in CAD software.';
 
   @override
   String dwgConversionFailed(String error) {
@@ -1126,12 +1087,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get traceRefAbove => 'Storey Above';
 
   @override
-  String storeyElevationSub(
-    String elevation,
-    String height,
-    int columns,
-    int walls,
-  ) {
+  String storeyElevationSub(String elevation, String height, int columns, int walls) {
     return 'Z: +$elevation m • H: $height m • $columns cols, $walls walls';
   }
 
@@ -1151,8 +1107,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storeyClearHeight => 'Storey clear height (m)';
 
   @override
-  String get cantileverAnalysisTitle =>
-      'Cantilever Analysis (Overhangs & Deflection)';
+  String get cantileverAnalysisTitle => 'Cantilever Analysis (Overhangs & Deflection)';
 
   @override
   String get totalCantilevers => 'Total cantilevers';
@@ -1167,12 +1122,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get maxDeflection => 'Max. deflection';
 
   @override
-  String get eurocodeStandardInfo =>
-      'EN 1992-1-1 (EC2): Deflection limit flim = Lcant / 250. Concrete creep φ = 2.5 and facade load included.';
+  String get eurocodeStandardInfo => 'EN 1992-1-1 (EC2): Deflection limit flim = Lcant / 250. Concrete creep φ = 2.5 and facade load included.';
 
   @override
-  String get noCantileversFound =>
-      'No cantilever overhangs detected.\nAll slabs are fully supported by columns/walls.';
+  String get noCantileversFound => 'No cantilever overhangs detected.\nAll slabs are fully supported by columns/walls.';
 
   @override
   String get propLengthL => 'Length L';
@@ -1275,8 +1228,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cantileverTypeCorner => 'Double corner cantilever (2-way)';
 
   @override
-  String get cantileverTypeTransfer =>
-      'Transfer cantilever (column on overhang)';
+  String get cantileverTypeTransfer => 'Transfer cantilever (column on overhang)';
 
   @override
   String get riskLevelSafe => 'Safe (Compliant)';
@@ -1313,8 +1265,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get structuralFilterInactive => 'Underlay Filter (Off)';
 
   @override
-  String get structuralFilterNoWallsFound =>
-      'No specific wall or axis layers identified; showing full drawing';
+  String get structuralFilterNoWallsFound => 'No specific wall or axis layers identified; showing full drawing';
 
   @override
   String get floatingColumnBadge => 'FLOATING';
@@ -1328,15 +1279,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layersTabTitle => 'Layers';
 
   @override
-  String get layersTabHint =>
-      'Hold any drawing element to hide or isolate its layer';
+  String get layersTabHint => 'Hold any drawing element to hide or isolate its layer';
 
   @override
   String get underlayFilterTitle => 'Underlay Filter';
 
   @override
-  String get underlayFilterSubtitle =>
-      'Customize which CAD layers are visible in underlay filter mode';
+  String get underlayFilterSubtitle => 'Customize which CAD layers are visible in underlay filter mode';
 
   @override
   String get underlayFilterAutoReset => 'Auto (Walls & Axes)';
@@ -1389,15 +1338,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slabPointByPointPrompt =>
-      'Tap or hold with snap to place slab points';
+  String get slabPointByPointPrompt => 'Tap or hold with snap to place slab points';
 
   @override
   String get openingPointByPointPrompt => 'Tap point by point to draw opening';
 
   @override
-  String get staircase2PointPrompt =>
-      'Tap 1st corner, then drag or tap 2nd corner for staircase';
+  String get staircase2PointPrompt => 'Tap 1st corner, then drag or tap 2nd corner for staircase';
 
   @override
   String get cancelSlab => 'Cancel slab';
@@ -1543,8 +1490,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verticalCapacityTitle => 'Vertical Capacity (EC2)';
 
   @override
-  String get verticalCapacitySubtitle =>
-      'Column crushing, punching shear and slab deflection';
+  String get verticalCapacitySubtitle => 'Column crushing, punching shear and slab deflection';
 
   @override
   String get columnCrushingTitle => 'Column Crushing';
@@ -1605,8 +1551,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seismicAnalysisTitle => 'Preliminary seismic layout';
 
   @override
-  String get seismicAnalysisSubtitle =>
-      'Layout indicators — not EC8 compliance';
+  String get seismicAnalysisSubtitle => 'Layout indicators — not EC8 compliance';
 
   @override
   String get centerOfMass => 'Center of Mass (CM)';
@@ -1715,8 +1660,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get directionDown => 'Down';
 
   @override
-  String get specifyDirectionByDrag =>
-      'Specify direction by dragging on canvas';
+  String get specifyDirectionByDrag => 'Specify direction by dragging on canvas';
 
   @override
   String dragForDirectionReleaseToOffset(String distance) {
@@ -1928,12 +1872,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicNoFloatingColumnsText =>
-      'No floating columns detected. All columns transfer loads directly to lower supports.';
+  String get seismicNoFloatingColumnsText => 'No floating columns detected. All columns transfer loads directly to lower supports.';
 
   @override
-  String get seismicCriticalEc8FloatingText =>
-      'CRITICAL FOR SEISMIC SAFETY (EC8 §4.2.3.3): Floating columns transfer high concentrated loads directly onto the slab!';
+  String get seismicCriticalEc8FloatingText => 'CRITICAL FOR SEISMIC SAFETY (EC8 §4.2.3.3): Floating columns transfer high concentrated loads directly onto the slab!';
 
   @override
   String seismicFloatingColItem(String storey, String columns) {
@@ -1950,19 +1892,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seismicNone => 'NONE';
 
   @override
-  String get seismicSoftStoreyDangerText =>
-      'Stiffness drop detected (> 30%) between adjacent storeys. This creates a risk of soft storey collapse mechanism during earthquakes.';
+  String get seismicSoftStoreyDangerText => 'Stiffness drop detected (> 30%) between adjacent storeys. This creates a risk of soft storey collapse mechanism during earthquakes.';
 
   @override
-  String get seismicSoftStoreyOkText =>
-      'Stiffness changes smoothly across storeys (no soft storeys detected).';
+  String get seismicSoftStoreyOkText => 'Stiffness changes smoothly across storeys (no soft storeys detected).';
 
   @override
   String get seismicNoBeamsOrOpenings => 'No beams or slab openings defined.';
 
   @override
-  String get seismicBeamSizingTitle =>
-      'Preliminary beam sizing (h = L/10 - L/12):';
+  String get seismicBeamSizingTitle => 'Preliminary beam sizing (h = L/10 - L/12):';
 
   @override
   String seismicSpanM(String span) {
@@ -1970,8 +1909,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicOpeningsProximityTitle =>
-      'Opening proximity — 0.70 m screening reference';
+  String get seismicOpeningsProximityTitle => 'Opening proximity — 0.70 m screening reference';
 
   @override
   String seismicRecFloatingCols(String names) {
@@ -1984,20 +1922,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicRecAddWallEast =>
-      'Recommendation: add a shear wall in the eastern (right) part. ';
+  String get seismicRecAddWallEast => 'Recommendation: add a shear wall in the eastern (right) part. ';
 
   @override
-  String get seismicRecAddWallWest =>
-      'Recommendation: add a shear wall in the western (left) part. ';
+  String get seismicRecAddWallWest => 'Recommendation: add a shear wall in the western (left) part. ';
 
   @override
-  String get seismicRecAddWallNorth =>
-      'Recommendation: add a shear wall in the northern part. ';
+  String get seismicRecAddWallNorth => 'Recommendation: add a shear wall in the northern part. ';
 
   @override
-  String get seismicRecAddWallSouth =>
-      'Recommendation: add a shear wall in the southern part. ';
+  String get seismicRecAddWallSouth => 'Recommendation: add a shear wall in the southern part. ';
 
   @override
   String seismicRecDeficitBoth(String rx, String ry) {
@@ -2015,16 +1949,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicRecBalanced =>
-      'No warning from the preliminary layout indicators. EC8 compliance has not been established. ';
+  String get seismicRecBalanced => 'No warning from the preliminary layout indicators. EC8 compliance has not been established. ';
 
   @override
-  String seismicRecTorsionStiffEccentric(
-    String rx,
-    String ry,
-    String ls,
-    String ecc,
-  ) {
+  String seismicRecTorsionStiffEccentric(String rx, String ry, String ls, String ecc) {
     return 'Torsionally stiff layout (rx=$rx m, ry=$ry m ≥ ls=$ls m), but structural eccentricity ($ecc m) exceeds 0.30·r. Requires 3D spatial dynamic modal response spectrum analysis per Eurocode 8. ';
   }
 
@@ -2039,16 +1967,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicRecSoftStoreyPrefix =>
-      'WARNING: SOFT STOREY! Lateral stiffness of this storey is > 30% lower than the storey above. ';
+  String get seismicRecSoftStoreyPrefix => 'WARNING: SOFT STOREY! Lateral stiffness of this storey is > 30% lower than the storey above. ';
 
   @override
-  String seismicRecBeamDepthInsufficient(
-    String span,
-    int depth,
-    int recW,
-    int recH,
-  ) {
+  String seismicRecBeamDepthInsufficient(String span, int depth, int recW, int recH) {
     return 'For span L = $span m, depth $depth cm is insufficient. Recommended beam ${recW}x$recH cm.';
   }
 
@@ -2079,8 +2001,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seismicNoSlabEccentricity => 'N/A (Slab required)';
 
   @override
-  String get seismicRecNoSlabDiaphragm =>
-      'No floor slab defined on this storey. In accordance with Eurocode 8 and structural dynamics, a floor slab over vertical elements is required to form a horizontal seismic diaphragm and compute Center of Mass (CM), Center of Rigidity (CR), and eccentricity.';
+  String get seismicRecNoSlabDiaphragm => 'No floor slab defined on this storey. In accordance with Eurocode 8 and structural dynamics, a floor slab over vertical elements is required to form a horizontal seismic diaphragm and compute Center of Mass (CM), Center of Rigidity (CR), and eccentricity.';
 
   @override
   String seismicRecDisconnectedWalls(String names) {
@@ -2104,15 +2025,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicNoSlabWallCoverage =>
-      'Shear wall ratio cannot be computed without a floor slab diaphragm.';
+  String get seismicNoSlabWallCoverage => 'Shear wall ratio cannot be computed without a floor slab diaphragm.';
 
   @override
   String get seismicPreliminaryBalanced => 'No layout warning';
 
   @override
-  String get seismicRigidityUnavailable =>
-      'Lateral layout cannot be evaluated: no usable connected supports, an unsupported section, or an ill-conditioned model. CR and eccentricity are unavailable.';
+  String get seismicRigidityUnavailable => 'Lateral layout cannot be evaluated: no usable connected supports, an unsupported section, or an ill-conditioned model. CR and eccentricity are unavailable.';
 
   @override
   String get verticalBasePressure => 'Base Pressure';
@@ -2139,48 +2058,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String verticalRecColOverloaded(
-    String name,
-    String storey,
-    int curW,
-    int curH,
-    String minSec,
-    int storeys,
-    String ned,
-    String nrd,
-  ) {
+  String verticalRecColOverloaded(String name, String storey, int curW, int curH, String minSec, int storeys, String ned, String nrd) {
     return 'Column $name in $storey cannot be ${curW}x$curH cm; must be at least $minSec to support $storeys storeys (Ned = $ned kN, capacity Nrd = $nrd kN).';
   }
 
   @override
-  String verticalRecColWarning(
-    String name,
-    String storey,
-    int util,
-    String minSec,
-  ) {
+  String verticalRecColWarning(String name, String storey, int util, String minSec) {
     return 'Column $name in $storey is near capacity ($util%). Upgrading to $minSec is recommended.';
   }
 
   @override
-  String verticalRecColSafe(
-    String name,
-    int curW,
-    int curH,
-    String storey,
-    int storeys,
-    int util,
-  ) {
+  String verticalRecColSafe(String name, int curW, int curH, String storey, int storeys, int util) {
     return 'Column $name (${curW}x$curH cm) in $storey safely carries $storeys storeys ($util%).';
   }
 
   @override
-  String verticalRecPunchingRisk(
-    String name,
-    String ved,
-    String vrdc,
-    int slabH,
-  ) {
+  String verticalRecPunchingRisk(String name, String ved, String vrdc, int slabH) {
     return 'Risk of slab punching at $name (v_Ed = $ved MPa > v_Rd,c = $vrdc MPa). Recommended: drop panel, slab $slabH cm or larger column.';
   }
 
@@ -2203,12 +2096,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verticalTabFoundations => 'Foundations';
 
   @override
-  String verticalStoreysCarried(
-    String storey,
-    int storeys,
-    String storeysLabel,
-    String area,
-  ) {
+  String verticalStoreysCarried(String storey, int storeys, String storeysLabel, String area) {
     return '$storey • Carries $storeys $storeysLabel • Atrib = $area m²';
   }
 
@@ -2251,8 +2139,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verticalFoundationsEvaluation => 'Foundation Load Assessment';
 
   @override
-  String get verticalTotalBaseLoadNed =>
-      'Total vertical load at foundation (Ned,base):';
+  String get verticalTotalBaseLoadNed => 'Total vertical load at foundation (Ned,base):';
 
   @override
   String get verticalFootprintArea => 'Footprint area (foundation):';
@@ -2274,8 +2161,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolMeasure => 'Measure';
 
   @override
-  String get bimMeasureGestureHint =>
-      'Drag to pan · Tap for a point · Hold for precision · Pinch to zoom';
+  String get bimMeasureGestureHint => 'Drag to pan · Tap for a point · Hold for precision · Pinch to zoom';
 
   @override
   String get distanceCentimeters => 'Distance (cm)';
@@ -2296,8 +2182,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layersPreparationTitle => 'Prepare CAD Layers for BIM';
 
   @override
-  String get layersPreparationSubtitle =>
-      'Hide architectural clutter, text, and furniture for better clarity and performance.';
+  String get layersPreparationSubtitle => 'Hide architectural clutter, text, and furniture for better clarity and performance.';
 
   @override
   String get exportBimModel => 'Export BiM Model';
@@ -2371,17 +2256,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get isolateWallsAndGenerateAxes => 'Isolate Walls & Generate Axes';
 
   @override
-  String wallsAndAxesGeneratedSuccess(
-    int axesCount,
-    int wallsCount,
-    String unit,
-  ) {
+  String wallsAndAxesGeneratedSuccess(int axesCount, int wallsCount, String unit) {
     return 'Generated $axesCount axes and isolated $wallsCount wall contours ($unit)';
   }
 
   @override
-  String get noWallsDetected =>
-      'No standard wall pairs (20-30 cm) detected in drawing';
+  String get noWallsDetected => 'No standard wall pairs (20-30 cm) detected in drawing';
 
   @override
   String wallCandidatesFound(int pairCount, String length) {
@@ -2389,8 +2269,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get autoDetectWallsSubtitle =>
-      'Find 20-30 cm walls, isolate contours into WALLS_250 and draw grid axes.';
+  String get autoDetectWallsSubtitle => 'Find 20-30 cm walls, isolate contours into WALLS_250 and draw grid axes.';
 
   @override
   String get stripFootingFoundation => 'Strip Foundations (±0.00)';
@@ -2445,8 +2324,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimProjectNoUnderlay => 'No underlay attached';
 
   @override
-  String get bimProjectUnderlayFormatError =>
-      'Please select a valid .dxf, .dwg or .kcad CAD drawing file.';
+  String get bimProjectUnderlayFormatError => 'Please select a valid .dxf, .dwg or .kcad CAD drawing file.';
 
   @override
   String get bimProjectElevation => 'Elevation (m)';
@@ -2513,8 +2391,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimAlignmentTitle => 'Drawing Alignment';
 
   @override
-  String get bimAlignmentInstructions =>
-      'Tap and hold to place a common control point (e.g. intersection of axes 1 and A) on each storey underlay.';
+  String get bimAlignmentInstructions => 'Tap and hold to place a common control point (e.g. intersection of axes 1 and A) on each storey underlay.';
 
   @override
   String bimAlignmentControlPointSet(String x, String y) {
@@ -2534,22 +2411,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimAlignmentConfirmTitle => 'Confirm Alignment & Start BiM';
 
   @override
-  String get bimAlignmentConfirmMessage =>
-      'All control points are placed. The BiM module will now align the storeys, detect walls and generate grid axes. Proceed?';
+  String get bimAlignmentConfirmMessage => 'All control points are placed. The BiM module will now align the storeys, detect walls and generate grid axes. Proceed?';
 
   @override
   String get bimProjectExportStoreyDxf => 'Export Storey Drawing (DXF)';
 
   @override
-  String get bimProjectExportStoreyDxfSubtitle =>
-      'Original coordinates with visible & structural layers';
+  String get bimProjectExportStoreyDxfSubtitle => 'Original coordinates with visible & structural layers';
 
   @override
   String get bimProjectExportAllZip => 'Export Project Package (ZIP)';
 
   @override
-  String get bimProjectExportAllZipSubtitle =>
-      'All storey drawings + structural BiM model';
+  String get bimProjectExportAllZipSubtitle => 'All storey drawings + structural BiM model';
 
   @override
   String bimProjectExportSuccess(String filename) {
@@ -2557,8 +2431,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bimProjectNoProjects =>
-      'No BiM projects yet. Tap \'+\' to create your first structural project.';
+  String get bimProjectNoProjects => 'No BiM projects yet. Tap \'+\' to create your first structural project.';
 
   @override
   String get bimProjectManageStoreys => 'Manage Storeys & Underlays';
@@ -2583,8 +2456,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimProjectUnderlayAttached => 'Underlay attached';
 
   @override
-  String get bimProjectAlignFirstPrompt =>
-      'Please align all storeys before entering the BiM designer.';
+  String get bimProjectAlignFirstPrompt => 'Please align all storeys before entering the BiM designer.';
 
   @override
   String get bimProjectLoading => 'Loading BiM project and underlays...';
@@ -2596,8 +2468,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cadThemePaperWhite => 'Paper White';
 
   @override
-  String get noSlabLayerDetectedOrEmpty =>
-      'No slab layer found or layer is empty';
+  String get noSlabLayerDetectedOrEmpty => 'No slab layer found or layer is empty';
 
   @override
   String slabLayerAddedToFilter(String layer) {
@@ -2758,8 +2629,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimProjectInvalidElevation => 'Enter a valid elevation in metres.';
 
   @override
-  String get bimProjectDuplicateElevation =>
-      'A storey already has this elevation.';
+  String get bimProjectDuplicateElevation => 'A storey already has this elevation.';
 
   @override
   String get bimProjectConvertingUnderlay => 'Converting underlay…';
@@ -2790,8 +2660,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimSlabPreviewTitle => 'Slab contour proposals';
 
   @override
-  String get bimSlabPreviewMissing =>
-      'No contour analysis is saved. Use Reprocess underlay to run it.';
+  String get bimSlabPreviewMissing => 'No contour analysis is saved. Use Reprocess underlay to run it.';
 
   @override
   String bimSlabPreviewCount(int count) {
@@ -2799,8 +2668,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bimSlabPreviewExplanation =>
-      'Orange contours are approximate proposals. Red connections are assumed openings requiring review; they may appear even when no contour was obtained. Enable the structural filter to see them. A proposal may cover only part of the building. Courtyards, shafts and stair openings are not classified. Check the level and concrete edge. No structural slab has been created.';
+  String get bimSlabPreviewExplanation => 'Orange contours are approximate proposals. Red connections are assumed openings requiring review; they may appear even when no contour was obtained. Enable the structural filter to see them. A proposal may cover only part of the building. Courtyards, shafts and stair openings are not classified. Check the level and concrete edge. No structural slab has been created.';
 
   @override
   String bimSlabPreviewRegions(int regions, int unresolved, int gaps) {
@@ -2813,8 +2681,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bimSlabPreviewEmpty =>
-      'No reliable closed contour was obtained. Possible causes include open wall gaps, missing walls, ambiguous connections, very small enclosed areas or drawing extents too large for the current resolution.';
+  String get bimSlabPreviewEmpty => 'No reliable closed contour was obtained. Possible causes include open wall gaps, missing walls, ambiguous connections, very small enclosed areas or drawing extents too large for the current resolution.';
 
   @override
   String get cadLayersTitle => 'CAD Layers';
@@ -2873,12 +2740,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimGenerateSlabs => 'Generate initial slabs';
 
   @override
-  String get bimSlabsAlreadyGenerated =>
-      'This storey already has generated slabs. Edit them directly; generation will not overwrite your changes.';
+  String get bimSlabsAlreadyGenerated => 'This storey already has generated slabs. Edit them directly; generation will not overwrite your changes.';
 
   @override
-  String get bimSlabSeedsEmpty =>
-      'No valid slab contours are available. Process the underlay first.';
+  String get bimSlabSeedsEmpty => 'No valid slab contours are available. Process the underlay first.';
 
   @override
   String bimSlabSeedsReview(int count, int skipped, String thickness) {
@@ -2889,12 +2754,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seismicNotEvaluated => 'Not evaluated';
 
   @override
-  String get seismicModelAssumptions =>
-      'Preliminary layout only: rigid diaphragm, common material/restraint factors and simplified weights. Cracking, core coupling, accidental torsion and 3D response are not verified.';
+  String get seismicModelAssumptions => 'Preliminary layout only: rigid diaphragm, common material/restraint factors and simplified weights. Cracking, core coupling, accidental torsion and 3D response are not verified.';
 
   @override
-  String get seismicOpeningNotEvaluated =>
-      'No support or valid opening geometry is available; proximity is not evaluated.';
+  String get seismicOpeningNotEvaluated => 'No support or valid opening geometry is available; proximity is not evaluated.';
 
   @override
   String seismicConnectionReview(String names) {
@@ -2902,12 +2765,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicInvalidSlabGeometry =>
-      'Not evaluated: invalid slab or opening contour. Check self-intersections, openings outside the slab and touching/overlapping openings.';
+  String get seismicInvalidSlabGeometry => 'Not evaluated: invalid slab or opening contour. Check self-intersections, openings outside the slab and touching/overlapping openings.';
 
   @override
-  String get seismicOverlappingSlabs =>
-      'Not evaluated: slabs overlap. Resolve geometry and loads to avoid counting mass twice.';
+  String get seismicOverlappingSlabs => 'Not evaluated: slabs overlap. Resolve geometry and loads to avoid counting mass twice.';
 
   @override
   String seismicSeparateRegions(int count) {
@@ -2915,8 +2776,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicSlabGeometryLimit =>
-      'Not evaluated: slab geometry exceeds the preliminary check\'s capacity. A separate geometry review is required.';
+  String get seismicSlabGeometryLimit => 'Not evaluated: slab geometry exceeds the preliminary check\'s capacity. A separate geometry review is required.';
 
   @override
   String seismicRegionTitle(int index, int columns, int walls) {
@@ -2929,15 +2789,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicRegionScope =>
-      'Isolated preliminary region models with existing slab weights and project surface loads. Coupling, beams between regions and vertical continuity are not evaluated.';
+  String get seismicRegionScope => 'Isolated preliminary region models with existing slab weights and project surface loads. Coupling, beams between regions and vertical continuity are not evaluated.';
 
   @override
   String get seismicLoadsTitle => 'Seismic mass loads';
 
   @override
-  String get seismicLoadsScope =>
-      'Preliminary seismic model only. Self-weight 25 × h is added separately; exclude it from the permanent load. When disabled: project G/Q and participation 0.3. Participation is specified by the engineer, not selected automatically from Eurocodes. Vertical and cantilever checks retain their own loads.';
+  String get seismicLoadsScope => 'Preliminary seismic model only. Self-weight 25 × h is added separately; exclude it from the permanent load. When disabled: project G/Q and participation 0.3. Participation is specified by the engineer, not selected automatically from Eurocodes. Vertical and cantilever checks retain their own loads.';
 
   @override
   String get seismicLoadPermanent => 'Additional permanent load G';
@@ -2957,32 +2815,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get seismicInvalidMassLoads =>
-      'Not evaluated: check loads and thickness. G and Q must be finite nonnegative values, Q participation must be between 0 and 1, and thickness must be positive.';
+  String get seismicInvalidMassLoads => 'Not evaluated: check loads and thickness. G and Q must be finite nonnegative values, Q participation must be between 0 and 1, and thickness must be positive.';
 
   @override
   String get seismicWallContinuityTitle => 'Wall vertical continuity';
 
   @override
-  String get seismicWallContinuityScope =>
-      'Footprint overlap with parallel walls on the preceding project storey. Below 100% requires review for offsets, shortening or interruption. This is not a capacity check; transfer onto beams/columns and foundations are not evaluated.';
+  String get seismicWallContinuityScope => 'Footprint overlap with parallel walls on the preceding project storey. Below 100% requires review for offsets, shortening or interruption. This is not a capacity check; transfer onto beams/columns and foundations are not evaluated.';
 
   @override
-  String seismicWallContinuityItem(
-    String storey,
-    String wall,
-    String coverage,
-  ) {
+  String seismicWallContinuityItem(String storey, String wall, String coverage) {
     return '$storey · $wall: overlap $coverage';
   }
 
   @override
-  String get seismicElevationAmbiguous =>
-      'Vertical checks are not evaluated: duplicate or invalid elevations. Review storey levels.';
+  String get seismicElevationAmbiguous => 'Vertical checks are not evaluated: duplicate or invalid elevations. Review storey levels.';
 
   @override
-  String get seismicDirectionalScope =>
-      'Preliminary stiffness ratio to the upper storey along X/Y. Below 0.70 flags review, not a code verdict. Only uniquely matched single regions are compared.';
+  String get seismicDirectionalScope => 'Preliminary stiffness ratio to the upper storey along X/Y. Below 0.70 flags review, not a code verdict. Only uniquely matched single regions are compared.';
 
   @override
   String get seismicRegionTrackingTitle => 'Regions across storeys';
@@ -2997,14 +2847,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seismicLinkAbsent => 'no overlap — review';
 
   @override
-  String seismicRegionTrackingItem(
-    String storey,
-    int region,
-    String lower,
-    String matches,
-    String coverage,
-    String status,
-  ) {
+  String seismicRegionTrackingItem(String storey, int region, String lower, String matches, String coverage, String status) {
     return '$storey, region $region → $lower, regions $matches: $coverage; $status. Geometric link, not a verified load path.';
   }
 
@@ -3028,12 +2871,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get ceilingSlabLevelHint =>
-      'The slab and openings are above the active storey. Concrete top: next level minus finish; at the top storey: level plus height minus finish. An explicit elevation refers to concrete.';
+  String get ceilingSlabLevelHint => 'The slab and openings are above the active storey. Concrete top: next level minus finish; at the top storey: level plus height minus finish. An explicit elevation refers to concrete.';
 
   @override
-  String get ceilingSlabInvalid =>
-      'Enter a positive thickness and an elevation placing the slab above this storey and no higher than the next level.';
+  String get ceilingSlabInvalid => 'Enter a positive thickness and an elevation placing the slab above this storey and no higher than the next level.';
 
   @override
   String get overheadSlabTag => 'Overhead slab (ceiling)';
@@ -3048,19 +2889,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slabEdgeDistance => 'Offset (cm)';
 
   @override
-  String get slabEdgeHint =>
-      'Positive: outward. Negative: inward. A shared edge also moves in the adjacent slab.';
+  String get slabEdgeHint => 'Positive: outward. Negative: inward. A shared edge also moves in the adjacent slab.';
 
   @override
-  String get slabEdgeInvalid =>
-      'This correction creates an invalid outline or affects a partially shared edge. Split the shared boundary into matching edges.';
+  String get slabEdgeInvalid => 'This correction creates an invalid outline or affects a partially shared edge. Split the shared boundary into matching edges.';
 
   @override
   String get cleanSlabContour => 'Clean contour';
 
   @override
-  String get cleanSlabContourTooltip =>
-      'Remove redundant collinear points and repair artifacts';
+  String get cleanSlabContourTooltip => 'Remove redundant collinear points and repair artifacts';
 
   @override
   String slabContourCleaned(int count) {
@@ -3068,19 +2906,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slabContourAlreadyClean =>
-      'Slab contour is already clean and optimal';
+  String get slabContourAlreadyClean => 'Slab contour is already clean and optimal';
 
   @override
   String get openingNoSlab => 'Create the ceiling slab first.';
 
   @override
-  String get openingInvalidPlacement =>
-      'The entire opening must lie inside one slab without touching its outline or another opening.';
+  String get openingInvalidPlacement => 'The entire opening must lie inside one slab without touching its outline or another opening.';
 
   @override
-  String get openingAmbiguousOwner =>
-      'More than one slab contains this opening. Resolve the slab overlap.';
+  String get openingAmbiguousOwner => 'More than one slab contains this opening. Resolve the slab overlap.';
 
   @override
   String get openingMissing => 'The selected opening no longer exists.';
@@ -3089,39 +2924,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeReadinessTitle => 'Check before generation';
 
   @override
-  String get schemeGeometryReady =>
-      'Slabs and staircase are geometrically ready.';
+  String get schemeGeometryReady => 'Slabs and staircase are geometrically ready.';
 
   @override
-  String get schemeReadinessHint =>
-      'This checks the input objects. It does not generate columns or shear walls and is not a structural assessment.';
+  String get schemeReadinessHint => 'This checks the input objects. It does not generate columns or shear walls and is not a structural assessment.';
 
   @override
   String get schemeEditing => 'Finish the current slab edit.';
 
   @override
-  String get schemeMissingStairs =>
-      'Place a Staircase opening in the ceiling slab. An elevator is optional.';
+  String get schemeMissingStairs => 'Place a Staircase opening in the ceiling slab. An elevator is optional.';
 
   @override
-  String get schemeAmbiguousLevels =>
-      'The storey or slab ownership is ambiguous. Check duplicate elevations and identifiers.';
+  String get schemeAmbiguousLevels => 'The storey or slab ownership is ambiguous. Check duplicate elevations and identifiers.';
 
   @override
-  String get schemeInvalidLevel =>
-      'Check the ceiling elevation and thickness: its soffit must be above the working storey base.';
+  String get schemeInvalidLevel => 'Check the ceiling elevation and thickness: its soffit must be above the working storey base.';
 
   @override
-  String get schemeInvalidGeometry =>
-      'A slab or opening is invalid. Check self-intersections, boundaries and overlapping openings.';
+  String get schemeInvalidGeometry => 'A slab or opening is invalid. Check self-intersections, boundaries and overlapping openings.';
 
   @override
-  String get schemeOverlappingSlabs =>
-      'Slabs overlap. Correct their outlines before generation.';
+  String get schemeOverlappingSlabs => 'Slabs overlap. Correct their outlines before generation.';
 
   @override
-  String get schemeComputationLimit =>
-      'These outlines exceed the check\'s complexity limit. Simplify them.';
+  String get schemeComputationLimit => 'These outlines exceed the check\'s complexity limit. Simplify them.';
 
   @override
   String get schemeCeilingLabel => 'Slab';
@@ -3151,35 +2978,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeRebuild => 'Next variant';
 
   @override
-  String get schemeConfirm =>
-      'I confirm the displayed slab outlines and openings';
+  String get schemeConfirm => 'I confirm the displayed slab outlines and openings';
 
   @override
   String get schemeAccept => 'Accept proposal';
 
   @override
-  String get schemeNoWalls =>
-      'No solid wall runs detected. Grid axes alone do not authorize columns inside rooms.';
+  String get schemeNoWalls => 'No solid wall runs detected. Grid axes alone do not authorize columns inside rooms.';
 
   @override
-  String get schemeNoCandidates =>
-      'No suitable free positions. Existing elements are preserved.';
+  String get schemeNoCandidates => 'No suitable free positions. Existing elements are preserved.';
 
   @override
-  String get schemeLimits =>
-      'The preliminary layout limit was reached. Review the remaining areas manually.';
+  String get schemeLimits => 'The preliminary layout limit was reached. Review the remaining areas manually.';
 
   @override
-  String get schemePreliminary =>
-      'Automatic sizes use available wall space and preliminary axial/punching checks. Selected sections are starting sizes when adaptation is enabled. Confirm dimensions, load paths and reinforcement with a structural model.';
+  String get schemePreliminary => 'Automatic sizes use available wall space and preliminary axial/punching checks. Selected sections are starting sizes when adaptation is enabled. Confirm dimensions, load paths and reinforcement with a structural model.';
 
   @override
-  String get schemeLegend =>
-      'Grey: existing · Blue: slabs · Green: new columns · Orange: new walls · Red: openings';
+  String get schemeLegend => 'Grey: existing · Blue: slabs · Green: new columns · Orange: new walls · Red: openings';
 
   @override
-  String get schemeUnresolved =>
-      'Regions without walls in both principal directions';
+  String get schemeUnresolved => 'Regions without walls in both principal directions';
 
   @override
   String get schemeRejected => 'Rejected candidates';
@@ -3188,19 +3008,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeReport => 'Detailed assessment';
 
   @override
-  String get schemeInvalidOptions =>
-      'Enter positive sizes and spacing. Target spacing must be at least the minimum; maximum wall length must be at least the starting length.';
+  String get schemeInvalidOptions => 'Enter positive sizes and spacing. Target spacing must be at least the minimum; maximum wall length must be at least the starting length.';
 
   @override
-  String get schemeStale =>
-      'The project changed. Open a new preview before accepting.';
+  String get schemeStale => 'The project changed. Open a new preview before accepting.';
 
   @override
   String get schemeComparison => 'Before → after';
 
   @override
-  String get schemeFresh =>
-      'Only new objects are accepted. Manual elements and accepted edits are preserved.';
+  String get schemeFresh => 'Only new objects are accepted. Manual elements and accepted edits are preserved.';
 
   @override
   String get schemePairedWalls => 'Prefer distributed walls in both directions';
@@ -3215,16 +3032,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeVariant => 'Variant';
 
   @override
-  String get schemeNoAlternative =>
-      'No distinct alternative found in this search. Change spacing or try again.';
+  String get schemeNoAlternative => 'No distinct alternative found in this search. Change spacing or try again.';
 
   @override
-  String get schemeCoverage =>
-      'Red samples: distance exceeds half the target spacing / greatest support distance';
+  String get schemeCoverage => 'Red samples: distance exceeds half the target spacing / greatest support distance';
 
   @override
-  String get schemeEurocodeScope =>
-      'Preliminary geometric screening. Support distance is not a calculated span or deflection. EC2 verification requires a structural model, loads, materials and reinforcement; the EC8 report contains preliminary indicators only.';
+  String get schemeEurocodeScope => 'Preliminary geometric screening. Support distance is not a calculated span or deflection. EC2 verification requires a structural model, loads, materials and reinforcement; the EC8 report contains preliminary indicators only.';
 
   @override
   String get schemeSpanUnknown => 'Support span is undetermined';
@@ -3233,27 +3047,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeSupportSpan => 'Critical support spacing (preliminary)';
 
   @override
-  String get schemeOpeningFallback =>
-      'Purple: fallback columns in door/window openings — review opening';
+  String get schemeOpeningFallback => 'Purple: fallback columns in door/window openings — review opening';
 
   @override
-  String get schemeAdaptiveSizes =>
-      'Adapt sections to walls and preliminary checks';
+  String get schemeAdaptiveSizes => 'Adapt sections to walls and preliminary checks';
 
   @override
-  String get schemeWallDensity =>
-      'Connected wall area / net floor area (1% reference)';
+  String get schemeWallDensity => 'Connected wall area / net floor area (1% reference)';
 
   @override
-  String get schemeWallDeficit =>
-      'Remaining wall area deficit — placement constraints';
+  String get schemeWallDeficit => 'Remaining wall area deficit — placement constraints';
 
   @override
   String get schemeResizedColumns => 'Columns with adapted sections';
 
   @override
-  String get schemeSizingReview =>
-      'Column sections need review: load or punching check remains above the preliminary target';
+  String get schemeSizingReview => 'Column sections need review: load or punching check remains above the preliminary target';
 
   @override
   String get schemePlacementReasons => 'Rejected positions';
@@ -3279,8 +3088,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get schemeContinuityReview =>
-      'Some manual supports do not match the lower scheme. Review vertical continuity.';
+  String get schemeContinuityReview => 'Some manual supports do not match the lower scheme. Review vertical continuity.';
 
   @override
   String schemeBlockedContinuations(int count) {
@@ -3337,16 +3145,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get schemeUnresolvedFieldArea =>
-      'Area with undetermined field support';
+  String get schemeUnresolvedFieldArea => 'Area with undetermined field support';
 
   @override
-  String get schemeOpeningSupportReview =>
-      'Support around openings: points for review';
+  String get schemeOpeningSupportReview => 'Support around openings: points for review';
 
   @override
-  String get schemeBoundarySupportReview =>
-      'Cantilever or undetermined edge support';
+  String get schemeBoundarySupportReview => 'Cantilever or undetermined edge support';
 
   @override
   String get schemeContinuityIssues => 'Vertical continuity issues';
@@ -3355,8 +3160,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeConcreteVolume => 'Support concrete volume';
 
   @override
-  String get schemeBalanceIndex =>
-      'Preliminary torsion index (lower is better)';
+  String get schemeBalanceIndex => 'Preliminary torsion index (lower is better)';
 
   @override
   String get schemeNoWallConstraint => 'No suitable wall';
@@ -3389,8 +3193,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeLimitFields => 'Field topology limit';
 
   @override
-  String get schemeLimitOptimization =>
-      'Local search budget reached; optimality is not established';
+  String get schemeLimitOptimization => 'Local search budget reached; optimality is not established';
 
   @override
   String get schemeStageCore => 'Core';
@@ -3411,8 +3214,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeStageOpenings => 'Architectural opening review';
 
   @override
-  String get schemePunchingGeometryReview =>
-      'Punching support geometry or beam load transfer needs review';
+  String get schemePunchingGeometryReview => 'Punching support geometry or beam load transfer needs review';
 
   @override
   String get schemeInteriorColumn => 'Interior column';
@@ -3427,8 +3229,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schemeUnknownColumnPosition => 'Undetermined column position';
 
   @override
-  String get schemeSearchNoImprovement =>
-      'The search retained the best assessed seed';
+  String get schemeSearchNoImprovement => 'The search retained the best assessed seed';
 
   @override
   String get schemeMinWallSpacing => 'Minimum parallel wall spacing (m)';
@@ -3448,8 +3249,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get floorSlabLevelHint =>
-      'The slab belongs to this level and is shown as the ceiling on the immediately lower level.';
+  String get floorSlabLevelHint => 'The slab belongs to this level and is shown as the ceiling on the immediately lower level.';
 
   @override
   String bimCeilingSlabReference(String owner) {
@@ -3465,8 +3265,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staircaseSetupTitle => 'Staircases across levels';
 
   @override
-  String get staircaseSetupHint =>
-      'Set the start and final arrival level of each staircase. Outline circulation space on every level and the actual opening on arrival floors. The starting floor and the roof may remain solid.';
+  String get staircaseSetupHint => 'Set the start and final arrival level of each staircase. Outline circulation space on every level and the actual opening on arrival floors. The starting floor and the roof may remain solid.';
 
   @override
   String get staircaseNoStairs => 'This building has no staircases';
@@ -3484,8 +3283,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staircaseZone => 'Circulation zone';
 
   @override
-  String get staircaseZoneHint =>
-      'Outline flights, landings and passage space. This polygon reserves space for stairs and does not cut the slab. Close the polygon to save.';
+  String get staircaseZoneHint => 'Outline flights, landings and passage space. This polygon reserves space for stairs and does not cut the slab. Close the polygon to save.';
 
   @override
   String get staircaseDrawZone => 'Outline zone';
@@ -3497,19 +3295,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staircaseDetect => 'Find stair geometry';
 
   @override
-  String get staircaseReviewMissing =>
-      'Review staircase levels before generating supports.';
+  String get staircaseReviewMissing => 'Review staircase levels before generating supports.';
 
   @override
-  String get staircaseScopeMissing =>
-      'Check the start and final arrival levels.';
+  String get staircaseScopeMissing => 'Check the start and final arrival levels.';
 
   @override
   String get staircaseZoneMissing => 'Missing or invalid circulation zone';
 
   @override
-  String get staircaseOpeningMissing =>
-      'Missing matching staircase opening in the arrival floor';
+  String get staircaseOpeningMissing => 'Missing matching staircase opening in the arrival floor';
 
   @override
   String get staircaseOpeningReady => 'Floor opening found';
@@ -3521,27 +3316,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staircaseDetectionTitle => 'Stair geometry proposals';
 
   @override
-  String get staircaseDetectionHint =>
-      'Repeated strokes suggest flights, but do not establish the exact slab opening. Review the geometry and outline the opening on its arrival floor.';
+  String get staircaseDetectionHint => 'Repeated strokes suggest flights, but do not establish the exact slab opening. Review the geometry and outline the opening on its arrival floor.';
 
   @override
-  String get staircaseDetectionEmpty =>
-      'No reliable repeated tread pattern found. Outline the zone manually or inspect the floor below.';
+  String get staircaseDetectionEmpty => 'No reliable repeated tread pattern found. Outline the zone manually or inspect the floor below.';
 
   @override
   String get staircaseUseZone => 'Use as circulation zone';
 
   @override
-  String get staircaseDetectionPartial =>
-      'Flight candidate; landing and passage space need review';
+  String get staircaseDetectionPartial => 'Flight candidate; landing and passage space need review';
 
   @override
-  String get staircaseLimit =>
-      'Drawing is too large for a complete geometry search. Use manual outlining.';
+  String get staircaseLimit => 'Drawing is too large for a complete geometry search. Use manual outlining.';
 
   @override
-  String get staircaseInvalidZone =>
-      'The circulation polygon is invalid. Correct its points.';
+  String get staircaseInvalidZone => 'The circulation polygon is invalid. Correct its points.';
 
   @override
   String get staircaseWinder => 'Winder flight';
@@ -3552,8 +3342,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get staircaseSupportConflict =>
-      'Existing supports overlap the staircase zone. Reposition them or correct the zone.';
+  String get staircaseSupportConflict => 'Existing supports overlap the staircase zone. Reposition them or correct the zone.';
 
   @override
   String staircaseCloseZone(int count) {
@@ -3572,8 +3361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectStudio => 'Architect Studio';
 
   @override
-  String get architectStudioSubtitle =>
-      '3D Conceptual design, walls, doors & storeys';
+  String get architectStudioSubtitle => '3D Conceptual design, walls, doors & storeys';
 
   @override
   String get architectNewProject => 'New Project';
@@ -3720,8 +3508,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneDrawPrompt => 'Points → close';
 
   @override
-  String get architectZoneTapFirstPoint =>
-      'Tap canvas to place start point (1)';
+  String get architectZoneTapFirstPoint => 'Tap canvas to place start point (1)';
 
   @override
   String architectZoneNextPointPrompt(int count) {
@@ -3741,8 +3528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZonePointSnapStart => 'Close zone (1st point)';
 
   @override
-  String get architectZoneSelfIntersectError =>
-      'Self-intersecting polygon boundary is not allowed';
+  String get architectZoneSelfIntersectError => 'Self-intersecting polygon boundary is not allowed';
 
   @override
   String get architectZoneMinPointsError => 'A zone requires at least 3 points';
@@ -3869,15 +3655,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneBoundaryAuto => 'Auto Boundaries';
 
   @override
-  String get architectZoneBoundaryAutoDesc =>
-      'Dynamically conforms when walls change';
+  String get architectZoneBoundaryAutoDesc => 'Dynamically conforms when walls change';
 
   @override
   String get architectZoneBoundaryManual => 'Manual Correction';
 
   @override
-  String get architectZoneBoundaryManualDesc =>
-      'Fixed boundaries without dynamic updates';
+  String get architectZoneBoundaryManualDesc => 'Fixed boundaries without dynamic updates';
 
   @override
   String get architectZoneModeAuto => 'Auto';
@@ -3886,8 +3670,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneModeManual => 'Manual';
 
   @override
-  String get architectZoneAutoPrompt =>
-      'Tap inside an enclosed room to auto-detect boundary';
+  String get architectZoneAutoPrompt => 'Tap inside an enclosed room to auto-detect boundary';
 
   @override
   String get architectZoneAutoFailed => 'Room is not fully enclosed by walls';
@@ -3927,8 +3710,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneScheduleRemoveFromDrawing => 'Remove from Drawing';
 
   @override
-  String get architectZoneScheduleTablePlaced =>
-      'Schedule table placed on drawing';
+  String get architectZoneScheduleTablePlaced => 'Schedule table placed on drawing';
 
   @override
   String get architectZoneScheduleCopy => 'Copy Schedule';
@@ -3937,8 +3719,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneScheduleCopied => 'Room schedule copied to clipboard';
 
   @override
-  String get architectZoneScheduleNoRooms =>
-      'No zones created in active storey';
+  String get architectZoneScheduleNoRooms => 'No zones created in active storey';
 
   @override
   String get architectZoneScheduleColNo => '№';
@@ -3968,19 +3749,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectToolZoneTable => 'Zone Table';
 
   @override
-  String get architectToolZoneTableTooltip =>
-      'Place room schedule table on canvas';
+  String get architectToolZoneTableTooltip => 'Place room schedule table on canvas';
 
   @override
   String get architectZoneTableBarTitle => 'Room Schedule Table';
 
   @override
-  String get architectZoneTableBarHint =>
-      'Click on the drawing to place the table';
+  String get architectZoneTableBarHint => 'Click on the drawing to place the table';
 
   @override
-  String get architectZoneTableBarMoveHint =>
-      'Drag table on canvas to reposition';
+  String get architectZoneTableBarMoveHint => 'Drag table on canvas to reposition';
 
   @override
   String get architectZoneTablePlaced => 'Table placed on drawing';
@@ -4004,8 +3782,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneTableCancelPlacement => 'Cancel placement';
 
   @override
-  String get architectZoneTablePendingHint =>
-      'Tap to reposition, or confirm placement with the checkmark';
+  String get architectZoneTablePendingHint => 'Tap to reposition, or confirm placement with the checkmark';
 
   @override
   String get architectZoneContextMenu => 'Room Options';
@@ -4017,8 +3794,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZonePresetsDialogTitle => 'Room presets';
 
   @override
-  String get architectZonePresetsDialogSubtitle =>
-      'Default name and finishes for each room category';
+  String get architectZonePresetsDialogSubtitle => 'Default name and finishes for each room category';
 
   @override
   String get architectZonePresetsResetCategory => 'Reset Category Defaults';
@@ -4030,8 +3806,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZonePresetsSaved => 'Room type presets saved';
 
   @override
-  String get architectZonePresetsTooltip =>
-      'Predefine room types and default finishes';
+  String get architectZonePresetsTooltip => 'Predefine room types and default finishes';
 
   @override
   String get architectZoneFloorLaminate => 'Laminate';
@@ -4090,8 +3865,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staircaseAutoExisting => 'The stair openings are already placed.';
 
   @override
-  String get staircaseAutoNotFound =>
-      'No opening was found. Draw it with the Staircase tool.';
+  String get staircaseAutoNotFound => 'No opening was found. Draw it with the Staircase tool.';
 
   @override
   String staircaseAutoMissing(String levels) {
@@ -4117,8 +3891,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectToolAxis => 'Axes';
 
   @override
-  String get architectAxisDrawPrompt =>
-      'Tap start and end points to draw an axis';
+  String get architectAxisDrawPrompt => 'Tap start and end points to draw an axis';
 
   @override
   String get architectAxesResequenced => 'Axes resequenced successfully';
@@ -4182,12 +3955,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimProjectArchitectural => 'Architectural BiM';
 
   @override
-  String get bimProjectStructuralDesc =>
-      'Load-bearing elements, columns, beams, shear walls, slabs, seismic & load analysis';
+  String get bimProjectStructuralDesc => 'Load-bearing elements, columns, beams, shear walls, slabs, seismic & load analysis';
 
   @override
-  String get bimProjectArchitecturalDesc =>
-      'Walls, doors, windows, spaces, finishes, stairs, full architectural drafting';
+  String get bimProjectArchitecturalDesc => 'Walls, doors, windows, spaces, finishes, stairs, full architectural drafting';
 
   @override
   String get bimProjectFilterAll => 'All';
@@ -4232,8 +4003,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectToolPolyline => 'Polyline';
 
   @override
-  String get architectPolylineHint =>
-      'Draw connected segments as one object. Select it and drag a vertex or its leader dot to reshape it.';
+  String get architectPolylineHint => 'Draw connected segments as one object. Select it and drag a vertex or its leader dot to reshape it.';
 
   @override
   String get architectToolCadRect => 'Rectangle';
@@ -4326,8 +4096,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSlopeReverse => 'Reverse Direction';
 
   @override
-  String get architectRoofSlopeHint =>
-      'Tap on a roof plane to place a slope arrow';
+  String get architectRoofSlopeHint => 'Tap on a roof plane to place a slope arrow';
 
   @override
   String get architectEllipseMajorRadius => 'Major Radius';
@@ -4479,8 +4248,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWizardParapetFinishCap => 'With Coping Cap';
 
   @override
-  String get architectWizardParapetFinishPipe =>
-      'With Handrail Pipe on Posts (+15 cm)';
+  String get architectWizardParapetFinishPipe => 'With Handrail Pipe on Posts (+15 cm)';
 
   @override
   String get architectWizardCreateAction => 'Create Project & Start';
@@ -4542,8 +4310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWizardStep3 => '3. Storeys';
 
   @override
-  String get architectWizardStep1Subtitle =>
-      'Project name and dimensions system';
+  String get architectWizardStep1Subtitle => 'Project name and dimensions system';
 
   @override
   String get architectWizardStep2Subtitle => 'Grid axes and spacing';
@@ -4613,8 +4380,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallDraftHint => 'Hold → point · 2 fingers → zoom';
 
   @override
-  String get architectColumnPlacementHint =>
-      'Hold → place · Tap → select · X → cancel';
+  String get architectColumnPlacementHint => 'Hold → place · Tap → select · X → cancel';
 
   @override
   String get architectEditHoldHint => 'Hold → edit · longer → menu';
@@ -4671,8 +4437,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectMoveStop => 'Stop';
 
   @override
-  String get architectMoveHelp =>
-      'Move freely, across the element, or by an exact signed offset.';
+  String get architectMoveHelp => 'Move freely, across the element, or by an exact signed offset.';
 
   @override
   String get architectSelectConnected => 'Connected';
@@ -4681,8 +4446,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSelectSimilar => 'By type';
 
   @override
-  String get architectSelectSimilarHelp =>
-      'Select all elements in the selected categories on the active storey.';
+  String get architectSelectSimilarHelp => 'Select all elements in the selected categories on the active storey.';
 
   @override
   String get architectContextMenu => 'Menu';
@@ -4781,8 +4545,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPathwayEditAngle => 'Edit angle';
 
   @override
-  String get architectPathwayAngleConflict =>
-      'This angle conflicts with an existing pathway connection or alignment.';
+  String get architectPathwayAngleConflict => 'This angle conflicts with an existing pathway connection or alignment.';
 
   @override
   String get architectPropertySteps => 'Steps';
@@ -4881,8 +4644,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallSplitPromptPickSecond => 'Specify second split point';
 
   @override
-  String get architectWallSplitPromptPickSide =>
-      'Click the side to keep selected';
+  String get architectWallSplitPromptPickSide => 'Click the side to keep selected';
 
   @override
   String get architectWallSplitPerpendicular => 'Perpendicular';
@@ -4911,8 +4673,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectGridPickerHelp =>
-      'Drag to choose bays. Each direction has one more axis than bays. Tap a dimension on the grid to edit it.';
+  String get architectGridPickerHelp => 'Drag to choose bays. Each direction has one more axis than bays. Tap a dimension on the grid to edit it.';
 
   @override
   String get architectGridFewer => 'Fewer bays';
@@ -5081,12 +4842,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFenestrationViewPlan => 'Plan (2D)';
 
   @override
-  String get architectFenestrationIncludeBottomCasing =>
-      'Include Bottom Casing';
+  String get architectFenestrationIncludeBottomCasing => 'Include Bottom Casing';
 
   @override
-  String get architectFenestrationWallContextHelp =>
-      'Casing sits on exterior face of wall & insulation without cutting wall';
+  String get architectFenestrationWallContextHelp => 'Casing sits on exterior face of wall & insulation without cutting wall';
 
   @override
   String get architectFenestrationApplyToProject => 'Apply to Project';
@@ -5173,8 +4932,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFenestrationMountingPlane => 'Mounting Plane';
 
   @override
-  String get architectFenestrationMountingPlaneHelp =>
-      'Centered inside brick core with exterior casing trim';
+  String get architectFenestrationMountingPlaneHelp => 'Centered inside brick core with exterior casing trim';
 
   @override
   String get architectFenestrationWithCasing => 'With casing';
@@ -5186,8 +4944,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectToolDrag => 'Drag';
 
   @override
-  String get architectToolDragDesc =>
-      'Pick a base point anywhere, then its destination. Hold for a precise point above your finger.';
+  String get architectToolDragDesc => 'Pick a base point anywhere, then its destination. Hold for a precise point above your finger.';
 
   @override
   String get architectDragPickBasePoint => 'Pick base point';
@@ -5235,8 +4992,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectMirrorMove => 'Mirror';
 
   @override
-  String get architectMirrorMoveTooltip =>
-      'Mirror; optionally keep the original';
+  String get architectMirrorMoveTooltip => 'Mirror; optionally keep the original';
 
   @override
   String get architectMirrorCopy => 'Mirror+';
@@ -5260,38 +5016,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectEdgeDistance => 'Distance';
 
   @override
-  String get architectRoofEdgeSizeInvalid =>
-      'This size would make the roof outline invalid.';
+  String get architectRoofEdgeSizeInvalid => 'This size would make the roof outline invalid.';
 
   @override
   String get architectPolygonExactOffset => 'Exact offset';
 
   @override
-  String get architectPolygonExactOffsetHint =>
-      'Exact offset: drag an edge or vertex to set the direction, then enter the distance with the app keypad.';
+  String get architectPolygonExactOffsetHint => 'Exact offset: drag an edge or vertex to set the direction, then enter the distance with the app keypad.';
 
   @override
-  String get architectEdgeOffsetHint =>
-      'Positive moves outward; negative moves inward. The distance is measured from the original edge.';
+  String get architectEdgeOffsetHint => 'Positive moves outward; negative moves inward. The distance is measured from the original edge.';
 
   @override
-  String get architectVertexOffsetHint =>
-      'Distance along the drag direction from the original vertex. Use ± to reverse the direction.';
+  String get architectVertexOffsetHint => 'Distance along the drag direction from the original vertex. Use ± to reverse the direction.';
 
   @override
   String get architectEdgeSelectHint => 'Select an edge';
 
   @override
-  String get architectEdgeDistanceHint =>
-      'Set the distance by moving the selected edge.';
+  String get architectEdgeDistanceHint => 'Set the distance by moving the selected edge.';
 
   @override
-  String get architectEdgeMoveHint =>
-      'Move the edge parallel to itself, with both endpoints.';
+  String get architectEdgeMoveHint => 'Move the edge parallel to itself, with both endpoints.';
 
   @override
-  String get architectEdgePullHint =>
-      'Pull the edge and retain its original corners.';
+  String get architectEdgePullHint => 'Pull the edge and retain its original corners.';
 
   @override
   String get dragDuplicateAction => 'Drag+';
@@ -5306,8 +5055,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimUnderlayReviewCompleteAction => 'Reviewed';
 
   @override
-  String get bimUnderlayReviewCompleteTooltip =>
-      'Mark the preserved elements and openings as reviewed';
+  String get bimUnderlayReviewCompleteTooltip => 'Mark the preserved elements and openings as reviewed';
 
   @override
   String get bimNewPoint => 'New point';
@@ -5322,8 +5070,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectNewPointInvalid => 'Avoid ends and openings';
 
   @override
-  String get bimWallNewPointHelp =>
-      'Adds connected wall segments. Split cuts and disconnects them.';
+  String get bimWallNewPointHelp => 'Adds connected wall segments. Split cuts and disconnects them.';
 
   @override
   String get architectCanvasLight => 'Light background';
@@ -5341,8 +5088,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallLeadingLine => 'Leading line';
 
   @override
-  String get architectWallLeadingLineHelp =>
-      'Choose the axis or face to follow for this and the following segments.';
+  String get architectWallLeadingLineHelp => 'Choose the axis or face to follow for this and the following segments.';
 
   @override
   String get architectWallCoreThickness => 'Core thickness';
@@ -5381,8 +5127,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUpperOverhangs => 'Upper floor erkers & balconies';
 
   @override
-  String get architectUpperOverhangsHelp =>
-      'Automatically display erkers and balconies from the floor above as dashed lines';
+  String get architectUpperOverhangsHelp => 'Automatically display erkers and balconies from the floor above as dashed lines';
 
   @override
   String get architectOverhangErker => 'Erker';
@@ -5403,12 +5148,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectAxesWallThickness => 'Wall core for axes';
 
   @override
-  String get architectAxesFromWallsHelp =>
-      'Create axes through wall cores on this storey. Set the core thickness in Settings.';
+  String get architectAxesFromWallsHelp => 'Create axes through wall cores on this storey. Set the core thickness in Settings.';
 
   @override
-  String get architectAxesNoMatchingWalls =>
-      'No walls match the selected core thickness.';
+  String get architectAxesNoMatchingWalls => 'No walls match the selected core thickness.';
 
   @override
   String architectAxesGenerated(int count) {
@@ -5428,19 +5171,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDimensionExterior => 'Exterior';
 
   @override
-  String get architectDimensionExteriorHelp =>
-      'Rows: openings, wall sections, overall core size with separate end insulation, axes. Row spacing follows drawing scale and text size. Facade openings and perpendicular axes are included automatically; picks on insulation reference the core.';
+  String get architectDimensionExteriorHelp => 'Rows: openings, wall sections, overall core size with separate end insulation, axes. Row spacing follows drawing scale and text size. Facade openings and perpendicular axes are included automatically; picks on insulation reference the core.';
 
   @override
   String get architectDimensionInterior => 'Interior';
 
   @override
-  String get architectDimensionInteriorHint =>
-      'Select end walls and partitions, then position the line.';
+  String get architectDimensionInteriorHint => 'Select end walls and partitions, then position the line.';
 
   @override
-  String get architectDimensionInteriorHelp =>
-      'One row measures between the inner faces of parallel end walls, including both faces of intermediate partitions.';
+  String get architectDimensionInteriorHelp => 'One row measures between the inner faces of parallel end walls, including both faces of intermediate partitions.';
 
   @override
   String get architectDimensionAddWalls => 'Add walls';
@@ -5449,29 +5189,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDimensionEditPoints => 'Edit points';
 
   @override
-  String get architectDimensionEditPointsHint =>
-      'Tap a wall to add it, or a minus to remove it. The green check saves.';
+  String get architectDimensionEditPointsHint => 'Tap a wall to add it, or a minus to remove it. The green check saves.';
 
   @override
   String get architectDimensionRemoveReference => 'Remove from dimension';
 
   @override
-  String get architectDimensionKeepReferences =>
-      'Add another reference before removing this one; a dimension needs two distinct endpoints.';
+  String get architectDimensionKeepReferences => 'Add another reference before removing this one; a dimension needs two distinct endpoints.';
 
   @override
   String get architectDimensionConfirm => 'Save the displayed dimension';
 
   @override
-  String get architectDimensionAddWallsHint =>
-      'Select missing parallel walls, then confirm. The dimension line stays in place.';
+  String get architectDimensionAddWallsHint => 'Select missing parallel walls, then confirm. The dimension line stays in place.';
 
   @override
   String get architectDimensionStartHint => 'Select the first measured point.';
 
   @override
-  String get architectDimensionEndHint =>
-      'Select the second measured point, then position the dimension line.';
+  String get architectDimensionEndHint => 'Select the second measured point, then position the dimension line.';
 
   @override
   String get architectDimensionContinue => 'Continue';
@@ -5483,20 +5219,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDimensionPlace => 'Place';
 
   @override
-  String get architectDimensionChainHint =>
-      'Select walls or points. Green check saves; minus removes a reference.';
+  String get architectDimensionChainHint => 'Select walls or points. Green check saves; minus removes a reference.';
 
   @override
-  String get architectDimensionDirectionHint =>
-      'Select a wall or line parallel to the dimension line.';
+  String get architectDimensionDirectionHint => 'Select a wall or line parallel to the dimension line.';
 
   @override
-  String get architectDimensionPositionHint =>
-      'Tap to position the dimension line, or enter an exact offset.';
+  String get architectDimensionPositionHint => 'Tap to position the dimension line, or enter an exact offset.';
 
   @override
-  String get architectSelectionCycleHelp =>
-      'Tap to select; repeated taps cycle overlaps. Hold for actions.';
+  String get architectSelectionCycleHelp => 'Tap to select; repeated taps cycle overlaps. Hold for actions.';
 
   @override
   String get architectDimensionOverall => 'Overall dimension';
@@ -5620,20 +5352,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneCatCustom => 'Custom Space';
 
   @override
-  String get architectFenestrationPresetSingleCasement =>
-      'Single casement window';
+  String get architectFenestrationPresetSingleCasement => 'Single casement window';
 
   @override
-  String get architectFenestrationPresetDoubleCasement =>
-      'Double casement window';
+  String get architectFenestrationPresetDoubleCasement => 'Double casement window';
 
   @override
-  String get architectFenestrationPresetDoubleWithCasing =>
-      'Double casement with casing';
+  String get architectFenestrationPresetDoubleWithCasing => 'Double casement with casing';
 
   @override
-  String get architectFenestrationPresetTripleCasement =>
-      'Triple casement window';
+  String get architectFenestrationPresetTripleCasement => 'Triple casement window';
 
   @override
   String get architectFenestrationPresetWithTransom => 'Window with transom';
@@ -5642,24 +5370,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFenestrationPresetDoorInterior => 'Interior door';
 
   @override
-  String get architectFenestrationPresetDoorEntranceCasing =>
-      'Entrance door with casing';
+  String get architectFenestrationPresetDoorEntranceCasing => 'Entrance door with casing';
 
   @override
-  String get architectFenestrationPresetDoorBalconyGlass =>
-      'Glazed balcony door';
+  String get architectFenestrationPresetDoorBalconyGlass => 'Glazed balcony door';
 
   @override
-  String get architectFenestrationPresetBalconyDoorRight =>
-      'Balcony door with right window';
+  String get architectFenestrationPresetBalconyDoorRight => 'Balcony door with right window';
 
   @override
-  String get architectFenestrationPresetBalconyDoorLeft =>
-      'Balcony door with left window';
+  String get architectFenestrationPresetBalconyDoorLeft => 'Balcony door with left window';
 
   @override
-  String get architectFenestrationPresetPortalDoorCenter =>
-      'Portal door between side windows';
+  String get architectFenestrationPresetPortalDoorCenter => 'Portal door between side windows';
 
   @override
   String get architectCasingToggle => 'Casing around opening';
@@ -5702,8 +5425,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairWinders => 'Winder treads';
 
   @override
-  String get stairWindersHelp =>
-      'Replace the landing with winding treads. Automatically select the count and clear inner radius, targeting at least 23 cm on the line 30 cm from the narrow end. Code applicability depends on use and evacuation. Winders do not replace a landing required by flight rise.';
+  String get stairWindersHelp => 'Replace the landing with winding treads. Automatically select the count and clear inner radius, targeting at least 23 cm on the line 30 cm from the narrow end. Code applicability depends on use and evacuation. Winders do not replace a landing required by flight rise.';
 
   @override
   String get stairWinderCorner => 'At corner';
@@ -5715,8 +5437,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairWinderCornerRiser => 'Riser';
 
   @override
-  String get stairWinderCornerHelp =>
-      'Tread: one tread spans the outer corner. Riser: the boundary between two treads follows the angle bisector. Both layouts have a clear inner radius; supports and reinforcement require separate design.';
+  String get stairWinderCornerHelp => 'Tread: one tread spans the outer corner. Riser: the boundary between two treads follows the angle bisector. Both layouts have a clear inner radius; supports and reinforcement require separate design.';
 
   @override
   String get stairWinderCount => 'Treads per 90°';
@@ -5728,8 +5449,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairWinderRadiusAuto => 'Automatic winder radius';
 
   @override
-  String get stairOverlapHelp =>
-      'More than one revolution. Head clearance between overlapping parts accounts for concrete and finish thickness.';
+  String get stairOverlapHelp => 'More than one revolution. Head clearance between overlapping parts accounts for concrete and finish thickness.';
 
   @override
   String get stairTurnLeft => 'Turn left';
@@ -5738,8 +5458,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairTurnRight => 'Turn right';
 
   @override
-  String get stairPlaceHelp =>
-      'Pick the outer corner of the first step, then point the ascent direction. Length and steps are calculated from the floor levels.';
+  String get stairPlaceHelp => 'Pick the outer corner of the first step, then point the ascent direction. Length and steps are calculated from the floor levels.';
 
   @override
   String get stairCode => 'Regulations';
@@ -5799,15 +5518,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairHeightManual => 'Manual';
 
   @override
-  String get stairHeightModeHelp =>
-      'From floor levels: calculate the rise from the specified start to the upper floor. Manual: enter the total rise; it stays fixed when floor levels change.';
+  String get stairHeightModeHelp => 'From floor levels: calculate the rise from the specified start to the upper floor. Manual: enter the total rise; it stays fixed when floor levels change.';
 
   @override
   String get stairStartOffset => 'Start offset';
 
   @override
-  String get stairStartOffsetHelp =>
-      'Starting height relative to the floor level. 0 starts on the floor, positive values above it and negative values below it. Total rise is measured from this start.';
+  String get stairStartOffsetHelp => 'Starting height relative to the floor level. 0 starts on the floor, positive values above it and negative values below it. Total rise is measured from this start.';
 
   @override
   String get stairUpperStorey => 'Upper floor';
@@ -5843,8 +5560,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairFit => 'Recalculate';
 
   @override
-  String get stairFitHelp =>
-      'Choose risers, going, width and inner radius for the selected profile. The existing height and direction are retained.';
+  String get stairFitHelp => 'Choose risers, going, width and inner radius for the selected profile. The existing height and direction are retained.';
 
   @override
   String get stairAdvanced => 'Dimensions';
@@ -5868,12 +5584,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairDraft => 'Save as draft';
 
   @override
-  String get stairDraftHelp =>
-      'Drafts may contain violations and are drawn in red.';
+  String get stairDraftHelp => 'Drafts may contain violations and are drawn in red.';
 
   @override
-  String get stairIncomplete =>
-      'Geometric checks only. Headroom, handrails, finishes and the complete escape route require a project review.';
+  String get stairIncomplete => 'Geometric checks only. Headroom, handrails, finishes and the complete escape route require a project review.';
 
   @override
   String get stairCheckSlope => 'Flight slope';
@@ -5915,8 +5629,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairCheckVersion => 'Unrecognised rules version';
 
   @override
-  String get stairCheckUpperStorey =>
-      'Check upper level: missing floor or rise outside 0–30 m';
+  String get stairCheckUpperStorey => 'Check upper level: missing floor or rise outside 0–30 m';
 
   @override
   String get stairRulesSources => 'Regulatory sources';
@@ -5925,20 +5638,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairFireSource => 'Fire safety · Iз-1971, consolidated 2025';
 
   @override
-  String get stairAccessSource =>
-      'Accessibility · РД-02-20-2/2021, Articles 18 and 55';
+  String get stairAccessSource => 'Accessibility · РД-02-20-2/2021, Articles 18 and 55';
 
   @override
-  String get stairClearDimensionsHelp =>
-      'Use finished clear widths between limiting handrail projections. For a spiral, the inner radius starts at the limiting inner edge or handrail projection.';
+  String get stairClearDimensionsHelp => 'Use finished clear widths between limiting handrail projections. For a spiral, the inner radius starts at the limiting inner edge or handrail projection.';
 
   @override
-  String get stairUnsupported =>
-      'Invalid stair dimensions. Check the entered values.';
+  String get stairUnsupported => 'Invalid stair dimensions. Check the entered values.';
 
   @override
-  String get stairLegacy =>
-      'Schematic stair. Recalculate to convert it to a parametric stair.';
+  String get stairLegacy => 'Schematic stair. Recalculate to convert it to a parametric stair.';
 
   @override
   String get stairCheckGroupSteps => 'Risers per group';
@@ -5960,8 +5669,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectWallOvershootTooltip =>
-      'Trim protruding wall stub to corner';
+  String get architectWallOvershootTooltip => 'Trim protruding wall stub to corner';
 
   @override
   String get architectRadialJoin => 'Join';
@@ -5991,8 +5699,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairRailing => 'Railing';
 
   @override
-  String get stairSmartRailingHelp =>
-      'Guard on open sides, handrail beside a full-height wall. Doors, windows and low walls keep the guard.';
+  String get stairSmartRailingHelp => 'Guard on open sides, handrail beside a full-height wall. Doors, windows and low walls keep the guard.';
 
   @override
   String get stairLabel => 'Label';
@@ -6026,22 +5733,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairNosing => 'Nosing';
 
   @override
-  String get stairDetailsHelp =>
-      'Waist thickness is vertical. Drawing dimensions only; verify structural thickness, handrail clear width and the applicable regulations.';
+  String get stairDetailsHelp => 'Waist thickness is vertical. Drawing dimensions only; verify structural thickness, handrail clear width and the applicable regulations.';
 
   @override
   String get stairSection => 'Section';
 
   @override
-  String get stairSectionHint =>
-      'Pick two points in the plan to move and turn the section.';
+  String get stairSectionHint => 'Pick two points in the plan to move and turn the section.';
 
   @override
   String get stairSectionReset => 'Reset section';
 
   @override
-  String get stairSectionEmpty =>
-      'The section misses the stair. Pick two new points in the plan.';
+  String get stairSectionEmpty => 'The section misses the stair. Pick two new points in the plan.';
 
   @override
   String get stairSectionPlan => 'Section in plan';
@@ -6086,8 +5790,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slabShared => 'Edit shared type';
 
   @override
-  String get slabSharedHelp =>
-      'Saving updates every slab using this type. Choose Only this slab to detach a copy.';
+  String get slabSharedHelp => 'Saving updates every slab using this type. Choose Only this slab to detach a copy.';
 
   @override
   String get slabNewType => 'New assembly';
@@ -6116,8 +5819,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slabLibraryFailed => 'Could not save the library.';
 
   @override
-  String get slabPresetHelp =>
-      'Editable starting dimensions, not a calculation for this building. Foundation: waterproofing below concrete; ground floor: waterproofing above concrete. Cold attic: non-walkable insulation. Ceiling insulation: suspended lining. Roof and terrace presets include one slope field; junctions and drainage need separate detailing.';
+  String get slabPresetHelp => 'Editable starting dimensions, not a calculation for this building. Foundation: waterproofing below concrete; ground floor: waterproofing above concrete. Cold attic: non-walkable insulation. Ceiling insulation: suspended lining. Roof and terrace presets include one slope field; junctions and drainage need separate detailing.';
 
   @override
   String get slabAddLayer => 'Add layer';
@@ -6141,15 +5843,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slabDirection => 'Fall direction';
 
   @override
-  String get slabDirectionHelp =>
-      'Tap two points in the plan preview, from high to low.';
+  String get slabDirectionHelp => 'Tap two points in the plan preview, from high to low.';
 
   @override
   String get slabDirectionRequired => 'Set a fall direction in the preview.';
 
   @override
-  String get slabInvalid =>
-      'Check dimensions, names and slope. Only one upper layer may have a slope.';
+  String get slabInvalid => 'Check dimensions, names and slope. Only one upper layer may have a slope.';
 
   @override
   String get slabDuplicate => 'Duplicate layer';
@@ -6188,8 +5888,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get buildingSectionCut => 'Edit cut';
 
   @override
-  String get buildingSectionHint =>
-      'Set the cut line, then choose its viewing side.';
+  String get buildingSectionHint => 'Set the cut line, then choose its viewing side.';
 
   @override
   String get buildingSectionEmpty => 'No elements intersect this cut.';
@@ -6255,8 +5954,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPerimeterBeamDepth => 'Perimeter Drop Beam Height';
 
   @override
-  String get architectPerimeterBeamDepthHelp =>
-      'Total depth of perimeter RC drop beams under the slab core';
+  String get architectPerimeterBeamDepthHelp => 'Total depth of perimeter RC drop beams under the slab core';
 
   @override
   String get hatchPatternAeratedConcrete => 'Aerated concrete';
@@ -6418,20 +6116,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFacadePlan => 'Plan';
 
   @override
-  String get architectFacadeStartHint =>
-      'Choose the first marker point outside the building.';
+  String get architectFacadeStartHint => 'Choose the first marker point outside the building.';
 
   @override
-  String get architectFacadeEndHint =>
-      'Choose the second point, parallel to the facade.';
+  String get architectFacadeEndHint => 'Choose the second point, parallel to the facade.';
 
   @override
-  String get architectFacadeSideHint =>
-      'Tap on the building side to set the viewing direction.';
+  String get architectFacadeSideHint => 'Tap on the building side to set the viewing direction.';
 
   @override
-  String get architectFacadeEmpty =>
-      'No building elements in this view. Check the marker span and direction.';
+  String get architectFacadeEmpty => 'No building elements in this view. Check the marker span and direction.';
 
   @override
   String get architectNorth => 'North';
@@ -6440,8 +6134,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectNorthPlace => 'Place north';
 
   @override
-  String get architectNorthHelp =>
-      'Rotate the symbol to set north. Elevation names update automatically.';
+  String get architectNorthHelp => 'Rotate the symbol to set north. Elevation names update automatically.';
 
   @override
   String get architectNorthAngle => 'Angle';
@@ -6521,8 +6214,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectRoofAutoNoWalls =>
-      'Draw exterior walls first to generate an automatic roof.';
+  String get architectRoofAutoNoWalls => 'Draw exterior walls first to generate an automatic roof.';
 
   @override
   String get architectRoofSlope => 'Slope';
@@ -6537,12 +6229,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSupportDistance => 'From eaves';
 
   @override
-  String get architectRoofManualSupportHelp =>
-      'Horizontal distance from the eaves edge to the centre of the ring beam and wall plate. Uncheck to follow the supporting wall automatically.';
+  String get architectRoofManualSupportHelp => 'Horizontal distance from the eaves edge to the centre of the ring beam and wall plate. Uncheck to follow the supporting wall automatically.';
 
   @override
-  String get architectRoofSupportDistanceInvalid =>
-      'Enter a distance within the roof plane.';
+  String get architectRoofSupportDistanceInvalid => 'Enter a distance within the roof plane.';
 
   @override
   String get architectRoofBaseElev => 'Eaves Z';
@@ -6554,8 +6244,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSwitchEaves => 'Next eaves';
 
   @override
-  String get architectRoofSwitchEavesTooltip =>
-      'Switch which edge is the lower eaves edge (or tap an edge on canvas)';
+  String get architectRoofSwitchEavesTooltip => 'Switch which edge is the lower eaves edge (or tap an edge on canvas)';
 
   @override
   String get architectRoofLayers => 'Layers & Timber';
@@ -6687,8 +6376,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofStepLabel => 'Step';
 
   @override
-  String get architectRoofHintStart =>
-      'Hold and drag to pick first roof corner, or use Auto roof.';
+  String get architectRoofHintStart => 'Hold and drag to pick first roof corner, or use Auto roof.';
 
   @override
   String architectRoofHintNext(int count) {
@@ -6705,8 +6393,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectViewEndHint => 'Set the end using the alignment guides.';
 
   @override
-  String get architectViewDirectionHint =>
-      'Choose the viewing side and click the far boundary.';
+  String get architectViewDirectionHint => 'Choose the viewing side and click the far boundary.';
 
   @override
   String architectSectionNumber(int number) {
@@ -6717,8 +6404,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectManageViews => 'Manage views';
 
   @override
-  String get architectViewDrawingEmpty =>
-      'Choose or create a view from the menu.';
+  String get architectViewDrawingEmpty => 'Choose or create a view from the menu.';
 
   @override
   String get architectOpeningClearance => 'Opening clearance';
@@ -6732,43 +6418,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSetEavesHere => 'Eaves here';
 
   @override
-  String get architectRoofSetEavesHereTooltip =>
-      'Set the selected roof edge as the lower eaves edge (slope rises from here)';
+  String get architectRoofSetEavesHereTooltip => 'Set the selected roof edge as the lower eaves edge (slope rises from here)';
 
   @override
   String get architectRoofFlipSlope => 'Flip 180°';
 
   @override
-  String get architectRoofFlipSlopeTooltip =>
-      'Reverse the roof slope direction by 180°';
+  String get architectRoofFlipSlopeTooltip => 'Reverse the roof slope direction by 180°';
 
   @override
   String get architectRoofDirection => 'Direction';
 
   @override
-  String get architectRoofDirectionTooltip =>
-      'Drainage direction and eaves edge';
+  String get architectRoofDirectionTooltip => 'Drainage direction and eaves edge';
 
   @override
   String get architectRoofRotateSlope => 'Next edge';
 
   @override
-  String get architectRoofRotateSlopeTooltip =>
-      'Set the next roof edge as the eaves';
+  String get architectRoofRotateSlopeTooltip => 'Set the next roof edge as the eaves';
 
   @override
   String get architectRoofAttachToWalls => 'Attach to wall top';
 
   @override
-  String get architectRoofAttachToWallsSubtitle =>
-      'Auto-align roof structure to highest supporting walls with constructive eaves detail';
+  String get architectRoofAttachToWallsSubtitle => 'Auto-align roof structure to highest supporting walls with constructive eaves detail';
 
   @override
   String get architectRoofAlignOnce => 'Align to walls';
 
   @override
-  String get architectRoofAlignOnceHelp =>
-      'Set the roof height once from the supporting walls. Manual moves keep their saved height.';
+  String get architectRoofAlignOnceHelp => 'Set the roof height once from the supporting walls. Manual moves keep their saved height.';
 
   @override
   String get architectRoofRingBeamLabel => '10 cm concrete ring beam';
@@ -6795,8 +6475,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofPlanUnderlay => 'Perimeter wall underlay';
 
   @override
-  String get architectRoofPlanSubtitle =>
-      'Top-level roof plan with dashed perimeter wall lines';
+  String get architectRoofPlanSubtitle => 'Top-level roof plan with dashed perimeter wall lines';
 
   @override
   String get architectSitePlan => 'Site Plan';
@@ -6870,6 +6549,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteParcelTrace => 'Pick the parcel vertices';
 
   @override
+  String get architectSiteParcelPointMode => 'Points';
+
+  @override
+  String get architectSiteParcelSideMode => 'Outline';
+
+  @override
   String get architectSiteParcelEdit => 'Pick a vertex to move';
 
   @override
@@ -6891,19 +6576,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteParcelConfirmSide => 'Confirm side';
 
   @override
-  String get architectSiteParcelRejectSide => 'Discard side';
+  String get architectSiteParcelRejectSide => 'Discard selection';
 
   @override
-  String get architectSiteParcelSideDoesNotFit =>
-      'Side doesn\'t fit the boundary';
+  String get architectSiteParcelSideDoesNotFit => 'Side doesn\'t fit the boundary';
 
   @override
-  String get architectSiteInvalidSetback =>
-      'The line does not fit inside the parcel';
+  String get architectSiteInvalidSetback => 'The line does not fit inside the parcel';
 
   @override
-  String get architectSiteBuildingOutside =>
-      'Building extends outside the parcel';
+  String get architectSiteBuildingOutside => 'Building extends outside the parcel';
 
   @override
   String architectSiteParcelArea(String area) {
@@ -6911,16 +6593,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectSiteParcelCalibrationHint =>
-      'Check the scale before tracing a scanned underlay';
+  String get architectSiteParcelCalibrationHint => 'Check the scale before tracing a scanned underlay';
 
   @override
-  String get architectSitePlanSubtitle =>
-      'Terrain, contours, landscaping and building footprint';
+  String get architectSitePlanSubtitle => 'Terrain, contours, landscaping and building footprint';
 
   @override
-  String get architectStoreySiteAuto =>
-      'System-managed plan for terrain, site contours and landscaping.';
+  String get architectStoreySiteAuto => 'System-managed plan for terrain, site contours and landscaping.';
 
   @override
   String architectRoofLowerLevelBadge(String level) {
@@ -6946,8 +6625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofBreakDistance => 'Knuckle';
 
   @override
-  String get architectRoofMansardKnuckleTooltip =>
-      'Drag to adjust the Mansard knuckle line';
+  String get architectRoofMansardKnuckleTooltip => 'Drag to adjust the Mansard knuckle line';
 
   @override
   String get architectRoofKnucklePurlin => 'Mansard purlin';
@@ -6959,26 +6637,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofLinkedSlopes => 'Linked slopes';
 
   @override
-  String get architectRoofLinkedSlopesTooltip =>
-      'All roof planes in this group share the same slope and eaves height';
+  String get architectRoofLinkedSlopesTooltip => 'All roof planes in this group share the same slope and eaves height';
 
   @override
   String get architectRoofIndependentSlope => 'Independent slope';
 
   @override
-  String get architectRoofIndependentSlopeTooltip =>
-      'This roof plane has an independent slope (unlocked from group)';
+  String get architectRoofIndependentSlopeTooltip => 'This roof plane has an independent slope (unlocked from group)';
 
   @override
-  String get architectRoofToggleSlopeLockTooltip =>
-      'Toggle linked group slope vs independent slope';
+  String get architectRoofToggleSlopeLockTooltip => 'Toggle linked group slope vs independent slope';
 
   @override
   String get architectRoofMatchRidge => 'Match ridge';
 
   @override
-  String get architectRoofMatchRidgeTooltip =>
-      'Adjust slope to match the ridge height of adjacent roofs';
+  String get architectRoofMatchRidgeTooltip => 'Adjust slope to match the ridge height of adjacent roofs';
 
   @override
   String architectRoofRidgeHeightMatched(String degrees, String height) {
@@ -6994,8 +6668,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSnapHipIntersection => 'Hip intersection (45°)';
 
   @override
-  String get architectRoofSnapCornerHipIntersection =>
-      'Corner hip intersection (45°)';
+  String get architectRoofSnapCornerHipIntersection => 'Corner hip intersection (45°)';
 
   @override
   String get architectRoofSnapPerpToCorner => 'Perpendicular to inner corner';
@@ -7064,8 +6737,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cad3dThemeWhite => 'White';
 
   @override
-  String get architectProjectionInvalid =>
-      'The element does not fit. Check the opening, host and clearances.';
+  String get architectProjectionInvalid => 'The element does not fit. Check the opening, host and clearances.';
 
   @override
   String get architectProjectionLeft => 'Left';
@@ -7110,8 +6782,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWizardHeight => 'H=';
 
   @override
-  String get architectWizardStoreyHeightHelp =>
-      'Height to the next storey, measured from finished floor to finished floor. A basement height change moves that level and any levels below it. A change at or above project zero moves the levels above. Floor finishes and ceilings affect clear height separately.';
+  String get architectWizardStoreyHeightHelp => 'Height to the next storey, measured from finished floor to finished floor. A basement height change moves that level and any levels below it. A change at or above project zero moves the levels above. Floor finishes and ceilings affect clear height separately.';
 
   @override
   String get architectWizardAddBasement => 'Add Basement';
@@ -7120,8 +6791,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWizardRemoveBasement => 'Remove lowest basement';
 
   @override
-  String get architectWizardElevationHelp =>
-      'Finished floor elevation relative to project zero. Editing an elevation keeps the other levels in place and adjusts the adjacent heights.';
+  String get architectWizardElevationHelp => 'Finished floor elevation relative to project zero. Editing an elevation keeps the other levels in place and adjusts the adjacent heights.';
 
   @override
   String get architectWizardInvalidLevel => 'Check the levels and heights.';
@@ -7130,8 +6800,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWizardCreateShort => 'Create';
 
   @override
-  String get architectWizardHeightReference =>
-      'finished floor → finished floor';
+  String get architectWizardHeightReference => 'finished floor → finished floor';
 
   @override
   String architectWallConcreteCode(String thickness) {
@@ -7206,8 +6875,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallLayerSides => 'A → B';
 
   @override
-  String get wallLayerInvalid =>
-      'Use positive thicknesses and a continuous core.';
+  String get wallLayerInvalid => 'Use positive thicknesses and a continuous core.';
 
   @override
   String get wallSelectedScope => 'Selected walls only';
@@ -7229,8 +6897,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallTypeDeleted => 'Wall type deleted.';
 
   @override
-  String get wallTypeInUse =>
-      'Select a replacement for the walls using this type.';
+  String get wallTypeInUse => 'Select a replacement for the walls using this type.';
 
   @override
   String get wallCompositionAction => 'Construction';
@@ -7260,8 +6927,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallPlinthBase => 'Base elevation (m)';
 
   @override
-  String get wallPlinthBaseHelp =>
-      'Project elevation of the bottom edge; H is measured upwards.';
+  String get wallPlinthBaseHelp => 'Project elevation of the bottom edge; H is measured upwards.';
 
   @override
   String get wallAdvanced => 'More';
@@ -7282,23 +6948,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallArcSagitta => 'Rise';
 
   @override
-  String get wallArcSagittaHelp =>
-      'Distance from the chord midpoint to the arc midpoint along the reference line. Enter 0 to straighten.';
+  String get wallArcSagittaHelp => 'Distance from the chord midpoint to the arc midpoint along the reference line. Enter 0 to straighten.';
 
   @override
-  String get wallArcDimensionHelp =>
-      'Tap to change the rise or radius. The start and end stay fixed.';
+  String get wallArcDimensionHelp => 'Tap to change the rise or radius. The start and end stay fixed.';
 
   @override
-  String get wallArcInvalidDimension =>
-      'Invalid dimension for this wall or its openings.';
+  String get wallArcInvalidDimension => 'Invalid dimension for this wall or its openings.';
 
   @override
   String get wallArcPickEnd => 'Pick the end of the arc';
 
   @override
-  String get wallArcConfirmChord =>
-      'Confirm the length, then set h and direction';
+  String get wallArcConfirmChord => 'Confirm the length, then set h and direction';
 
   @override
   String get wallArcPickThrough => 'Set h and arc direction';
@@ -7319,16 +6981,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZonePresets => 'Zone presets';
 
   @override
-  String get architectZoneManualHelp =>
-      'Manual: edit points and edges. Clear to detect the room from its walls again.';
+  String get architectZoneManualHelp => 'Manual: edit points and edges. Clear to detect the room from its walls again.';
 
   @override
-  String get architectZoneBoundaryOpen =>
-      'No enclosed room found. Check the walls for gaps.';
+  String get architectZoneBoundaryOpen => 'No enclosed room found. Check the walls for gaps.';
 
   @override
-  String get architectZoneCrossingRepairHint =>
-      'Crossings will be corrected when the zone is closed.';
+  String get architectZoneCrossingRepairHint => 'Crossings will be corrected when the zone is closed.';
 
   @override
   String get architectZoneBoundaryRepaired => 'Boundary crossings corrected.';
@@ -7409,15 +7068,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDossierLogo => 'Logo';
 
   @override
-  String get architectDossierLogoHint =>
-      'Import a dark logo on a light or transparent background (PNG or JPG). It prints in black.';
+  String get architectDossierLogoHint => 'Import a dark logo on a light or transparent background (PNG or JPG). It prints in black.';
 
   @override
   String get architectDossierRemoveLogo => 'Remove logo';
 
   @override
-  String get architectDossierInvalidLogo =>
-      'This image has no usable dark artwork or could not be opened.';
+  String get architectDossierInvalidLogo => 'This image has no usable dark artwork or could not be opened.';
 
   @override
   String get architectTitleBlockClassic => 'Classic';
@@ -7435,20 +7092,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTitleBlockBulgaria => 'Bulgaria · Design project';
 
   @override
-  String get architectTitleBlockIsoDescription =>
-      'Document ID, issue date, creator and approver.';
+  String get architectTitleBlockIsoDescription => 'Document ID, issue date, creator and approver.';
 
   @override
-  String get architectTitleBlockUsDescription =>
-      'Project and sheet IDs, issue data and professional seal.';
+  String get architectTitleBlockUsDescription => 'Project and sheet IDs, issue data and professional seal.';
 
   @override
-  String get architectTitleBlockChinaDescription =>
-      'Project, subproject, design stage and a separate signature column. Paper labels are in Chinese.';
+  String get architectTitleBlockChinaDescription => 'Project, subproject, design stage and a separate signature column. Paper labels are in Chinese.';
 
   @override
-  String get architectTitleBlockBulgariaDescription =>
-      'Client, site, discipline, design stage, signature and seal.';
+  String get architectTitleBlockBulgariaDescription => 'Client, site, discipline, design stage, signature and seal.';
 
   @override
   String get architectTitleEditLayout => 'Edit layout';
@@ -7607,15 +7260,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectExportPreparing => 'Preparing…';
 
   @override
-  String get architectExportFailed =>
-      'Export did not complete. Check geometry and the selected sources.';
+  String get architectExportFailed => 'Export did not complete. Check geometry and the selected sources.';
 
   @override
   String get architectExportComplete => 'Export is ready.';
 
   @override
-  String get architectExportIfcHint =>
-      'IFC retains BIM classes and materials. Editability also depends on the Revit or Archicad import settings.';
+  String get architectExportIfcHint => 'IFC retains BIM classes and materials. Editability also depends on the Revit or Archicad import settings.';
 
   @override
   String architectExportIfcReport(int parametric, int fallback) {
@@ -7623,24 +7274,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectExportFallback =>
-      'Exact geometry; editability depends on the importer.';
+  String get architectExportFallback => 'Exact geometry; editability depends on the importer.';
 
   @override
-  String get architectExportProxy =>
-      'Component without a specialized IFC class.';
+  String get architectExportProxy => 'Component without a specialized IFC class.';
 
   @override
-  String get architectExportSurfaceFallback =>
-      'Surface representation without a closed volume.';
+  String get architectExportSurfaceFallback => 'Surface representation without a closed volume.';
 
   @override
-  String get architectExportMissingGeometry =>
-      'No geometric body. Element properties have been retained.';
+  String get architectExportMissingGeometry => 'No geometric body. Element properties have been retained.';
 
   @override
-  String get architectExportUnhostedOpening =>
-      'Opening without a slab to cut. Its boundary and properties have been retained.';
+  String get architectExportUnhostedOpening => 'Opening without a slab to cut. Its boundary and properties have been retained.';
 
   @override
   String architectExportElementFailed(String elementId) {
@@ -7657,8 +7303,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetPrint => 'Print';
 
   @override
-  String get architectSheetMissingSource =>
-      'Missing source. Relink or remove this drawing before export.';
+  String get architectSheetMissingSource => 'Missing source. Relink or remove this drawing before export.';
 
   @override
   String get architectSheetMixedScales => 'Various';
@@ -7739,8 +7384,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetSelect => 'Select sheets in export order';
 
   @override
-  String get architectSheetInvalid =>
-      'Enter valid positive sizes and keep the margin inside the sheet.';
+  String get architectSheetInvalid => 'Enter valid positive sizes and keep the margin inside the sheet.';
 
   @override
   String get architectSheetExportFailed => 'PDF export failed.';
@@ -7892,8 +7536,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetMarkers => 'Markers';
 
   @override
-  String get architectSheetEmpty =>
-      'Create a sheet, then place a plan, section or elevation.';
+  String get architectSheetEmpty => 'Create a sheet, then place a plan, section or elevation.';
 
   @override
   String get architectSheetSaveView => 'Save view';
@@ -7907,8 +7550,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectSheetTemplateOverflow =>
-      'Title block text exceeds its cell. Enlarge the cell before export.';
+  String get architectSheetTemplateOverflow => 'Title block text exceeds its cell. Enlarge the cell before export.';
 
   @override
   String get snapMidpointAlignment => 'Align to midpoint';
@@ -7973,12 +7615,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectComponentTemplateHint => 'Select template...';
 
   @override
-  String get architectComponentExportDartTooltip =>
-      'Export Dart class to clipboard';
+  String get architectComponentExportDartTooltip => 'Export Dart class to clipboard';
 
   @override
-  String get architectComponentExportDartMsg =>
-      'Dart code copied to clipboard!';
+  String get architectComponentExportDartMsg => 'Dart code copied to clipboard!';
 
   @override
   String get architect2dPlanSymbol => '2D Plan Symbol';
@@ -8020,15 +7660,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLibraryImport => 'Import JSON';
 
   @override
-  String get architectLibraryImportHelp =>
-      'Import a parametric object (.json) with dimensions in metres. Preview and save it in the studio.';
+  String get architectLibraryImportHelp => 'Import a parametric object (.json) with dimensions in metres. Preview and save it in the studio.';
 
   @override
   String get architectLibraryImportError => 'The object could not be imported.';
 
   @override
-  String get architectComponentInvalid =>
-      'Check the object code, dimensions and supported shapes.';
+  String get architectComponentInvalid => 'Check the object code, dimensions and supported shapes.';
 
   @override
   String get architectComponentCustomName => 'Custom object';
@@ -8043,12 +7681,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectComponentLockRatio => 'Lock X:Y:Z';
 
   @override
-  String get architectComponentLockRatioHelp =>
-      'Changing one dimension scales all three by the same factor.';
+  String get architectComponentLockRatioHelp => 'Changing one dimension scales all three by the same factor.';
 
   @override
-  String get architectComponentDimensionError =>
-      'Enter a size from 0.1 to 10000 cm.';
+  String get architectComponentDimensionError => 'Enter a size from 0.1 to 10000 cm.';
 
   @override
   String get architectComponentDefaults => 'Default size';
@@ -8135,8 +7771,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectApartmentNoRooms => 'No rooms within the outline.';
 
   @override
-  String get architectApartmentBoundaryHelp =>
-      'Draw manually along internal wall axes and the exterior faces of exterior walls.';
+  String get architectApartmentBoundaryHelp => 'Draw manually along internal wall axes and the exterior faces of exterior walls.';
 
   @override
   String get architectApartmentGross => 'Contour area';
@@ -8145,8 +7780,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectApartmentNet => 'Room area';
 
   @override
-  String get architectApartmentRoomsHelp =>
-      'Rooms are assigned automatically by the largest overlapping area with an apartment. Each room is counted in full only once. Equal areas retain the current apartment. Rooms outside all apartments stay unassigned.';
+  String get architectApartmentRoomsHelp => 'Rooms are assigned automatically by the largest overlapping area with an apartment. Each room is counted in full only once. Equal areas retain the current apartment. Rooms outside all apartments stay unassigned.';
 
   @override
   String get architectLineJoinSuccess => 'Lines joined';
@@ -8217,8 +7851,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLineGap => 'Gap';
 
   @override
-  String get architectLinePatternHint =>
-      'Dashes, gaps and symbols. Sizes are measured on paper.';
+  String get architectLinePatternHint => 'Dashes, gaps and symbols. Sizes are measured on paper.';
 
   @override
   String get architectLinePatternRange => 'Enter 0.1–100 mm.';
@@ -8284,8 +7917,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLineSymbolClearLine => 'Gap around symbol';
 
   @override
-  String get architectLineSymbolDrawHint =>
-      'Place points or draw freehand. You can add separate strokes.';
+  String get architectLineSymbolDrawHint => 'Place points or draw freehand. You can add separate strokes.';
 
   @override
   String get architectLineSymbolPoints => 'Point by point';
@@ -8314,8 +7946,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectHatchCustom => 'Custom hatch';
 
   @override
-  String get architectHatchHint =>
-      'Layers of lines or symbols. Spacing and sizes are in mm on paper.';
+  String get architectHatchHint => 'Layers of lines or symbols. Spacing and sizes are in mm on paper.';
 
   @override
   String get architectHatchDiagonal => 'Diagonal';
@@ -8377,8 +8008,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectHatchFinish => 'Finish';
 
   @override
-  String get architectHatchDrawHint =>
-      'Place at least three vertices and close the contour.';
+  String get architectHatchDrawHint => 'Place at least three vertices and close the contour.';
 
   @override
   String get architectLineHatchBrickJoint => 'Joints';
@@ -8413,8 +8043,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectViewDepth => 'View depth';
 
   @override
-  String get architectViewDepthInvalid =>
-      'Enter a finite distance of at least 1 cm.';
+  String get architectViewDepthInvalid => 'Enter a finite distance of at least 1 cm.';
 
   @override
   String get architectDrainageTitle => 'Drainage';
@@ -8498,8 +8127,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDrainageWaypoints => 'Waypoints';
 
   @override
-  String get architectDrainageWaypointsHelp =>
-      'Empty: automatic route. Manual: one point per line — inward offset; absolute elevation (m), top to bottom.';
+  String get architectDrainageWaypointsHelp => 'Empty: automatic route. Manual: one point per line — inward offset; absolute elevation (m), top to bottom.';
 
   @override
   String get architectDrainageInvalid => 'Invalid value.';
@@ -8511,12 +8139,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDrainageNoFacade => 'No facade found. Select a wall.';
 
   @override
-  String get architectDrainageBlocked =>
-      'Not enough room for the route. Adjust the position or waypoints.';
+  String get architectDrainageBlocked => 'Not enough room for the route. Adjust the position or waypoints.';
 
   @override
-  String get architectDrainageOutside =>
-      'Position is outside the exposed eaves.';
+  String get architectDrainageOutside => 'Position is outside the exposed eaves.';
 
   @override
   String get architectDrainageNoRoof => 'Create a roof first.';
@@ -8528,19 +8154,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectViewStep => 'Add jog';
 
   @override
-  String get architectViewEditHint =>
-      'Drag endpoints, jogs or the far boundary, then apply.';
+  String get architectViewEditHint => 'Drag endpoints, jogs or the far boundary, then apply.';
 
   @override
-  String get architectViewDepthBehindSteps =>
-      'Place the far boundary beyond every segment.';
+  String get architectViewDepthBehindSteps => 'Place the far boundary beyond every segment.';
 
   @override
   String get architectViewStraight => 'Straighten';
 
   @override
-  String get architectViewStepHint =>
-      'Click beside the marker to set the jog station and offset. Repeat Add jog for more segments.';
+  String get architectViewStepHint => 'Click beside the marker to set the jog station and offset. Repeat Add jog for more segments.';
 
   @override
   String get stairConstruction => 'Construction';
@@ -8567,8 +8190,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectHatchGenerator => 'Pattern generator';
 
   @override
-  String get architectHatchGeneratorHint =>
-      'Draw a motif with connected lines. Set its size and row spacing; the preview updates as you draw.';
+  String get architectHatchGeneratorHint => 'Draw a motif with connected lines. Set its size and row spacing; the preview updates as you draw.';
 
   @override
   String get architectSketchOrtho => 'Orthogonal lines';
@@ -8580,15 +8202,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrain => 'Terrain line';
 
   @override
-  String get architectTerrainHint =>
-      'Place points from left to right. Confirm to hide the building below this line in this elevation.';
+  String get architectTerrainHint => 'Place points from left to right. Confirm to hide the building below this line in this elevation.';
 
   @override
   String get architectRoofPitchEdit => 'Roof pitch';
 
   @override
-  String get architectRoofPitchHint =>
-      'Drag the green point to change pitch and snap to a neighbouring roof. Tap the roof to choose a fixed axis. Pinch or use the mouse wheel to zoom.';
+  String get architectRoofPitchHint => 'Drag the green point to change pitch and snap to a neighbouring roof. Tap the roof to choose a fixed axis. Pinch or use the mouse wheel to zoom.';
 
   @override
   String get architectRoofPitchAxis => 'Use eaves axis';
@@ -8600,19 +8220,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCutOpening => 'Cut opening';
 
   @override
-  String get architectCutOpeningHint =>
-      'Draw a closed contour inside the selected element, then confirm.';
+  String get architectCutOpeningHint => 'Draw a closed contour inside the selected element, then confirm.';
 
   @override
-  String get architectCutOpeningInvalid =>
-      'Keep the opening inside the element, without touching its boundary or another opening.';
+  String get architectCutOpeningInvalid => 'Keep the opening inside the element, without touching its boundary or another opening.';
 
   @override
   String get architectHatchAutoHint => 'Fill: tap inside a closed contour.';
 
   @override
-  String get architectHatchAutoFailed =>
-      'No closed contour found. Close the boundary or draw it manually.';
+  String get architectHatchAutoFailed => 'No closed contour found. Close the boundary or draw it manually.';
 
   @override
   String get appSettingsTitle => 'Settings';
@@ -8654,8 +8271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contextMenuMore => 'More';
 
   @override
-  String get contextMenuAssignHint =>
-      'Tap a slot to choose a command. Choosing a command already in use swaps the two slots. Other commands remain under More.';
+  String get contextMenuAssignHint => 'Tap a slot to choose a command. Choosing a command already in use swaps the two slots. Other commands remain under More.';
 
   @override
   String contextMenuPage(int page, int total) {
@@ -8690,8 +8306,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSectionHidden => 'Hidden';
 
   @override
-  String get architectSectionVisibilityHelp =>
-      'Project defaults apply to all sections unless a section overrides them. Cut only shows the actual intersection with the section plane and omits the projection behind it. 3D and elevations keep their normal visibility.';
+  String get architectSectionVisibilityHelp => 'Project defaults apply to all sections unless a section overrides them. Cut only shows the actual intersection with the section plane and omits the projection behind it. 3D and elevations keep their normal visibility.';
 
   @override
   String get bimGroup => 'Group';
@@ -8721,12 +8336,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimOffsetSide => 'Pick a side';
 
   @override
-  String get bimOffsetInvalid =>
-      'Cannot offset. Check the selection, distance and side.';
+  String get bimOffsetInvalid => 'Cannot offset. Check the selection, distance and side.';
 
   @override
-  String get bimOffsetHelp =>
-      'Enter a distance and pick a side. Copy creates parallel elements; uncheck it to change the selection. Connected segments meet at shared corners. Openings in closed contours stay in place. Copying a whole group creates a new group; copies made while editing a group stay in it. For branched chains or groups containing text and symbols, use Edit group to select applicable segments without branches. For walls, the distance is measured between core axes, independently of the drawing reference.';
+  String get bimOffsetHelp => 'Enter a distance and pick a side. Copy creates parallel elements; uncheck it to change the selection. Connected segments meet at shared corners. Openings in closed contours stay in place. Copying a whole group creates a new group; copies made while editing a group stay in it. For branched chains or groups containing text and symbols, use Edit group to select applicable segments without branches. For walls, the distance is measured between core axes, independently of the drawing reference.';
 
   @override
   String get architectToolFloorDrain => 'Drain';
@@ -8756,8 +8369,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDrainOutline => 'Outline';
 
   @override
-  String get architectDrainHint =>
-      'Click the first point or the green tick to confirm the floor. Drag the grip to move the drain.';
+  String get architectDrainHint => 'Click the first point or the green tick to confirm the floor. Drag the grip to move the drain.';
 
   @override
   String get architectDrainOutsideFloor => 'Drain is outside the floor';
@@ -8789,8 +8401,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectComponentFloorDrain => 'Floor Drain';
 
   @override
-  String get architectFloorDrainLibraryDesc =>
-      'Draft wet room floor with falls and levels to drain';
+  String get architectFloorDrainLibraryDesc => 'Draft wet room floor with falls and levels to drain';
 
   @override
   String get architectCategoryViews => 'Views';
@@ -8826,8 +8437,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSelectModePolygon => 'Polygon';
 
   @override
-  String get architectSelectMarqueeHint =>
-      'Click or drag opposite corners to select';
+  String get architectSelectMarqueeHint => 'Click or drag opposite corners to select';
 
   @override
   String get architectSelectFinish => 'Select';
@@ -8866,16 +8476,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectColorHexError => 'Enter six hexadecimal digits.';
 
   @override
-  String get architectColorApprox =>
-      'Screen colors are approximate. The RAL reference is stored separately; use a calibrated palette for precise print matching.';
+  String get architectColorApprox => 'Screen colors are approximate. The RAL reference is stored separately; use a calibrated palette for precise print matching.';
 
   @override
-  String get architectColorBgInfo =>
-      'Ordinance No. 8, Annex 2: table 1 for OUP, table 2 for PUP. + and ++ mean lighter shades; − means darker. These are color palettes; complete planning symbols may also require borders, stripes and labels. PUP zone colors apply to PRZ/PZ drawings.';
+  String get architectColorBgInfo => 'Ordinance No. 8, Annex 2: table 1 for OUP, table 2 for PUP. + and ++ mean lighter shades; − means darker. These are color palettes; complete planning symbols may also require borders, stripes and labels. PUP zone colors apply to PRZ/PZ drawings.';
 
   @override
-  String get architectColorDeInfo =>
-      'FNP/B-Plan color groups from PlanZV. The ordinance specifies named tones, not mandatory RGB or RAL codes. These are working approximations; complete planning symbols also include lines, hatching and labels.';
+  String get architectColorDeInfo => 'FNP/B-Plan color groups from PlanZV. The ordinance specifies named tones, not mandatory RGB or RAL codes. These are working approximations; complete planning symbols also include lines, hatching and labels.';
 
   @override
   String get architectColorBlack => 'Black';
@@ -9120,8 +8727,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallCopyFinishHelp => 'Copy finishes from A to unfinished side B';
 
   @override
-  String get wallLayerCoreError =>
-      'The core must be continuous and use base materials.';
+  String get wallLayerCoreError => 'The core must be continuous and use base materials.';
 
   @override
   String get wallDrawingMode => 'Drawing mode';
@@ -9193,19 +8799,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roofCustomNamePrompt => 'Build-up name';
 
   @override
-  String get roofUiScopeHelp =>
-      'Only edited fields change. Pipe positions stay with their own plane.';
+  String get roofUiScopeHelp => 'Only edited fields change. Pipe positions stay with their own plane.';
 
   @override
-  String get roofUiIndependentHelp =>
-      'Changing one pitch makes the plane independent.';
+  String get roofUiIndependentHelp => 'Changing one pitch makes the plane independent.';
 
   @override
   String get roofUiPreview => 'Diagram';
 
   @override
-  String get roofUiPreviewHelp =>
-      'Section follows the current settings. Tap to zoom.';
+  String get roofUiPreviewHelp => 'Section follows the current settings. Tap to zoom.';
 
   @override
   String get roofUiNumericInvalid => 'Enter a valid value.';
@@ -9240,12 +8843,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roofUiStructureZone => 'Structural zone';
 
   @override
-  String get roofUiInsulationFit =>
-      'Between-rafter insulation exceeds the rafter depth.';
+  String get roofUiInsulationFit => 'Between-rafter insulation exceeds the rafter depth.';
 
   @override
-  String get roofUiParallelZone =>
-      'Use one entry for the shared rafter and between-rafter zone.';
+  String get roofUiParallelZone => 'Use one entry for the shared rafter and between-rafter zone.';
 
   @override
   String get roofUiAutoBreak => 'Automatic break position';
@@ -9310,8 +8911,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roofUiKeptLegend => 'Preserved';
 
   @override
-  String get architectHatchTransformHelp =>
-      'Drag to rotate the hatch and change its scale. Scale snaps in 10% steps; direction snaps every 45°.';
+  String get architectHatchTransformHelp => 'Drag to rotate the hatch and change its scale. Scale snaps in 10% steps; direction snaps every 45°.';
 
   @override
   String get wallSystem => 'System';
@@ -9380,16 +8980,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallSystemStraightOnly => 'This system uses straight walls.';
 
   @override
-  String get wallLogHelp =>
-      'Plans show the nominal diameter. Sections and 3D retain round logs, overlap and alternating corner courses.';
+  String get wallLogHelp => 'Plans show the nominal diameter. Sections and 3D retain round logs, overlap and alternating corner courses.';
 
   @override
-  String get wallFrameHelp =>
-      'Boards, profiles and cavity insulation have independent dimensions.';
+  String get wallFrameHelp => 'Boards, profiles and cavity insulation have independent dimensions.';
 
   @override
-  String get wallPanelHelp =>
-      'Panel and support depth are separate. Supports attach to the selected column faces.';
+  String get wallPanelHelp => 'Panel and support depth are separate. Supports attach to the selected column faces.';
 
   @override
   String get wallColumnSupports => 'Column supports';
@@ -9398,8 +8995,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallMountingOffset => 'Mounting offset';
 
   @override
-  String get wallMissingSupports =>
-      'A support column is missing. Select its replacement.';
+  String get wallMissingSupports => 'A support column is missing. Select its replacement.';
 
   @override
   String get wallLogCasing => 'Opening casing';
@@ -9480,12 +9076,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roofPanelInvalid => 'Check the panel and frame dimensions.';
 
   @override
-  String get roofPanelSlopeInvalid =>
-      'Pitch is below the minimum for this system.';
+  String get roofPanelSlopeInvalid => 'Pitch is below the minimum for this system.';
 
   @override
-  String get roofPanelHelp =>
-      'Continuous panels on Z purlins and I beams. Set dimensions and minimum pitch for the selected system.';
+  String get roofPanelHelp => 'Continuous panels on Z purlins and I beams. Set dimensions and minimum pitch for the selected system.';
 
   @override
   String get roofPanelColumns => 'Supporting columns';
@@ -9500,8 +9094,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roofGutterInternal => 'Internal';
 
   @override
-  String get roofGutterInternalHelp =>
-      'Open box channel at the roof edge. The pipe drops vertically; a structural collision requires another outlet or an opening.';
+  String get roofGutterInternalHelp => 'Open box channel at the roof edge. The pipe drops vertically; a structural collision requires another outlet or an opening.';
 
   @override
   String get architectOffsetOuterContour => 'Outer contour';
@@ -9510,8 +9103,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectOffsetInnerContour => 'Opening contour';
 
   @override
-  String get architectOffsetContourHint =>
-      'Offset every edge of the selected contour. Positive values expand it; negative values shrink it.';
+  String get architectOffsetContourHint => 'Offset every edge of the selected contour. Positive values expand it; negative values shrink it.';
 
   @override
   String get architectToolPan => 'Navigate';
@@ -9520,12 +9112,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSelectionClear => 'Clear';
 
   @override
-  String get architectSelectRectangleHint =>
-      'Pick two opposite corners or drag a box. Use two fingers to pan.';
+  String get architectSelectRectangleHint => 'Pick two opposite corners or drag a box. Use two fingers to pan.';
 
   @override
-  String get architectSelectPolygonHint =>
-      'Place vertices and close the polygon at its first point or with the check button.';
+  String get architectSelectPolygonHint => 'Place vertices and close the polygon at its first point or with the check button.';
 
   @override
   String get architectCategoryEdit => 'Select';
@@ -9546,12 +9136,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSelectContained => 'Inside';
 
   @override
-  String get architectSelectCrossingHelp =>
-      'Select elements inside or crossing the selection boundary.';
+  String get architectSelectCrossingHelp => 'Select elements inside or crossing the selection boundary.';
 
   @override
-  String get architectSelectContainedHelp =>
-      'Select only elements entirely inside the selection boundary.';
+  String get architectSelectContainedHelp => 'Select only elements entirely inside the selection boundary.';
 
   @override
   String architectSelectPreviewCount(int count) {
@@ -9596,20 +9184,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallExteriorSideLabel => 'Exterior side';
 
   @override
-  String get wallLocationAutoHelp =>
-      'Determines wall location from the closed contours of the storey.';
+  String get wallLocationAutoHelp => 'Determines wall location from the closed contours of the storey.';
 
   @override
-  String get wallSideAutoHelp =>
-      'Points the exterior side outwards. Flipping manually preserves your chosen side.';
+  String get wallSideAutoHelp => 'Points the exterior side outwards. Flipping manually preserves your chosen side.';
 
   @override
-  String get wallTypeLocationHint =>
-      'Initial value; automatic detection refines it from the contour.';
+  String get wallTypeLocationHint => 'Initial value; automatic detection refines it from the contour.';
 
   @override
-  String get wallExteriorUnresolved =>
-      'Some walls need their location or exterior side specified.';
+  String get wallExteriorUnresolved => 'Some walls need their location or exterior side specified.';
 
   @override
   String get wallExteriorReview => 'Review';
@@ -9645,8 +9229,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectTouchSelectionHelp =>
-      'Tap to select; use arrows for overlaps. Hold for actions.';
+  String get architectTouchSelectionHelp => 'Tap to select; use arrows for overlaps. Hold for actions.';
 
   @override
   String get architectSelectAll => 'By type';
@@ -9667,8 +9250,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get propertiesUnsaved => 'Unsaved changes';
 
   @override
-  String get propertiesUnsavedHelp =>
-      'Save your changes or discard them before closing.';
+  String get propertiesUnsavedHelp => 'Save your changes or discard them before closing.';
 
   @override
   String get propertiesStay => 'Stay';
@@ -9680,8 +9262,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get propertiesInvalid => 'Check the highlighted fields.';
 
   @override
-  String get propertiesStale =>
-      'The document changed. Reopen properties to edit the current version.';
+  String get propertiesStale => 'The document changed. Reopen properties to edit the current version.';
 
   @override
   String get propertiesAutomaticValue => 'Automatic';
@@ -9731,8 +9312,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get propertiesBaseOffset => 'Base offset';
 
   @override
-  String get propertiesMixedCompositionHelp =>
-      'Choose a type to replace the selected compositions.';
+  String get propertiesMixedCompositionHelp => 'Choose a type to replace the selected compositions.';
 
   @override
   String get propertiesDiameter => 'Diameter';
@@ -10707,8 +10287,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiShowTechnicalDetails => 'Show technical details';
 
   @override
-  String get commandUiSearchByCountryProjectionOrEpsgCode =>
-      'Search by country, projection, or EPSG code...';
+  String get commandUiSearchByCountryProjectionOrEpsgCode => 'Search by country, projection, or EPSG code...';
 
   @override
   String get commandUiSaveSelection => 'Save Selection';
@@ -10824,13 +10403,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiIncrease => 'Increase';
 
   @override
-  String get commandUiRestartFromPage1UponReachingTheEnd =>
-      'Restart from page 1 upon reaching the end';
+  String get commandUiRestartFromPage1UponReachingTheEnd => 'Restart from page 1 upon reaching the end';
 
   @override
-  String
-  get commandUiAutomaticallySuspendPageTurnsWhileInspectingPanelsZoomedIn =>
-      'Automatically suspend page turns while inspecting panels zoomed in';
+  String get commandUiAutomaticallySuspendPageTurnsWhileInspectingPanelsZoomedIn => 'Automatically suspend page turns while inspecting panels zoomed in';
 
   @override
   String commandUiErrorLoadingPageValue(String value1) {
@@ -10865,8 +10441,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiNoMatches => 'No matches';
 
   @override
-  String get commandUiShowingFirst1000RowsForPerformance =>
-      'Showing first 1000 rows for performance';
+  String get commandUiShowingFirst1000RowsForPerformance => 'Showing first 1000 rows for performance';
 
   @override
   String get commandUiToggleHudText => 'Toggle HUD text';
@@ -10878,8 +10453,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiPanZoom => 'Pan & Zoom';
 
   @override
-  String get commandUiWindowLevelDragDragOnScreen =>
-      'Window / Level Drag (Drag on screen)';
+  String get commandUiWindowLevelDragDragOnScreen => 'Window / Level Drag (Drag on screen)';
 
   @override
   String get commandUiRulerMeasurementMm => 'Ruler Measurement (mm)';
@@ -10989,8 +10563,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiPrintExport => 'Print / Export';
 
   @override
-  String get commandUiEnterAnnotationTextOrSelectAPresetBelow =>
-      'Enter annotation text or select a preset below...';
+  String get commandUiEnterAnnotationTextOrSelectAPresetBelow => 'Enter annotation text or select a preset below...';
 
   @override
   String get commandUiDeleteNote => 'Delete Note';
@@ -11028,12 +10601,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiSearchBook => 'Search Book';
 
   @override
-  String get commandUiPageFlipModeTapForContinuous =>
-      'Page Flip Mode (Tap for Continuous)';
+  String get commandUiPageFlipModeTapForContinuous => 'Page Flip Mode (Tap for Continuous)';
 
   @override
-  String get commandUiContinuousScrollTapForPages =>
-      'Continuous Scroll (Tap for Pages)';
+  String get commandUiContinuousScrollTapForPages => 'Continuous Scroll (Tap for Pages)';
 
   @override
   String get commandUiReadingSettings => 'Reading Settings';
@@ -11110,8 +10681,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiSelectFolder => 'Select Folder';
 
   @override
-  String get commandUiFileNoLongerExistsOnTheDevice =>
-      'File no longer exists on the device.';
+  String get commandUiFileNoLongerExistsOnTheDevice => 'File no longer exists on the device.';
 
   @override
   String get commandUiLicenses => 'Licenses';
@@ -11144,8 +10714,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiBackgroundLight => 'Background: Light';
 
   @override
-  String get commandUiRenderingCrispPixelPerfect =>
-      'Rendering: Crisp (Pixel-perfect)';
+  String get commandUiRenderingCrispPixelPerfect => 'Rendering: Crisp (Pixel-perfect)';
 
   @override
   String get commandUiRenderingSmooth => 'Rendering: Smooth';
@@ -11238,8 +10807,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiInteractiveZoomViewer => 'Interactive Zoom Viewer';
 
   @override
-  String get commandUiSearchDesignatorValuePackageEGR110K =>
-      'Search designator, value, package (e.g. R1, 10k)...';
+  String get commandUiSearchDesignatorValuePackageEGR110K => 'Search designator, value, package (e.g. R1, 10k)...';
 
   @override
   String commandUiPackageValuevalue(String value1, String value2) {
@@ -11288,12 +10856,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiFitToView => 'Fit to View';
 
   @override
-  String get commandUiExitReadingModeBackToOriginalPdf =>
-      'Exit Reading Mode (Back to Original PDF)';
+  String get commandUiExitReadingModeBackToOriginalPdf => 'Exit Reading Mode (Back to Original PDF)';
 
   @override
-  String get commandUiReadingModeReflowEBook =>
-      'Reading Mode (Reflow / E-Book)';
+  String get commandUiReadingModeReflowEBook => 'Reading Mode (Reflow / E-Book)';
 
   @override
   String get commandUiToggleInvertColors => 'Toggle Invert Colors';
@@ -11371,19 +10937,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiHikingTrailsMarkings => 'Hiking Trails & Markings';
 
   @override
-  String get commandUiWaymarkedTrailsOfficialMountainRouteColorsCodesFromOsm =>
-      'Waymarked Trails: official mountain route colors & codes from OSM';
+  String get commandUiWaymarkedTrailsOfficialMountainRouteColorsCodesFromOsm => 'Waymarked Trails: official mountain route colors & codes from OSM';
 
   @override
   String get commandUiMtbCyclingRoutes => 'MTB & Cycling Routes';
 
   @override
-  String get commandUiWaymarkedTrailsDedicatedMountainBikeAndCyclingNetwork =>
-      'Waymarked Trails: dedicated mountain bike and cycling network';
+  String get commandUiWaymarkedTrailsDedicatedMountainBikeAndCyclingNetwork => 'Waymarked Trails: dedicated mountain bike and cycling network';
 
   @override
-  String get commandUiAutocadDxfSColSWallSBeamSSlabSAxis =>
-      'AutoCAD DXF (S-COL, S-WALL, S-BEAM, S-SLAB, S-AXIS)';
+  String get commandUiAutocadDxfSColSWallSBeamSSlabSAxis => 'AutoCAD DXF (S-COL, S-WALL, S-BEAM, S-SLAB, S-AXIS)';
 
   @override
   String commandUiValueEntities(String value1) {
@@ -11394,19 +10957,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiWhitePageOn => 'White Page: ON';
 
   @override
-  String get commandUiWhitePageOffTransparent =>
-      'White Page: OFF (Transparent)';
+  String get commandUiWhitePageOffTransparent => 'White Page: OFF (Transparent)';
 
   @override
   String get commandUiFindInText => 'Find in Text';
 
   @override
-  String get commandUiExitReadingModeCodeLogView =>
-      'Exit Reading Mode (Code/Log View)';
+  String get commandUiExitReadingModeCodeLogView => 'Exit Reading Mode (Code/Log View)';
 
   @override
-  String get commandUiReadingModeReflowOverflowEBook =>
-      'Reading Mode (Reflow / Overflow / E-Book)';
+  String get commandUiReadingModeReflowOverflowEBook => 'Reading Mode (Reflow / Overflow / E-Book)';
 
   @override
   String get commandUiSwitchToProportionalFont => 'Switch to Proportional Font';
@@ -11476,8 +11036,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandUiCopyCellText => 'Copy Cell Text';
 
   @override
-  String get commandUiCellContentCopiedToClipboard =>
-      'Cell content copied to clipboard';
+  String get commandUiCellContentCopiedToClipboard => 'Cell content copied to clipboard';
 
   @override
   String commandUiAllSheetsValue(String value1) {
@@ -11674,8 +11233,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPolylineEdge => 'Move segment';
 
   @override
-  String get architectDrainInvalidSurface =>
-      'The floor cannot drain continuously to this grate. Adjust the contour or drain position.';
+  String get architectDrainInvalidSurface => 'The floor cannot drain continuously to this grate. Adjust the contour or drain position.';
 
   @override
   String get architectPolylineClosed => 'Closed contour';
@@ -11720,8 +11278,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFenestrationDiscardTitle => 'Unsaved changes';
 
   @override
-  String get architectFenestrationDiscardMessage =>
-      'Your model changes have not been saved.';
+  String get architectFenestrationDiscardMessage => 'Your model changes have not been saved.';
 
   @override
   String get architectFenestrationDiscard => 'Discard';
@@ -11730,8 +11287,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFenestrationKeepEditing => 'Keep editing';
 
   @override
-  String get architectFenestrationSaveError =>
-      'Could not save the model. Try again.';
+  String get architectFenestrationSaveError => 'Could not save the model. Try again.';
 
   @override
   String get architectFenestrationRedo => 'Redo';
@@ -11782,20 +11338,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetCheck => 'Check layout';
 
   @override
-  String get architectSheetOutside =>
-      'A drawing or its title extends beyond the sheet margins. Move it or reduce its frame.';
+  String get architectSheetOutside => 'A drawing or its title extends beyond the sheet margins. Move it or reduce its frame.';
 
   @override
-  String get architectSheetOverlap =>
-      'Drawings overlap. Move their frames apart.';
+  String get architectSheetOverlap => 'Drawings overlap. Move their frames apart.';
 
   @override
-  String get architectSheetTitleOverlap =>
-      'A drawing overlaps the title block. Move it or edit its boundary.';
+  String get architectSheetTitleOverlap => 'A drawing overlaps the title block. Move it or edit its boundary.';
 
   @override
-  String get architectSheetMissingTemplate =>
-      'The title block template is missing. Select a template.';
+  String get architectSheetMissingTemplate => 'The title block template is missing. Select a template.';
 
   @override
   String get architectSheetExported => 'PDF saved.';
@@ -11821,8 +11373,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetCropRemovePoint => 'Remove point';
 
   @override
-  String get architectSheetCropInvalid =>
-      'The boundary crosses itself or has no area.';
+  String get architectSheetCropInvalid => 'The boundary crosses itself or has no area.';
 
   @override
   String get architectSheetPlaceHint => 'Choose a position for the drawing.';
@@ -11834,27 +11385,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetSelectDrawing => 'Select drawing';
 
   @override
-  String get architectSheetCropHint =>
-      'Move the boundary to crop the drawing without changing its scale. Fit view restores the full source.';
+  String get architectSheetCropHint => 'Move the boundary to crop the drawing without changing its scale. Fit view restores the full source.';
 
   @override
-  String get architectSheetScaleHint =>
-      'Changing scale also resizes the boundary. For example, 1:50 to 1:100 halves its width and height.';
+  String get architectSheetScaleHint => 'Changing scale also resizes the boundary. For example, 1:50 to 1:100 halves its width and height.';
 
   @override
-  String get architectSheetVisibilityHint =>
-      'Visibility applies only to this placement.';
+  String get architectSheetVisibilityHint => 'Visibility applies only to this placement.';
 
   @override
   String get architectSheetFitView => 'Fit view';
 
   @override
-  String get architectSheetExportOrder =>
-      'PDF page order follows your selection.';
+  String get architectSheetExportOrder => 'PDF page order follows your selection.';
 
   @override
-  String get architectSheetNoSpace =>
-      'The view cannot fit in the available space. Move or resize the drawings, or place it freely.';
+  String get architectSheetNoSpace => 'The view cannot fit in the available space. Move or resize the drawings, or place it freely.';
 
   @override
   String get architectSheetPlaceShort => 'View';
@@ -11869,8 +11415,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectOpeningCircular => 'Round';
 
   @override
-  String get architectOpeningCircularHelp =>
-      'Round penetration for drainage, water or pipes. Two points define its bounds; the shorter side sets the diameter.';
+  String get architectOpeningCircularHelp => 'Round penetration for drainage, water or pipes. Two points define its bounds; the shorter side sets the diameter.';
 
   @override
   String get architectServiceVentSingle => 'Single vent block';
@@ -11906,32 +11451,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectServiceChimney => 'Chimney Ø180';
 
   @override
-  String get architectServiceVentHelp =>
-      'Concrete ventilation blocks, 300×250×200 or 500×300×200 mm, stacked vertically with hollow channels. For ventilation.';
+  String get architectServiceVentHelp => 'Concrete ventilation blocks, 300×250×200 or 500×300×200 mm, stacked vertically with hollow channels. For ventilation.';
 
   @override
-  String get architectServiceTransitionHelp =>
-      'Transition comprising two 500×300×200 mm concrete blocks. A schematic opening in the web connects the branch to the main channel; check the manufacturer’s installation detail.';
+  String get architectServiceTransitionHelp => 'Transition comprising two 500×300×200 mm concrete blocks. A schematic opening in the web connects the branch to the main channel; check the manufacturer’s installation detail.';
 
   @override
-  String get architectServiceCompactHelp =>
-      'Envelope based on Schiedel LS 1: 355×220 mm, 330 mm course. Main channel 200×170 mm and branch 90×170 mm. Transition geometry is schematic.';
+  String get architectServiceCompactHelp => 'Envelope based on Schiedel LS 1: 355×220 mm, 330 mm course. Main channel 200×170 mm and branch 90×170 mm. Transition geometry is schematic.';
 
   @override
-  String get architectServiceCombinedHelp =>
-      'Coordination layout, 500×250 mm: Ø110 drain, Ø50 pipe and two insulated Ø32 water pipes with an inspection cover. Coordinate the enclosure size for the project.';
+  String get architectServiceCombinedHelp => 'Coordination layout, 500×250 mm: Ø110 drain, Ø50 pipe and two insulated Ø32 water pipes with an inspection cover. Coordinate the enclosure size for the project.';
 
   @override
-  String get architectServicePipeHelp =>
-      'Hollow pipe or sleeve with a clear bore. Intersected slabs are cut automatically; dimensions are in centimetres.';
+  String get architectServicePipeHelp => 'Hollow pipe or sleeve with a clear bore. Intersected slabs are cut automatically; dimensions are in centimetres.';
 
   @override
-  String get architectServiceDryHelp =>
-      'Vertical DN100 steel pipe, 114.3 mm outside diameter. Coordination element; fittings and fire service design are specified by the project.';
+  String get architectServiceDryHelp => 'Vertical DN100 steel pipe, 114.3 mm outside diameter. Coordination element; fittings and fire service design are specified by the project.';
 
   @override
-  String get architectServiceChimneyHelp =>
-      'Envelope 360×360 mm with Ø180 flue based on Schiedel ABSOLUT. Hollow ceramic liner, insulation, casing and ventilated cap. Above-roof height and clearances are project parameters.';
+  String get architectServiceChimneyHelp => 'Envelope 360×360 mm with Ø180 flue based on Schiedel ABSOLUT. Hollow ceramic liner, insulation, casing and ventilated cap. Above-roof height and clearances are project parameters.';
 
   @override
   String get architectServiceCap => 'Cap';
@@ -11952,8 +11490,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectServiceAutoHeight => 'Follow roof';
 
   @override
-  String get architectServiceAutoHeightHelp =>
-      'Height follows the highest intersected roof surface plus the chosen extension. This is a geometry setting; the required height is determined by the project.';
+  String get architectServiceAutoHeightHelp => 'Height follows the highest intersected roof surface plus the chosen extension. This is a geometry setting; the required height is determined by the project.';
 
   @override
   String get architectServiceAboveRoof => 'Above roof';
@@ -11971,19 +11508,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectServiceFireplace => 'Fireplace';
 
   @override
-  String get architectServiceFireplaceHelp =>
-      'Compact 550×600 mm fireplace with combustion chamber, door, grate and Ø180 flue. Upper levels show only the chimney; its roof opening and flashing follow the fireplace when moved. The coordination envelope follows compact fireplace modules.';
+  String get architectServiceFireplaceHelp => 'Compact 550×600 mm fireplace with combustion chamber, door, grate and Ø180 flue. Upper levels show only the chimney; its roof opening and flashing follow the fireplace when moved. The coordination envelope follows compact fireplace modules.';
 
   @override
   String get architectServiceAllStoreys => 'All levels';
 
   @override
-  String get architectServiceAllStoreysHelp =>
-      'One continuous element from the lowest storey to the roof. Switch off to start at its placement level. Edit or delete it on the placement level to update every plan.';
+  String get architectServiceAllStoreysHelp => 'One continuous element from the lowest storey to the roof. Switch off to start at its placement level. Edit or delete it on the placement level to update every plan.';
 
   @override
-  String get architectServiceVentOutletHelp =>
-      'Open Ø110 roof vent with weather collar and flashing. Automatic height and the above-roof extension can be adjusted.';
+  String get architectServiceVentOutletHelp => 'Open Ø110 roof vent with weather collar and flashing. Automatic height and the above-roof extension can be adjusted.';
 
   @override
   String architectNewPointDistanceTitle(int endpoint) {
@@ -11996,8 +11530,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectNewPointDistanceInvalid =>
-      'Place the point within the wall, away from ends and openings.';
+  String get architectNewPointDistanceInvalid => 'Place the point within the wall, away from ends and openings.';
 
   @override
   String get wallFamilyBrick => 'Brick';
@@ -12145,12 +11678,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get railingInvalid => 'Check the railing dimensions.';
 
   @override
-  String get railingHasOpenings =>
-      'Move or remove the wall’s doors and windows first.';
+  String get railingHasOpenings => 'Move or remove the wall’s doors and windows first.';
 
   @override
-  String get railingUnsupportedOpenings =>
-      'This railing cannot host doors or windows.';
+  String get railingUnsupportedOpenings => 'This railing cannot host doors or windows.';
 
   @override
   String get roofParapet => 'Parapet';
@@ -12261,8 +11792,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDecorativeSaveLibrary => 'Save to library';
 
   @override
-  String get architectDecorativeSavedMsg =>
-      '3D decorative element saved to library.';
+  String get architectDecorativeSavedMsg => '3D decorative element saved to library.';
 
   @override
   String get architectDecorativeTemplates => 'Presets';
@@ -12316,24 +11846,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDecorativeEditStudio => '3D Editor';
 
   @override
-  String get architectDecorativeHintSection =>
-      'Draw profile in section. Tap start point to close.';
+  String get architectDecorativeHintSection => 'Draw profile in section. Tap start point to close.';
 
   @override
-  String get architectDecorativeHintFacade =>
-      'Draw decorative shape on facade.';
+  String get architectDecorativeHintFacade => 'Draw decorative shape on facade.';
 
   @override
-  String get architectDecorativeHintFrame =>
-      'Tap two corners to place frame or panel.';
+  String get architectDecorativeHintFrame => 'Tap two corners to place frame or panel.';
 
   @override
-  String get architectDecorativeHintArc =>
-      'Tap center and radius (or 3 arc points).';
+  String get architectDecorativeHintArc => 'Tap center and radius (or 3 arc points).';
 
   @override
-  String get architectDecorativeHintVoid =>
-      'Tap two corners on a decorative element to cut an opening.';
+  String get architectDecorativeHintVoid => 'Tap two corners on a decorative element to cut an opening.';
 
   @override
   String get architectPropertyStartHeight => 'Start Height (H1)';
@@ -12348,8 +11873,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallSlopedTop => 'Sloped top (Gable)';
 
   @override
-  String get architectWallSlopedTopHelp =>
-      'Different height at start and end for gables and ramp walls';
+  String get architectWallSlopedTopHelp => 'Different height at start and end for gables and ramp walls';
 
   @override
   String get architectWallClipToRoof => 'Clip to roof';
@@ -12378,8 +11902,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectApplyToCorner => 'Apply to selected corner';
 
   @override
-  String get architectChamferFilletInvalid =>
-      'The exact value does not fit, or the exterior sides conflict.';
+  String get architectChamferFilletInvalid => 'The exact value does not fit, or the exterior sides conflict.';
 
   @override
   String get architectLayers => 'Layers';
@@ -12405,8 +11928,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSelectLayer => 'Select layer';
 
   @override
-  String get architectCannotDeleteStandardLayer =>
-      'Standard layers cannot be deleted';
+  String get architectCannotDeleteStandardLayer => 'Standard layers cannot be deleted';
 
   @override
   String get architectLayerColor => 'Layer color';
@@ -12463,8 +11985,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectFindAndSelect => 'Find & Select';
 
   @override
-  String get architectFindAndSelectHelp =>
-      'Filter elements by criteria across storeys and batch modify properties';
+  String get architectFindAndSelectHelp => 'Filter elements by criteria across storeys and batch modify properties';
 
   @override
   String get architectScopeAllStoreys => 'All storeys';
@@ -12479,8 +12000,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSampleFromSelection => 'Pick from selected';
 
   @override
-  String get architectSampleFromSelectionTooltip =>
-      'Populate criteria matching the currently selected element';
+  String get architectSampleFromSelectionTooltip => 'Populate criteria matching the currently selected element';
 
   @override
   String get architectFilterCriteria => 'Criteria';
@@ -12513,8 +12033,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSkinOnly => 'Keep current dimensions (Skin only)';
 
   @override
-  String get architectSkinOnlyDesc =>
-      'Applies new raster/skin without altering opening width, height, or sill';
+  String get architectSkinOnlyDesc => 'Applies new raster/skin without altering opening width, height, or sill';
 
   @override
   String get architectTargetRasterStyle => 'New raster / style';
@@ -12573,8 +12092,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectPreserveDimensionsTooltip =>
-      'Keep existing dimensions when changing style';
+  String get architectPreserveDimensionsTooltip => 'Keep existing dimensions when changing style';
 
   @override
   String get architectCopyElementsByStorey => 'Copy Elements by Storeys...';
@@ -12583,8 +12101,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCopyToStoreys => 'Copy to Storeys...';
 
   @override
-  String get architectCopyToStoreysTooltip =>
-      'Copy selected elements to other building storeys';
+  String get architectCopyToStoreysTooltip => 'Copy selected elements to other building storeys';
 
   @override
   String get architectManageStoreys => 'Storey Manager...';
@@ -12613,23 +12130,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCopyModeReplace => 'Replace existing';
 
   @override
-  String get architectCopyModeReplaceHelp =>
-      'Clear existing elements of selected types on target storeys';
+  String get architectCopyModeReplaceHelp => 'Clear existing elements of selected types on target storeys';
 
   @override
   String get architectCopyModeMerge => 'Append / Merge';
 
   @override
-  String get architectCopyModeMergeHelp =>
-      'Keep existing elements on target storeys and append new copies';
+  String get architectCopyModeMergeHelp => 'Keep existing elements on target storeys and append new copies';
 
   @override
-  String get architectAdjustWallHeightsToStorey =>
-      'Adapt wall heights to target storey';
+  String get architectAdjustWallHeightsToStorey => 'Adapt wall heights to target storey';
 
   @override
-  String get architectAdjustElevationMarkers =>
-      'Recalculate elevation markers to target level';
+  String get architectAdjustElevationMarkers => 'Recalculate elevation markers to target level';
 
   @override
   String get architectPreserveGroups => 'Preserve element groups';
@@ -12673,8 +12186,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectNoTargetStoreysSelected =>
-      'Please select at least one target storey';
+  String get architectNoTargetStoreysSelected => 'Please select at least one target storey';
 
   @override
   String get architectNoElementsSelected => 'No elements selected to copy';
@@ -12750,8 +12262,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandIconCadUnderlay => 'CAD Underlay (DXF/DWG)';
 
   @override
-  String get commandIconRasterUnderlay =>
-      'Raster Underlay (2-Point Calibration)';
+  String get commandIconRasterUnderlay => 'Raster Underlay (2-Point Calibration)';
 
   @override
   String get architectToolCategoryUnderlays => 'Underlays';
@@ -12760,15 +12271,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectToolCadUnderlay => 'CAD Underlay';
 
   @override
-  String get architectToolCadUnderlayTooltip =>
-      'Add a DWG, DXF, PDF, KCAD, or image underlay';
+  String get architectToolCadUnderlayTooltip => 'Add a DWG, DXF, PDF, KCAD, or image underlay';
 
   @override
   String get architectToolRasterUnderlay => 'Raster Underlay';
 
   @override
-  String get architectToolRasterUnderlayTooltip =>
-      'Insert scanned image or PDF with opacity and 2-point scale calibration';
+  String get architectToolRasterUnderlayTooltip => 'Insert scanned image or PDF with opacity and 2-point scale calibration';
 
   @override
   String get architectLayerCadUnderlay => 'CAD Underlay';
@@ -12786,22 +12295,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCadUnderlayReplace => 'Update / Replace';
 
   @override
-  String get architectCadUnderlayReplaceTooltip =>
-      'Replace or update with another DWG/DXF file while preserving coordinate alignment';
+  String get architectCadUnderlayReplaceTooltip => 'Replace or update with another DWG/DXF file while preserving coordinate alignment';
 
   @override
   String get architectCadUnderlayAutoReload => 'Auto-reload';
 
   @override
-  String get architectCadUnderlayAutoReloadTooltip =>
-      'Automatically reload underlay when the external file is modified';
+  String get architectCadUnderlayAutoReloadTooltip => 'Automatically reload underlay when the external file is modified';
 
   @override
   String get architectCadUnderlayOriginLocked => 'Origin Locked';
 
   @override
-  String get architectCadUnderlayOriginLockedTooltip =>
-      'Keep reference origin fixed when updating or replacing underlay so geometry never shifts';
+  String get architectCadUnderlayOriginLockedTooltip => 'Keep reference origin fixed when updating or replacing underlay so geometry never shifts';
 
   @override
   String get architectCadUnderlayReloadNow => 'Refresh';
@@ -12836,37 +12342,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectCadUnderlayEmptyHint =>
-      'Load an external DWG/DXF as a read-only background underlay for this storey';
+  String get architectCadUnderlayEmptyHint => 'Load an external DWG/DXF as a read-only background underlay for this storey';
 
   @override
   String get architectRasterUnderlayImport => 'Insert Image / PDF';
 
   @override
-  String get architectRasterUnderlayEmptyHint =>
-      'Insert a scanned survey, sketch, JPG/PNG or PDF and calibrate by 2 points';
+  String get architectRasterUnderlayEmptyHint => 'Insert a scanned survey, sketch, JPG/PNG or PDF and calibrate by 2 points';
 
   @override
   String get architectRasterCalibrate2Pt => '2-Point Calibrate';
 
   @override
-  String get architectRasterCalibrateStep1 =>
-      'Click Point 1 on the raster underlay';
+  String get architectRasterCalibrateStep1 => 'Click Point 1 on the raster underlay';
 
   @override
-  String get architectRasterCalibrateStep2 =>
-      'Click Point 2 on the raster underlay';
+  String get architectRasterCalibrateStep2 => 'Click Point 2 on the raster underlay';
 
   @override
   String get architectRasterCalibrateCancel => 'Cancel calibration';
 
   @override
-  String get architectRasterCalibrateDialogTitle =>
-      '2-Point Scale & Alignment Calibration';
+  String get architectRasterCalibrateDialogTitle => '2-Point Scale & Alignment Calibration';
 
   @override
-  String get architectRasterCalibrateRealDistanceLabel =>
-      'Real distance between Point 1 and Point 2 (m)';
+  String get architectRasterCalibrateRealDistanceLabel => 'Real distance between Point 1 and Point 2 (m)';
 
   @override
   String architectRasterCalibrateCurrentDistance(String distance) {
@@ -12874,8 +12374,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectRasterAlignModeLabel =>
-      'Orientation / Deskew (Point 1 → Point 2)';
+  String get architectRasterAlignModeLabel => 'Orientation / Deskew (Point 1 → Point 2)';
 
   @override
   String get architectRasterAlignKeepAngle => 'Keep current angle (scale only)';
@@ -12907,8 +12406,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRasterResetTransform => 'Reset';
 
   @override
-  String get architectRasterSelectPdfPageTitle =>
-      'Select PDF Page for Underlay';
+  String get architectRasterSelectPdfPageTitle => 'Select PDF Page for Underlay';
 
   @override
   String architectRasterPdfPageLabel(int page, int total) {
@@ -12943,12 +12441,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayMaskToggle => 'Toggle Mask';
 
   @override
-  String get architectUnderlayMaskRectPrompt =>
-      'Drag across the underlay to define the rectangular crop area';
+  String get architectUnderlayMaskRectPrompt => 'Drag across the underlay to define the rectangular crop area';
 
   @override
-  String get architectUnderlayMaskPolyPrompt =>
-      'Click points to define crop boundary polygon. Tap Finish to close.';
+  String get architectUnderlayMaskPolyPrompt => 'Click points to define crop boundary polygon. Tap Finish to close.';
 
   @override
   String get architectUnderlayMaskFinish => 'Finish Mask';
@@ -12992,15 +12488,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayReposition => 'Reposition';
 
   @override
-  String get architectUnderlayRepositionTooltip =>
-      'Reposition CAD underlay by picking a new control point';
+  String get architectUnderlayRepositionTooltip => 'Reposition CAD underlay by picking a new control point';
 
   @override
   String get architectUnderlayPickPointTitle => 'Select CAD Control Point';
 
   @override
-  String get architectUnderlayPickPointInstruction =>
-      'Pan, zoom, and select an axis intersection, corner, or reference point';
+  String get architectUnderlayPickPointInstruction => 'Pan, zoom, and select an axis intersection, corner, or reference point';
 
   @override
   String get architectUnderlayPickPointConfirm => 'Confirm Control Point';
@@ -13027,8 +12521,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayPresetCenter => 'Drawing Center';
 
   @override
-  String get architectUnderlayInsertionPrompt =>
-      'Click on drawing to place the CAD underlay';
+  String get architectUnderlayInsertionPrompt => 'Click on drawing to place the CAD underlay';
 
   @override
   String get architectUnderlayInsertionConfirm => 'Place Underlay';
@@ -13037,27 +12530,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayInsertionCancel => 'Cancel Placement';
 
   @override
-  String get architectUnderlayPlacedSuccess =>
-      'CAD underlay positioned successfully';
+  String get architectUnderlayPlacedSuccess => 'CAD underlay positioned successfully';
 
   @override
   String get architectUnderlayDrag => 'Move with Snap';
 
   @override
-  String get architectUnderlayDragTooltip =>
-      'Move underlay by picking a base point and snapping to drawing';
+  String get architectUnderlayDragTooltip => 'Move underlay by picking a base point and snapping to drawing';
 
   @override
-  String get architectUnderlayPickBasePoint =>
-      'Select base reference point on underlay';
+  String get architectUnderlayPickBasePoint => 'Select base reference point on underlay';
 
   @override
-  String get architectUnderlayPickTargetPoint =>
-      'Snap to drawing location to position underlay';
+  String get architectUnderlayPickTargetPoint => 'Snap to drawing location to position underlay';
 
   @override
-  String get architectUnderlayDragSuccess =>
-      'Underlay repositioned successfully';
+  String get architectUnderlayDragSuccess => 'Underlay repositioned successfully';
 
   @override
   String architectUnderlayCandidate(String fileName) {
@@ -13074,15 +12562,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayPositionAction => 'Position';
 
   @override
-  String get architectUnderlayPositionTooltip =>
-      'Position underlay by selecting a reference point and moving to location';
+  String get architectUnderlayPositionTooltip => 'Position underlay by selecting a reference point and moving to location';
 
   @override
   String get architectUnderlayHide => 'Hide';
 
   @override
-  String get architectUnderlayHideTooltip =>
-      'Hide this underlay from workspace';
+  String get architectUnderlayHideTooltip => 'Hide this underlay from workspace';
 
   @override
   String get architectUnderlayHiddenNotice => 'Underlay hidden';
@@ -13121,8 +12607,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainLandscapeUnderlayNone => 'No link';
 
   @override
-  String get architectTerrainLandscapeUnderlayHint =>
-      'Moving this underlay in plan also moves the existing and proposed terrain and all Site Plan landscape objects.';
+  String get architectTerrainLandscapeUnderlayHint => 'Moving this underlay in plan also moves the existing and proposed terrain and all Site Plan landscape objects.';
 
   @override
   String get architectTerrainStateExisting => 'Existing';
@@ -13241,8 +12726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPathwaySelectChain => 'Select chain';
 
   @override
-  String get architectPathwayNoSteepSlope =>
-      'Slope is under 5%; no automatic steps needed';
+  String get architectPathwayNoSteepSlope => 'Slope is under 5%; no automatic steps needed';
 
   @override
   String get architectPlantDeciduousCanopy => 'Deciduous tree (branched)';
@@ -13338,8 +12822,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainDatum => 'Datum ±0.00';
 
   @override
-  String get architectTerrainDatumDialogTitle =>
-      'Geodetic Datum for ±0.00 Level';
+  String get architectTerrainDatumDialogTitle => 'Geodetic Datum for ±0.00 Level';
 
   @override
   String get architectTerrainAbsoluteElevation => 'Absolute elevation';
@@ -13429,26 +12912,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWizardStoreyOverlay => 'CAD Overlay';
 
   @override
-  String get architectNoProjects =>
-      'No architectural projects yet. Create a new project or start with a blank drawing.';
+  String get architectNoProjects => 'No architectural projects yet. Create a new project or start with a blank drawing.';
 
   @override
-  String get structuralNoProjects =>
-      'No structural projects yet. Create a new project to start structural and seismic modeling.';
+  String get structuralNoProjects => 'No structural projects yet. Create a new project to start structural and seismic modeling.';
 
   @override
   String get architectLineContinue => 'Continue';
 
   @override
-  String get architectLineContinueTooltip =>
-      'Continue drafting from the end point';
+  String get architectLineContinueTooltip => 'Continue drafting from the end point';
 
   @override
   String get architectWallCurve => 'Curve Wall';
 
   @override
-  String get architectWallCurveTooltip =>
-      'Convert straight wall into an arc wall';
+  String get architectWallCurveTooltip => 'Convert straight wall into an arc wall';
 
   @override
   String get architectLineCurve => 'Curve Line';
@@ -13463,8 +12942,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSplineOpen => 'Open Spline';
 
   @override
-  String get architectChamferFilletSelectSecond =>
-      'Select second element for fillet / chamfer';
+  String get architectChamferFilletSelectSecond => 'Select second element for fillet / chamfer';
 
   @override
   String get architectMirrorKeepOriginal => 'Keep original';
@@ -13473,23 +12951,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPreserveWallPosition => 'Keep position';
 
   @override
-  String get architectEdgeExtendHint =>
-      'Extend adjacent sides while keeping their angles.';
+  String get architectEdgeExtendHint => 'Extend adjacent sides while keeping their angles.';
 
   @override
   String get architectCornerEdits => 'Corners';
 
   @override
-  String get bimExactDistanceInputHelp =>
-      'Tap the value to enter an exact distance.';
+  String get bimExactDistanceInputHelp => 'Tap the value to enter an exact distance.';
 
   @override
-  String get architectPolygonAngleUnlockHelp =>
-      'Keep adjacent side angles. Tap to allow angle changes.';
+  String get architectPolygonAngleUnlockHelp => 'Keep adjacent side angles. Tap to allow angle changes.';
 
   @override
-  String get architectPolygonAngleLockHelp =>
-      'Tap to keep adjacent side angles when moving this edge.';
+  String get architectPolygonAngleLockHelp => 'Tap to keep adjacent side angles when moving this edge.';
 
   @override
   String get architectPolygonAngleLocked => 'Angles locked';
@@ -13571,8 +13045,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCopyNewStoreys => 'New storeys';
 
   @override
-  String get architectCopyTargetsEmpty =>
-      'Add a storey to choose a destination.';
+  String get architectCopyTargetsEmpty => 'Add a storey to choose a destination.';
 
   @override
   String architectCopySummary(int elements, int storeys) {
@@ -13603,8 +13076,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectCopyBatchInvalid =>
-      'Enter a whole number from 1 to 100 and a height greater than zero.';
+  String get architectCopyBatchInvalid => 'Enter a whole number from 1 to 100 and a height greater than zero.';
 
   @override
   String get architectCopyAction => 'Copy';
@@ -13615,8 +13087,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectCopyNewStoreysHelp =>
-      'New storeys are created when you copy, including those not selected as destinations.';
+  String get architectCopyNewStoreysHelp => 'New storeys are created when you copy, including those not selected as destinations.';
 
   @override
   String architectCopyNewStoreysSummary(int count) {
@@ -13645,16 +13116,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectStoreyNameRequired => 'Enter a name.';
 
   @override
-  String get architectStoreyHeightInvalid =>
-      'Enter a height greater than zero.';
+  String get architectStoreyHeightInvalid => 'Enter a height greater than zero.';
 
   @override
-  String get architectStoreyLevelsHelp =>
-      'Changing the height updates the storeys above.';
+  String get architectStoreyLevelsHelp => 'Changing the height updates the storeys above.';
 
   @override
-  String get architectStoreyRoofAuto =>
-      'The roof level follows the highest storey.';
+  String get architectStoreyRoofAuto => 'The roof level follows the highest storey.';
 
   @override
   String get architectUnderlayOriginalColors => 'Original colors';
@@ -13663,8 +13131,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayAdd => 'Add';
 
   @override
-  String get architectUnderlayAddTooltip =>
-      'Add a DWG, DXF, PDF, KCAD, or image underlay';
+  String get architectUnderlayAddTooltip => 'Add a DWG, DXF, PDF, KCAD, or image underlay';
 
   @override
   String get architectRasterChooseUnderlay => 'Select underlay';
@@ -13709,8 +13176,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCadOrientation => 'Match CAD orientation';
 
   @override
-  String get architectCadOrientationHelp =>
-      'Check alignment with existing walls and grids before changing orientation.';
+  String get architectCadOrientationHelp => 'Check alignment with existing walls and grids before changing orientation.';
 
   @override
   String get architectCadImportEmpty => 'The file has no model-space geometry.';
@@ -13743,8 +13209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectMaskRectangleHint => 'Pick two opposite corners.';
 
   @override
-  String get architectMaskGripHint =>
-      'Pick a grip, then pick its new position. Tap inside a different area to select it.';
+  String get architectMaskGripHint => 'Pick a grip, then pick its new position. Tap inside a different area to select it.';
 
   @override
   String get architectUnderlayUnsupportedFormat => 'Unsupported file type';
@@ -13806,12 +13271,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectUnderlayChooseCad => 'Select technical CAD underlay';
 
   @override
-  String get architectUnderlayAddGeodeticTooltip =>
-      'Add geodetic survey underlay for Site Plan';
+  String get architectUnderlayAddGeodeticTooltip => 'Add geodetic survey underlay for Site Plan';
 
   @override
-  String get architectUnderlayAddTechnicalTooltip =>
-      'Add technical underlay (Structural, Plumbing, Electrical, etc.)';
+  String get architectUnderlayAddTechnicalTooltip => 'Add technical underlay (Structural, Plumbing, Electrical, etc.)';
 
   @override
   String get architectStoreyManagerTitle => 'Storeys';
@@ -13820,12 +13283,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectComponentReplace => 'Replace';
 
   @override
-  String get architectComponentReplaceHelp =>
-      'Replace from the library, keeping position and rotation.';
+  String get architectComponentReplaceHelp => 'Replace from the library, keeping position and rotation.';
 
   @override
-  String get architectComponentPlacementHelp =>
-      'Tap to position, then confirm to place. Tap Object again to finish; select an object to move it.';
+  String get architectComponentPlacementHelp => 'Tap to position, then confirm to place. Tap Object again to finish; select an object to move it.';
 
   @override
   String get stairTotalWidth => 'Total stair width';
@@ -13862,12 +13323,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectDecorativeDeleted =>
-      'Custom 3D decorative element deleted.';
+  String get architectDecorativeDeleted => 'Custom 3D decorative element deleted.';
 
   @override
-  String get architectFactoryPresetProtected =>
-      'Built-in factory presets cannot be deleted.';
+  String get architectFactoryPresetProtected => 'Built-in factory presets cannot be deleted.';
 
   @override
   String get architectBackToPlan => 'Back to plan';
@@ -13879,12 +13338,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectExitProjectTitle => 'Exit project?';
 
   @override
-  String get architectExitProjectMessage =>
-      'Your project is saved automatically. Do you want to exit?';
+  String get architectExitProjectMessage => 'Your project is saved automatically. Do you want to exit?';
 
   @override
-  String get architectExitProjectUnattachedMessage =>
-      'This temporary workspace is not linked to a saved project. Do you want to exit?';
+  String get architectExitProjectUnattachedMessage => 'This temporary workspace is not linked to a saved project. Do you want to exit?';
 
   @override
   String get architectExitProjectConfirm => 'Exit';
@@ -13919,15 +13376,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stairLandingOffset => 'Flight offset';
 
   @override
-  String get stairLandingOffsetHelp =>
-      'On a U-shaped stair, each flight moves by the entered distance in opposite directions. The stagger between the flights is twice that distance.';
+  String get stairLandingOffsetHelp => 'On a U-shaped stair, each flight moves by the entered distance in opposite directions. The stagger between the flights is twice that distance.';
 
   @override
   String get stairManualLandingOffset => 'Landing stagger';
 
   @override
-  String get stairManualLandingOffsetHelp =>
-      'Moves the next flight along its axis and keeps the steps the same size. Zero aligns the two flights at the landing.';
+  String get stairManualLandingOffsetHelp => 'Moves the next flight along its axis and keeps the steps the same size. Zero aligns the two flights at the landing.';
 
   @override
   String stairNumberedLandingOffset(int number) {
@@ -13965,8 +13420,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectExportGeodetic => 'Geodetic coordinates';
 
   @override
-  String get architectExportGeodeticHint =>
-      'Export plans at the original survey position for CAD/geodesy import';
+  String get architectExportGeodeticHint => 'Export plans at the original survey position for CAD/geodesy import';
 
   @override
   String get architectSiteSetbackClearance => 'Distance from setback line';
@@ -13975,8 +13429,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteBoundaryClearance => 'Distance from parcel boundary';
 
   @override
-  String get architectSiteClearanceEditHint =>
-      'Tap to set exact clearance and shift the site';
+  String get architectSiteClearanceEditHint => 'Tap to set exact clearance and shift the site';
 
   @override
   String get bimProjectExportStoreyDwg => 'Storey (DWG)';
@@ -14063,8 +13516,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCeilingPickOrigin => 'Grid origin';
 
   @override
-  String get architectCeilingPickOriginHint =>
-      'Tap to set the Armstrong grid origin';
+  String get architectCeilingPickOriginHint => 'Tap to set the Armstrong grid origin';
 
   @override
   String get architectCeilingTileSize => 'Tile module';
@@ -14100,8 +13552,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCeilingUpperSlab => 'Upper slab underside';
 
   @override
-  String get architectCeilingUpperSlabEstimated =>
-      'Estimated from storey height';
+  String get architectCeilingUpperSlabEstimated => 'Estimated from storey height';
 
   @override
   String get architectCeilingElevation => 'Ceiling elevation';
@@ -14116,12 +13567,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCeilingShowElevation => 'Show elevation';
 
   @override
-  String get architectCeilingPickRoomFailed =>
-      'No enclosed room found. Check walls or switch to Polygon mode.';
+  String get architectCeilingPickRoomFailed => 'No enclosed room found. Check walls or switch to Polygon mode.';
 
   @override
-  String get architectCeilingPlenumWarning =>
-      'Plenum is negative: drop is smaller than ceiling construction.';
+  String get architectCeilingPlenumWarning => 'Plenum is negative: drop is smaller than ceiling construction.';
 
   @override
   String architectCeilingBeamConflictDetails(Object count) {
@@ -14135,8 +13584,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCeilingAnchorClearHeight => 'From finished floor (H)';
 
   @override
-  String get architectCeilingClearHeightLabel =>
-      'Clear height from finished floor (H)';
+  String get architectCeilingClearHeightLabel => 'Clear height from finished floor (H)';
 
   @override
   String get architectCeilingUnderRoof => 'Roof underside (auto-trimmed)';
@@ -14148,8 +13596,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCeilingRoofClearance => 'Min clearance to roof';
 
   @override
-  String get architectCeilingClippedWarning =>
-      'Ceiling elevation is above the roof underside and gets completely trimmed.';
+  String get architectCeilingClippedWarning => 'Ceiling elevation is above the roof underside and gets completely trimmed.';
 
   @override
   String get architectCeilingSectionToUpper => 'To upper slab';
@@ -14173,16 +13620,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainEditElevation => 'Edit Z';
 
   @override
-  String get architectTerrainPickContourHint =>
-      'Hold & aim with the pointer over a CAD underlay contour';
+  String get architectTerrainPickContourHint => 'Hold & aim with the pointer over a CAD underlay contour';
 
   @override
-  String get architectTerrainNoUnderlayHint =>
-      'Import a CAD underlay (DXF/DWG) first to pick contours';
+  String get architectTerrainNoUnderlayHint => 'Import a CAD underlay (DXF/DWG) first to pick contours';
 
   @override
-  String get architectTerrainCreateBoundaryFirst =>
-      'Draw the Terrain outer boundary first';
+  String get architectTerrainCreateBoundaryFirst => 'Draw the Terrain outer boundary first';
 
   @override
   String get architectTerrainContourElevationTitle => 'Contour Elevation';
@@ -14197,23 +13641,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainSpotPropertiesTitle => 'Spot elevation properties';
 
   @override
-  String get architectTerrainNoContourAtPoint =>
-      'No contour curve found under pointer';
+  String get architectTerrainNoContourAtPoint => 'No contour curve found under pointer';
 
   @override
-  String get architectTerrainProposedCloned =>
-      'Proposed terrain created from Existing';
+  String get architectTerrainProposedCloned => 'Proposed terrain created from Existing';
 
   @override
   String get architectSplineTraceContour => 'Auto-trace';
 
   @override
-  String get architectSplineTraceContourHint =>
-      'Hold & aim over a CAD underlay contour, curve, or enclosed room';
+  String get architectSplineTraceContourHint => 'Hold & aim over a CAD underlay contour, curve, or enclosed room';
 
   @override
-  String get architectSplineNoContourAtPoint =>
-      'No contour found under pointer';
+  String get architectSplineNoContourAtPoint => 'No contour found under pointer';
 
   @override
   String get architectSplineTraceReady => 'Trace contour';
@@ -14252,8 +13692,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkRunning => 'Checking…';
 
   @override
-  String get checkPreliminary =>
-      'Preliminary elastic estimate, not a code verification.';
+  String get checkPreliminary => 'Preliminary elastic estimate, not a code verification.';
 
   @override
   String checkAssumptionColumn(String ratio, String limit) {
@@ -14286,8 +13725,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get checkUnsupportedHint =>
-      'This part of the slab has no supports. Add columns or walls under it.';
+  String get checkUnsupportedHint => 'This part of the slab has no supports. Add columns or walls under it.';
 
   @override
   String checkSlabReaction(String value) {
@@ -14317,12 +13755,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get checkAssumptionDrift =>
-      'Cracked stiffness 0.5·E, EC8 §4.4.3.2 limit d_r·ν ≤ α·h.';
+  String get checkAssumptionDrift => 'Cracked stiffness 0.5·E, EC8 §4.4.3.2 limit d_r·ν ≤ α·h.';
 
   @override
-  String get checkAssumptionTorsion =>
-      'Principal stiffness axes, shear-corrected walls, perimeter facades included. Limits: e0 ≤ 0.30·r and r ≥ l_s.';
+  String get checkAssumptionTorsion => 'Principal stiffness axes, shear-corrected walls, perimeter facades included. Limits: e0 ≤ 0.30·r and r ≥ l_s.';
 
   @override
   String get designParamsAction => 'Design data';
@@ -14349,20 +13785,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get designParamsSoilTooltipA => 'Rock or rock-like ground';
 
   @override
-  String get designParamsSoilTooltipB =>
-      'Very dense sand, gravel or stiff clay';
+  String get designParamsSoilTooltipB => 'Very dense sand, gravel or stiff clay';
 
   @override
-  String get designParamsSoilTooltipC =>
-      'Dense to medium-dense sand, gravel or stiff clay';
+  String get designParamsSoilTooltipC => 'Dense to medium-dense sand, gravel or stiff clay';
 
   @override
-  String get designParamsSoilTooltipD =>
-      'Loose to medium cohesionless or soft cohesive soil';
+  String get designParamsSoilTooltipD => 'Loose to medium cohesionless or soft cohesive soil';
 
   @override
-  String get designParamsSoilTooltipE =>
-      'Alluvial surface layer (5–20 m) over rock';
+  String get designParamsSoilTooltipE => 'Alluvial surface layer (5–20 m) over rock';
 
   @override
   String get designParamsImportanceLabel => 'Importance';
@@ -14452,8 +13884,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkSummaryTorsion => 'Torsion';
 
   @override
-  String get checkSummarySeismicUnset =>
-      'Set seismic zone for wall shear & drift';
+  String get checkSummarySeismicUnset => 'Set seismic zone for wall shear & drift';
 
   @override
   String checkSummaryBaseShear(String fb, String t1, String mass) {
@@ -14461,27 +13892,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get checkNeeds3dWarning =>
-      'Simplified method is indicative only — 3D modal analysis recommended.';
+  String get checkNeeds3dWarning => 'Simplified method is indicative only — 3D modal analysis recommended.';
 
   @override
-  String get checkTorsionAdviceEcc =>
-      'Shift wall stiffness toward the centre of mass.';
+  String get checkTorsionAdviceEcc => 'Shift wall stiffness toward the centre of mass.';
 
   @override
-  String get checkTorsionAdviceFlex =>
-      'Add perimeter shear walls on opposite sides to increase torsional stiffness.';
+  String get checkTorsionAdviceFlex => 'Add perimeter shear walls on opposite sides to increase torsional stiffness.';
 
   @override
   String get checkSummaryAttentionList => 'Elements needing attention';
 
   @override
-  String get checkSummaryAllOk =>
-      'All evaluated elements are within preliminary limits.';
+  String get checkSummaryAllOk => 'All evaluated elements are within preliminary limits.';
 
   @override
-  String get checkSummaryNoElements =>
-      'Place slabs, columns or walls to run checks.';
+  String get checkSummaryNoElements => 'Place slabs, columns or walls to run checks.';
 
   @override
   String get architectImportProject => 'Import Project (ZIP)';
@@ -14498,20 +13924,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get architectImportProjectInvalidArchive =>
-      'Invalid or corrupted ZIP archive.';
+  String get architectImportProjectInvalidArchive => 'Invalid or corrupted ZIP archive.';
 
   @override
-  String get architectImportProjectMissingManifest =>
-      'This archive is not a valid architectural project package.';
+  String get architectImportProjectMissingManifest => 'This archive is not a valid architectural project package.';
 
   @override
-  String get architectImportProjectUnsupportedType =>
-      'Only architectural project packages (.zip) can be imported here.';
+  String get architectImportProjectUnsupportedType => 'Only architectural project packages (.zip) can be imported here.';
 
   @override
-  String get architectImportProjectIntegrityFailed =>
-      'Package integrity check failed or referenced assets are missing.';
+  String get architectImportProjectIntegrityFailed => 'Package integrity check failed or referenced assets are missing.';
 
   @override
   String architectImportProjectFailed(String error) {
@@ -14525,8 +13947,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTerrainContourIntervalShort => 'Δh';
 
   @override
-  String get architectTerrainContourIntervalHint =>
-      'Vertical elevation step (Δh) between contours. 0.00 = auto-calculated after 2 contours.';
+  String get architectTerrainContourIntervalHint => 'Vertical elevation step (Δh) between contours. 0.00 = auto-calculated after 2 contours.';
 
   @override
   String get architectTerrainEdgeTransition => 'Edge transition';
@@ -14558,8 +13979,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteOrientBuilding => 'Orient building';
 
   @override
-  String get architectSiteOrientBuildingTooltip =>
-      'Pick a site edge to straighten floor plans while keeping Site Plan on True North';
+  String get architectSiteOrientBuildingTooltip => 'Pick a site edge to straighten floor plans while keeping Site Plan on True North';
 
   @override
   String get architectSiteOrientStartHint => 'Tap start of alignment edge';
@@ -14568,8 +13988,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteOrientEndHint => 'Tap end of alignment edge';
 
   @override
-  String get architectSiteOrientReviewHint =>
-      'Use 90° to choose floor-plan up direction';
+  String get architectSiteOrientReviewHint => 'Use 90° to choose floor-plan up direction';
 
   @override
   String get architectSiteOrientRotate90 => '90°';
@@ -14584,16 +14003,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteOrientViewProjectNorth => 'Building';
 
   @override
-  String get architectSiteOrientToggleTooltip =>
-      'Switch Site Plan view between True North and Building orientation';
+  String get architectSiteOrientToggleTooltip => 'Switch Site Plan view between True North and Building orientation';
 
   @override
-  String get architectSiteOrientExistingBuildingTitle =>
-      'Existing building geometry';
+  String get architectSiteOrientExistingBuildingTitle => 'Existing building geometry';
 
   @override
-  String get architectSiteOrientExistingBuildingBody =>
-      'Keep the building in place relative to the parcel or keep it in place on the floor plan.';
+  String get architectSiteOrientExistingBuildingBody => 'Keep the building in place relative to the parcel or keep it in place on the floor plan.';
 
   @override
   String get architectSiteOrientSiteOnly => 'Keep floor plan position';
@@ -14625,8 +14041,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWallMoveExactDistance => 'Exact distance';
 
   @override
-  String get architectWallMoveExactDistanceHint =>
-      'Distance from the pre-drag position along the move direction. Use ± to reverse.';
+  String get architectWallMoveExactDistanceHint => 'Distance from the pre-drag position along the move direction. Use ± to reverse.';
 
   @override
   String get architectUnderlayEditOrientation => 'Edit orientation';
@@ -14638,8 +14053,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSiteOrientResetDone => 'Orientation reset';
 
   @override
-  String get appInfoOverviewSummary =>
-      'A fast, offline viewer engineered for CAD, 3D engineering models, PCB Gerber packages, vector graphics, and standard office documents.';
+  String get appInfoOverviewSummary => 'A fast, offline viewer engineered for CAD, 3D engineering models, PCB Gerber packages, vector graphics, and standard office documents.';
 
   @override
   String get appInfoLicensingSectionTitle => 'Licensing & Third-Party Notices';
@@ -14648,16 +14062,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appInfoCopyrightNotice => '© 2026 KoTo. All rights reserved.';
 
   @override
-  String get appInfoAcadrustNotice =>
-      'DWG engine powered by acadrust (MPL-2.0)';
+  String get appInfoAcadrustNotice => 'DWG engine powered by acadrust (MPL-2.0)';
 
   @override
-  String get appInfoOpenJpegNotice =>
-      'JPEG 2000 DICOM decompression powered by OpenJPEG (2-Clause BSD)';
+  String get appInfoOpenJpegNotice => 'JPEG 2000 DICOM decompression powered by OpenJPEG (2-Clause BSD)';
 
   @override
-  String get appInfoOfflinePrivateNotice =>
-      'No cloud dependencies • 100% Offline & Private';
+  String get appInfoOfflinePrivateNotice => 'No cloud dependencies • 100% Offline & Private';
 
   @override
   String get architectWizardSiteUnderlay => 'Site plan underlay (Surveyor)';
@@ -14675,8 +14086,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectPathwayCurveSegment => 'Curve pathway';
 
   @override
-  String get architectPathwayFlipTooltip =>
-      'Flip pathway side across leading line';
+  String get architectPathwayFlipTooltip => 'Flip pathway side across leading line';
 
   @override
   String get architectPathwayStopTooltip => 'Finish pathway';

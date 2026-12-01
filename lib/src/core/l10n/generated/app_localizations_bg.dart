@@ -6897,6 +6897,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSiteParcelTrace => 'Посочи върховете на имота';
 
   @override
+  String get architectSiteParcelPointMode => 'Точки';
+
+  @override
+  String get architectSiteParcelSideMode => 'Контур';
+
+  @override
   String get architectSiteParcelEdit => 'Посочи връх за преместване';
 
   @override
@@ -6912,17 +6918,17 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSitePickBoundary => 'Посочи имотна страна';
 
   @override
-  String get architectSiteParcelConnectSide => 'Посочи съседна отсечка';
+  String get architectSiteParcelConnectSide => 'Посочи съседна страна';
 
   @override
   String get architectSiteParcelConfirmSide => 'Потвърди отсечката';
 
   @override
-  String get architectSiteParcelRejectSide => 'Отхвърли отсечката';
+  String get architectSiteParcelRejectSide => 'Отхвърли избора';
 
   @override
   String get architectSiteParcelSideDoesNotFit =>
-      'Отсечката не пасва на контура';
+      'Страната не пасва на контура';
 
   @override
   String get architectSiteInvalidSetback => 'Линията не се побира в имота';

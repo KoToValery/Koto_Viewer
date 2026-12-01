@@ -7,6 +7,52 @@ import '../models/dxf_models.dart';
 class DxfMath {
   const DxfMath._();
 
+  static ({Offset center, double radius, double start, double sweep})? bulgeArc(
+    Offset p1,
+    Offset p2,
+    double bulge,
+  ) {
+    if (!bulge.isFinite || bulge.abs() < 1e-6) return null;
+    final chord = p2 - p1;
+    final length = chord.distance;
+    if (length < 1e-7) return null;
+    final normal = Offset(-chord.dy, chord.dx) / length;
+    final center =
+        p1 + chord / 2 + normal * (length * (1 - bulge * bulge) / (4 * bulge));
+    final radius = length * (1 + bulge * bulge) / (4 * bulge.abs());
+    if (!radius.isFinite) return null;
+    return (
+      center: center,
+      radius: radius,
+      start: (p1 - center).direction,
+      sweep: 4 * math.atan(bulge),
+    );
+  }
+
+  static Rect? polylineBounds(List<DxfPolylineVertex> vertices, bool closed) {
+    if (vertices.isEmpty) return null;
+    var bounds = Rect.fromPoints(vertices.first.offset, vertices.first.offset);
+    for (var i = 0; i < vertices.length; i++) {
+      final a = vertices[i];
+      bounds = bounds.expandToInclude(Rect.fromPoints(a.offset, a.offset));
+      if (i == vertices.length - 1 && !closed) break;
+      if (a.bulge.abs() < 1e-6) continue;
+      final b = vertices[(i + 1) % vertices.length];
+      final arc = bulgeArc(a.offset, b.offset, a.bulge);
+      if (arc == null) continue;
+      final minAngle = arc.start + math.min(0.0, arc.sweep);
+      final maxAngle = arc.start + math.max(0.0, arc.sweep);
+      final arcBounds = DxfArc(
+        center: arc.center,
+        radius: arc.radius,
+        startAngleDeg: minAngle * 180 / math.pi,
+        endAngleDeg: maxAngle * 180 / math.pi,
+      ).getBoundingBox(const {});
+      bounds = bounds.expandToInclude(arcBounds);
+    }
+    return bounds;
+  }
+
   /// Converts a polyline segment with bulge to a list of sample points (or a Path).
   static List<Offset> generateBulgeArcPoints(
     Offset p1,
@@ -14,44 +60,22 @@ class DxfMath {
     double bulge, {
     int maxSegments = 32,
   }) {
-    if (bulge.abs() < 1e-6) {
-      return [p1, p2];
-    }
-
-    final double d = (p2 - p1).distance;
-    if (d < 1e-7) {
-      return [p1];
-    }
-
-    final double theta = 4.0 * math.atan(bulge);
-    final double radius = (d / 2.0) * (1.0 + bulge * bulge) / (2.0 * bulge.abs());
-
-    // Midpoint of chord
-    final double mx = (p1.dx + p2.dx) / 2.0;
-    final double my = (p1.dy + p2.dy) / 2.0;
-
-    // Normal vector perpendicular to chord (pointing to the left of p1->p2)
-    final double nx = -(p2.dy - p1.dy) / d;
-    final double ny = (p2.dx - p1.dx) / d;
-
-    // Distance from midpoint to center
-    final double distToCenter = (d / 2.0) * (1.0 - bulge * bulge) / (2.0 * bulge);
-
-    final double cx = mx + nx * distToCenter;
-    final double cy = my + ny * distToCenter;
-
-    final double startAngle = math.atan2(p1.dy - cy, p1.dx - cx);
+    if (bulge.abs() < 1e-6) return [p1, p2];
+    if ((p2 - p1).distance < 1e-7) return [p1];
+    final arc = bulgeArc(p1, p2, bulge);
+    if (arc == null) return [p1, p2];
 
     // Number of segments proportional to included angle
-    final int segments = (maxSegments * (theta.abs() / (2 * math.pi))).clamp(4, maxSegments).toInt();
-    final double step = theta / segments;
+    final int segments = (maxSegments * (arc.sweep.abs() / (2 * math.pi)))
+        .clamp(4, maxSegments)
+        .toInt();
+    final double step = arc.sweep / segments;
 
     final List<Offset> points = [p1];
     for (int i = 1; i < segments; i++) {
-      final double angle = startAngle + i * step;
-      final double x = cx + radius * math.cos(angle);
-      final double y = cy + radius * math.sin(angle);
-      points.add(Offset(x, y));
+      points.add(
+        arc.center + Offset.fromDirection(arc.start + i * step, arc.radius),
+      );
     }
     points.add(p2);
     return points;

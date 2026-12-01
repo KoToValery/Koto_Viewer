@@ -47,6 +47,9 @@ class ArchitectSiteParcel {
 
   final List<Offset> vertices;
   final Map<int, double> setbacks;
+  /// Interior vertices of a single boundary side. Also tracks collinear CAD
+  /// subdivisions using the existing field name for saved projects.
+  final Set<int> arcInteriorVertices;
   late final List<({int sideIndex, ArchitectSiteSegment segment})>
   _trimmedSetbackEntries = List.unmodifiable(_trimSetbacksWithSides());
   late final List<ArchitectSiteSegment> trimmedSetbacks = List.unmodifiable([
@@ -56,7 +59,9 @@ class ArchitectSiteParcel {
   ArchitectSiteParcel(
     List<Offset> vertices, {
     Map<int, double> setbacks = const {},
+    Set<int> arcInteriorVertices = const {},
   }) : vertices = List.unmodifiable(vertices),
+       arcInteriorVertices = Set.unmodifiable(arcInteriorVertices),
        setbacks = Map.unmodifiable(setbacks);
 
   double get area => BimPolygonGeometry.signedArea(vertices).abs();
@@ -64,9 +69,72 @@ class ArchitectSiteParcel {
   ArchitectSiteSegment side(int index) =>
       (vertices[index], vertices[(index + 1) % vertices.length]);
 
+  late final List<int> _boundarySideByEdge = _groupBoundaryEdges();
+
+  List<int> _groupBoundaryEdges() {
+    final groups = List<int>.filled(vertices.length, 0);
+    if (groups.isEmpty) return groups;
+    var start = 0;
+    while (start < groups.length && arcInteriorVertices.contains(start)) {
+      start++;
+    }
+    if (start == groups.length) start = 0;
+    var group = start;
+    for (var step = 0; step < groups.length; step++) {
+      final i = (start + step) % groups.length;
+      if (!arcInteriorVertices.contains(i)) group = i;
+      groups[i] = group;
+    }
+    return groups;
+  }
+
+  List<int> boundarySideEdges(int index) {
+    final group = _boundarySideByEdge[index];
+    final edges = <int>[];
+    var edge = group;
+    do {
+      edges.add(edge);
+      edge = (edge + 1) % vertices.length;
+    } while (edge != group && _boundarySideByEdge[edge] == group);
+    return edges;
+  }
+
+  double? boundarySetback(int index) {
+    final edges = boundarySideEdges(index);
+    final distance = setbacks[edges.first];
+    return edges.every((edge) => setbacks[edge] == distance) ? distance : null;
+  }
+
+  bool hasBoundarySetback(int index) =>
+      boundarySideEdges(index).any(setbacks.containsKey);
+
+  bool hasTrimmedBoundarySetback(int index) {
+    final group = _boundarySideByEdge[index];
+    return _trimmedSetbackEntries.any(
+      (entry) => _boundarySideByEdge[entry.sideIndex] == group,
+    );
+  }
+
+  ArchitectSiteParcel withBoundarySetback(int index, double? distance) {
+    final next = Map<int, double>.of(setbacks);
+    for (final edge in boundarySideEdges(index)) {
+      if (distance == null) {
+        next.remove(edge);
+      } else {
+        next[edge] = distance;
+      }
+    }
+    return ArchitectSiteParcel(
+      vertices,
+      setbacks: next,
+      arcInteriorVertices: arcInteriorVertices,
+    );
+  }
+
   ArchitectSiteParcel withSetback(int index, double? distance) =>
       ArchitectSiteParcel(
         vertices,
+        arcInteriorVertices: arcInteriorVertices,
         setbacks: Map.of(setbacks)
           ..remove(index)
           ..addAll({index: ?distance}),
@@ -75,6 +143,9 @@ class ArchitectSiteParcel {
   ArchitectSiteParcel withVertices(List<Offset> nextVertices) =>
       ArchitectSiteParcel(
         nextVertices,
+        arcInteriorVertices: nextVertices.length == vertices.length
+            ? arcInteriorVertices
+            : _remapArcInteriors(nextVertices),
         setbacks: nextVertices.length == vertices.length || setbacks.isEmpty
             ? {
                 for (final e in setbacks.entries)
@@ -82,6 +153,15 @@ class ArchitectSiteParcel {
               }
             : _remapSetbacks(nextVertices),
       );
+
+  Set<int> _remapArcInteriors(List<Offset> nextVertices) {
+    if (arcInteriorVertices.isEmpty) return const {};
+    final points = {for (final i in arcInteriorVertices) vertices[i]};
+    return {
+      for (final (i, point) in nextVertices.indexed)
+        if (points.contains(point)) i,
+    };
+  }
 
   Map<int, double> _remapSetbacks(List<Offset> nextVertices) {
     final n = vertices.length;
@@ -171,11 +251,24 @@ class ArchitectSiteParcel {
         nextSetbacks[e.key] = e.value;
       }
     }
-    return ArchitectSiteParcel(nextVertices, setbacks: nextSetbacks);
+    return ArchitectSiteParcel(
+      nextVertices,
+      setbacks: nextSetbacks,
+      arcInteriorVertices: {
+        for (final i in arcInteriorVertices) i > edge ? i + 1 : i,
+        if (arcInteriorVertices.contains(edge) ||
+            arcInteriorVertices.contains((edge + 1) % vertices.length))
+          edge + 1,
+      },
+    );
   }
 
   ArchitectSiteParcel transformed(Offset Function(Offset) turn) =>
-      ArchitectSiteParcel(vertices.map(turn).toList(), setbacks: setbacks);
+      ArchitectSiteParcel(
+        vertices.map(turn).toList(),
+        setbacks: setbacks,
+        arcInteriorVertices: arcInteriorVertices,
+      );
 
   Map<String, dynamic> toJson() => {
     'vertices': [
@@ -183,6 +276,8 @@ class ArchitectSiteParcel {
     ],
     if (setbacks.isNotEmpty)
       'setbacks': {for (final e in setbacks.entries) '${e.key}': e.value},
+    if (arcInteriorVertices.isNotEmpty)
+      'arcInteriorVertices': arcInteriorVertices.toList()..sort(),
   };
 
   static ArchitectSiteParcel? fromJson(Object? raw) {
@@ -216,7 +311,16 @@ class ArchitectSiteParcel {
         }
       }
     }
-    return ArchitectSiteParcel(vertices, setbacks: setbacks);
+    final arcInteriors = raw['arcInteriorVertices'];
+    return ArchitectSiteParcel(
+      vertices,
+      setbacks: setbacks,
+      arcInteriorVertices: {
+        if (arcInteriors is List)
+          for (final i in arcInteriors.whereType<int>())
+            if (i >= 0 && i < vertices.length) i,
+      },
+    );
   }
 
   bool contains(Offset point) =>
@@ -608,7 +712,27 @@ class ArchitectSiteParcel {
       }
       if (best != null) result.add(best!);
     }
-    return result;
+    if (arcInteriorVertices.isEmpty) return result;
+
+    // Keep one clearance for each source side and its assigned offset.
+    (int, double?) groupFor(ArchitectSiteClearance candidate) => (
+      _boundarySideByEdge[candidate.sideIndex],
+      candidate.fromSetback ? setbacks[candidate.sideIndex] : null,
+    );
+    final tightest = <(int, double?), ArchitectSiteClearance>{};
+    for (final candidate in result) {
+      final group = groupFor(candidate);
+      final previous = tightest[group];
+      if (previous == null ||
+          candidate.signedDistance < previous.signedDistance) {
+        tightest[group] = candidate;
+      }
+    }
+    return [
+      for (final candidate in result)
+        if (identical(candidate, tightest[groupFor(candidate)]))
+          candidate,
+    ];
   }
 
   /// Returns the actual nearest-point pair for each finite parcel side.

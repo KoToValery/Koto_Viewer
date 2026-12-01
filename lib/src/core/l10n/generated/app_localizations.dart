@@ -12203,6 +12203,18 @@ abstract class AppLocalizations {
   /// **'Pick the parcel vertices'**
   String get architectSiteParcelTrace;
 
+  /// No description provided for @architectSiteParcelPointMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get architectSiteParcelPointMode;
+
+  /// No description provided for @architectSiteParcelSideMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get architectSiteParcelSideMode;
+
   /// No description provided for @architectSiteParcelEdit.
   ///
   /// In en, this message translates to:
@@ -12248,7 +12260,7 @@ abstract class AppLocalizations {
   /// No description provided for @architectSiteParcelRejectSide.
   ///
   /// In en, this message translates to:
-  /// **'Discard side'**
+  /// **'Discard selection'**
   String get architectSiteParcelRejectSide;
 
   /// No description provided for @architectSiteParcelSideDoesNotFit.

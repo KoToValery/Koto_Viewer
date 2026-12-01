@@ -27,6 +27,9 @@ builds filtered model-space documents.
 | Dimensions & viewports | `DxfDimension`, `DxfLeader`, `DxfMLeader`, `DxfViewport` | Dimensions, leaders, and paper-space viewports |
 | Document & measure tools | `DxfDocument`, `DxfUnit`, `DxfMeasureTool`, `DxfAnnotation`, `DxfMeasurement` | Master document model, unit conversion, and measurements |
 
+`[TAG:DXF_M_POLYLINE_ARC_BOUNDS]` delegates both polyline entity bounds to
+`DxfMath.polylineBounds`, including arc extrema for spatial queries and CAD picks.
+
 `DxfHatch.isWipeout` keeps opaque background-mask semantics on polygon geometry
 from native DWG. `DxfBlock.orderedCompiled` retains source entity order when masks
 are present, including nested inserts and constant attribute templates. Both

@@ -47,7 +47,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-    'Direct launch on Site Plan shows Select and a floating Add button',
+    'Direct launch on Site Plan shows Select and an Add button',
     (tester) async {
       final starter = ArchitectProject.starterWithCatalog(
         name: 'Site Category',
@@ -77,6 +77,7 @@ void main() {
         name: 'Site Category Switch',
         storeyCount: 1,
       );
+      final siteId = starter.siteStorey!.id;
       final floorStorey = starter.storeys.firstWhere((s) => s.isBuildingStorey);
       final floorId = floorStorey.id;
 
@@ -93,7 +94,12 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('architect-view-plan')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Site Plan'));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) => widget is CheckedPopupMenuItem<String> &&
+              widget.value == siteId,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(floorFirst.project.activeStorey.isSite, isTrue);
@@ -505,12 +511,21 @@ void main() {
       final north = find.byKey(const ValueKey('architect-site-north-toggle'));
       expect(north.hitTestable(), findsOneWidget);
       expect(tester.getRect(north).overlaps(tester.getRect(_addUnderlay)), isFalse);
+      final planMenu = find.byKey(const ValueKey('architect-view-plan'));
+      expect(
+        tester.getRect(north).top,
+        greaterThanOrEqualTo(tester.getRect(planMenu).bottom),
+      );
 
       // Select the geodetic CAD underlay.
       await tester.tapAt(workspace.screen(tester, const Offset(3, 2)));
       await tester.pumpAndSettle();
 
       expect(find.byType(ArchitectCadUnderlayBar), findsOneWidget);
+      expect(
+        tester.getRect(_addUnderlay).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(ArchitectCadUnderlayBar)).top),
+      );
       expect(
         find.byKey(const ValueKey('architect-underlay-edit-orientation')),
         findsOneWidget,
