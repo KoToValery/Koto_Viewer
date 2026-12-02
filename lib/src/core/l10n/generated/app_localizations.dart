@@ -19397,6 +19397,12 @@ abstract class AppLocalizations {
   /// **'Dot line'**
   String get commandIconLineDot;
 
+  /// No description provided for @commandIconDecorative3D.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Decor'**
+  String get commandIconDecorative3D;
+
   /// No description provided for @commandUiCopyThisError.
   ///
   /// In en, this message translates to:

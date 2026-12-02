@@ -5906,6 +5906,7 @@
   "commandIconRoofSlope": "Roof slope",
   "commandIconLineArrow": "Arrow line",
   "commandIconLineDot": "Dot line",
+  "commandIconDecorative3D": "3D Decor",
   "commandUiCopyThisError": "Copy this error",
   "commandUiErrorCopiedToClipboard": "Error copied to clipboard",
   "commandUiCopied": "Copied!",

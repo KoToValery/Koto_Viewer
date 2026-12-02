@@ -10716,6 +10716,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandIconLineDot => 'Линия с точка';
 
   @override
+  String get commandIconDecorative3D => '3D Декорации';
+
+  @override
   String get commandUiCopyThisError => 'Копиране на грешката';
 
   @override
