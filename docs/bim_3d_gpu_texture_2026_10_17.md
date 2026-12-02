@@ -1,6 +1,6 @@
 # Общ GPU viewport — втори етап
 
-Архитектурата, конструкциите и IFC използват една и съща постоянна Filament сцена през Thermion 0.5.0. Включеното по подразбиране „Ускорено 3D“ избира GPU texture на Windows и Android arm64. При грешка при инициализация/качване се използва native software depth renderer, а след него Canvas. Другите платформи запазват резервното визуализиране. Изборът „Съвместим режим“ изключва GPU сцената.
+Архитектурата, конструкциите и IFC използват общ 3D прозорец. На Windows той предпочита постоянната Filament сцена през Thermion 0.5.0. На Android по подразбиране се използва native software depth renderer с резервен Canvas. Това избягва OpenGL заявките за недостъпни времена на кадри, които могат да повтарят `eglGetFrameTimestampsANDROIDImpl: EGL_BAD_ACCESS`. За диагностика на Android arm64 Filament може да се включи с `--dart-define=CAD_3D_GPU_ENABLED=true`. При грешка при инициализация или качване на Filament прозорецът преминава към същите резервни рендерери. [Доклад за Filament](https://github.com/google/filament/issues/10104)
 
 ## Реализация
 
