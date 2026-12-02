@@ -11,15 +11,13 @@ import 'architect_stair_mesh.dart';
 
 class ArchitectStairPlanPainter {
   static void dashed(Canvas canvas, Path path, Paint paint, double scale) {
-    final dash = 5 / scale, gap = 3 / scale;
-    for (final metric in path.computeMetrics()) {
-      for (var start = 0.0; start < metric.length; start += dash + gap) {
-        canvas.drawPath(
-          metric.extractPath(start, math.min(start + dash, metric.length)),
-          paint,
-        );
-      }
-    }
+    architectDrawStyledPath(
+      canvas,
+      path,
+      paint,
+      lineType: 'DASHED',
+      dashPattern: [5 / scale, 3 / scale],
+    );
   }
 
   static void draw({

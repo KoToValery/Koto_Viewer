@@ -46,6 +46,7 @@ class Architect3dBuilder {
     ArchitectProject project, {
     bool previewGeometry = true,
     Map<Triangle3D, String>? sources,
+    bool detailedTerrainSources = false,
     bool cleanDrainage = false,
     Map<Triangle3D, String>? silhouetteGroups,
     Map<Triangle3D, bool>? projectionOcclusion,
@@ -67,6 +68,7 @@ class Architect3dBuilder {
       project,
       previewGeometry: previewGeometry,
       sources: sources,
+      detailedTerrainSources: detailedTerrainSources,
       cleanDrainage: cleanDrainage,
       silhouetteGroups: silhouetteGroups,
       projectionOcclusion: projectionOcclusion,
@@ -82,6 +84,7 @@ class Architect3dBuilder {
     ArchitectProject project, {
     bool previewGeometry = true,
     Map<Triangle3D, String>? sources,
+    bool detailedTerrainSources = false,
     bool cleanDrainage = false,
     Map<Triangle3D, String>? silhouetteGroups,
     Map<Triangle3D, bool>? projectionOcclusion,
@@ -328,6 +331,7 @@ class Architect3dBuilder {
       for (final zone in storey.zones) {
         if (!previewGeometry) continue;
         if (zone.polygon.length >= 3) {
+          final first = allTris.length;
           final z = storey.elevation + 0.005; // slightly above floor slab
           final zoneColor = zone.color.withValues(alpha: 0.85);
           Vector3 point(int index) {
@@ -352,6 +356,7 @@ class Architect3dBuilder {
               ),
             );
           }
+          mark(zone.id, first);
         }
       }
 
@@ -665,7 +670,12 @@ class Architect3dBuilder {
       }
     }
     if (previewGeometry) {
-      _appendLandscape3D(project, allTris, mark);
+      _appendLandscape3D(
+        project,
+        allTris,
+        mark,
+        detailedTerrainSources ? sources : null,
+      );
     }
     return Mesh3D(name: project.name, triangles: allTris);
   }
@@ -1553,6 +1563,7 @@ class Architect3dBuilder {
     ArchitectProject project,
     List<Triangle3D> allTris,
     void Function(String id, int from) mark,
+    Map<Triangle3D, String>? terrainSources,
   ) {
     final terrainSampler = ArchitectTerrainComposite.createSampler(
       project,
@@ -1630,6 +1641,7 @@ class Architect3dBuilder {
         bottomColor: const Color(0xFF6E553A),
         retainingWallColor: const Color(0xFF9E9A92),
         respectLayerVisibility: true,
+        sources: terrainSources,
       );
       if (tinTris.isNotEmpty) {
         allTris.addAll(tinTris);
@@ -1685,6 +1697,19 @@ class Architect3dBuilder {
               bottomColor: const Color(0xFF6E553A),
             ),
           );
+          if (terrainSources != null) {
+            for (var i = first; i < allTris.length; i++) {
+              final face = allTris[i];
+              final center = face.centroid;
+              terrainSources[face] = ArchitectTerrainComposite.selectionIdAt(
+                fallbackSurface,
+                Offset(center.x, center.y),
+                useProposed
+                    ? ArchitectTerrainComposite.proposedSelectionId
+                    : ArchitectTerrainComposite.existingSelectionId,
+              );
+            }
+          }
           mark('terrain_proposed', first);
         }
       }

@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_grid_axis.dart';
 import 'package:kotoview/src/features/architect/models/architect_door.dart';
 import 'package:kotoview/src/features/architect/models/architect_line_style.dart';
@@ -17,6 +20,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_dynamic_dime
 import 'package:kotoview/src/features/architect/rendering/architect_line_pattern.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_grid_axis_painter_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_line_presentation.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_snap_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -25,9 +29,14 @@ import 'package:kotoview/src/features/architect/services/architect_selection_can
 import 'package:kotoview/src/features/architect/services/architect_wall_overshoot_detector.dart';
 import 'package:kotoview/src/features/architect/services/architect_wall_relations.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_dynamic_dimension_painter.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_rotation_overlay.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_wall_overshoot_banner.dart';
+import 'package:kotoview/src/features/bim_editing/widgets/bim_numeric_keypad.dart';
+import 'package:kotoview/src/features/bim_editing/widgets/bim_offset_dialog.dart';
 
 import 'architect_editing_test.dart' as editing;
+import 'architect_tool_test_helper.dart' as tool_ui;
 import 'architect_workspace_interaction_test.dart' as workspace;
 
 const capture = ValueKey('architect-feedback-capture');
@@ -695,4 +704,774 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Mouse click fixes New Point candidate in place during subsequent hover',
+    (tester) async {
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [editing.wall('w', Offset.zero, const Offset(8, 0))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await phone(tester, model, 'en');
+      workspace.camera(tester).fit(const Rect.fromLTWH(-1, -3, 10, 6));
+      await tester.pumpAndSettle();
+
+      await editing.contextHold(tester, const Offset(2, 0));
+      await tester.tap(
+        find.byKey(const ValueKey('architect-radial-newPoint')),
+      );
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(2, 0)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(3, 0)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .01));
+
+      // Click fixes the point like lifting a finger on touch.
+      await mouse.down(workspace.screen(tester, const Offset(3, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .01));
+
+      // Moving the mouse toward the confirmation checkmark must not drag it.
+      await mouse.moveTo(workspace.screen(tester, const Offset(6, -2)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .01));
+
+      // Clicking another location repositions and fixes the candidate there.
+      await mouse.down(workspace.screen(tester, const Offset(5, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(5, .01));
+      await mouse.moveTo(workspace.screen(tester, const Offset(1, -2)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(5, .01));
+
+      await mouse.removePointer();
+      await editing.acceptGeometryCommand(tester);
+      expect(model.project.activeStorey.walls, hasLength(2));
+      expect(
+        model.project.activeStorey.walls.first.endPoint.dx,
+        closeTo(5, .01),
+      );
+    },
+  );
+
+  testWidgets(
+    'Windows desktop mouse click fixes New Point on Terrain in Pan mode and checkmark confirms',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final starter = ArchitectProject.starterWithCatalog(
+        name: 'Terrain',
+        storeyCount: 1,
+      );
+      final project = starter.copyWith(
+        activeStoreyId: starter.siteStorey!.id,
+        proposedTerrain: const ArchitectTerrainSurface(
+          state: ArchitectTerrainState.proposed,
+          boundaries: [
+            ArchitectTerrainBoundary(
+              id: 'bnd',
+              polygon: [
+                Offset.zero,
+                Offset(8, 0),
+                Offset(8, 6),
+                Offset(0, 6),
+              ],
+            ),
+          ],
+        ),
+      );
+      final model = ArchitectCommandController(project);
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-2, -3, 12, 11));
+      await tester.pumpAndSettle();
+
+      // Ensure Pan / navigation mode is active before opening New Point.
+      await tester.tap(find.byKey(const ValueKey('architect-tool-pan')));
+      await tester.pumpAndSettle();
+
+      await editing.contextHold(tester, const Offset(4, 0));
+      await tester.tap(
+        find.byKey(const ValueKey('architect-radial-newPoint')),
+      );
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(4, 0)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(3, 0)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .05));
+
+      await mouse.down(workspace.screen(tester, const Offset(3, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .05));
+
+      // Moving the cursor toward the checkmark must keep the terrain point locked.
+      await mouse.moveTo(workspace.screen(tester, const Offset(7, -2)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .05));
+
+      await mouse.removePointer();
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+      await tester.pumpAndSettle();
+
+      final poly = model.project.proposedTerrain.boundaries.single.polygon;
+      expect(poly, hasLength(5));
+      expect(
+        poly.any((p) => (p - const Offset(3, 0)).distance < 0.05),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Slab New Point locks on mouse click and confirms with Enter and NumpadEnter',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final model = editing.seeded(
+        const ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          slabs: [
+            ArchitectSlab(
+              id: 'slab',
+              polygon: [
+                Offset.zero,
+                Offset(8, 0),
+                Offset(8, 6),
+                Offset(0, 6),
+              ],
+            ),
+          ],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-2, -3, 12, 11));
+      await tester.pumpAndSettle();
+
+      await workspace.wallTap(tester, const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('hatch-edit-new-point')));
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(4, 0)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(2.5, 0)));
+      await tester.pump();
+      await mouse.down(workspace.screen(tester, const Offset(2.5, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      await mouse.moveTo(workspace.screen(tester, const Offset(7, -2)));
+      await tester.pump();
+      expect(
+        workspace.overlay(tester).newPointCandidate!.dx,
+        closeTo(2.5, .05),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.slabs.single.polygon, hasLength(5));
+
+      // Repeat with NumpadEnter after placing a second point.
+      await tester.tap(find.byKey(const ValueKey('hatch-edit-new-point')));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(workspace.screen(tester, const Offset(6, 0)));
+      await tester.pump();
+      await mouse.down(workspace.screen(tester, const Offset(6, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await mouse.moveTo(workspace.screen(tester, const Offset(1, -2)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(6, .05));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.slabs.single.polygon, hasLength(6));
+
+      await mouse.removePointer();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Escape acts as X cancel and Offset locks on mouse click then confirms with Enter',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [editing.wall('w', Offset.zero, const Offset(8, 0))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-2, -4, 12, 10));
+      await tester.pumpAndSettle();
+
+      // Escape dismisses radial menu first without losing wall selection.
+      await editing.contextHold(tester, const Offset(4, 0));
+      expect(
+        find.byKey(const ValueKey('architect-radial-newPoint')),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-radial-newPoint')),
+        findsNothing,
+      );
+      expect(model.project.activeStorey.walls, hasLength(1));
+
+      // Escape cancels an active New Point session without mutating the wall.
+      await editing.contextHold(tester, const Offset(4, 0));
+      await tester.tap(
+        find.byKey(const ValueKey('architect-radial-newPoint')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-new-point-banner')),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-new-point-banner')),
+        findsNothing,
+      );
+      expect(model.project.activeStorey.walls, hasLength(1));
+
+      // Offset locks side on mouse click (even with slight >8px jitter) and confirms on Enter.
+      await editing.contextHold(tester, const Offset(4, 0));
+      while (find
+          .byKey(const ValueKey('architect-radial-offset'))
+          .evaluate()
+          .isEmpty) {
+        await tester.tap(find.byKey(const ValueKey('architect-radial-more')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('architect-radial-offset')));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('architect-offset-distance')),
+      );
+      while (field.controller!.text.isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('architect-offset-key-⌫')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('architect-offset-key-1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(4, -2)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(4, -2)));
+      await tester.pump();
+      final downAt = workspace.screen(tester, const Offset(4, -2));
+      await mouse.down(downAt);
+      // Slight 12px mouse jitter during click must not trigger Pan cancellation.
+      await mouse.moveTo(downAt + const Offset(12, 0));
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      // Hovering to the opposite side must keep the locked offset side.
+      await mouse.moveTo(workspace.screen(tester, const Offset(4, 3)));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('architect-offset-direction')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('architect-command-apply')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        model.project.activeStorey.walls.any(
+          (w) => (w.startPoint.dy - -1).abs() < .05,
+        ),
+        isTrue,
+      );
+
+      await mouse.removePointer();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Package 1: K toggles Cut, Ctrl+A/Delete/Ctrl+Z/Ctrl+Y and F3/F8 Ortho work cleanly',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [
+            editing.wall('w1', Offset.zero, const Offset(6, 0)),
+            editing.wall('w2', const Offset(6, 0), const Offset(6, 4)),
+          ],
+          slabs: const [
+            ArchitectSlab(
+              id: 'slab1',
+              polygon: [
+                Offset(1, 1),
+                Offset(4, 1),
+                Offset(4, 3),
+                Offset(1, 3),
+              ],
+            ),
+          ],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-2, -3, 12, 10));
+      await tester.pumpAndSettle();
+
+      // K starts Cut session and K again cancels cleanly without mutating the model.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.architectWallCutHint), findsAtLeastNWidgets(1));
+      expect(find.byKey(const ValueKey('architect-command-cancel')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.architectWallCutHint), findsNothing);
+      expect(model.project.activeStorey.walls, hasLength(2));
+
+      // Ctrl+A selects all visible elements, Delete deletes in 1 step, Ctrl+Z/Ctrl+Y undo/redo.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.walls, isEmpty);
+      expect(model.project.activeStorey.slabs, isEmpty);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.walls, hasLength(2));
+      expect(model.project.activeStorey.slabs, hasLength(1));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.walls, isEmpty);
+      expect(model.project.activeStorey.slabs, isEmpty);
+
+      // Restore elements via Ctrl+Z, then test F3 Snap and F8 Ortho wall constraint.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.snapDisabledTooltip), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.snapEnabledTooltip), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f8);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.orthoEnabledTooltip), findsOneWidget);
+
+      await tool_ui.choose(tester, Icons.line_weight_rounded);
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(0, -1)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(0, -1)));
+      await mouse.down(workspace.screen(tester, const Offset(0, -1)));
+      await mouse.up();
+      await tester.pump();
+
+      // Move diagonally (dx=4, dy=-0.6) -> Ortho locks wall strictly horizontal at y=-1.
+      final endScreen = workspace.screen(tester, const Offset(4, -1.6));
+      await mouse.moveTo(endScreen);
+      await tester.pump();
+      await mouse.down(endScreen);
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      final draftedWall = model.project.activeStorey.walls.last;
+      expect(draftedWall.startPoint.dy, closeTo(-1, 1e-4));
+      expect(draftedWall.endPoint.dy, closeTo(-1, 1e-4));
+      expect(draftedWall.endPoint.dx, closeTo(4, 1e-4));
+
+      await mouse.removePointer();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Package 1: Space pans mid-draft and TextField preserves input',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [editing.wall('w1', Offset.zero, const Offset(4, 0))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-2, -3, 10, 8));
+      await tester.pumpAndSettle();
+
+      // Start wall draft, hold Space and pan with primary mouse drag without losing draft.
+      await tool_ui.choose(tester, Icons.line_weight_rounded);
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(0, 2)),
+      );
+      await mouse.down(workspace.screen(tester, const Offset(0, 2)));
+      await mouse.up();
+      await tester.pump();
+
+      final beforePan = workspace.camera(tester).translation;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await mouse.down(const Offset(400, 300));
+      await mouse.moveTo(const Offset(460, 330));
+      await mouse.up();
+      await tester.pump();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+
+      expect(
+        workspace.camera(tester).translation,
+        beforePan + const Offset(60, 30),
+      );
+      expect(model.project.activeStorey.walls, hasLength(1));
+
+      // Next click still completes the in-progress wall.
+      final endPt = workspace.screen(tester, const Offset(3, 2));
+      await mouse.moveTo(endPt);
+      await mouse.down(endPt);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.walls, hasLength(2));
+
+      // Cancel active tool, open Find & Select via Ctrl+F and verify TextField receives k, space, backspace.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final specCheckbox = find.descendant(
+        of: find.ancestor(
+          of: find.text(l10n.architectDoorSpecId),
+          matching: find.byType(Row),
+        ),
+        matching: find.byType(Checkbox),
+      );
+      await tester.tap(specCheckbox);
+      await tester.pumpAndSettle();
+      final specField = find.ancestor(
+        of: find.text(l10n.architectDoorSpecId),
+        matching: find.byType(Row),
+      );
+      final textFieldFinder = find.descendant(
+        of: specField,
+        matching: find.byType(TextField),
+      );
+      await tester.tap(textFieldFinder);
+      await tester.pumpAndSettle();
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyK), isFalse);
+      await tester.enterText(textFieldFinder, 'k ');
+      await tester.pump();
+      expect(tester.widget<TextField>(textFieldFinder).controller!.text, 'k ');
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      expect(tester.widget<TextField>(textFieldFinder).controller!.text, 'k');
+      expect(find.byKey(const ValueKey('architect-command-cancel')), findsNothing);
+      expect(model.project.activeStorey.walls, hasLength(2));
+
+      await mouse.removePointer();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Package 1: Standalone SiteParcelOverlay confirms with Enter and cancels with Escape',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final starter = ArchitectProject.starter(name: 'Test Site');
+      final model = ArchitectCommandController(
+        starter.copyWith(activeStoreyId: starter.siteStorey!.id),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-2, -2, 10, 10));
+      await tester.pumpAndSettle();
+
+      final parcelBtn = find.byKey(const ValueKey('architect-site-action-parcel'));
+      if (parcelBtn.evaluate().isEmpty) {
+        final railLandscape = find.byKey(
+          const ValueKey('architect-category-rail-landscape'),
+        );
+        if (railLandscape.evaluate().isNotEmpty) {
+          await tester.ensureVisible(railLandscape);
+          await tester.tap(railLandscape);
+        } else {
+          await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
+          await tester.pumpAndSettle();
+          final landscape = find.byKey(
+            const ValueKey('architect-category-landscape'),
+          );
+          await tester.ensureVisible(landscape);
+          await tester.tap(landscape);
+        }
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(parcelBtn);
+      await tester.tap(parcelBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-site-parcel-cancel')),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-site-parcel-cancel')),
+        findsNothing,
+      );
+
+      await tester.tap(parcelBtn);
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: workspace.screen(tester, Offset.zero));
+      for (final p in const [
+        Offset.zero,
+        Offset(5, 0),
+        Offset(5, 4),
+        Offset(0, 4),
+      ]) {
+        final s = workspace.screen(tester, p);
+        await mouse.moveTo(s);
+        await mouse.down(s);
+        await mouse.up();
+        await tester.pump();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(model.project.siteStorey?.siteParcel?.vertices, hasLength(4));
+
+      await mouse.removePointer();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Package 2: Desktop cursors and hardware keyboard input in numeric dialogs',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [editing.wall('w1', Offset.zero, const Offset(4, 0))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await tester.pumpAndSettle();
+
+      MouseRegion canvasRegion() => tester.widget<MouseRegion>(
+        find
+            .descendant(
+              of: find.byType(ArchitectViewport),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+
+      expect(canvasRegion().cursor, SystemMouseCursors.grab);
+      await tool_ui.choose(tester, Icons.line_weight_rounded);
+      await tester.pumpAndSettle();
+      expect(canvasRegion().cursor, SystemMouseCursors.precise);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(canvasRegion().cursor, SystemMouseCursors.grab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(canvasRegion().cursor, SystemMouseCursors.precise);
+
+      // Hardware Numpad + Enter + Delete + Escape in readOnly numeric dialogs.
+      BimElementOffsetOptions? offsetResult;
+      double? numericResult;
+      ({Offset pivot, double rad})? rotationResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  TextButton(
+                    key: const ValueKey('open-offset'),
+                    onPressed: () async {
+                      offsetResult = await showBimElementOffsetDialog(
+                        context,
+                        unitToMeters: 1.0,
+                        unitSymbol: 'm',
+                      );
+                    },
+                    child: const Text('Offset'),
+                  ),
+                  TextButton(
+                    key: const ValueKey('open-num'),
+                    onPressed: () async {
+                      numericResult = await BimNumericKeypad.showInputDialog(
+                        context,
+                        title: 'Value',
+                        initialText: '10',
+                      );
+                    },
+                    child: const Text('Numeric'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('open-offset')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadDecimal);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(offsetResult?.distance, closeTo(2.5, 1e-9));
+
+      await tester.tap(find.byKey(const ValueKey('open-offset')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(offsetResult, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('open-num')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+      await tester.pumpAndSettle();
+      expect(numericResult, closeTo(32, 1e-9));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: ArchitectRotationOverlay(
+              initialPivot: Offset.zero,
+              toModel: (p) => p,
+              toScreen: (p) => p,
+              snap: (p, touch, sel) => const _DummySnapResult(),
+              localizeSnap: (s) => s,
+              onPreview: (_, _) {},
+              onApply: (pivot, rad) => rotationResult = (pivot: pivot, rad: rad),
+              onNavigate: (_, _, _) {},
+              onCancel: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-rotation-exact')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(rotationResult?.rad, closeTo(math.pi / 4, 1e-9));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _DummySnapResult extends ArchitectSnapResult {
+  const _DummySnapResult() : super(point: Offset.zero);
 }

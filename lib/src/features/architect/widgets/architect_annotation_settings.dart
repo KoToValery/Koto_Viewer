@@ -124,27 +124,32 @@ class _ArchitectTypographyProfilePanelState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final preset in ArchitectDrawingScale.presets)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    key: ValueKey('architect-font-scale-$preset'),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    label: Text(
-                      _hasScaleOverride(preset) ? '1:$preset •' : '1:$preset',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: _scale == preset,
-                    onSelected: (_) => setState(() => _scale = preset),
-                  ),
-                ),
-            ],
+        DropdownButtonFormField<int>(
+          key: const ValueKey('architect-font-scale-dropdown'),
+          initialValue: _scale,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l.architectSheetScale,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
+          items: [
+            for (final preset in ArchitectDrawingScale.presets)
+              DropdownMenuItem<int>(
+                key: ValueKey('architect-font-scale-$preset'),
+                value: preset,
+                child: Text(
+                  _hasScaleOverride(preset) ? '1:$preset •' : '1:$preset',
+                ),
+              ),
+          ],
+          onChanged: (preset) {
+            if (preset != null) setState(() => _scale = preset);
+          },
         ),
         const SizedBox(height: 8),
         for (final role in ArchitectAnnotationRole.editableRoles) ...[

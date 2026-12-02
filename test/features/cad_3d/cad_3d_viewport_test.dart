@@ -15,12 +15,17 @@ import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_camera.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_feature_edges.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_gpu_bindings.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_mesh_painter.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_picking.dart';
 import 'package:kotoview/src/features/cad_3d/widgets/cad_3d_viewport.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/models/architect_door.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
+import 'package:kotoview/src/features/architect/models/architect_window.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.dart';
+import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_3d_viewport.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
 import 'package:kotoview/src/features/structural_designer/models/structural_element.dart';
 import 'package:kotoview/src/features/structural_designer/widgets/structural_3d_viewport.dart';
 import 'package:kotoview/src/features/dxf_3d_viewer/dxf_3d_viewer_screen.dart';
@@ -136,6 +141,39 @@ Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
 void main() {
   setUpAll(qa.loadQaFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('3D picking uses the panned projection and nearest face', () {
+    Triangle3D face(double y) => Triangle3D(
+      v0: Vector3(0, y, 0),
+      v1: Vector3(3, y, 0),
+      v2: Vector3(0, y, 4),
+    );
+    final front = face(0);
+    final back = face(2);
+    final mesh = Mesh3D(name: 'Faces', triangles: [back, front]);
+    final camera = Cad3DCamera(
+      yaw: 0,
+      pitch: 0,
+      zoom: 1.75,
+      panOffset: const Offset(74, 38),
+    );
+    const size = Size(400, 300);
+    const target = Vector3(.5, 0, .5);
+    final screen = camera.projectToScreen(
+      camera.transformVertex(target - mesh.bounds.center),
+      size,
+      size.shortestSide * .55 / mesh.bounds.maxDimension,
+    );
+    final ray = Cad3DPickRay.fromScreen(
+      camera: camera,
+      bounds: mesh.bounds,
+      viewport: size,
+      position: screen,
+    )!;
+    final hit = ray.firstHit(mesh.triangles)!;
+    expect(hit.triangle, same(front));
+    expect((hit.point - target).length, closeTo(0, 1e-10));
+  });
 
   test(
     'walk uses explicit model units even for a building larger than 500m',
@@ -602,7 +640,7 @@ END-ISO-10303-21;
       final commands = workspace.commands();
       addTearDown(commands.dispose);
       await workspace.open(tester, commands);
-      await tester.tap(find.byTooltip('3D Model'));
+      await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
       await tester.pumpAndSettle();
       expect(find.byType(Architect3dViewport), findsOneWidget);
       final mesh = painter(tester).mesh;
@@ -614,9 +652,134 @@ END-ISO-10303-21;
       await tester.pumpAndSettle();
       expect(painter(tester).mesh, same(mesh));
       expect(commands.undoCount, undo);
-      await tester.tap(find.byTooltip('2D Plan'));
+      await tester.tap(find.byKey(const ValueKey('architect-3d-back-to-plan')));
       await tester.pumpAndSettle();
       expect(find.byType(Cad3DViewport), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '3D opening selection edits the owning storey and preserves undo',
+    (tester) async {
+      final commands = ArchitectCommandController(
+        project().copyWith(
+          storeys: [
+            const ArchitectStorey(id: 's', name: 'Ground'),
+            const ArchitectStorey(
+              id: 'upper',
+              name: 'Upper',
+              elevation: 3,
+              walls: [
+                ArchitectWall(
+                  id: 'host',
+                  startPoint: Offset.zero,
+                  endPoint: Offset(8, 0),
+                  doors: [
+                    ArchitectDoor(
+                      id: 'door',
+                      wallId: 'host',
+                      offsetRatio: .75,
+                      uuid: 'door',
+                      openAngleDeg: 0,
+                    ),
+                  ],
+                  windows: [
+                    ArchitectWindow(
+                      id: 'window',
+                      wallId: 'host',
+                      offsetRatio: .25,
+                      uuid: 'window',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      addTearDown(commands.dispose);
+      await workspace.open(tester, commands);
+      await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
+      await tester.pumpAndSettle();
+
+      final viewport = find.byKey(const ValueKey('cad-3d-input'));
+      final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
+      view.controller.setPreset(Cad3DViewPreset.front);
+      await tester.pumpAndSettle();
+      final size = tester.getSize(viewport);
+      final scale = size.shortestSide * .55 / view.mesh.bounds.maxDimension;
+      final camera = view.controller.camera;
+      final wall = commands.project.storeys.last.walls.single;
+      final base = commands.project.storeys.last.elevation + wall.baseOffset;
+      Offset screen(Vector3 point) =>
+          tester.getTopLeft(viewport) +
+          camera.projectToScreen(
+            camera.transformVertex(point - view.mesh.bounds.center),
+            size,
+            scale,
+          );
+
+      final action = find.byKey(
+        const ValueKey('architect-3d-selection-properties'),
+      );
+      final undoCount = commands.undoCount;
+      await tester.tapAt(screen(Vector3(6, 0, base + 1)));
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(action, findsOneWidget);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      var dialog = tester.widget<ArchitectElementPropertiesDialog>(
+        find.byType(ArchitectElementPropertiesDialog),
+      );
+      expect(dialog.elementIds, {'door'});
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(screen(Vector3(2, 0, base + 1.5)));
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(action).width, lessThan(size.width / 2));
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      dialog = tester.widget<ArchitectElementPropertiesDialog>(
+        find.byType(ArchitectElementPropertiesDialog),
+      );
+      expect(dialog.elementIds, {'window'});
+      expect(dialog.project.activeStoreyId, 'upper');
+      expect(commands.project.activeStoreyId, 's');
+      expect(commands.undoCount, undoCount);
+
+      final flip = find.descendant(
+        of: find.byKey(const ValueKey('architect-property-window-flip')),
+        matching: find.byType(Checkbox),
+      );
+      await tester.ensureVisible(flip);
+      await tester.tap(flip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
+      await tester.pumpAndSettle();
+      expect(commands.project.activeStoreyId, 's');
+      expect(
+        commands.project.storeys.last.walls.single.windows.single.isFlipped,
+        isTrue,
+      );
+      expect(commands.undoCount, undoCount + 1);
+      commands.undo();
+      await tester.pumpAndSettle();
+      expect(
+        commands.project.storeys.last.walls.single.windows.single.isFlipped,
+        isFalse,
+      );
+
+      await tester.tapAt(
+        tester.getTopLeft(viewport) + Offset(size.width / 2, 20),
+      );
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      expect(painter(tester).selectedTriangles, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );

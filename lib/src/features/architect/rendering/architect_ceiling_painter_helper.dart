@@ -24,16 +24,6 @@ class ArchitectCeilingPainterHelper {
     Set<String> selectedElementIds = const {},
     AppLocalizations? l10n,
   }) {
-    final fillArmstrong = Paint()
-      ..color = palette.isDark
-          ? const Color(0x1800E5FF)
-          : const Color(0x0D00838F)
-      ..style = PaintingStyle.fill;
-    final fillGypsum = Paint()
-      ..color = palette.isDark
-          ? const Color(0x1480CBC4)
-          : const Color(0x0A37474F)
-      ..style = PaintingStyle.fill;
     final fillSelected = Paint()
       ..color = const Color(0x2600E5FF)
       ..style = PaintingStyle.fill;
@@ -85,14 +75,9 @@ class ArchitectCeilingPainterHelper {
       );
 
       if (!path.getBounds().isEmpty) {
-        canvas.drawPath(
-          path,
-          isSelected
-              ? fillSelected
-              : (ceiling.type == SuspendedCeilingType.armstrong
-                    ? fillArmstrong
-                    : fillGypsum),
-        );
+        if (isSelected) {
+          canvas.drawPath(path, fillSelected);
+        }
 
         if (ceiling.type == SuspendedCeilingType.armstrong) {
           final gridLines = ArchitectCeilingGeometry.armstrongGridLines(

@@ -135,17 +135,28 @@ class _ArcDimensionState extends State<ArchitectWallArcDimensionDialog> {
           if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
             return KeyEventResult.ignored;
           }
-          if (event.logicalKey == LogicalKeyboardKey.enter && !_invalid) {
+          if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+            Navigator.pop(context);
+            return KeyEventResult.handled;
+          }
+          if (BimNumericKeypad.isConfirmKey(event.logicalKey) && !_invalid) {
             Navigator.pop(context, _wall);
             return KeyEventResult.handled;
           }
-          final character = event.character;
-          if (character != null && RegExp(r'^[0-9.,-]$').hasMatch(character)) {
-            _key(character);
+          if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+            setState(() {
+              _input = '';
+              _evaluate();
+            });
             return KeyEventResult.handled;
           }
-          if (event.logicalKey == LogicalKeyboardKey.backspace) {
-            _key('⌫');
+          final mapped = BimNumericKeypad.keyFromEvent(
+            event,
+            allowNegative: true,
+            decimals: _decimals,
+          );
+          if (mapped != null) {
+            _key(mapped);
             return KeyEventResult.handled;
           }
           return KeyEventResult.ignored;

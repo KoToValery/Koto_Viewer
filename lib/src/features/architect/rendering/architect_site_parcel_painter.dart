@@ -220,38 +220,57 @@ abstract final class ArchitectSiteParcelPainter {
     architectDrawingSources(canvas, const [], 'siteSetback');
     final red = Paint()
       ..color = palette.foreground(const Color(0xFFC62828))
+      ..style = PaintingStyle.stroke
       ..strokeWidth = pen(.25, 1.5);
     final dash = pen(3, 9), gap = pen(1.5, 4);
     final period = dash + gap;
-    Offset? previousEnd;
-    var phase = 0.0;
-    for (final (a, b) in setbackPreview ?? parcel.trimmedSetbacks) {
-      final length = (b - a).distance;
-      if (length < 1e-8) continue;
-      if (previousEnd == null || (a - previousEnd).distance > 1e-6) {
-        phase = 0;
+    final setbackSegments = setbackPreview ?? parcel.trimmedSetbacks;
+    if (canvas is ArchitectVectorCanvas && visibleBounds == null) {
+      final setbackPath = Path();
+      Offset? prev;
+      for (final (a, b) in setbackSegments) {
+        if ((b - a).distance < 1e-8) continue;
+        if (prev == null || (a - prev).distance > 1e-6) {
+          setbackPath.moveTo(a.dx, a.dy);
+        }
+        setbackPath.lineTo(b.dx, b.dy);
+        prev = b;
       }
-      final startPhase = phase;
-      phase = (phase + length) % period;
-      previousEnd = b;
-      final direction = (b - a) / length;
-      final clipped = visibleBounds == null
-          ? (a, b)
-          : BimLineGeometry.visibleSegment(a, b, visibleBounds.inflate(dash));
-      if (clipped == null) continue;
-      final first =
-          (((clipped.$1 - a).distance + startPhase) / period).floor() *
-              period - startPhase;
-      final last = (clipped.$2 - a).distance;
-      for (var d = first; d < last; d += period) {
-        final from = math.max(0.0, d);
-        final to = math.min(d + dash, length);
-        if (to <= from) continue;
-        canvas.drawLine(
-          a + direction * from,
-          a + direction * to,
-          red,
-        );
+      architectDrawStyledPath(
+        canvas,
+        setbackPath,
+        red,
+        lineType: 'DASHED',
+        dashPattern: [dash, gap],
+      );
+    } else {
+      Offset? previousEnd;
+      var phase = 0.0;
+      for (final (a, b) in setbackSegments) {
+        final length = (b - a).distance;
+        if (length < 1e-8) continue;
+        if (previousEnd == null || (a - previousEnd).distance > 1e-6) {
+          phase = 0;
+        }
+        final startPhase = phase;
+        phase = (phase + length) % period;
+        previousEnd = b;
+        final direction = (b - a) / length;
+        final clipped = visibleBounds == null
+            ? (a, b)
+            : BimLineGeometry.visibleSegment(a, b, visibleBounds.inflate(dash));
+        if (clipped == null) continue;
+        final first =
+            (((clipped.$1 - a).distance + startPhase) / period).floor() *
+                period -
+            startPhase;
+        final last = (clipped.$2 - a).distance;
+        for (var d = first; d < last; d += period) {
+          final from = math.max(0.0, d);
+          final to = math.min(d + dash, length);
+          if (to <= from) continue;
+          canvas.drawLine(a + direction * from, a + direction * to, red);
+        }
       }
     }
 

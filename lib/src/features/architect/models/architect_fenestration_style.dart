@@ -980,6 +980,7 @@ class ArchitectFenestrationStyle {
   /// Draws the horizontal 2D architectural CAD plan cut of the window/door in the wall.
   void paintPlan2D({
     required Canvas canvas,
+    String? elementId,
     ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
     required Offset wallStart,
     required Offset wallEnd,
@@ -1025,20 +1026,12 @@ class ArchitectFenestrationStyle {
       ..strokeWidth = (isSelected ? 2.2 : 1.4) / zoomScale
       ..style = PaintingStyle.stroke;
 
-    final frameFillPaint = Paint()
-      ..color = const Color(0xFFECEFF1)
-      ..style = PaintingStyle.fill;
-
     final casingPaint = Paint()
       ..color = isSelected
           ? const Color(0xFF00E5FF)
           : palette.foreground(const Color(0xFF546E7A))
       ..strokeWidth = 1.5 / zoomScale
       ..style = PaintingStyle.stroke;
-
-    final casingFillPaint = Paint()
-      ..color = const Color(0xFFF4F5F6)
-      ..style = PaintingStyle.fill;
 
     // 1. Cut rough wall opening through wall body (Fill with white mask)
     final maskHalfThick = halfWallThick + 1.5 / zoomScale;
@@ -1064,7 +1057,7 @@ class ArchitectFenestrationStyle {
       architectDrawKnockout(canvas, openingPath, palette.background);
     }
 
-    // 2. Wall jamb edges (Линии на зида при светлия отвор)
+    // 2. Wall jamb edges (Линии на зида при светлия отвор) - stay on A-WALL
     if (!wallGeometryProvided) {
       canvas.drawLine(
         pLeftBase - n * halfWallThick,
@@ -1077,6 +1070,11 @@ class ArchitectFenestrationStyle {
         framePaint,
       );
     }
+    architectDrawingSources(
+      canvas,
+      {?elementId},
+      kind == FenestrationKind.door ? 'door' : 'window',
+    );
     // 3. Frame Positioning: Center in masonry core (5-chamber depth = 70 mm)
     // Frame center is offset along normal by (exteriorSign * (wallThickness - coreThickness)/2) if asymmetric
     final resolvedCoreShift =
@@ -1103,7 +1101,6 @@ class ArchitectFenestrationStyle {
         ..lineTo(c4.dx, c4.dy)
         ..close();
 
-      canvas.drawPath(path, frameFillPaint);
       canvas.drawPath(path, framePaint);
     }
 
@@ -1148,7 +1145,6 @@ class ArchitectFenestrationStyle {
         ..lineTo((b + n * halfFrameDepth).dx, (b + n * halfFrameDepth).dy)
         ..lineTo((a + n * halfFrameDepth).dx, (a + n * halfFrameDepth).dy)
         ..close();
-      canvas.drawPath(path, frameFillPaint);
       canvas.drawPath(path, framePaint);
     }
     final doorLeaves = doorPlanLeaves(
@@ -1185,13 +1181,16 @@ class ArchitectFenestrationStyle {
       while (sweep < -math.pi) {
         sweep += 2 * math.pi;
       }
-      for (var angle = 0.0; angle < sweep.abs(); angle += .08) {
-        canvas.drawArc(
+      if (sweep.abs() > 1e-4 && leaf.length > 1e-4) {
+        final stepLen = math.max(0.02, 0.08 * leaf.length);
+        architectDrawStyledArc(
+          canvas,
           Rect.fromCircle(center: a, radius: leaf.length),
-          start + sweep.sign * angle,
-          sweep.sign * math.min(.052, sweep.abs() - angle),
-          false,
+          start,
+          sweep,
           framePaint,
+          lineType: 'DASHED',
+          dashPattern: [stepLen * 0.65, stepLen * 0.35],
         );
       }
     }
@@ -1219,7 +1218,6 @@ class ArchitectFenestrationStyle {
           ..lineTo(lc3.dx, lc3.dy)
           ..lineTo(lc4.dx, lc4.dy)
           ..close();
-        canvas.drawPath(leftCasingPath, casingFillPaint);
         canvas.drawPath(leftCasingPath, casingPaint);
 
         // Right Casing Ear: from pRight to (pRight + u * casingWidth)
@@ -1234,7 +1232,6 @@ class ArchitectFenestrationStyle {
           ..lineTo(rc3.dx, rc3.dy)
           ..lineTo(rc4.dx, rc4.dy)
           ..close();
-        canvas.drawPath(rightCasingPath, casingFillPaint);
         canvas.drawPath(rightCasingPath, casingPaint);
       }
     }

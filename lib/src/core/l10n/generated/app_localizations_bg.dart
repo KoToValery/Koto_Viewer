@@ -1065,6 +1065,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get snapDisabledTooltip => 'Прилепване (Snap): Изключено';
 
   @override
+  String get orthoEnabledTooltip => 'Ортогоналност (Ortho): Включена';
+
+  @override
+  String get orthoDisabledTooltip => 'Ортогоналност (Ortho): Изключена';
+
+  @override
   String get undoAction => 'Отмени';
 
   @override
@@ -1250,6 +1256,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get snapPoint => 'Точка';
+
+  @override
+  String get snapOrtho => 'Орто';
 
   @override
   String previewColumnTag(int width, int height) {
@@ -10716,6 +10725,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commandIconLineDot => 'Линия с точка';
 
   @override
+  String get commandIconDecorative3D => '3D Декорации';
+
+  @override
   String get commandUiCopyThisError => 'Копиране на грешката';
 
   @override
@@ -14804,4 +14816,48 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectTextureSeam => 'Фалцова ламарина';
+
+  @override
+  String get desktopInspectorTitle => 'Инспектор';
+
+  @override
+  String get desktopInspectorTooltip => 'Покажи/скрий панел Инспектор (Ctrl+I)';
+
+  @override
+  String get desktopInspectorActiveTool => 'Активен инструмент';
+
+  @override
+  String get desktopInspectorActiveStorey => 'Активен етаж';
+
+  @override
+  String desktopInspectorStoreyCounts(int walls, int columns, int slabs) {
+    return '$walls стени · $columns колони · $slabs плочи';
+  }
+
+  @override
+  String desktopInspectorSelectionCount(int count) {
+    return '$count избрани елемента';
+  }
+
+  @override
+  String get desktopInspectorNoSelectionHint =>
+      'Изберете елемент за преглед на свойствата или провлачете DWG, DXF, PDF или изображение върху чертежа.';
+
+  @override
+  String get desktopInspectorDropHint =>
+      'Провлачете DWG, DXF, PDF или изображение';
+
+  @override
+  String get desktopInspectorDimensions => 'Размери';
+
+  @override
+  String get desktopInspectorActions => 'Действия';
+
+  @override
+  String get desktopStatusSnapShort => 'Прилепване';
+
+  @override
+  String desktopStatusSelectedCount(int count) {
+    return '$count избр.';
+  }
 }

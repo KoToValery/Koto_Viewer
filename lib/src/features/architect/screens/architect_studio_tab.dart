@@ -252,7 +252,8 @@ class ArchitectStudioTabState extends State<ArchitectStudioTab>
         architect: archProject,
         libraryService: _library,
       );
-      if (mounted) {
+      final shared = await BimExportService.shareFile(zipFile);
+      if (shared && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -264,7 +265,6 @@ class ArchitectStudioTabState extends State<ArchitectStudioTab>
           ),
         );
       }
-      await BimExportService.shareFile(zipFile);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

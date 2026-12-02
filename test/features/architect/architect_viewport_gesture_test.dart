@@ -366,4 +366,121 @@ void main() {
     );
     expect(camera.scale, closeTo(scale * 3, 1e-9));
   });
+
+  testWidgets(
+    'Temporary pan mode pans on mouse left drag without firing tool callbacks',
+    (tester) async {
+      final camera = BimViewportController();
+      addTearDown(camera.dispose);
+      var spaceHeld = true;
+      var downs = 0;
+      var moves = 0;
+      var ups = 0;
+      var cancels = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ArchitectViewport(
+            controller: camera,
+            singlePointerPan: false,
+            isTemporaryPanActive: () => spaceHeld,
+            isDraggingHandle: () => false,
+            onToolDown: (_) => downs++,
+            onToolMove: (_) => moves++,
+            onToolHover: (_) {},
+            onToolUp: (_) => ups++,
+            onToolCancel: () => cancels++,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final initialTranslation = camera.translation;
+      final panGesture = await tester.startGesture(
+        const Offset(120, 180),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      await panGesture.moveBy(const Offset(45, -25));
+      await panGesture.up();
+      expect(camera.translation, initialTranslation + const Offset(45, -25));
+      expect(downs, 0);
+      expect(moves, 0);
+      expect(ups, 0);
+      expect(cancels, 0);
+
+      spaceHeld = false;
+      final drawClick = await tester.startGesture(
+        const Offset(160, 200),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      await drawClick.up();
+      expect(downs, 1);
+      expect(ups, 1);
+    },
+  );
+
+  testWidgets(
+    'Viewport exposes active cursor, switches to grabbing during pan, and notifies exit',
+    (tester) async {
+      final camera = BimViewportController();
+      addTearDown(camera.dispose);
+      var tempPan = false;
+      var exits = 0;
+      late StateSetter rebuild;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return ArchitectViewport(
+                controller: camera,
+                singlePointerPan: false,
+                cursor: SystemMouseCursors.precise,
+                isTemporaryPanActive: () => tempPan,
+                onPointerExit: () => exits++,
+                isDraggingHandle: () => false,
+                onToolDown: (_) {},
+                onToolMove: (_) {},
+                onToolHover: (_) {},
+                onToolUp: (_) {},
+                onToolCancel: () {},
+                child: const SizedBox.expand(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+
+      MouseRegion currentRegion() => tester.widget<MouseRegion>(
+        find
+            .descendant(
+              of: find.byType(ArchitectViewport),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+
+      expect(currentRegion().cursor, SystemMouseCursors.precise);
+
+      rebuild(() => tempPan = true);
+      await tester.pump();
+      expect(currentRegion().cursor, SystemMouseCursors.grab);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(100, 100));
+      await tester.pump();
+      await mouse.down(const Offset(100, 100));
+      await tester.pump();
+      expect(currentRegion().cursor, SystemMouseCursors.grabbing);
+
+      await mouse.up();
+      await mouse.removePointer();
+      await tester.pump();
+      expect(exits, greaterThanOrEqualTo(1));
+      expect(currentRegion().cursor, SystemMouseCursors.grab);
+    },
+  );
 }

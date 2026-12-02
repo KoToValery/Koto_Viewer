@@ -32,6 +32,8 @@ class Cad3DGpuSurface extends StatefulWidget {
   final ValueChanged<bool> onReady;
   final VoidCallback onFailure;
   final ValueChanged<gpu.ThermionViewer>? onViewerCreated;
+  final Set<Triangle3D> selectedTriangles;
+  final Color selectionColor;
 
   const Cad3DGpuSurface({
     super.key,
@@ -45,6 +47,8 @@ class Cad3DGpuSurface extends StatefulWidget {
     required this.onFailure,
     this.modelColor,
     this.onViewerCreated,
+    this.selectedTriangles = const {},
+    this.selectionColor = const Color(0xFF007CC4),
   });
 
   @override
@@ -359,28 +363,35 @@ class _Cad3DGpuSurfaceState extends State<Cad3DGpuSurface>
           ? null
           : Cad3DFeatureEdges.masks(mesh.triangles, mesh.bounds.maxDimension);
       final points = <Vector3>[];
-      final edges = <(String, String), (Vector3, Vector3, Vector3)>{};
+      final selectedPoints = <Vector3>[];
+      final edges = <(String, String), (Vector3, Vector3, Vector3, bool)>{};
       final epsilon = math.max(mesh.bounds.maxDimension, 1e-4) * 1e-8;
       String key(Vector3 p) =>
           '${((p.x - center.x) / epsilon).round()},${((p.y - center.y) / epsilon).round()},${((p.z - center.z) / epsilon).round()}';
       for (final t in mesh.triangles) {
         final vertices = [t.v0, t.v1, t.v2];
+        final selected = widget.selectedTriangles.contains(t);
         for (var edge = 0; edge < 3; edge++) {
           if (masks != null && ((masks[t] ?? 0) & (1 << edge)) == 0) continue;
           final a = vertices[edge], b = vertices[(edge + 1) % 3];
           final ka = key(a), kb = key(b);
           final edgeKey = ka.compareTo(kb) < 0 ? (ka, kb) : (kb, ka);
           final previous = edges[edgeKey];
-          edges[edgeKey] = (a, b, (previous?.$3 ?? Vector3.zero) + t.normal);
+          edges[edgeKey] = (
+            a,
+            b,
+            (previous?.$3 ?? Vector3.zero) + t.normal,
+            selected || (previous?.$4 ?? false),
+          );
         }
       }
       // Draw each crease once, offset along the bisector of its adjacent face
       // normals. Per-face copies intersected each other and produced dotted
       // z-fighting along corners even when their individual bias was increased.
-      for (final (a, b, normal) in edges.values) {
+      for (final (a, b, normal, selected) in edges.values) {
         if (normal.lengthSquared < 1e-10) continue;
         final bias = normal.normalized() * (mesh.bounds.maxDimension * .001);
-        points.addAll([a + bias, b + bias]);
+        (selected ? selectedPoints : points).addAll([a + bias, b + bias]);
       }
       await _lines(
         viewer,
@@ -388,6 +399,13 @@ class _Cad3DGpuSurfaceState extends State<Cad3DGpuSurface>
         center,
         scale,
         widget.theme.isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+      );
+      await _lines(
+        viewer,
+        selectedPoints,
+        center,
+        scale,
+        widget.selectionColor,
       );
     }
     if (!_closed && widget.showGrid) {
@@ -472,6 +490,8 @@ class _Cad3DGpuSurfaceState extends State<Cad3DGpuSurface>
       widget.controller.addListener(_schedule);
     }
     if (oldWidget.mesh != widget.mesh ||
+        oldWidget.selectedTriangles != widget.selectedTriangles ||
+        oldWidget.selectionColor != widget.selectionColor ||
         oldWidget.modelColor != widget.modelColor ||
         oldWidget.theme != widget.theme ||
         oldWidget.shadingMode != widget.shadingMode ||

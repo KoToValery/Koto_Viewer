@@ -103,11 +103,12 @@ class ShareOptionsSheet extends StatelessWidget {
     Navigator.pop(context);
 
     try {
-      final file = File(filePath);
+      final normalizedPath = filePath.replaceAll('/', Platform.pathSeparator);
+      final file = File(normalizedPath);
       if (await file.exists()) {
         await Share.shareXFiles(
-          [XFile(filePath)],
-          subject: filePath.split(Platform.pathSeparator).last,
+          [XFile(normalizedPath)],
+          subject: normalizedPath.split(Platform.pathSeparator).last,
           sharePositionOrigin: origin,
         );
       } else if (context.mounted) {

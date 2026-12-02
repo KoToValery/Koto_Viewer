@@ -57,8 +57,13 @@ class ArchitectTerrainWallCoping {
   static const height = 0.12;
   final Path footprint;
   final double baseElevation;
+  final String sourceBoundaryId;
 
-  const ArchitectTerrainWallCoping(this.footprint, this.baseElevation);
+  const ArchitectTerrainWallCoping(
+    this.footprint,
+    this.baseElevation,
+    this.sourceBoundaryId,
+  );
 
   double get topElevation => baseElevation + height;
 
@@ -267,7 +272,31 @@ class ArchitectTerrainSampler {
 /// [ArchitectProject.proposedTerrain] into a single seamless final terrain for
 /// 3D meshing, sections, elevations, 2D site plan clipping, and ground-level
 /// element placement.
+// TOC: [TAG:TERRAIN_COMPOSITE_SOURCES], sliceCompositeProfiles, _buildPlan
 class ArchitectTerrainComposite {
+  static const existingSelectionId = 'terrain_existing';
+  static const proposedSelectionId = 'terrain_proposed';
+
+  static ArchitectTerrainState? selectionState(String id) => switch (id) {
+    existingSelectionId => ArchitectTerrainState.existing,
+    proposedSelectionId => ArchitectTerrainState.proposed,
+    _ => null,
+  };
+
+  static String selectionIdAt(
+    ArchitectTerrainSurface surface,
+    Offset point,
+    String surfaceId,
+  ) {
+    final boundaries = surface.boundaries.reversed.where((b) => !b.isHole);
+    for (final boundary in boundaries.where((b) => b.isFlatPad)) {
+      if (boundary.containsPoint(point)) return boundary.id;
+    }
+    for (final boundary in boundaries.where((b) => !b.isFlatPad)) {
+      if (boundary.containsPoint(point)) return boundary.id;
+    }
+    return surfaceId;
+  }
   static const double defaultDiffTolerance = 0.005;
   static final _automaticPlanZones =
       Expando<Expando<List<ArchitectTerrainModificationZone>>>();
@@ -388,7 +417,9 @@ class ArchitectTerrainComposite {
           }
         }
         if (!crown.getBounds().isEmpty) {
-          copings.add(ArchitectTerrainWallCoping(crown, baseElevation));
+          copings.add(
+            ArchitectTerrainWallCoping(crown, baseElevation, zone.sourceBoundaryId),
+          );
         }
       }
       occupied.add(Path()..addPolygon(zone.outerPolygon, true));
@@ -444,6 +475,7 @@ class ArchitectTerrainComposite {
     respectLayerVisibility: respectLayerVisibility,
   ).evaluateAt(point);
 
+  // --- SUBSECTION: [TAG:TERRAIN_COMPOSITE_SOURCES] Composite mesh and BIM source mapping ---
   /// Builds a single watertight 3D mesh for the final composite terrain surface
   /// (Existing clipped outside Proposed modification zones ∪ Proposed inside,
   /// minus [buildingCutouts]), with zero overlapping XY surfaces.
@@ -456,6 +488,7 @@ class ArchitectTerrainComposite {
     Color retainingWallColor = const Color(0xFF9E9A92),
     double skirtDepth = 1.0,
     bool respectLayerVisibility = true,
+    Map<Triangle3D, String>? sources,
   }) {
     final useEx =
         project.existingTerrain.isNotEmpty &&
@@ -483,6 +516,41 @@ class ArchitectTerrainComposite {
     ];
     if (triangles.isEmpty) return const [];
 
+    final owners = <ArchitectTinTriangle, String>{};
+    final proposedIds = <String>{
+      if (sources != null)
+        for (final boundary in project.proposedTerrain.boundaries) boundary.id,
+    };
+    if (sources != null) {
+      for (final tri
+          in plan.existingOutTin?.triangles ?? const <ArchitectTinTriangle>[]) {
+        owners[tri] = selectionIdAt(
+          project.existingTerrain,
+          (tri.a + tri.b + tri.c) / 3,
+          existingSelectionId,
+        );
+      }
+      for (final tri
+          in plan.proposedHostTin?.triangles ?? const <ArchitectTinTriangle>[]) {
+        final point = (tri.a + tri.b + tri.c) / 3;
+        var id = selectionIdAt(project.proposedTerrain, point, proposedSelectionId);
+        if (id == proposedSelectionId) {
+          for (final zone in plan.zones.reversed) {
+            if (proposedIds.contains(zone.sourceBoundaryId) &&
+                BimPolygonGeometry.contains(zone.outerPolygon, point)) {
+              id = zone.sourceBoundaryId;
+              break;
+            }
+          }
+        }
+        owners[tri] = id;
+      }
+      for (final pad in plan.isolatedPads) {
+        for (final tri in pad.tin?.triangles ?? const <ArchitectTinTriangle>[]) {
+          owners[tri] = pad.pad.id;
+        }
+      }
+    }
     final terrain = ArchitectTerrainTin.buildSolidFromTriangles(
       triangles,
       topColor: topColor,
@@ -490,12 +558,22 @@ class ArchitectTerrainComposite {
       bottomColor: bottomColor,
       retainingWallColor: retainingWallColor,
       skirtDepth: skirtDepth,
+      sourceOf: sources == null ? null : (triangle) => owners[triangle],
+      sources: sources,
     );
     for (final coping in retainingWallCopings(plan.zones, cutouts: [
       ...plan.proposedHolePolygons,
       ...buildingCutouts,
     ])) {
-      terrain.addAll(coping.mesh(retainingWallColor));
+      final mesh = coping.mesh(retainingWallColor);
+      terrain.addAll(mesh);
+      if (sources != null) {
+        for (final face in mesh) {
+          sources[face] = proposedIds.contains(coping.sourceBoundaryId)
+              ? coping.sourceBoundaryId
+              : proposedSelectionId;
+        }
+      }
     }
     return terrain;
   }

@@ -25,6 +25,9 @@ class BimEditingViewport extends StatefulWidget {
 
   /// Optional stationary right click; dragging the same button still pans.
   final bool Function(Offset)? onSecondaryTap;
+  final bool Function()? isTemporaryPanActive;
+  final MouseCursor cursor;
+  final VoidCallback? onPointerExit;
   final bool Function() isDraggingHandle;
   final ValueChanged<PointerDownEvent> onToolDown;
   final ValueChanged<PointerMoveEvent> onToolMove;
@@ -48,6 +51,9 @@ class BimEditingViewport extends StatefulWidget {
     this.onSelectionHold,
     this.onContextHold,
     this.onSecondaryTap,
+    this.isTemporaryPanActive,
+    this.cursor = MouseCursor.defer,
+    this.onPointerExit,
     required this.isDraggingHandle,
     required this.onToolDown,
     required this.onToolMove,
@@ -74,6 +80,12 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
   bool _held = false;
   PointerDownEvent? _pendingEditDown;
 
+  void _setNavigation(bool value) {
+    if (_navigation == value) return;
+    _navigation = value;
+    if (mounted) setState(() {});
+  }
+
   @override
   void didUpdateWidget(covariant BimEditingViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -88,7 +100,7 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
       _pendingEditDown = null;
       // A release from an earlier tool/floor can never execute the new tool.
       _suppressRelease = _pointers.isNotEmpty;
-      _navigation = false;
+      _setNavigation(false);
       _canPan = false;
       _down = null;
       if (_pointers.isNotEmpty) {
@@ -115,16 +127,23 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
       _contextHoldTimer?.cancel();
       _held = false;
       widget.onToolCancel();
-      _navigation = true;
+      _setNavigation(true);
       _suppressRelease = true;
       return;
     }
     _down = event.localPosition;
+    final temporaryPan =
+        event.kind == PointerDeviceKind.mouse &&
+        (event.buttons & kPrimaryMouseButton) != 0 &&
+        (widget.isTemporaryPanActive?.call() ?? false);
     _secondaryTapCandidate =
+        !temporaryPan &&
         event.kind == PointerDeviceKind.mouse &&
         (event.buttons & kSecondaryMouseButton) != 0;
-    _navigation =
-        (event.buttons & (kMiddleMouseButton | kSecondaryMouseButton)) != 0;
+    _setNavigation(
+      temporaryPan ||
+          (event.buttons & (kMiddleMouseButton | kSecondaryMouseButton)) != 0,
+    );
     _suppressRelease = _navigation;
     bool deferredEdit = false;
     if (!_navigation) {
@@ -229,7 +248,7 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
         (event.localPosition - _down!).distance >
             (widget.touchHoldToPlace ? kTouchSlop : 8)) {
       _holdTimer?.cancel();
-      _navigation = true;
+      _setNavigation(true);
       _suppressRelease = true;
       widget.onToolCancel();
       widget.controller.panBy(event.localPosition - _down!);
@@ -278,7 +297,7 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
     _pendingEditDown = null;
     _held = false;
     _secondaryTapCandidate = false;
-    _navigation = false;
+    _setNavigation(false);
     _suppressRelease = false;
     _canPan = false;
     _down = null;
@@ -325,36 +344,45 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
           }
         });
       }
+      final effectiveCursor = _navigation
+          ? SystemMouseCursors.grabbing
+          : (widget.isTemporaryPanActive?.call() ?? false)
+          ? SystemMouseCursors.grab
+          : widget.cursor;
       return ClipRect(
-        child: Listener(
-          key: widget.inputKey,
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _downEvent,
-          onPointerMove: _moveEvent,
-          onPointerUp: _upEvent,
-          onPointerCancel: _cancel,
-          onPointerHover: widget.onToolHover,
-          onPointerSignal: _signal,
-          onPointerPanZoomStart: (_) {
-            _holdTimer?.cancel();
-            _contextHoldTimer?.cancel();
-            widget.onToolCancel();
-            _suppressRelease = true;
-            _lastTrackpadScale = 1;
-          },
-          onPointerPanZoomUpdate: (event) {
-            widget.controller.navigate(
-              previousFocal: event.localPosition + event.pan - event.panDelta,
-              focal: event.localPosition + event.pan,
-              scaleFactor: event.scale / _lastTrackpadScale,
-            );
-            _lastTrackpadScale = event.scale;
-          },
-          onPointerPanZoomEnd: (_) {
-            _lastTrackpadScale = 1;
-            if (_pointers.isEmpty) _reset();
-          },
-          child: SizedBox.expand(child: widget.child),
+        child: MouseRegion(
+          cursor: effectiveCursor,
+          onExit: (_) => widget.onPointerExit?.call(),
+          child: Listener(
+            key: widget.inputKey,
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _downEvent,
+            onPointerMove: _moveEvent,
+            onPointerUp: _upEvent,
+            onPointerCancel: _cancel,
+            onPointerHover: widget.onToolHover,
+            onPointerSignal: _signal,
+            onPointerPanZoomStart: (_) {
+              _holdTimer?.cancel();
+              _contextHoldTimer?.cancel();
+              widget.onToolCancel();
+              _suppressRelease = true;
+              _lastTrackpadScale = 1;
+            },
+            onPointerPanZoomUpdate: (event) {
+              widget.controller.navigate(
+                previousFocal: event.localPosition + event.pan - event.panDelta,
+                focal: event.localPosition + event.pan,
+                scaleFactor: event.scale / _lastTrackpadScale,
+              );
+              _lastTrackpadScale = event.scale;
+            },
+            onPointerPanZoomEnd: (_) {
+              _lastTrackpadScale = 1;
+              if (_pointers.isEmpty) _reset();
+            },
+            child: SizedBox.expand(child: widget.child),
+          ),
         ),
       );
     },

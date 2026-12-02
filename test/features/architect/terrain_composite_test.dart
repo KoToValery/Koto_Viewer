@@ -10,6 +10,7 @@ import 'package:kotoview/src/features/architect/services/architect_building_elev
 import 'package:kotoview/src/features/architect/services/architect_building_section.dart';
 import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_terrain_composite.dart';
+import 'package:kotoview/src/features/cad_3d/models/mesh_3d.dart';
 
 class _TrackedContour extends ArchitectTerrainContour {
   _TrackedContour()
@@ -305,6 +306,7 @@ void main() {
         );
 
         const wallColor = Color(0xFF9E9A92);
+        final sources = <Triangle3D, String>{};
         final retainingMesh = ArchitectTerrainComposite.buildCompositeMesh3D(
           retainingProject,
           buildingCutouts: const [],
@@ -312,6 +314,13 @@ void main() {
           sideColor: const Color(0xFF8B6F4E),
           bottomColor: const Color(0xFF6E553A),
           retainingWallColor: wallColor,
+          sources: sources,
+        );
+        expect(sources.keys, unorderedEquals(retainingMesh));
+        expect(sources.values.toSet(), hasLength(2));
+        expect(
+          retainingMesh.where((face) => face.color == wallColor),
+          everyElement(predicate<Triangle3D>((face) => sources[face] == 'pad_1')),
         );
         final wallTris = retainingMesh.where((t) => t.color == wallColor).toList();
         expect(wallTris.length, greaterThanOrEqualTo(8));

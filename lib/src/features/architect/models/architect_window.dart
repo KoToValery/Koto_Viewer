@@ -150,7 +150,7 @@ class ArchitectWindow {
     double? coreCenterShift,
     double exteriorSign = 1.0,
   }) {
-    architectDrawingSources(canvas, {id}, 'opening');
+    architectDrawingSources(canvas, {id}, 'wall');
     final effectiveExtSign = (isFlipped ? -1.0 : 1.0) * exteriorSign;
     final wallVec = wallEnd - wallStart;
     final wallLen = wallVec.distance;
@@ -171,6 +171,7 @@ class ArchitectWindow {
         : resolvedStyle;
     if (effectiveStyle != null) {
       effectiveStyle.paintPlan2D(
+        elementId: id,
         palette: palette,
         canvas: canvas,
         wallGeometryProvided: wallGeometryProvided,
@@ -244,7 +245,7 @@ class ArchitectWindow {
       architectDrawKnockout(canvas, openingPath, palette.background);
     }
 
-    // 2. Window jamb lines
+    // 2. Window jamb lines stay on A-WALL
     if (!wallGeometryProvided) {
       canvas.drawLine(
         pLeftBase - n * halfThick,
@@ -257,6 +258,7 @@ class ArchitectWindow {
         framePaint,
       );
     }
+    architectDrawingSources(canvas, {id}, 'window');
     ArchitectOpeningPlanPainter.paintWindowSill(
       canvas: canvas,
       center: centerPos,

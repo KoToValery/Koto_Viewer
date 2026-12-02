@@ -240,7 +240,8 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
         );
       }
 
-      if (mounted) {
+      final shared = await BimExportService.shareFile(zipFile);
+      if (shared && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -252,7 +253,6 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
           ),
         );
       }
-      await BimExportService.shareFile(zipFile);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

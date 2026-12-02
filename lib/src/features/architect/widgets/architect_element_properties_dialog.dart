@@ -1322,18 +1322,6 @@ class _ArchitectElementPropertiesDialogState
               onChanged: (v) => setState(() => texts['endCap'] = v?.name ?? 'none'),
             ),
           ],
-          if (widget.elementIds.every(
-            (id) => widget.project.activeStorey.cadPrimitives.any(
-              (p) => p.id == id && p.type == CadPrimitiveType.mask,
-            ),
-          ))
-            CheckboxListTile(
-              key: const ValueKey('architect-property-mask-border'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.architectMaskBorderShow),
-              value: (texts['maskBorder'] ?? '${_common('maskBorder')}') != 'false',
-              onChanged: (v) => setState(() => texts['maskBorder'] = '$v'),
-            ),
           for (final drain in widget.project.activeStorey.floorDrains.where(
             (d) => widget.elementIds.contains(d.id),
           ))

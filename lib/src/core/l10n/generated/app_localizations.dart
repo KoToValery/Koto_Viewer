@@ -1940,6 +1940,18 @@ abstract class AppLocalizations {
   /// **'Snap: Disabled'**
   String get snapDisabledTooltip;
 
+  /// Tooltip or status message when orthogonal lock (F8) is active
+  ///
+  /// In en, this message translates to:
+  /// **'Ortho: Enabled'**
+  String get orthoEnabledTooltip;
+
+  /// Tooltip or status message when orthogonal lock (F8) is inactive
+  ///
+  /// In en, this message translates to:
+  /// **'Ortho: Disabled'**
+  String get orthoDisabledTooltip;
+
   /// General undo action label for snackbars
   ///
   /// In en, this message translates to:
@@ -2274,6 +2286,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Point'**
   String get snapPoint;
+
+  /// Snap label when orthogonal lock constrains drafting angle to horizontal or vertical
+  ///
+  /// In en, this message translates to:
+  /// **'Ortho'**
+  String get snapOrtho;
 
   /// Pointer badge for rectangular column
   ///
@@ -19397,6 +19415,12 @@ abstract class AppLocalizations {
   /// **'Dot line'**
   String get commandIconLineDot;
 
+  /// No description provided for @commandIconDecorative3D.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Decor'**
+  String get commandIconDecorative3D;
+
   /// No description provided for @commandUiCopyThisError.
   ///
   /// In en, this message translates to:
@@ -26801,6 +26825,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Standing seam'**
   String get architectTextureSeam;
+
+  /// Title of the dockable desktop inspector panel
+  ///
+  /// In en, this message translates to:
+  /// **'Inspector'**
+  String get desktopInspectorTitle;
+
+  /// Tooltip for toggling the desktop inspector panel
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle inspector panel (Ctrl+I)'**
+  String get desktopInspectorTooltip;
+
+  /// Label showing the active tool in the desktop inspector
+  ///
+  /// In en, this message translates to:
+  /// **'Active tool'**
+  String get desktopInspectorActiveTool;
+
+  /// Label showing the active storey in the desktop inspector
+  ///
+  /// In en, this message translates to:
+  /// **'Active storey'**
+  String get desktopInspectorActiveStorey;
+
+  /// Compact element counts on the active storey
+  ///
+  /// In en, this message translates to:
+  /// **'{walls} walls · {columns} cols · {slabs} slabs'**
+  String desktopInspectorStoreyCounts(int walls, int columns, int slabs);
+
+  /// Selection count header in the desktop inspector
+  ///
+  /// In en, this message translates to:
+  /// **'{count} elements selected'**
+  String desktopInspectorSelectionCount(int count);
+
+  /// Hint shown in the desktop inspector when nothing is selected
+  ///
+  /// In en, this message translates to:
+  /// **'Select an element to inspect properties, or drag and drop a DWG, DXF, PDF, or image file onto the canvas.'**
+  String get desktopInspectorNoSelectionHint;
+
+  /// Caption under underlay import action on desktop
+  ///
+  /// In en, this message translates to:
+  /// **'Drag & drop DWG, DXF, PDF, or image'**
+  String get desktopInspectorDropHint;
+
+  /// Dimensions section header in desktop inspector
+  ///
+  /// In en, this message translates to:
+  /// **'Dimensions'**
+  String get desktopInspectorDimensions;
+
+  /// Quick actions section header in desktop inspector
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get desktopInspectorActions;
+
+  /// Short label for Snap toggle in desktop status bar
+  ///
+  /// In en, this message translates to:
+  /// **'Snap'**
+  String get desktopStatusSnapShort;
+
+  /// Short selection count badge in desktop status bar
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String desktopStatusSelectedCount(int count);
 }
 
 class _AppLocalizationsDelegate

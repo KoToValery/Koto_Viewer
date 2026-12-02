@@ -823,6 +823,10 @@
   "@snapEnabledTooltip": { "description": "Tooltip when snap is active" },
   "snapDisabledTooltip": "Snap: Disabled",
   "@snapDisabledTooltip": { "description": "Tooltip when snap is inactive" },
+  "orthoEnabledTooltip": "Ortho: Enabled",
+  "@orthoEnabledTooltip": { "description": "Tooltip or status message when orthogonal lock (F8) is active" },
+  "orthoDisabledTooltip": "Ortho: Disabled",
+  "@orthoDisabledTooltip": { "description": "Tooltip or status message when orthogonal lock (F8) is inactive" },
   "undoAction": "Undo last action",
   "@undoAction": { "description": "Tooltip for undo button" },
   "traceReferenceLayer": "Trace Reference: {storey}",
@@ -971,6 +975,8 @@
   "@snapPerpendicular": { "description": "Snap type perpendicular" },
   "snapPoint": "Point",
   "@snapPoint": { "description": "Snap type point" },
+  "snapOrtho": "Ortho",
+  "@snapOrtho": { "description": "Snap label when orthogonal lock constrains drafting angle to horizontal or vertical" },
   "previewColumnTag": "Column {width} x {height} cm",
   "@previewColumnTag": {
     "description": "Pointer badge for rectangular column",
@@ -5906,6 +5912,7 @@
   "commandIconRoofSlope": "Roof slope",
   "commandIconLineArrow": "Arrow line",
   "commandIconLineDot": "Dot line",
+  "commandIconDecorative3D": "3D Decor",
   "commandUiCopyThisError": "Copy this error",
   "commandUiErrorCopiedToClipboard": "Error copied to clipboard",
   "commandUiCopied": "Copied!",
@@ -8144,5 +8151,46 @@
   "architectTextureStone": "Stone",
   "architectTextureClayTiles": "Clay tiles",
   "architectTextureSlate": "Slate",
-  "architectTextureSeam": "Standing seam"
+  "architectTextureSeam": "Standing seam",
+  "desktopInspectorTitle": "Inspector",
+  "@desktopInspectorTitle": { "description": "Title of the dockable desktop inspector panel" },
+  "desktopInspectorTooltip": "Toggle inspector panel (Ctrl+I)",
+  "@desktopInspectorTooltip": { "description": "Tooltip for toggling the desktop inspector panel" },
+  "desktopInspectorActiveTool": "Active tool",
+  "@desktopInspectorActiveTool": { "description": "Label showing the active tool in the desktop inspector" },
+  "desktopInspectorActiveStorey": "Active storey",
+  "@desktopInspectorActiveStorey": { "description": "Label showing the active storey in the desktop inspector" },
+  "desktopInspectorStoreyCounts": "{walls} walls · {columns} cols · {slabs} slabs",
+  "@desktopInspectorStoreyCounts": {
+    "description": "Compact element counts on the active storey",
+    "placeholders": {
+      "walls": { "type": "int" },
+      "columns": { "type": "int" },
+      "slabs": { "type": "int" }
+    }
+  },
+  "desktopInspectorSelectionCount": "{count} elements selected",
+  "@desktopInspectorSelectionCount": {
+    "description": "Selection count header in the desktop inspector",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "desktopInspectorNoSelectionHint": "Select an element to inspect properties, or drag and drop a DWG, DXF, PDF, or image file onto the canvas.",
+  "@desktopInspectorNoSelectionHint": { "description": "Hint shown in the desktop inspector when nothing is selected" },
+  "desktopInspectorDropHint": "Drag & drop DWG, DXF, PDF, or image",
+  "@desktopInspectorDropHint": { "description": "Caption under underlay import action on desktop" },
+  "desktopInspectorDimensions": "Dimensions",
+  "@desktopInspectorDimensions": { "description": "Dimensions section header in desktop inspector" },
+  "desktopInspectorActions": "Actions",
+  "@desktopInspectorActions": { "description": "Quick actions section header in desktop inspector" },
+  "desktopStatusSnapShort": "Snap",
+  "@desktopStatusSnapShort": { "description": "Short label for Snap toggle in desktop status bar" },
+  "desktopStatusSelectedCount": "{count} selected",
+  "@desktopStatusSelectedCount": {
+    "description": "Short selection count badge in desktop status bar",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../properties/bim_numeric_rule.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import 'bim_numeric_keypad.dart';
@@ -74,89 +75,124 @@ class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
     super.dispose();
   }
 
+  double? _validMetres() {
+    final value = const BimNumericRule().parse(controller.text);
+    final metres = value == null ? null : value * widget.unitToMeters;
+    return metres != null && metres.isFinite && metres > 0 ? metres : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final value = const BimNumericRule().parse(controller.text);
-    final metres = value == null ? null : value * widget.unitToMeters;
-    final valid = metres != null && metres.isFinite && metres > 0;
+    final valid = _validMetres() != null;
     void submit() {
-      if (valid) {
+      final metres = _validMetres();
+      if (metres != null) {
         Navigator.of(context).pop(BimElementOffsetOptions(metres, copy));
       }
     }
 
-    return AlertDialog(
-      constraints: const BoxConstraints(maxWidth: 320),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      title: Row(
-        children: [
-          Expanded(child: Text(l.offsetAction)),
-          Tooltip(
-            message: l.bimOffsetHelp,
-            child: const AppIcon(AppIconId.help, size: 20),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+          return KeyEventResult.ignored;
+        }
+        if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+          Navigator.of(context).pop();
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
+          submit();
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+          setState(() => controller.clear());
+          return KeyEventResult.handled;
+        }
+        final mapped = BimNumericKeypad.keyFromEvent(event, decimals: 3);
+        if (mapped == null) return KeyEventResult.ignored;
+        setState(() {
+          controller.text = BimNumericKeypad.edit(
+            controller.text,
+            mapped,
+            decimals: 3,
+          );
+        });
+        return KeyEventResult.handled;
+      },
+      child: AlertDialog(
+        constraints: const BoxConstraints(maxWidth: 320),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        title: Row(
           children: [
-            TextField(
-              key: const ValueKey('architect-offset-distance'),
-              controller: controller,
-              readOnly: true,
-              showCursor: true,
-              keyboardType: TextInputType.none,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: widget.wallAxes
-                    ? l.architectWallAxisSpacing
-                    : l.bimOffsetDistance,
-                suffixText: widget.unitSymbol,
-              ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => submit(),
-            ),
-            BimNumericKeypad(
-              keyPrefix: 'architect-offset-key',
-              decimals: 3,
-              onKey: (key) => setState(() {
-                controller.text = BimNumericKeypad.edit(
-                  controller.text,
-                  key,
-                  decimals: 3,
-                );
-              }),
-            ),
-            CheckboxListTile(
-              key: const ValueKey('architect-offset-copy'),
-              value: copy,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(l.bimOffsetCopy),
-              onChanged: (v) => setState(() => copy = v ?? true),
+            Expanded(child: Text(l.offsetAction)),
+            Tooltip(
+              message: l.bimOffsetHelp,
+              child: const AppIcon(AppIconId.help, size: 20),
             ),
           ],
         ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('architect-offset-distance'),
+                controller: controller,
+                readOnly: true,
+                showCursor: true,
+                keyboardType: TextInputType.none,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: widget.wallAxes
+                      ? l.architectWallAxisSpacing
+                      : l.bimOffsetDistance,
+                  suffixText: widget.unitSymbol,
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => submit(),
+              ),
+              BimNumericKeypad(
+                keyPrefix: 'architect-offset-key',
+                decimals: 3,
+                onKey: (key) => setState(() {
+                  controller.text = BimNumericKeypad.edit(
+                    controller.text,
+                    key,
+                    decimals: 3,
+                  );
+                }),
+              ),
+              CheckboxListTile(
+                key: const ValueKey('architect-offset-copy'),
+                value: copy,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(l.bimOffsetCopy),
+                onChanged: (v) => setState(() => copy = v ?? true),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+            ),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l.cancel),
+          ),
+          TextButton(
+            key: const ValueKey('architect-offset-start'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+            ),
+            onPressed: valid ? submit : null,
+            child: Text(l.offsetAction),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l.cancel),
-        ),
-        TextButton(
-          key: const ValueKey('architect-offset-start'),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
-          ),
-          onPressed: valid ? submit : null,
-          child: Text(l.offsetAction),
-        ),
-      ],
     );
   }
 }
@@ -200,74 +236,110 @@ class _BimOffsetDialogState extends State<_BimOffsetDialog> {
     super.dispose();
   }
 
+  double? _validValue() {
+    final value = const BimNumericRule().parse(controller.text);
+    return value != null && value.isFinite && value > 0 ? value : null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final value = const BimNumericRule().parse(controller.text);
-    final valid = value != null && value.isFinite && value > 0;
+    final valid = _validValue() != null;
     void submit() {
-      if (valid) {
+      final value = _validValue();
+      if (value != null) {
         Navigator.of(context).pop(value * widget.unitToMeters);
       }
     }
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      actionsPadding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      constraints: const BoxConstraints(maxWidth: 280),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: widget.inputKey,
-              controller: controller,
-              readOnly: true,
-              showCursor: true,
-              keyboardType: TextInputType.none,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: context.l10n.offsetAction,
-                suffixText: widget.unitSymbol,
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+          return KeyEventResult.ignored;
+        }
+        if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+          Navigator.of(context).pop();
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
+          submit();
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+          setState(() {
+            _input = '';
+            controller.clear();
+          });
+          return KeyEventResult.handled;
+        }
+        final mapped = BimNumericKeypad.keyFromEvent(event, decimals: 3);
+        if (mapped == null) return KeyEventResult.ignored;
+        setState(() {
+          if (mapped == '⌫') _input ??= controller.text;
+          _input = BimNumericKeypad.edit(_input, mapped, decimals: 3);
+          controller.text = _input!;
+        });
+        return KeyEventResult.handled;
+      },
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        actionsPadding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        constraints: const BoxConstraints(maxWidth: 280),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: widget.inputKey,
+                controller: controller,
+                readOnly: true,
+                showCursor: true,
+                keyboardType: TextInputType.none,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: context.l10n.offsetAction,
+                  suffixText: widget.unitSymbol,
+                ),
+                onChanged: (text) => setState(() => _input = text),
+                onSubmitted: (_) => submit(),
               ),
-              onChanged: (text) => setState(() => _input = text),
-              onSubmitted: (_) => submit(),
-            ),
-            BimNumericKeypad(
-              keyPrefix: 'bim-offset-key',
-              decimals: 3,
-              onKey: (key) => setState(() {
-                _input = BimNumericKeypad.edit(
-                  _input,
-                  key,
-                  decimals: 3,
-                );
-                controller.text = _input!;
-              }),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
+              BimNumericKeypad(
+                keyPrefix: 'bim-offset-key',
+                decimals: 3,
+                onKey: (key) => setState(() {
+                  _input = BimNumericKeypad.edit(
+                    _input,
+                    key,
+                    decimals: 3,
+                  );
+                  controller.text = _input!;
+                }),
+              ),
+            ],
           ),
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.cancel),
         ),
-        Tooltip(
-          message: context.l10n.specifyDirectionByDrag,
-          child: TextButton(
+        actions: [
+          TextButton(
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.onSurface,
             ),
-            onPressed: valid ? submit : null,
-            child: Text(context.l10n.offsetAction),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(context.l10n.cancel),
           ),
-        ),
-      ],
+          Tooltip(
+            message: context.l10n.specifyDirectionByDrag,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+              ),
+              onPressed: valid ? submit : null,
+              child: Text(context.l10n.offsetAction),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

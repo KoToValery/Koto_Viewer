@@ -16,6 +16,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import 'architect_canvas_palette.dart';
 import 'architect_elevation_markers.dart';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import '../../bim_projects/controllers/bim_viewport_controller.dart';
 import '../../dxf_viewer/models/dxf_models.dart';
@@ -715,19 +716,23 @@ class Architect2dPainter extends CustomPainter {
         layerVisible: showFurniture,
         onlyServiceComponents: isCeilingPlan,
       );
+      _drawDecorativeElements(canvas, _elementLayerStorey);
+    }
+    if (layer != ArchitectPaintLayer.model) {
       if (componentPreview != null) {
         ArchitectElementsPainterHelper.drawComponents(
           palette: palette,
           canvas: canvas,
-          storey: ArchitectStorey(id: "preview", name: "preview", components: [componentPreview!]),
+          storey: ArchitectStorey(
+            id: 'preview',
+            name: 'preview',
+            components: [componentPreview!],
+          ),
           zoomScale: zoomScale,
           selectedElementId: componentPreview!.id,
           layerVisible: true,
         );
       }
-      _drawDecorativeElements(canvas, _elementLayerStorey);
-    }
-    if (layer != ArchitectPaintLayer.model) {
       if (layer == ArchitectPaintLayer.interaction) {
         _drawGridAxes(canvas);
         if (!isCeilingPlan) {
@@ -838,7 +843,7 @@ class Architect2dPainter extends CustomPainter {
           storey: ArchitectStorey(id: 'preview', name: '', cadPrimitives: [
             ArchitectCadPrimitive(id: 'mask-preview', type: CadPrimitiveType.mask,
               startPoint: bounds.topLeft, endPoint: bounds.bottomRight,
-              polygon: points, maskBorder: true),
+              polygon: points, maskBorder: false),
           ]), zoomScale: zoomScale, dimensionScale: _project.dimensionScale);
       }
       if (activeTool == ArchitectTool.spline && slabDraftPoints.isNotEmpty && slabCandidatePoint != null) {
@@ -982,8 +987,10 @@ class Architect2dPainter extends CustomPainter {
             if (!isVisible(e.id, defLayer)) return false;
             if (selectedOnly) return e.id == selectedElementId;
             if (layer == ArchitectPaintLayer.model && selectedElementId != null) {
-              return e.id != selectedElementId || e.type == CadPrimitiveType.hatch;
-          }
+              return e.id != selectedElementId ||
+                  e.type == CadPrimitiveType.hatch ||
+                  e.type == CadPrimitiveType.mask;
+            }
             return true;
         })
           .toList(),
@@ -1252,6 +1259,7 @@ class Architect2dPainter extends CustomPainter {
           !isSelected) {
         continue;
       }
+      architectDrawingSources(canvas, {decor.id}, 'decorative');
       final footprint = ArchitectDecorativeGeometry.planFootprintPath(decor);
       final fillColor = isSelected
           ? const Color(0x2400BCD4)
@@ -1263,16 +1271,13 @@ class Architect2dPainter extends CustomPainter {
             : palette.foreground(const Color(0xFF546E7A))
         ..style = PaintingStyle.stroke
         ..strokeWidth = (isSelected ? 1.8 : 1.0) / draftingScale;
-      for (final metric in footprint.computeMetrics()) {
-        double d = 0.0;
-        final dash = 6.0 / draftingScale;
-        final gap = 4.0 / draftingScale;
-        while (d < metric.length) {
-          final next = math.min(d + dash, metric.length);
-          canvas.drawPath(metric.extractPath(d, next), strokePaint);
-          d = next + gap;
-        }
-      }
+      architectDrawStyledPath(
+        canvas,
+        footprint,
+        strokePaint,
+        lineType: 'DASHED',
+        dashPattern: [6.0 / draftingScale, 4.0 / draftingScale],
+      );
     }
   }
 
@@ -1567,6 +1572,20 @@ class Architect2dPainter extends CustomPainter {
     return null;
   }
 
+  ArchitectTerrainSpot? _selectedTerrainSpot(String targetId) {
+    if (!_project.activeStorey.isSite) return null;
+    for (final (surface, layerId) in [
+      (_project.proposedTerrain, ArchitectLayer.terrainProposedLayerId),
+      (_project.existingTerrain, ArchitectLayer.terrainExistingLayerId),
+    ]) {
+      if (!_project.isLayerVisible(layerId)) continue;
+      for (final spot in surface.spots) {
+        if (spot.id == targetId) return spot;
+      }
+    }
+    return null;
+  }
+
   void _drawPolygonEditing(Canvas canvas) {
     final targetId = selectedElementId ?? selectedZoneId;
     if (targetId == null) return;
@@ -1632,6 +1651,16 @@ class Architect2dPainter extends CustomPainter {
           );
           _drawTouchGrip(canvas, handle, scale, color);
         }
+        return;
+      }
+      final selectedSpot = _selectedTerrainSpot(targetId);
+      if (selectedSpot != null && newPointCandidate == null) {
+        ArchitectLandscapePainterHelper.drawSelectedSpotHandles(
+          canvas: canvas,
+          spot: selectedSpot,
+          zoomScale: zoomScale,
+          handleOffsetLength: handleOffsetLength,
+        );
       }
       return;
     }
@@ -2000,15 +2029,18 @@ class Architect2dPainter extends CustomPainter {
     for (final wall in layers.walls) {
       final region = layers.coreRegions[wall.id];
       if (region != null && wall.layers.isEmpty && !wall.plinth.enabled) {
+        architectDrawingSources(canvas, {wall.id}, 'wallHatch');
         ArchitectWallHatch.paint(canvas, wall, region, zoomScale, hatchColor);
       }
     }
     for(final material in layers.materials.where((r)=>r.wall.layers.isNotEmpty||r.wall.plinth.enabled)) {
       final region=material.path;
       if(material.layer.role==ArchitectLayerRole.core) {
+        architectDrawingSources(canvas, {material.wall.id}, 'wallHatch');
         ArchitectWallHatch.paint(canvas,material.wall,region,zoomScale,hatchColor,material:WallCoreMaterial.values.where((m)=>m.name==material.layer.material.name).firstOrNull);
       }
     }
+    architectDrawingSources(canvas, project.activeStorey.walls.map((w) => w.id), 'wall');
     for(final contour in layers.materialContours.values) {
       canvas.drawPath(contour,Paint()..color=border.color..style=PaintingStyle.stroke..strokeWidth=ArchitectLineWeights.cutThin/zoomScale);
     }
@@ -2839,52 +2871,33 @@ class Architect2dPainter extends CustomPainter {
 // === SECTION: [SEC-10-CORE] CORE OPERATIONS & HELPERS ===
 // --- SUBSECTION: [TAG:ARCH_PAINTER_SHOULD_REPAINT] Core Operations & Helpers: `shouldRepaint` (1 methods) ---
   @override
-  bool shouldRepaint(covariant Architect2dPainter oldDelegate) =>
-      l10n != oldDelegate.l10n ||
-      palette.isDark != oldDelegate.palette.isDark ||
-      layer != oldDelegate.layer ||
-      layer != ArchitectPaintLayer.model ||
-      !identical(_project, oldDelegate._project) ||
-      !identical(siteSetbackPreview, oldDelegate.siteSetbackPreview) ||
-      showSiteClearances != oldDelegate.showSiteClearances ||
-      showSiteParcelArea != oldDelegate.showSiteParcelArea ||
-      showContourLevels != oldDelegate.showContourLevels ||
-      showSurveyLevels != oldDelegate.showSurveyLevels ||
-      showProjectLevels != oldDelegate.showProjectLevels ||
-      viewport != oldDelegate.viewport ||
-      selectedZoneId != oldDelegate.selectedZoneId ||
-      selectedAxisId != oldDelegate.selectedAxisId ||
-      selectedElementId != oldDelegate.selectedElementId ||
-      doorPreview != oldDelegate.doorPreview ||
-      windowPreview != oldDelegate.windowPreview ||
-      openingClearances != oldDelegate.openingClearances ||
-      showOpeningClearanceBadges != oldDelegate.showOpeningClearanceBadges ||
-      polygonLeaderLine != oldDelegate.polygonLeaderLine ||
-      wallEndpointLeaderLine != oldDelegate.wallEndpointLeaderLine ||
-      newPointCandidate != oldDelegate.newPointCandidate ||
-      newPointHandleOffset != oldDelegate.newPointHandleOffset ||
-      newPointValid != oldDelegate.newPointValid ||
-      newPointLeaderLine != oldDelegate.newPointLeaderLine ||
-      handleOffsetLength != oldDelegate.handleOffsetLength ||
-      wallCutGuideLine != oldDelegate.wallCutGuideLine ||
-      wallCutAnchor != oldDelegate.wallCutAnchor ||
-      wallCutLine != oldDelegate.wallCutLine ||
-      mirrorAnchor != oldDelegate.mirrorAnchor ||
-      mirrorAxisLine != oldDelegate.mirrorAxisLine ||
-      splitPoint1 != oldDelegate.splitPoint1 ||
-      splitPerpendicularGuide != oldDelegate.splitPerpendicularGuide ||
-      splitCutLine != oldDelegate.splitCutLine ||
-      activeOvershoot != oldDelegate.activeOvershoot ||
-      showUpperOverhangs != oldDelegate.showUpperOverhangs ||
-      showFurniture != oldDelegate.showFurniture ||
-      planMode != oldDelegate.planMode ||
-      componentPreview != oldDelegate.componentPreview ||
-      activeEllipsePreview != oldDelegate.activeEllipsePreview ||
-      upperOverhangs != oldDelegate.upperOverhangs ||
-      isZoneTableSelected != oldDelegate.isZoneTableSelected ||
-      zoneTableDragPreviewOrigin != oldDelegate.zoneTableDragPreviewOrigin ||
-      _zoomScale != oldDelegate._zoomScale ||
-      underlayDoc != oldDelegate.underlayDoc ||
-      dragController != oldDelegate.dragController ||
-      localizeSnap != oldDelegate.localizeSnap;
+  bool shouldRepaint(covariant Architect2dPainter oldDelegate) {
+    if (layer != ArchitectPaintLayer.model) return true;
+    return l10n != oldDelegate.l10n ||
+        palette.isDark != oldDelegate.palette.isDark ||
+        layer != oldDelegate.layer ||
+        !identical(_project, oldDelegate._project) ||
+        !identical(siteSetbackPreview, oldDelegate.siteSetbackPreview) ||
+        showSiteClearances != oldDelegate.showSiteClearances ||
+        showSiteParcelArea != oldDelegate.showSiteParcelArea ||
+        showContourLevels != oldDelegate.showContourLevels ||
+        showSurveyLevels != oldDelegate.showSurveyLevels ||
+        showProjectLevels != oldDelegate.showProjectLevels ||
+        viewport != oldDelegate.viewport ||
+        selectedZoneId != oldDelegate.selectedZoneId ||
+        selectedAxisId != oldDelegate.selectedAxisId ||
+        selectedElementId != oldDelegate.selectedElementId ||
+        !setEquals(selectedElementIds, oldDelegate.selectedElementIds) ||
+        activeOvershoot != oldDelegate.activeOvershoot ||
+        showUpperOverhangs != oldDelegate.showUpperOverhangs ||
+        showFurniture != oldDelegate.showFurniture ||
+        planMode != oldDelegate.planMode ||
+        upperOverhangs != oldDelegate.upperOverhangs ||
+        isZoneTableSelected != oldDelegate.isZoneTableSelected ||
+        _zoomScale != oldDelegate._zoomScale ||
+        underlayDoc != oldDelegate.underlayDoc ||
+        dragController != oldDelegate.dragController ||
+        paintGrid != oldDelegate.paintGrid ||
+        paintOrigin != oldDelegate.paintOrigin;
+  }
 }

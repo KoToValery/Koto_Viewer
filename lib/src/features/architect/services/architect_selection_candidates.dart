@@ -46,6 +46,7 @@ class ArchitectSelectionCandidates {
           CadPrimitiveType.circle => ArchitectTool.cadCircle,
           CadPrimitiveType.rect => ArchitectTool.cadRect,
           CadPrimitiveType.hatch => ArchitectTool.hatch,
+          CadPrimitiveType.mask => ArchitectTool.mask,
           _ => ArchitectTool.cadLine,
         },
       for (final e in s.walls) e.id: ArchitectTool.wall,
@@ -120,7 +121,27 @@ class ArchitectSelectionCandidates {
         .toSet();
     final nativeHits = native(touchPixels);
     final nativeExact = native(0);
-    final exact = <String>[], near = <String>[];
+    final spotIds = <String>{
+      if (nearby.activeStorey.isSite)
+        for (final surface in [nearby.existingTerrain, nearby.proposedTerrain])
+          for (final sp in surface.spots) sp.id,
+    };
+    final flatPadIds = <String>{
+      if (nearby.activeStorey.isSite)
+        for (final surface in [nearby.existingTerrain, nearby.proposedTerrain])
+          for (final b in surface.boundaries)
+            if (b.isFlatPad && !b.isHole) b.id,
+    };
+    final terrainBoundaryIds = <String>{
+      if (nearby.activeStorey.isSite)
+        for (final surface in [nearby.existingTerrain, nearby.proposedTerrain])
+          for (final b in surface.boundaries)
+            if (!b.isFlatPad && !b.isHole) b.id,
+    };
+    final exact = <String>[],
+        near = <String>[],
+        padInterior = <String>[],
+        terrainInterior = <String>[];
     for (final id in {...nativeHits, ...kinds.keys}) {
       final kind = kinds[id];
       if (kind == null ||
@@ -139,6 +160,9 @@ class ArchitectSelectionCandidates {
       }
       final path = ArchitectSelection.outline(project, id);
       final symbolic = symbols.contains(kind);
+      final isSpot = spotIds.contains(id);
+      final isFlatPad = flatPadIds.contains(id);
+      final isTerrainBoundary = terrainBoundaryIds.contains(id);
       final filled = id != ArchitectSiteParcel.elementId &&
           !{
             ArchitectTool.cadLine,
@@ -150,16 +174,28 @@ class ArchitectSelectionCandidates {
             ArchitectTool.floorDrain,
           }.contains(kind);
       final direct =
-          pathHit(path, point, 1e-7, filled: filled) ||
+          (isSpot
+              ? nativeExact.contains(id)
+              : pathHit(path, point, 1e-7, filled: filled)) ||
           (symbolic && nativeExact.contains(id));
       if (direct) {
-        exact.add(id);
-      } else if (pathHit(path, point, tolerance, filled: filled) ||
+        if ((isFlatPad || isTerrainBoundary) &&
+            !pathHit(path, point, tolerance, filled: false)) {
+          if (isFlatPad) {
+            padInterior.add(id);
+          } else {
+            terrainInterior.add(id);
+          }
+        } else {
+          exact.add(id);
+        }
+      } else if ((isSpot && nativeHits.contains(id)) ||
+          pathHit(path, point, tolerance, filled: filled) ||
           (symbolic && nativeHits.contains(id))) {
         near.add(id);
       }
     }
-    return [...exact, ...near];
+    return [...exact, ...near, ...padInterior, ...terrainInterior];
   }
 
   /// Exact annular-sector/cap distance, independent of drawing tessellation.

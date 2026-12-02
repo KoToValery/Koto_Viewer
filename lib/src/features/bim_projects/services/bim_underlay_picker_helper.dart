@@ -13,6 +13,11 @@ class BimUnderlayPickerHelper {
   static bool isCadFile(File file) =>
       _cadExtensions.contains(fileExtension(file));
 
+  static bool isArchitectUnderlayFile(File file) {
+    final ext = fileExtension(file);
+    return _cadExtensions.contains(ext) || _rasterExtensions.contains(ext);
+  }
+
   static String fileExtension(File file) {
     final name = file.uri.pathSegments.last;
     final dot = name.lastIndexOf('.');

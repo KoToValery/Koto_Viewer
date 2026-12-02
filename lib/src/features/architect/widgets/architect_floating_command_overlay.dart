@@ -15,6 +15,7 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
   final String? confirmTooltip;
   final String? cancelTooltip;
   final Key surfaceKey;
+  final double? maxWidth;
 
   const ArchitectFloatingCommandOverlay({
     super.key,
@@ -28,13 +29,15 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
     this.confirmTooltip,
     this.cancelTooltip,
     this.surfaceKey = const ValueKey('architect-floating-command-overlay'),
+    this.maxWidth,
   });
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final hasConfirm = showConfirm && onConfirm != null;
-    final availableWidth = (MediaQuery.sizeOf(context).width - position.dx - 8)
+    final containerWidth = maxWidth ?? MediaQuery.sizeOf(context).width;
+    final availableWidth = (containerWidth - position.dx - 8)
         .clamp(hasConfirm ? 100.0 : 48.0, double.infinity);
     return Positioned(
       left: position.dx,

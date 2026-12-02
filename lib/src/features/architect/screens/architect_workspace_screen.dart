@@ -41,7 +41,12 @@ import '../widgets/architect_canvas_hint.dart';
 import '../widgets/architect_curving_edge_overlay.dart';
 import '../services/architect_command_preview.dart';
 import '../../bim_editing/commands/bim_edit_history.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
+import '../../bim_editing/widgets/bim_desktop_status_bar.dart';
+import '../../../core/platform/desktop_file_drop_service.dart';
 import '../../../core/services/ui_settings_service.dart';
+import '../widgets/architect_desktop_inspector_panel.dart';
+import '../widgets/architect_tool_catalog.dart';
 
 import '../models/architect_floor_drain.dart';
 import '../services/architect_decorative_library_service.dart';
@@ -444,6 +449,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ELLIPSE_DRAFT] Three-point axes, exact review and atomic placement
 //   ↳ [SUB]        [TAG:SHAPE_EXACT_INPUT] Shared bounded shape dimensions
 // [SEC-14-VIEW3D]  [TAG:VIEW_3D] 3D Solid Viewport & Publication Preview
+//   ↳ [SUB]        [TAG:VIEW_3D_SELECTION] Properties for the picked BIM element
 // ============================================================================
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATION & PUBLIC API ===
@@ -1082,6 +1088,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         controller: _viewport,
 
         singlePointerPan: true,
+
+        cursor: SystemMouseCursors.grab,
 
         isDraggingHandle: () => false,
 
@@ -1886,6 +1894,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   final ValueNotifier<int> _previewRevision = ValueNotifier(0);
 
+  final ValueNotifier<int> _underlayPreviewRevision = ValueNotifier(0);
+
+  final ValueNotifier<int> _modelPreviewRevision = ValueNotifier(0);
+
+  final ValueNotifier<BimStatusPointer> _statusPointerNotifier =
+      ValueNotifier(const BimStatusPointer());
+
+  ArchitectProject? _lastModelPaintProject;
+
+  List<ArchitectSiteSegment>? _lastModelPaintSetback;
+
+  bool _lastModelPaintDragActive = false;
+
+  bool _showDesktopInspector = true;
+
   Object? _toolUiState;
 
   int _interactionEpoch = 0;
@@ -2173,6 +2196,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           .any((p) => p.id == id && p.type == CadPrimitiveType.hatch,
       ),
+
+      ArchitectTool.mask => storey.cadPrimitives
+          .any((p) => p.id == id && p.type == CadPrimitiveType.mask),
 
       ArchitectTool.axis => _project.gridAxes.any((a) => a.id == id),
 
@@ -3328,6 +3354,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _previewRevision.value++;
 
+    if ((_dragController.isActive && _dragController.isUnderlay) ||
+        _underlayRotationPreview != null ||
+        _cadDragPreview != null ||
+        _rasterDragPreview != null ||
+        _rasterCalibrationStep > 0 ||
+        _underlayCropEditor.active ||
+        _elementMovePreview != null) {
+      _underlayPreviewRevision.value++;
+    }
+
+    final currentModelProject = _drawingProject;
+    final currentSetback = _siteSetbackPreview;
+    final currentDragActive = _dragController.isActive;
+    if (!identical(_lastModelPaintProject, currentModelProject) ||
+        !identical(_lastModelPaintSetback, currentSetback) ||
+        _lastModelPaintDragActive != currentDragActive) {
+      _lastModelPaintProject = currentModelProject;
+      _lastModelPaintSetback = currentSetback;
+      _lastModelPaintDragActive = currentDragActive;
+      _modelPreviewRevision.value++;
+    }
+
     // Tool configuration/selection changes refresh controls; pointer coordinates
 
     // only refresh the interaction painter and the tool's own HUD listeners.
@@ -3440,6 +3488,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ArchitectTool.cadRect,
           ArchitectTool.cadCircle,
           ArchitectTool.hatch,
+          ArchitectTool.mask,
         }.contains(tool)) {
       return null;
     }
@@ -3704,6 +3753,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _showUnderlay = preferences.getBool('architect_show_underlay') ?? true;
 
+        _showDesktopInspector =
+            preferences.getBool('architect_desktop_inspector') ?? true;
+
         final core = preferences.getDouble('architect_axis_wall_core') ?? .25;
 
         _axisWallCoreThickness = core.isFinite && core >= .001 ? core : .25;
@@ -3784,6 +3836,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       await writeBool('architect_drawing_grid', _showDrawingGrid);
       await writeBool('architect_magnetic_snap', _magnetEnabled);
       await writeBool('architect_show_underlay', _showUnderlay);
+      await writeBool('architect_desktop_inspector', _showDesktopInspector);
       await writeDouble('architect_axis_wall_core', _axisWallCoreThickness);
       await writeDouble('architect_handle_offset_length', _handleOffsetLength);
       await writeString('architect_display_units', _project.units.name);
@@ -3797,6 +3850,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
 
+
+  void _toggleDesktopInspector() =>
+      _changeViewPreference(() => _showDesktopInspector = !_showDesktopInspector);
 
   void _changeViewPreference(VoidCallback change) {
 
@@ -4223,7 +4279,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             ArchitectTool.wall, ArchitectTool.cadLine, ArchitectTool.cadRect,
 
-            ArchitectTool.cadCircle, ArchitectTool.slab, ArchitectTool.hatch, ArchitectTool.roof,
+            ArchitectTool.cadCircle, ArchitectTool.slab, ArchitectTool.hatch, ArchitectTool.mask, ArchitectTool.roof,
 
             ArchitectTool.beam, ArchitectTool.opening, ArchitectTool.stair,
 
@@ -5235,6 +5291,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     bool refresh = false,
     bool includeRaster = false,
     bool replaceCurrent = false,
+    File? preselectedFile,
   }) async {
     if (_underlayBusy || !mounted) return;
     final ownerId = _underlayOwnerId;
@@ -5270,8 +5327,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final pickFile = includeRaster
           ? BimUnderlayPickerHelper.pickArchitectUnderlayFile
           : BimUnderlayPickerHelper.pickCadUnderlayFile;
-      final file = reload ? external : await pickFile(context);
+      final file = reload
+          ? external
+          : (preselectedFile ?? await pickFile(context));
       if (file == null || !hasTarget()) return;
+      final isSupportedPreselected = preselectedFile != null &&
+          (includeRaster
+              ? BimUnderlayPickerHelper.isArchitectUnderlayFile(file)
+              : BimUnderlayPickerHelper.isCadFile(file));
+      if (preselectedFile != null && !isSupportedPreselected) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.architectUnderlayUnsupportedFormat)),
+        );
+        return;
+      }
       importingRaster = includeRaster && !BimUnderlayPickerHelper.isCadFile(file);
       if (importingRaster) {
         autoStraightenRasterId = await _importRasterUnderlay(
@@ -5406,6 +5475,38 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       await prepared?.dispose();
     }
+  }
+
+  void _handleDroppedFiles(List<String> paths) {
+    if (!mounted ||
+        _underlayBusy ||
+        _is3DView ||
+        _printPreview ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    File? supported;
+    for (final rawPath in paths) {
+      final candidate = File(rawPath);
+      if (candidate.existsSync() &&
+          BimUnderlayPickerHelper.isArchitectUnderlayFile(candidate)) {
+        supported = candidate;
+        break;
+      }
+    }
+    if (supported == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(context.l10n.architectUnderlayUnsupportedFormat)),
+      );
+      return;
+    }
+    unawaited(
+      _loadExternalUnderlayForStorey(
+        storeyId: _project.activeStoreyId,
+        includeRaster: true,
+        preselectedFile: supported,
+      ),
+    );
   }
 
   void _toggleCadOriginLock(bool value) {
@@ -5946,6 +6047,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     required bool singleRegion,
     required ValueChanged<List<List<Offset>>> onApply,
     required VoidCallback onCancel,
+    BimOverlayKeyboardActions? keyboardActions,
     Widget? option,
   }) => Positioned.fill(
     child: AnimatedBuilder(
@@ -5956,6 +6058,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         initialShape: shape,
         singleRegion: singleRegion,
         option: option,
+        keyboardActions: keyboardActions,
         toModel: _screenToModel,
         toScreen: _viewport.toScreen,
         scale: _currentScale,
@@ -7097,10 +7200,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() => _siteCadVisibilityActive = false);
       return;
     }
-    if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty) {
-      _changeTool(ArchitectTool.pan, toggle: false);
-      return;
-    }
     if (_stairDraft != null) { _cancelFreeStair(); return; }
     if (_dragController.isActive) {
       _cancelDragPlacement();
@@ -8150,6 +8249,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool get _hatchOrSlabSelected =>
       _selectedHatch != null ||
+      _selectedMask != null ||
       _selectedSlab != null ||
       _selectedCeiling != null ||
       _selectedTerrainBoundary != null ||
@@ -8359,6 +8459,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _magnetEnabled = true;
 
+  bool _orthoEnabled = false;
+
+  final _terrainKeyboardActions = BimOverlayKeyboardActions();
+  final _viewPlacementKeyboardActions = BimOverlayKeyboardActions();
+  final _areaMaskKeyboardActions = BimOverlayKeyboardActions();
+  final _siteOrientationKeyboardActions = BimOverlayKeyboardActions();
+  final _siteParcelKeyboardActions = BimOverlayKeyboardActions();
+  final _rotationKeyboardActions = BimOverlayKeyboardActions();
+
   bool _wallCutStroke = false;
 
   bool _controlTrimClick = false;
@@ -8552,6 +8661,662 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       (_commandAction == ArchitectRadialAction.cutOpening &&
           _canConfirmContour);
 
+  bool get _hasActiveCanvasEditSession =>
+      _newPointTargetId != null ||
+      _dragController.isActive ||
+      _curvingEdgeElementId != null ||
+      _offsetOptions != null ||
+      _wallCutIds.isNotEmpty ||
+      _splitActive ||
+      _chamferFilletSourceId != null ||
+      _wallJoinSourceId != null ||
+      _wallAttachSourceId != null ||
+      _wallExtendId != null ||
+      _cutOpeningTargetId != null ||
+      _duplicateMove != null ||
+      _pickingCeilingOrigin ||
+      _placingDownpipe ||
+      _polygonEditor.active ||
+      _isDraggingVertexOrHandle ||
+      _draggingTerrainId != null ||
+      _draggingCadUnderlay ||
+      _draggingRasterId != null ||
+      _underlayCropEditor.active;
+
+  bool get _isTextInputFocused =>
+      FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+
+  bool get _hasActiveNumericEditor =>
+      _wallDirectionLocked ||
+      _pathwayDirectionLocked ||
+      _newPointDistanceEditorOpen ||
+      _polygonDistanceOpen ||
+      _curvingEdgeEditorOpen ||
+      _pendingShape != null;
+
+  bool get _hasActiveStandaloneOverlay =>
+      _terrainDrafting ||
+      _viewDraft != null ||
+      _underlayMaskEdit != null ||
+      _siteCadVisibilityActive ||
+      _siteOrientationActive ||
+      _siteParcelEditingSetbacks != null ||
+      _rotationSource != null ||
+      _viewDirectionDraft != null;
+
+  bool get _canRunCanvasShortcut =>
+      _commands.isPlan &&
+      !_is3DView &&
+      !_printPreview &&
+      !_isTextInputFocused &&
+      !_hasActiveNumericEditor &&
+      !_hasActiveStandaloneOverlay &&
+      _radialMenuScreenPosition == null &&
+      _touchCandidates == null;
+
+  bool _spacePanHeld = false;
+
+  bool _isSpacePanActive() =>
+      !_isTextInputFocused &&
+      !_hasActiveStandaloneOverlay &&
+      HardwareKeyboard.instance.isLogicalKeyPressed(LogicalKeyboardKey.space);
+
+  MouseCursor get _canvasMouseCursor {
+    if (_isSpacePanActive()) return SystemMouseCursors.grab;
+    if (_isDraggingVertexOrHandle ||
+        _draggingTerrainId != null ||
+        _draggingCadUnderlay ||
+        _draggingRasterId != null) {
+      return SystemMouseCursors.move;
+    }
+    if (_hasActiveCanvasEditSession || _mirrorActive || _stairDraft != null) {
+      return SystemMouseCursors.precise;
+    }
+    return switch (_activeTool) {
+      ArchitectTool.pan => SystemMouseCursors.grab,
+      ArchitectTool.select => SystemMouseCursors.basic,
+      _ => SystemMouseCursors.precise,
+    };
+  }
+
+  void _showShortcutToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1200),
+        ),
+      );
+  }
+
+  void _focusWorkspace() {
+    if (!mounted || _isTextInputFocused || !_workspaceFocusNode.canRequestFocus) {
+      return;
+    }
+    if (_workspaceFocusNode.hasPrimaryFocus) return;
+    _workspaceFocusNode.requestFocus();
+  }
+
+  void _cancelOffsetSession() {
+    if (_commandPreview != null) {
+      _cancelGeometryCommand();
+      return;
+    }
+    setState(() {
+      _offsetOptions = null;
+      _offsetSide = null;
+      _offsetSidePlaced = false;
+      _elementMovePreview = null;
+    });
+    _repaintPreview();
+  }
+
+  void _confirmStairDraftWithEnter(ArchitectStairDraftController draft) {
+    final project = _project;
+    if (draft is ArchitectStairPerimeterDraft) {
+      if (draft.reviewing) {
+        if (draft.canAcceptPart) {
+          draft.acceptPart();
+        }
+        return;
+      }
+      final candidate = draft.committedPreview;
+      if (candidate == null || !draft.complete) return;
+      final riser = candidate.design?.riser;
+      final riserWarning =
+          riser != null && ArchitectStairRules.isRiserOutOfRange(riser);
+      final issues = ArchitectStairLayoutResolver.check(candidate.design!);
+      final checks = ArchitectStairRules.check(
+        candidate,
+        project: project,
+        storey: project.activeStorey,
+      );
+      final canFinish =
+          !riserWarning &&
+          issues.isEmpty &&
+          (candidate.design!.isDraft ||
+              !checks.any((c) => c.state == StairCheckState.error));
+      if (canFinish) _applyFreeStair();
+      return;
+    }
+
+    final preview = draft.preview;
+    if (preview == null || !draft.complete || draft.fitCandidate != null) return;
+    try {
+      preview.design?.validate();
+    } on ArgumentError {
+      return;
+    }
+    final issues = ArchitectStairLayoutResolver.check(preview.design!);
+    if (issues.isNotEmpty) return;
+    final checks = ArchitectStairRules.check(
+      preview,
+      project: project,
+      storey: project.activeStorey,
+    );
+    final hasError = checks.any((c) => c.state == StairCheckState.error);
+    if (!hasError || preview.design!.isDraft) {
+      _applyFreeStair();
+    }
+  }
+
+  bool _confirmWithEnter() {
+    if (_isTextInputFocused) return false;
+    if (_radialMenuScreenPosition != null || _touchCandidates != null) {
+      return false;
+    }
+    if (_terrainDrafting) return _terrainKeyboardActions.confirm();
+    if (_underlayMaskEdit != null) return _areaMaskKeyboardActions.confirm();
+    if (_siteParcelEditingSetbacks != null) {
+      return _siteParcelKeyboardActions.confirm();
+    }
+    if (_siteOrientationActive) return _siteOrientationKeyboardActions.confirm();
+    if (_rotationSource != null) return _rotationKeyboardActions.confirm();
+    if (_viewDraft != null) {
+      if (_viewPlacementKeyboardActions.confirm()) return true;
+      if (_commandPreview == null) return false;
+    }
+    if (_stairDraft case final draft?) {
+      _confirmStairDraftWithEnter(draft);
+      return true;
+    }
+    if (_dragController.isActive) {
+      if (_dragTargetPlaced && _hasValidDragTarget) {
+        _confirmDragPlacement();
+      }
+      return true;
+    }
+    if (_newPointTargetId != null) {
+      if (_commandPreview != null) {
+        if (_commandCanConfirm) _confirmGeometryCommand();
+      } else if (_newPointValid && _newPointCandidate != null) {
+        _commitNewPoint();
+      }
+      return true;
+    }
+    if (_mirrorActive) {
+      if (_mirrorReview && _commandReady) {
+        _confirmMirror();
+      }
+      return true;
+    }
+    if (_offsetOptions != null) {
+      if (_offsetSide != null && _offsetValid) {
+        _commitOffset(_offsetSide!);
+      }
+      return true;
+    }
+    if (_curvingEdgeElementId != null) {
+      if (_curvingEdgePendingConfirmation) {
+        _commitCurvingEdgeSession();
+      }
+      return true;
+    }
+    if (_pendingDetachWallIds != null) {
+      _confirmWallDetach();
+      return true;
+    }
+    if (_cutOpeningTargetId != null) {
+      if (_canConfirmContour) {
+        _commitCutOpening();
+      }
+      return true;
+    }
+    if (_commandPreview != null) {
+      if (_commandCanConfirm) {
+        _confirmGeometryCommand();
+      }
+      return true;
+    }
+    if (_hasStagedComponentPlacement) {
+      _commitComponentPlacement();
+      return true;
+    }
+    if (_hasStagedColumnPlacement && !_columnPreviewIsOccupied) {
+      _commitColumnPlacement();
+      return true;
+    }
+    if (_activeTool == ArchitectTool.zoneTable &&
+        _pendingZoneTableOrigin != null) {
+      _confirmZoneTablePlacement();
+      return true;
+    }
+    if (_canFinishActiveDraft) {
+      _finishActiveDraft();
+      return true;
+    }
+    return false;
+  }
+
+  bool _cancelWithEscape() {
+    if (_radialMenuScreenPosition != null) {
+      setState(() => _radialMenuScreenPosition = null);
+      return true;
+    }
+    if (_touchCandidates != null) {
+      setState(() => _touchCandidates = null);
+      return true;
+    }
+    if (_terrainDrafting) return _terrainKeyboardActions.cancel();
+    if (_underlayMaskEdit != null) return _areaMaskKeyboardActions.cancel();
+    if (_siteCadVisibilityActive) {
+      setState(() => _siteCadVisibilityActive = false);
+      return true;
+    }
+    if (_siteOrientationActive) return _siteOrientationKeyboardActions.cancel();
+    if (_siteParcelEditingSetbacks != null) {
+      return _siteParcelKeyboardActions.cancel();
+    }
+    if (_rotationSource != null) return _rotationKeyboardActions.cancel();
+    if (_viewDraft != null) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+        return true;
+      }
+      return _viewPlacementKeyboardActions.cancel();
+    }
+    if (_wallCutIds.isNotEmpty) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelCutSession();
+      }
+      return true;
+    }
+    if (_stairDraft case ArchitectStairPerimeterDraft chain when chain.reviewing) {
+      chain.rejectPart();
+      return true;
+    }
+    if (_mirrorActive) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelMirrorSession();
+      }
+      return true;
+    }
+    if (_curvingEdgeElementId != null) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelCurvingEdgeSession();
+      }
+      return true;
+    }
+    if (_newPointTargetId != null) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelNewPointSession();
+      }
+      return true;
+    }
+    if (_offsetOptions != null) {
+      _cancelOffsetSession();
+      return true;
+    }
+    if (_pendingDetachWallIds != null) {
+      _cancelWallDetach();
+      return true;
+    }
+    if (_duplicateMove != null) {
+      _cancelActiveDrags();
+      _repaintPreview();
+      setState(() {});
+      return true;
+    }
+    if (_activeTool == ArchitectTool.zoneTable &&
+        _pendingZoneTableOrigin != null) {
+      _cancelZoneTablePlacement();
+      return true;
+    }
+    if (_viewDirectionDraft != null) {
+      setState(() => _viewDirectionDraft = null);
+      _repaintPreview();
+      return true;
+    }
+    _cancelDrafting();
+    return true;
+  }
+
+  bool _toggleCutShortcut() {
+    if (!_canRunCanvasShortcut) return false;
+    if (_wallCutIds.isNotEmpty && !_wallCutStroke) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelCutSession();
+      }
+      return true;
+    }
+    if (_hasActiveCanvasEditSession || _mirrorActive || _stairDraft != null) {
+      return false;
+    }
+    final linearIds = _linearEditWalls.map((w) => w.id).toSet();
+    if (linearIds.isEmpty) return false;
+    final selectedLinear = _effectiveSelection.intersection(linearIds);
+    _startCutSession(selectedLinear.isNotEmpty ? selectedLinear : linearIds);
+    return true;
+  }
+
+  bool _deleteSelectionWithKeyboard() {
+    if (!_canRunCanvasShortcut) return false;
+    if (_hasActiveCanvasEditSession ||
+        _mirrorActive ||
+        _stairDraft != null ||
+        _pendingDetachWallIds != null ||
+        _hasStagedComponentPlacement ||
+        _hasStagedColumnPlacement ||
+        (_activeTool == ArchitectTool.zoneTable &&
+            _pendingZoneTableOrigin != null) ||
+        _canFinishActiveDraft) {
+      return false;
+    }
+    if (_effectiveSelection.isNotEmpty || _isZoneTableSelected) {
+      _deleteSelection();
+      return true;
+    }
+    if (_selectedRasterId != null) {
+      _deleteSelectedRaster();
+      return true;
+    }
+    return false;
+  }
+
+  Set<String> _selectableIdsOnActiveStorey() {
+    final storey = _project.activeStorey;
+    final ids = <String>{};
+    void addIfVisible(String id, String defaultLayerId) {
+      if (_project.isElementVisible(id, defaultLayerId)) {
+        ids.add(id);
+      }
+    }
+
+    for (final w in storey.walls) {
+      addIfVisible(w.id, ArchitectLayer.wallLayerId);
+    }
+    for (final c in storey.columns) {
+      addIfVisible(c.id, ArchitectLayer.columnLayerId);
+    }
+    for (final b in storey.beams) {
+      addIfVisible(b.id, ArchitectLayer.beamLayerId);
+    }
+    for (final s in storey.slabs) {
+      addIfVisible(s.id, ArchitectLayer.slabLayerId);
+    }
+    for (final c in storey.ceilings) {
+      addIfVisible(c.id, ArchitectLayer.ceilingLayerId);
+    }
+    for (final r in storey.roofs) {
+      addIfVisible(r.id, ArchitectLayer.roofLayerId);
+    }
+    for (final o in storey.openings) {
+      addIfVisible(o.id, ArchitectLayer.slabLayerId);
+    }
+    for (final s in storey.stairs) {
+      addIfVisible(s.id, ArchitectLayer.stairLayerId);
+    }
+    for (final z in storey.zones) {
+      if (!z.isAutoBoundary) {
+        addIfVisible(z.id, ArchitectLayer.zoneLayerId);
+      }
+    }
+    for (final d in storey.dimensions) {
+      addIfVisible(d.id, ArchitectLayer.dimensionLayerId);
+    }
+    for (final e in storey.elevationMarkers) {
+      addIfVisible(e.id, ArchitectLayer.textLayerId);
+    }
+    for (final a in storey.annotations) {
+      addIfVisible(a.id, ArchitectLayer.textLayerId);
+    }
+    for (final p in storey.cadPrimitives) {
+      addIfVisible(
+        p.id,
+        p.type == CadPrimitiveType.hatch
+            ? ArchitectLayer.hatchLayerId
+            : ArchitectLayer.cadLayerId,
+      );
+    }
+    if (_showFurnitureLayer) {
+      for (final c in storey.components) {
+        if (c.isVisible) {
+          addIfVisible(c.id, ArchitectLayer.furnitureLayerId);
+        }
+      }
+    }
+    for (final d in storey.floorDrains) {
+      addIfVisible(d.id, ArchitectLayer.drainageLayerId);
+    }
+    for (final d in storey.decorativeElements) {
+      addIfVisible(d.id, ArchitectLayer.wallLayerId);
+    }
+    for (final p in storey.pathways) {
+      addIfVisible(p.id, ArchitectLayer.pathwayLayerId);
+    }
+    for (final v in storey.vegetation) {
+      addIfVisible(v.id, ArchitectLayer.vegetationLayerId);
+    }
+    for (final f in storey.siteFences) {
+      addIfVisible(f.id, ArchitectLayer.drainageLayerId);
+    }
+    for (final s in storey.streets) {
+      addIfVisible(s.id, ArchitectLayer.streetLayerId);
+    }
+    for (final a in _project.gridAxes) {
+      addIfVisible(a.id, ArchitectLayer.gridLayerId);
+    }
+    for (final s in _project.sections) {
+      addIfVisible(s.id, ArchitectLayer.textLayerId);
+    }
+    for (final e in _project.elevations) {
+      addIfVisible(e.id, ArchitectLayer.textLayerId);
+    }
+    if (storey.isSite) {
+      for (final (surface, layerId) in [
+        (_project.existingTerrain, ArchitectLayer.terrainExistingLayerId),
+        (_project.proposedTerrain, ArchitectLayer.terrainProposedLayerId),
+      ]) {
+        for (final b in surface.boundaries) {
+          addIfVisible(b.id, layerId);
+        }
+        for (final c in surface.contours) {
+          addIfVisible(c.id, layerId);
+        }
+        for (final s in surface.spots) {
+          addIfVisible(s.id, layerId);
+        }
+      }
+    }
+    return ids;
+  }
+
+  bool _selectAllOnActiveStorey() {
+    if (!_canRunCanvasShortcut ||
+        _hasActiveCanvasEditSession ||
+        _mirrorActive ||
+        _stairDraft != null) {
+      return false;
+    }
+    final ids = _selectableIdsOnActiveStorey();
+    if (ids.isEmpty) return true;
+    final storey = _project.activeStorey;
+    setState(() {
+      _isCadUnderlaySelected = false;
+      _selectedRasterId = null;
+      _isZoneTableSelected = false;
+      _polygonEditId = null;
+      _polygonSelectedEdge = null;
+      _selectionIds
+        ..clear()
+        ..addAll(ids);
+      _selectedElementId = ids.length == 1 ? ids.single : null;
+      _selectedZoneId =
+          ids.length == 1 && storey.zones.any((z) => z.id == ids.single)
+          ? ids.single
+          : null;
+      _multiSelect = ids.length > 1;
+      _selectionContextActive = true;
+    });
+    _repaintPreview();
+    HapticFeedback.selectionClick();
+    return true;
+  }
+
+  bool _toggleSnapShortcut() {
+    if (!_commands.isPlan || _is3DView || _printPreview || _isTextInputFocused) {
+      return false;
+    }
+    _changeViewPreference(() => _magnetEnabled = !_magnetEnabled);
+    _showShortcutToast(
+      _magnetEnabled
+          ? context.l10n.snapEnabledTooltip
+          : context.l10n.snapDisabledTooltip,
+    );
+    return true;
+  }
+
+  bool _toggleOrthoShortcut() {
+    if (!_commands.isPlan || _is3DView || _printPreview || _isTextInputFocused) {
+      return false;
+    }
+    setState(() {
+      _orthoEnabled = !_orthoEnabled;
+      _activeSnapLabel = null;
+      _activeMagneticGuides = [];
+    });
+    _repaintPreview();
+    _showShortcutToast(
+      _orthoEnabled
+          ? context.l10n.orthoEnabledTooltip
+          : context.l10n.orthoDisabledTooltip,
+    );
+    return true;
+  }
+
+  KeyEventResult _handleWorkspaceKeyEvent(FocusNode node, KeyEvent event) {
+    if (_isTextInputFocused) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final ctrl =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final alt = HardwareKeyboard.instance.isAltPressed;
+
+    if (key == LogicalKeyboardKey.space &&
+        !ctrl &&
+        !alt &&
+        !shift &&
+        _workspaceFocusNode.hasPrimaryFocus) {
+      if (event is KeyDownEvent && !_spacePanHeld) {
+        setState(() => _spacePanHeld = true);
+      } else if (event is KeyUpEvent && _spacePanHeld) {
+        setState(() => _spacePanHeld = false);
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyZ) {
+      _undoModel();
+      return KeyEventResult.handled;
+    }
+    if (ctrl &&
+        !alt &&
+        (key == LogicalKeyboardKey.keyY ||
+            (shift && key == LogicalKeyboardKey.keyZ))) {
+      _redoModel();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyD) {
+      if (_hasActiveNumericEditor || _hasActiveStandaloneOverlay) {
+        return KeyEventResult.ignored;
+      }
+      _startDragSession();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyF) {
+      if (_hasActiveStandaloneOverlay) return KeyEventResult.ignored;
+      _openFindAndSelectDialog();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyA) {
+      return _selectAllOnActiveStorey()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyI) {
+      if (_is3DView ||
+          _printPreview ||
+          MediaQuery.sizeOf(context).width < 1100) {
+        return KeyEventResult.ignored;
+      }
+      _toggleDesktopInspector();
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.f3) {
+      return _toggleSnapShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.f8) {
+      return _toggleOrthoShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.keyK) {
+      return _toggleCutShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl &&
+        !alt &&
+        !shift &&
+        (key == LogicalKeyboardKey.delete ||
+            key == LogicalKeyboardKey.backspace)) {
+      return _deleteSelectionWithKeyboard()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl &&
+        !alt &&
+        !shift &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      return _confirmWithEnter()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.escape) {
+      return _cancelWithEscape()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _beginGeometryCommand(ArchitectRadialAction action) {
     if (_commandPreview != null && !_commandReady && _commandAction == action) {
       return;
@@ -8676,6 +9441,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _newPointLeaderLine = null;
     _newPointDistanceEditorOpen = false;
     _newPointExactPlacement = false;
+    _newPointPlaced = false;
     _polygonEditId = null;
     _polygonSelectedEdge = null;
     _cutOpeningTargetId = null;
@@ -8905,6 +9671,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset? _offsetSide;
 
+  bool _offsetSidePlaced = false;
+
   bool _offsetValid = false;
 
   int _offsetEpoch = 0;
@@ -8953,6 +9721,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _newPointValid = false;
   bool _newPointDistanceEditorOpen = false;
   bool _newPointExactPlacement = false;
+  bool _newPointPlaced = false;
   Offset _newPointDragOffset = Offset.zero;
   Offset _newPointGripDirection = const Offset(0, -1);
 
@@ -8963,6 +9732,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _viewport.toScreen(_newPointCandidate!) + _newPointGripOffset;
 
 
+
+  final FocusNode _workspaceFocusNode = FocusNode(
+    debugLabel: 'architectWorkspaceFocus',
+  );
 
   bool _touchInput = false;
 
@@ -9089,7 +9862,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   double _activeLineCapSize = 0.20;
   double? _activePolylineWidth;
   bool _polylineArcSegmentMode = false;
-  bool _maskBorder = true;
   bool _splineTraceMode = false;
   ArchitectSplineTraceCandidate? _splineTracePreview;
   RoofSlopeFormat _activeRoofSlopeFormat = RoofSlopeFormat.percent;
@@ -9112,6 +9884,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _drainDragIsOffset = false;
 
   Offset _drainGrabOffset = Offset.zero;
+
+  ArchitectTerrainSpot? _spotDragOriginal;
+
+  bool _spotDragIsOffset = false;
+
+  Offset _spotDragGrabOffset = Offset.zero;
 
   ArchitectStair? _stairHandleOriginal;
 
@@ -9623,9 +10401,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _showCeilingProperties([ArchitectSuspendedCeiling? ceiling]) {
+  void _showCeilingProperties([
+    ArchitectSuspendedCeiling? ceiling,
+    ArchitectProject? modelProject,
+  ]) {
     final document = _modelCommands.project;
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     final isDefaults = ceiling == null;
     final initial =
         ceiling ??
@@ -9678,12 +10459,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             return true;
           }
           try {
-            _commands.execute(
-              UpdateArchitectCeiling(
-                storeyId: original.activeStoreyId,
-                ceiling: next,
-              ),
+            final command = UpdateArchitectCeiling(
+              storeyId: original.activeStoreyId,
+              ceiling: next,
             );
+            if (modelProject == null) {
+              _commands.execute(command);
+            } else {
+              _commit3dProperties(command.apply(original));
+            }
             _saveBiMProjectIfAttached();
             return true;
           } on ArgumentError {
@@ -9842,6 +10626,70 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     } on ArgumentError { _operationError(); }
 
+  }
+
+  Widget _maskControl() {
+    final l = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final pointCount = _elementTool.slabDraftPoints.length;
+    final canFinish = ArchitectPolygonGeometry.valid(_elementTool.slabDraftPoints);
+    return Material(
+      color: colors.surface,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 10, right: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppIcon(AppIconId.mask, size: 18),
+                const SizedBox(width: 6),
+                Text(l.architectToolMask),
+              ],
+            ),
+          ),
+          if (pointCount > 0) ...[
+            IconButton(
+              key: const ValueKey('architect-mask-undo'),
+              tooltip: l.undoAction,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: () => setState(() {
+                _elementTool.slabDraftPoints.removeLast();
+                _elementTool.slabCandidatePoint = null;
+              }),
+              icon: const AppIcon(AppIconId.undo, size: 20),
+            ),
+            IconButton(
+              key: const ValueKey('architect-mask-save'),
+              tooltip: l.applyAction,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: canFinish ? _commitMaskDraft : null,
+              icon: AppIcon(
+                AppIconId.confirm,
+                size: 20,
+                color: canFinish ? const Color(0xFF16A34A) : null,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('architect-mask-cancel'),
+              tooltip: l.cancel,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: () => setState(_elementTool.cancelSlabDrafting),
+              icon: const AppIcon(AppIconId.close, size: 20),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   void _startCutOpening(String id) {
@@ -10924,6 +11772,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _drainDragOriginal != null ||
 
+      _spotDragOriginal != null ||
+
       _stairHandleOriginal != null ||
 
       _isDraggingZoneTable ||
@@ -10992,6 +11842,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _commands.addListener(_onModelChanged);
     _viewport.addListener(_onTouchViewportChanged);
+    DesktopFileDropService.instance.addListener(_handleDroppedFiles);
 
     unawaited(_loadWorkspacePreferences());
 
@@ -11255,9 +12106,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _viewport.dispose();
 
+    DesktopFileDropService.instance.removeListener(_handleDroppedFiles);
+
     _camera3D.dispose();
 
     _previewRevision.dispose();
+
+    _underlayPreviewRevision.dispose();
+
+    _modelPreviewRevision.dispose();
+
+    _statusPointerNotifier.dispose();
+
+    _workspaceFocusNode.dispose();
 
     super.dispose();
 
@@ -11493,6 +12354,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _onPointerDown(PointerDownEvent event) {
     _touchHoldSelecting = false;
+    final stairDraft = _stairDraft;
+    final stairReviewing =
+        stairDraft is ArchitectStairPerimeterDraft && stairDraft.reviewing;
+    if (!_wallDirectionLocked &&
+        !_newPointDistanceEditorOpen &&
+        !_polygonDistanceOpen &&
+        !stairReviewing) {
+      _focusWorkspace();
+    }
     if (_stairDraft != null) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
@@ -11517,7 +12387,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_interactionMode == ArchitectInteractionMode.navigation &&
-        !_terrainDrafting && !_dragController.isActive) {
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
       _handleMoved = false;
@@ -11607,6 +12478,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_offsetOptions != null) {
 
+      _offsetSidePlaced = false;
+
       _previewOffset(_screenToModel(_placementPosition(event.localPosition)));
 
       return;
@@ -11616,6 +12489,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_newPointTargetId != null) {
       if (_newPointDistanceEditorOpen) return;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
       _touchPosition = null;
       _placingWithHold = false;
       final grip = _newPointGrip;
@@ -11759,6 +12633,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_polygonDistanceOpen) return;
+
+    if (_wallJoinSourceId != null ||
+        _wallAttachSourceId != null ||
+        _splitActive ||
+        _cutOpeningTargetId != null ||
+        _pickingCeilingOrigin ||
+        _placingDownpipe) {
+      return;
+    }
 
     _selectPolygonContour(rawModel);
     if (_polygonEditId != null || _selectedRoof != null) {
@@ -12046,6 +12929,38 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       }
 
+    }
+
+    // Selected terrain SpotZ handle check (direct cross or offset touch grip)
+    final selectedSpot = _selectedTerrainSpot;
+    if (selectedSpot != null &&
+        !_moveSelection &&
+        !_mirrorActive &&
+        _offsetOptions == null &&
+        _chamferFilletSourceId == null &&
+        !_splitActive &&
+        _newPointTargetId == null) {
+      final clearance = _handleOffsetLength / _currentScale;
+      final handlePt = ArchitectLandscapePainterHelper.spotOffsetHandle(
+        selectedSpot.position,
+        clearance,
+      );
+      final offsetTol = math.max(28.0 / _currentScale, 0.35);
+      final directTol = math.max(18.0 / _currentScale, 0.40);
+      final hitOffset =
+          _handleOffsetLength > 0 && (rawModel - handlePt).distance <= offsetTol;
+      final hitDirect = (rawModel - selectedSpot.position).distance <= directTol;
+      if (hitOffset || hitDirect) {
+        _spotDragOriginal = selectedSpot;
+        _spotDragIsOffset = hitOffset;
+        _spotDragGrabOffset =
+            (hitOffset ? handlePt : selectedSpot.position) - rawModel;
+        _elementMoveOriginal = _project;
+        _elementMovePreview = _project;
+        _isHandleEngaged = true;
+        HapticFeedback.selectionClick();
+        return;
+      }
     }
 
 
@@ -12820,7 +13735,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return;
     }
-    if (_interactionMode == ArchitectInteractionMode.navigation && !_terrainDrafting) return;
+    if (_interactionMode == ArchitectInteractionMode.navigation &&
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) return;
     if (_selectionBoxDown != null && _selectionBoxDownScreen != null &&
         _marqueeTool.mode == ArchitectSelectMode.rectangle) {
       if (_selectionBoxDragging || (event.localPosition - _selectionBoxDownScreen!).distance > 8) {
@@ -13205,14 +14122,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  Offset _constrainOrtho(Offset raw, Offset? anchor) {
+    if (!_orthoEnabled || anchor == null) return raw;
+    final dx = raw.dx - anchor.dx;
+    final dy = raw.dy - anchor.dy;
+    return dx.abs() >= dy.abs()
+        ? Offset(raw.dx, anchor.dy)
+        : Offset(anchor.dx, raw.dy);
+  }
+
   ArchitectSnapResult _snapWall(Offset raw, {Offset? anchor}) {
+    Offset effectiveRaw() => _constrainOrtho(raw, anchor);
     if (anchor != null && _wallStartAttachment?.corePoint != null) {
-      _orientWallReference(raw);
+      _orientWallReference(effectiveRaw());
       anchor = _draftStart;
     }
     ArchitectSnapResult resolve() => ArchitectWallSnap.resolve(
       midpointReferences: _midpointTracking.references,
-      raw: raw,
+      raw: effectiveRaw(),
       anchor: anchor,
       project: _project,
       scale: _currentScale,
@@ -13223,13 +14150,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       frame: _effectiveUnderlayFrame,
       visibility: _effectiveUnderlayLayerVisibility,
     );
-    final snap = resolve();
+    var snap = resolve();
     if (anchor != null &&
         _wallStartAttachment?.corePoint != null &&
         snap.angleDeg != null) {
       _orientWallReference(snap.point, angleDeg: snap.angleDeg);
       anchor = _draftStart;
-      return resolve();
+      snap = resolve();
+    }
+    if (_orthoEnabled && anchor != null) {
+      final orthoPt = _constrainOrtho(snap.point, anchor);
+      return ArchitectSnapResult(
+        point: orthoPt,
+        snapLabel: snap.snapLabel ?? context.l10n.snapOrtho,
+        magneticGuides: snap.magneticGuides.isNotEmpty
+            ? snap.magneticGuides
+            : [(anchor, orthoPt)],
+        angleDeg: (orthoPt.dy - anchor.dy).abs() < 1e-9 ? 0.0 : 90.0,
+        wallAttachment: snap.wallAttachment,
+        isSnapped: true,
+      );
     }
     return snap;
   }
@@ -13275,13 +14215,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final wallCoresOnly =
         !(_activeTool.isLandscapeTool || (source ?? _project).activeStorey.isSite);
+    final effectiveRaw = _constrainOrtho(raw, anchor);
     final snap = anchor == null
 
         ? ArchitectSnapHelper.snapFree(
 
             midpointReferences: _midpointTracking.references,
 
-            rawPoint: raw,
+            rawPoint: effectiveRaw,
 
             project: source ?? _project,
 
@@ -13308,7 +14249,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             midpointReferences: _midpointTracking.references,
 
-            rawPoint: raw,
+            rawPoint: effectiveRaw,
 
             anchor: anchor,
 
@@ -13332,6 +14273,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             extraUnderlays: _extraSnapUnderlays,
 
           );
+
+    if (_orthoEnabled && anchor != null) {
+      final orthoPt = _constrainOrtho(snap.point, anchor);
+      final label = snap.snapLabel ?? context.l10n.snapOrtho;
+      final guides = snap.magneticGuides.isNotEmpty
+          ? snap.magneticGuides
+          : [(anchor, orthoPt)];
+      _activeSnapLabel = label;
+      _activeMagneticGuides = guides;
+      return ArchitectSnapResult(
+        point: orthoPt,
+        snapLabel: label,
+        magneticGuides: guides,
+        angleDeg: (orthoPt.dy - anchor.dy).abs() < 1e-9 ? 0.0 : 90.0,
+        wallAttachment: snap.wallAttachment,
+        isSnapped: true,
+      );
+    }
 
     _activeSnapLabel = snap.snapLabel;
 
@@ -13926,6 +14885,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ? _project.activeStorey.cadPrimitives.where((p) =>
           p.id == _selectedElementId && p.type == CadPrimitiveType.hatch,
             ).firstOrNull
+      : null;
+
+  ArchitectCadPrimitive? get _selectedMask => _effectiveSelection.length == 1
+      ? _project.activeStorey.cadPrimitives
+            .where(
+              (p) =>
+                  p.id == _selectedElementId && p.type == CadPrimitiveType.mask,
+            )
+            .firstOrNull
       : null;
 
   List<Offset>? get _selectedPolygon {
@@ -14865,6 +15833,54 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     }
 
+    if (_spotDragOriginal != null && _elementMoveOriginal != null) {
+      final original = _spotDragOriginal!;
+      final base = _elementMoveOriginal!;
+      final snapProject = _wallSnapProject ??= base.copyWith(
+        existingTerrain: base.existingTerrain.copyWith(
+          spots: base.existingTerrain.spots
+              .where((s) => s.id != original.id)
+              .toList(),
+        ),
+        proposedTerrain: base.proposedTerrain.copyWith(
+          spots: base.proposedTerrain.spots
+              .where((s) => s.id != original.id)
+              .toList(),
+        ),
+      );
+      final clearance = _handleOffsetLength / _currentScale;
+      final handlePt = ArchitectLandscapePainterHelper.spotOffsetHandle(
+        original.position,
+        clearance,
+      );
+      final displacement = _spotDragIsOffset
+          ? (handlePt - original.position)
+          : Offset.zero;
+      final rawTarget = rawModel + _spotDragGrabOffset - displacement;
+      final snap = _snapElement(
+        rawTarget,
+        anchor: original.position,
+        source: snapProject,
+      );
+      final nextPos = snap.point;
+      _wallEndpointLeaderLine = _spotDragIsOffset
+          ? (nextPos, rawModel + _spotDragGrabOffset)
+          : null;
+      _activeSnapLabel = snap.snapLabel;
+      _activeMagneticGuides = snap.magneticGuides;
+      try {
+        _elementMovePreview = MoveArchitectElement(
+          storeyId: _project.activeStoreyId,
+          elementId: original.id,
+          delta: nextPos - original.position,
+        ).apply(base);
+      } on ArgumentError {
+        /* ignore */
+      }
+      _repaintPreview();
+      return;
+    }
+
     if (_stairHandleOriginal != null &&
         _stairHandleHit != null &&
         _elementMoveOriginal != null) {
@@ -15570,7 +16586,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ? '${traced.elevation!.toStringAsFixed(2)} m'
                 : context.l10n.architectSplineTraceReady);
       _activeMagneticGuides = [];
-    } else if ((_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.spline) &&
+    } else if ((_activeTool == ArchitectTool.slab ||
+            _activeTool == ArchitectTool.ceiling ||
+            _activeTool == ArchitectTool.hatch ||
+            _activeTool == ArchitectTool.mask ||
+            _activeTool == ArchitectTool.floorDrain ||
+            _activeTool == ArchitectTool.spline) &&
 
         _elementTool.slabDraftPoints.isNotEmpty) {
       if (_wallDirectionLocked) return;
@@ -15735,7 +16756,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             points: points,
 
-            raw: raw,
+            raw: _orthoEnabled ? snap.point : raw,
 
             tolerance: math.max(16 / _currentScale, 0.30),
 
@@ -16017,7 +17038,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             points: points,
 
-            raw: raw,
+            raw: _orthoEnabled ? snap.point : raw,
 
             tolerance: math.max(16 / _currentScale, 0.30),
 
@@ -16045,21 +17066,47 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  void _updateStatusPointer(Offset? modelPoint, {String? snapLabel}) {
+    final next = BimStatusPointer(
+      coordMeters: modelPoint,
+      snapLabel: snapLabel,
+    );
+    if (_statusPointerNotifier.value != next) {
+      _statusPointerNotifier.value = next;
+    }
+  }
+
+  void _clearStatusPointer() {
+    _updateStatusPointer(null);
+  }
+
   void _onPointerHover(PointerHoverEvent event) {
+    final hoverModel = _screenToModel(event.localPosition);
+    _updateStatusPointer(hoverModel);
     if (_stairDraft != null) {
       _touchInput = false;
       _aimFreeStair(event.localPosition);
       return;
     }
     if (_commandReady || _placementStaged) return;
+    if (_newPointTargetId != null &&
+        (_newPointPlaced || _newPointDistanceEditorOpen || _newPointExactPlacement)) {
+      return;
+    }
+    if (_offsetOptions != null && _offsetSidePlaced) return;
     if (_interactionMode == ArchitectInteractionMode.navigation &&
-        !_terrainDrafting && !_dragController.isActive) return;
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) return;
 
     if (_draftOverlayContains(event.localPosition)) return;
 
     _touchInput = false;
     _newPointDragOffset = Offset.zero;
     _updatePointerPreview(event.localPosition);
+    _updateStatusPointer(
+      _cursorModel ?? hoverModel,
+      snapLabel: _localizedSnapLabel(_activeSnapLabel),
+    );
 
   }
 
@@ -16125,7 +17172,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _repaintPreview();
       return;
     }
-    if (_interactionMode == ArchitectInteractionMode.navigation && !_terrainDrafting) {
+    if (_interactionMode == ArchitectInteractionMode.navigation &&
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) {
       _handleTap(_screenToModel(event.localPosition));
       return;
     }
@@ -16163,6 +17212,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _screenToModel(event.localPosition + _newPointDragOffset), isTouch: _touchInput,
       );
       _newPointDragOffset = Offset.zero;
+      setState(() => _newPointPlaced = true);
+      _repaintPreview();
       return;
     }
 
@@ -16341,6 +17392,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _offsetSide = null;
 
+    _offsetSidePlaced = false;
+
     _offsetValid = false;
     _pendingDetachWallIds = null;
     _wallAttachSourceId = null;
@@ -16439,6 +17492,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _drainDragIsOffset = false;
 
     _drainGrabOffset = Offset.zero;
+
+    _spotDragOriginal = null;
+
+    _spotDragIsOffset = false;
+
+    _spotDragGrabOffset = Offset.zero;
 
     _stairHandleOriginal = null;
 
@@ -16694,7 +17753,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
       final isHatchOrSlab = source.activeStorey.slabs.any((s) => s.id == id) ||
           source.activeStorey.ceilings.any((c) => c.id == id) ||
-          source.activeStorey.cadPrimitives.any((p) => p.id == id && p.type == CadPrimitiveType.hatch);
+          source.activeStorey.cadPrimitives.any(
+            (p) =>
+                p.id == id &&
+                (p.type == CadPrimitiveType.hatch ||
+                    p.type == CadPrimitiveType.mask),
+          );
       final isRoofEdge =
           holeIndex == null &&
           source.activeStorey.roofs.any((r) => r.id == id);
@@ -16765,6 +17829,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _drainDragOriginal != null ||
 
+        _spotDragOriginal != null ||
+
         _stairHandleOriginal != null ||
 
         _draggingElementId != null) {
@@ -16775,6 +17841,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _pathwayEdgePullOriginal == null &&
           _pathwayStairOriginal == null &&
           _drainDragOriginal == null &&
+          _spotDragOriginal == null &&
           _stairHandleOriginal == null &&
           (_groupDragIds.isNotEmpty || _draggingElementId != null);
       final movedIds = hadWholeElementDrag
@@ -16800,6 +17867,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _pathwayStairOriginal != null ||
 
             _drainDragOriginal != null ||
+
+            _spotDragOriginal != null ||
 
             _stairHandleOriginal != null ||
 
@@ -17017,6 +18086,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_offsetOptions != null) {
 
       _previewOffset(rawModel);
+
+      setState(() => _offsetSidePlaced = true);
+
+      _repaintPreview();
 
       return;
 
@@ -17769,7 +18842,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     // column, and an existing column always takes priority over placement.
 
     if ((_activeTool == ArchitectTool.column || _activeTool.usesComponent) &&
-        (!_placingWithHold ||
+        ((!_placingWithHold && _touchInput) ||
             (_activeTool == ArchitectTool.column && _hitSelection(rawModel) != null))) {
 
       if (!_selectAt(rawModel)) _clearSelection();
@@ -18586,8 +19659,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_placingComponent) {
       if (!_placingWithHold) {
-        if (!_selectAt(rawModel)) _clearSelection();
-        return;
+        if (_touchInput) {
+          if (!_selectAt(rawModel)) _clearSelection();
+          return;
+        }
+        if (_selectAt(rawModel)) return;
+        if (_effectiveSelection.isNotEmpty) {
+          _clearSelection();
+          return;
+        }
       }
       _updateComponentPlacement(rawModel);
       setState(() {
@@ -18598,12 +19678,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_activeTool == ArchitectTool.column) {
-      if (!_placingWithHold ||
-          _project.activeStorey.columns.any(
-            (column) => column.containsPoint(rawModel, tolerance: 10 / _currentScale),
-          )) {
+      final hitExistingColumn = _project.activeStorey.columns.any(
+        (column) => column.containsPoint(rawModel, tolerance: 10 / _currentScale),
+      );
+      if (hitExistingColumn) {
         if (!_selectAt(rawModel)) _clearSelection();
         return;
+      }
+      if (!_placingWithHold) {
+        if (_touchInput) {
+          if (!_selectAt(rawModel)) _clearSelection();
+          return;
+        }
+        if (_selectAt(rawModel)) return;
+        if (_effectiveSelection.isNotEmpty) {
+          _clearSelection();
+          return;
+        }
       }
 
       final snap = _snapColumn(rawModel);
@@ -18746,7 +19837,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
-    if (_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.spline) {
+    if (_activeTool == ArchitectTool.slab ||
+        _activeTool == ArchitectTool.ceiling ||
+        _activeTool == ArchitectTool.hatch ||
+        _activeTool == ArchitectTool.mask ||
+        _activeTool == ArchitectTool.floorDrain ||
+        _activeTool == ArchitectTool.spline) {
       if (_wallDirectionLocked) return;
 
       final pt = _resolveSlabPoint(rawModel);
@@ -18763,6 +19859,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         if (_activeTool == ArchitectTool.spline) { _commitSpline(closed: true); return; }
 
         if (_activeTool == ArchitectTool.hatch) { _commitHatch(); return; }
+
+        if (_activeTool == ArchitectTool.mask) { _commitMaskDraft(); return; }
 
         if (_activeTool == ArchitectTool.floorDrain) { _commitFloorDrain(); return; }
 
@@ -18810,6 +19908,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_activeTool == ArchitectTool.terrain &&
           _landscapeTool.terrainMode == ArchitectTerrainDraftMode.spot) {
+        final existingSpot = _hitVisibleTerrainSpot(rawModel);
+        if (existingSpot != null) {
+          _applySelectionId(existingSpot.id, rawModel);
+          return;
+        }
         final spotPoint = _snapElement(rawModel).point;
         _promptAndCommitSpot(spotPoint);
         return;
@@ -23740,6 +24843,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_activeTool == ArchitectTool.slab ||
         _activeTool == ArchitectTool.ceiling ||
         _activeTool == ArchitectTool.hatch ||
+        _activeTool == ArchitectTool.mask ||
         _activeTool == ArchitectTool.floorDrain ||
         _activeTool == ArchitectTool.spline ||
         _cutOpeningTargetId != null) {
@@ -25608,6 +26712,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _newPointLeaderLine = null;
       _newPointDistanceEditorOpen = false;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
       _radialMenuScreenPosition = null;
       _activeSnapLabel = null;
     });
@@ -25639,6 +26744,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     _newPointGripDirection = normal;
     _updateNewPointCandidate(seed, isTouch: false);
+    _focusWorkspace();
   }
 
   void _cancelNewPointSession() {
@@ -25654,6 +26760,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _newPointDistanceEditorOpen = false;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
 
       _activeSnapLabel = null;
 
@@ -26431,6 +27538,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _newPointDistanceEditorOpen = false;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
 
       _activeSnapLabel = null;
 
@@ -27740,8 +28848,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     });
   }
 
-  void _showSlabProperties(ArchitectSlab slab) {
-    final original = _commands.documentProject,
+  void _showSlabProperties(
+    ArchitectSlab slab, {
+    ArchitectProject? modelProject,
+  }) {
+    final original = modelProject ?? _commands.documentProject,
         document = _modelCommands.project;
     showArchitectProperties<void>(
       context: context,
@@ -27758,7 +28869,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         onApply: (next) {
           if (!identical(document, _modelCommands.project)) return false;
           _commands.editPreview = null;
-          _commands.commit(next);
+          if (modelProject == null) {
+            _commands.commit(next);
+          } else {
+            _commit3dProperties(next);
+          }
           _saveBiMProjectIfAttached();
           return true;
         },
@@ -27894,23 +29009,29 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         }));
   }
 
-  void _showStairProperties({ArchitectStair? stair, bool create = false}) {
+  void _showStairProperties({
+    ArchitectStair? stair,
+    bool create = false,
+    ArchitectProject? modelProject,
+  }) {
     final defaults = stair == null;
 
     final initial = stair ?? _stairAt(Offset.zero, const Offset(1, 0));
 
     final document = _modelCommands.project;
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     showArchitectProperties<void>(
       context: context,
       onInsets: _insetProperties,
 
       builder: (_) => ArchitectStairPropertiesDialog(
-        onEditLayout: (next) {
-          if (identical(document, _modelCommands.project)) {
-            _startFreeStair(stair: next, create: defaults || create);
-          }
-        },
+        onEditLayout: modelProject != null
+            ? null
+            : (next) {
+                if (identical(document, _modelCommands.project)) {
+                  _startFreeStair(stair: next, create: defaults || create);
+                }
+              },
         isCurrent: () => identical(document, _modelCommands.project),
         project: original,
         onPreview: defaults
@@ -27947,15 +29068,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 design: next.design,
               );
             } else {
-              _commands.execute(
-                PutArchitectStair(
-                  storeyId: _project.activeStoreyId,
-
-                  stair: next,
-
-                  create: create,
-                ),
+              final command = PutArchitectStair(
+                storeyId: original.activeStoreyId,
+                stair: next,
+                create: create,
               );
+              if (modelProject == null) {
+                _commands.execute(command);
+              } else {
+                _commit3dProperties(command.apply(original));
+              }
 
               if (create) {
                 setState(() {
@@ -28043,9 +29165,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   Future<void> _openRoofLayersDialog({
     ArchitectRoofPlane? roof,
     int initialTab = 0,
+    ArchitectProject? modelProject,
   }) async {
     var pickDownpipe = false;
-    final original = _project;
+    final original = modelProject ?? _project;
     final document = _modelCommands.project;
     final target =
         roof ??
@@ -28086,7 +29209,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         maxSupportDistance: target?.maxSlopeRun,
         project: original,
         roof: target,
-        canPickDownpipe: target != null,
+        canPickDownpipe: target != null && !_is3DView,
         onPreview: target == null
             ? null
             : (result) {
@@ -28747,13 +29870,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Future<void> _showComponentDimensions(
-    ArchitectComponentInstance component,
-  ) async {
+    ArchitectComponentInstance component, {
+    ArchitectProject? modelProject,
+  }) async {
     final definition = ComponentLibraryService.instance.findDefinition(
       component.definitionId,
     );
     if (definition == null || component.isLocked) return;
-    final original = _commands.documentProject,
+    final original = modelProject ?? _commands.documentProject,
         document = _modelCommands.project;
     ArchitectProject candidate(Map<String, dynamic> values) =>
         original.updateActiveStorey(
@@ -28784,14 +29908,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         !identical(document, _modelCommands.project)) {
       return;
     }
-    _commands.commit(candidate(values));
+    if (modelProject == null) {
+      _commands.commit(candidate(values));
+    } else {
+      _commit3dProperties(candidate(values));
+    }
     _saveBiMProjectIfAttached();
   }
 
-  Future<void> _showPathwayProperties(List<ArchitectPathway> pathways) async {
+  Future<void> _showPathwayProperties(
+    List<ArchitectPathway> pathways, {
+    ArchitectProject? modelProject,
+  }) async {
     if (pathways.isEmpty) return;
     _discardGeometryCommand();
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     final document = _modelCommands.project;
     final sampler = ArchitectTerrainComposite.createSampler(
       original,
@@ -28874,7 +30005,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           if (!identical(document, _modelCommands.project)) return false;
           _commands.editPreview = null;
           final nextProject = applyUpdatedList(original, updated);
-          _commands.commit(nextProject, applyDraftingDefaults: true);
+          if (modelProject == null) {
+            _commands.commit(nextProject, applyDraftingDefaults: true);
+          } else {
+            _commit3dProperties(nextProject);
+          }
           _saveBiMProjectIfAttached();
           setState(() {});
           _repaintPreview();
@@ -28891,24 +30026,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _showProperties() {
+  void _showProperties({
+    String? modelElementId,
+    ArchitectProject? modelProject,
+  }) {
     _discardGeometryCommand();
 
-    final ids = _effectiveSelection;
+    final ids = modelElementId == null ? _effectiveSelection : {modelElementId};
 
     if (ids.isEmpty) return;
 
-    final selectedPathways = _project.activeStorey.pathways
+    final source = modelProject ?? _project;
+    final selectedPathways = source.activeStorey.pathways
         .where((p) => ids.contains(p.id))
         .toList();
     if (selectedPathways.isNotEmpty &&
         selectedPathways.length == ids.length) {
-      _showPathwayProperties(selectedPathways);
+      _showPathwayProperties(selectedPathways, modelProject: modelProject);
       return;
     }
 
     if (ids.length == 1) {
-      if (_project.activeStorey.isSite) {
+      if (modelProject == null && source.activeStorey.isSite) {
         final singleId = ids.single;
         if (singleId == ArchitectSiteParcel.elementId &&
             _project.activeStorey.siteParcel != null) {
@@ -28952,54 +30091,54 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _showSectionElevationProperties(elv.id);
         return;
       }
-      final component = _project.activeStorey.components
+      final component = source.activeStorey.components
           .where((c) => ids.contains(c.id))
           .firstOrNull;
 
-      if (component != null) {
-        _showComponentDimensions(component);
+      if (component != null && (modelProject == null || !component.isLocked)) {
+        _showComponentDimensions(component, modelProject: modelProject);
 
         return;
       }
 
-      final stairs = _project.activeStorey.stairs.where(
+      final stairs = source.activeStorey.stairs.where(
         (s) => ids.contains(s.id),
       );
 
       if (stairs.isNotEmpty) {
-        _showStairProperties(stair: stairs.first);
+        _showStairProperties(stair: stairs.first, modelProject: modelProject);
 
         return;
       }
 
-      final roofs = _project.activeStorey.roofs.where(
+      final roofs = source.activeStorey.roofs.where(
         (r) => ids.contains(r.id),
       );
 
       if (roofs.isNotEmpty) {
-        _openRoofLayersDialog(roof: roofs.first);
+        _openRoofLayersDialog(roof: roofs.first, modelProject: modelProject);
 
         return;
       }
     }
 
     if (ids.length == 1) {
-      final slab = _project.activeStorey.slabs
+      final slab = source.activeStorey.slabs
           .where((s) => ids.contains(s.id))
           .firstOrNull;
       if (slab != null) {
-        _showSlabProperties(slab);
+        _showSlabProperties(slab, modelProject: modelProject);
         return;
       }
-      final ceiling = _project.activeStorey.ceilings
+      final ceiling = source.activeStorey.ceilings
           .where((c) => ids.contains(c.id))
           .firstOrNull;
       if (ceiling != null) {
-        _showCeilingProperties(ceiling);
+        _showCeilingProperties(ceiling, modelProject);
         return;
       }
     }
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     final document = _modelCommands.project;
     void preview(ArchitectProject? next) {
       _commands.editPreview = next;
@@ -29015,7 +30154,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       context: context,
       onInsets: _insetProperties,
       builder: (_) => ArchitectElementPropertiesDialog(
-        viewKey: _workspaceViewKey, drawingScale: _publicationScale,
+        viewKey: modelProject == null
+            ? _workspaceViewKey
+            : 'plan:${original.activeStoreyId}',
+        drawingScale: modelProject == null ? _publicationScale : null,
         project: original,
         elementIds: ids,
         isCurrent: () => identical(document, _modelCommands.project),
@@ -29025,7 +30167,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           if (!identical(document, _modelCommands.project)) return false;
           _commands.editPreview = null;
           try {
-            _commands.commit(next);
+            if (modelProject == null) {
+              _commands.commit(next);
+            } else {
+              _commit3dProperties(next);
+            }
             _saveBiMProjectIfAttached();
             return true;
           } on ArgumentError {
@@ -29154,8 +30300,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset _clampOverlayPosition(Offset screenPos, {double width = 240, double height = 48}) {
     final media = MediaQuery.sizeOf(context);
-    final left = (screenPos.dx + 12).clamp(8.0, math.max(8.0, media.width - width - 8.0));
-    final top = (screenPos.dy - height - 12).clamp(8.0, math.max(8.0, media.height - height - 12.0));
+    final viewportSize = _viewport.size;
+    final boundsWidth =
+        viewportSize.width > 0 ? math.min(media.width, viewportSize.width) : media.width;
+    final boundsHeight =
+        viewportSize.height > 0 ? math.min(media.height, viewportSize.height) : media.height;
+    final left = (screenPos.dx + 12).clamp(8.0, math.max(8.0, boundsWidth - width - 8.0));
+    final top = (screenPos.dy - height - 12).clamp(8.0, math.max(8.0, boundsHeight - height - 12.0));
     return Offset(left.toDouble(), top.toDouble());
   }
 
@@ -29818,6 +30969,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _elementMoveDelta = null;
     _dragTargetPlaced = false;
     setState(() {});
+    _focusWorkspace();
   }
 
   bool get _hasValidDragTarget =>
@@ -29864,6 +31016,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       dxfDoc: _currentUnderlayDoc,
       frame: _effectiveUnderlayFrame,
       visibility: _effectiveUnderlayLayerVisibility,
+      magnetic: _magnetEnabled,
+      ortho: _orthoEnabled,
+      orthoLabel: context.l10n.snapOrtho,
     );
     _cursorModel = _dragController.currentPointModel;
     _activeSnapLabel = _dragController.currentSnapLabel;
@@ -30266,12 +31421,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final l = context.l10n;
     final anchor = _newPointCandidate ?? _cursorModel ?? Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
-    final clamped = _clampOverlayPosition(screenPos, width: 200);
+    final anchorOffset = _newPointGripDirection.dy < 0
+        ? const Offset(0, 68)
+        : const Offset(0, -12);
+    final clamped = _clampOverlayPosition(
+      screenPos + anchorOffset,
+      width: 248,
+    );
+    final viewportWidth = _viewport.size.width > 0 ? _viewport.size.width : null;
     return ArchitectFloatingCommandOverlay(
       surfaceKey: const ValueKey('architect-new-point-banner'),
       position: clamped,
       label: l.bimNewPoint,
       ready: _newPointValid,
+      maxWidth: viewportWidth,
       onCancel: _commandPreview != null
           ? _cancelGeometryCommand
           : _cancelNewPointSession,
@@ -30344,22 +31507,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final screenPos = _viewport.toScreen(anchor);
     final clamped = _clampOverlayPosition(screenPos, width: 220);
     final options = _offsetOptions;
+    final viewportWidth = _viewport.size.width > 0 ? _viewport.size.width : null;
     return ArchitectFloatingCommandOverlay(
       position: clamped,
+      maxWidth: viewportWidth,
       label: _offsetSide != null && !_offsetValid
           ? l.bimOffsetInvalid
           : (_offsetSide == null
               ? l.bimOffsetSide
               : l.architectOffsetDynamicDistance),
       ready: _offsetValid,
-      onCancel: () {
-        setState(() {
-          _offsetOptions = null;
-          _offsetSide = null;
-          _elementMovePreview = null;
-        });
-        _repaintPreview();
-      },
+      onCancel: _cancelOffsetSession,
       onConfirm: () {
         if (_offsetSide != null) {
           _commitOffset(_offsetSide!);
@@ -31856,6 +33014,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _offsetSide = null;
 
+      _offsetSidePlaced = false;
+
       _offsetValid = false;
     _pendingDetachWallIds = null;
     _wallAttachSourceId = null;
@@ -31877,9 +33037,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     });
 
+    _focusWorkspace();
+
   }
-
-
 
   OffsetArchitectElements _offsetCommand(Offset side) => OffsetArchitectElements(
 
@@ -31946,7 +33106,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final ids = _offsetOptions!.copy ? _offsetIdMap.values.toSet() : Set<String>.of(_offsetIds);
 
-    _cancelActiveDrags();
+    _discardGeometryCommand();
 
     _commands.commit(next);
 
@@ -32057,6 +33217,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _elementMovePreview = null;
 
     });
+
+    _focusWorkspace();
 
     HapticFeedback.selectionClick();
 
@@ -33902,6 +35064,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ]);
       }
     }
+    if (ids.length == 1 && _hasSelectedTerrainContourOrSpot) {
+      actions.add(
+        action(
+          'architect-selection-edit-elevation',
+          l.architectTerrainEditElevation,
+          Icons.height_rounded,
+          _editSelectedTerrainElevation,
+          primary: true,
+          color: accent,
+        ),
+      );
+    }
     actions.add(
       action(
         'architect-selection-properties',
@@ -33914,16 +35088,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         primary: true,
       ),
     );
-    actions.add(
-      action(
-        'architect-selection-copy-to-storeys',
-        l.architectCopyToStoreys,
-        Icons.copy_all_rounded,
-        () => _openCopyStoreyDialog(selectedElementIds: ids),
-        color: accent,
-        tooltip: l.architectCopyToStoreysTooltip,
-      ),
-    );
+    if (!ids.every(
+      (id) => ArchitectLandscapeTool.terrainStateOf(_project, id) != null,
+    )) {
+      actions.add(
+        action(
+          'architect-selection-copy-to-storeys',
+          l.architectCopyToStoreys,
+          Icons.copy_all_rounded,
+          () => _openCopyStoreyDialog(selectedElementIds: ids),
+          color: accent,
+          tooltip: l.architectCopyToStoreysTooltip,
+        ),
+      );
+    }
 
     final selectedZone = ids.length == 1
         ? storey.zones.where((z) => ids.contains(z.id)).firstOrNull
@@ -34310,6 +35488,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ...storey.streets.map((e) => e.id),
       ...storey.vegetation.map((e) => e.id),
       ...storey.siteFences.map((e) => e.id),
+      if (storey.isSite) ...[
+        ..._project.existingTerrain.spots.map((e) => e.id),
+        ..._project.proposedTerrain.spots.map((e) => e.id),
+        ..._project.existingTerrain.contours.map((e) => e.id),
+        ..._project.proposedTerrain.contours.map((e) => e.id),
+        ..._project.existingTerrain.boundaries.map((e) => e.id),
+        ..._project.proposedTerrain.boundaries.map((e) => e.id),
+      ],
       ..._project.sections.map((e) => e.id),
       ..._project.elevations.map((e) => e.id),
     ].contains(id);
@@ -35205,6 +36391,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                           ),
 
+                        ),
+
+                      if (!compactActions &&
+                          !_is3DView &&
+                          MediaQuery.sizeOf(context).width >= 1100)
+                        IconButton(
+                          key: const ValueKey('architect-inspector-toggle'),
+                          tooltip: l10n.desktopInspectorTooltip,
+                          icon: Icon(
+                            Icons.view_sidebar_rounded,
+                            color: _showDesktopInspector
+                                ? const Color(0xFF00E5FF)
+                                : Colors.white54,
+                          ),
+                          onPressed: _toggleDesktopInspector,
                         ),
 
                       if (compactActions)
@@ -36818,6 +38019,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   ],
       );
 
+      final workspaceWidth = MediaQuery.sizeOf(context).width;
+      final showInspector =
+          workspaceWidth >= 1100 &&
+          _showDesktopInspector &&
+          showTools &&
+          !_is3DView &&
+          !_printPreview;
+      final showDesktopStatus =
+          workspaceWidth >= 900 && !_is3DView && !_printPreview;
+      final (_, toolLabel) = _activeTool.presentation(l10n);
+      final (toolIcon, _) = _activeTool.presentation(l10n);
+
       return Scaffold(
         backgroundColor: const Color(0xFF141419),
         appBar: appBar,
@@ -36842,6 +38055,25 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       child: categories,
                     ),
                   Expanded(child: viewport),
+                  if (showInspector)
+                    ArchitectDesktopInspectorPanel(
+                      project: _project,
+                      activeTool: _activeTool,
+                      selectedIds: _effectiveSelection,
+                      onClose: _toggleDesktopInspector,
+                      onOpenProperties: _showProperties,
+                      onStartDrag:
+                          _effectiveSelection.isNotEmpty &&
+                                  !_dragController.isActive
+                              ? _startDragSession
+                              : null,
+                      onClearSelection: _clearSelection,
+                      onDeleteSelection: _deleteSelection,
+                      onAddUnderlay: _addUnderlay,
+                      onOpenLayers: _openLayersDialog,
+                      onOpenSettings: _showWorkspaceSettings,
+                      onToggle3D: _toggle3DView,
+                    ),
                 ],
               ),
             ),
@@ -36851,62 +38083,61 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         )
                   : const SizedBox.shrink(),
                 ),
+            if (showDesktopStatus)
+              BimDesktopStatusBar(
+                activeToolLabel: toolLabel,
+                activeToolIcon: toolIcon,
+                pointerListenable: _statusPointerNotifier,
+                formatCoordinates: (p) =>
+                    'X: ${_project.formatLength(p.dx)}  Y: ${_project.formatLength(p.dy)}',
+                storeyLabel: _project.activeStorey.name,
+                selectedCount: _effectiveSelection.length,
+                zoomListenable: _viewport,
+                zoomLabelBuilder: () =>
+                    '${(_viewport.scale / 50.0 * 100).clamp(1, 99999).round()}%',
+                snapEnabled: _magnetEnabled,
+                onToggleSnap: _toggleSnapShortcut,
+                orthoEnabled: _orthoEnabled,
+                onToggleOrtho: _toggleOrthoShortcut,
+                gridEnabled: _showDrawingGrid,
+                onToggleGrid: () => _changeViewPreference(
+                  () => _showDrawingGrid = !_showDrawingGrid,
+                ),
+                inspectorOpen: _showDesktopInspector,
+                onToggleInspector:
+                    workspaceWidth >= 1100 ? _toggleDesktopInspector : null,
+              ),
           ],
         ),
       );
     }
 
-    return CallbackShortcuts(
+    return Focus(
 
-      bindings: {
+      focusNode: _workspaceFocusNode,
 
-        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+      autofocus: true,
 
-            _undoModel,
+      onKeyEvent: _handleWorkspaceKeyEvent,
 
-        const SingleActivator(LogicalKeyboardKey.keyY, control: true):
+      child: PopScope(
 
-            _redoModel,
+        canPop: _allowDirectPop ||
+            (_isInPlanCanvas && !Navigator.of(context).canPop()),
 
-        const SingleActivator(LogicalKeyboardKey.keyD, control: true):
-            _startDragSession,
+        onPopInvokedWithResult: (didPop, result) {
 
-        const SingleActivator(LogicalKeyboardKey.keyD, meta: true):
-            _startDragSession,
+          if (!didPop) {
 
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _openFindAndSelectDialog,
+            unawaited(_handleWorkspaceBack());
 
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-            _openFindAndSelectDialog,
+          }
 
-        const SingleActivator(LogicalKeyboardKey.escape): _cancelDrafting,
+        },
 
-      },
-
-      child: Focus(
-
-        autofocus: true,
-
-        child: PopScope(
-
-          canPop: _allowDirectPop ||
-              (_isInPlanCanvas && !Navigator.of(context).canPop()),
-
-          onPopInvokedWithResult: (didPop, result) {
-
-            if (!didPop) {
-
-              unawaited(_handleWorkspaceBack());
-
-            }
-
-          },
-
-          child: _is3DView || !_commands.hasView
-              ? buildWorkspace(null, null, null)
-              : buildWithTools(buildWorkspace),
-        ),
+        child: _is3DView || !_commands.hasView
+            ? buildWorkspace(null, null, null)
+            : buildWithTools(buildWorkspace),
       ),
     );
   }
@@ -37213,6 +38444,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       (_activeTool == ArchitectTool.slab ||
           _activeTool == ArchitectTool.ceiling ||
           _activeTool == ArchitectTool.hatch ||
+          _activeTool == ArchitectTool.mask ||
           _activeTool == ArchitectTool.floorDrain) &&
 
       ArchitectPolygonGeometry.valid(_elementTool.slabDraftPoints);
@@ -37637,6 +38869,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
+  ArchitectTerrainSpot? _hitVisibleTerrainSpot(Offset point) {
+    if (!_project.activeStorey.isSite) return null;
+    final tol = math.max(18.0 / _currentScale, 0.35);
+    for (final (surface, layerId) in [
+      (_project.proposedTerrain, ArchitectLayer.terrainProposedLayerId),
+      (_project.existingTerrain, ArchitectLayer.terrainExistingLayerId),
+    ]) {
+      if (!_project.isLayerVisible(layerId)) continue;
+      for (final spot in surface.spots.reversed) {
+        if ((spot.position - point).distance <= tol) return spot;
+      }
+    }
+    return null;
+  }
+
   Future<void> _promptAndCommitSpot(Offset point) async {
     final l = context.l10n;
     final state = _landscapeTool.terrainState;
@@ -37907,6 +39154,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   ) async {
     final document = _modelCommands.project;
     final l = context.l10n;
+    final elevUnit = terrainElevationUnit(_project.units, _project.levelUnits);
     final initialAbs = spot.effectiveAbsolute(datum);
     var absElev = initialAbs;
     var selectedState = initialState;
@@ -37932,26 +39180,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.height_rounded),
                   title: Text(l.architectTerrainSpotElevationTitle),
+                  subtitle: datum.abs() > 1e-4
+                      ? Text(
+                          '${l.architectTerrainRelativeElevation}: ${elevUnit.toUnit(absElev - datum).toStringAsFixed(2)} ${elevUnit.symbol}',
+                        )
+                      : null,
                   trailing: Text(
-                    '${absElev.toStringAsFixed(2)} m',
+                    '${elevUnit.toUnit(absElev).toStringAsFixed(2)} ${elevUnit.symbol}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   onTap: () async {
-                    final picked = await BimNumericKeypad.showInputDialog(
+                    final pickedInUnit = await BimNumericKeypad.showInputDialog(
                       context,
                       title: l.architectTerrainSpotElevationTitle,
                       initialText: formatArchitectNumericValue(
-                        absElev,
+                        elevUnit.toUnit(absElev),
                         decimals: 3,
                       ),
-                      unitLabel: 'm',
+                      unitLabel: elevUnit.symbol,
                       decimals: 3,
                       allowNegative: true,
                     );
-                    if (picked != null) {
-                      update(() => absElev = picked);
+                    if (pickedInUnit != null) {
+                      update(() => absElev = elevUnit.fromUnit(pickedInUnit));
                     }
                   },
                 ),
@@ -38143,8 +39396,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Future<void> _showTerrainProperties(
     String id,
-    ArchitectTerrainState initial,
-  ) async {
+    ArchitectTerrainState initial, {
+    bool from3d = false,
+  }) async {
     final document = _modelCommands.project;
     final l = context.l10n;
     final elevUnit = terrainElevationUnit(document.units, document.levelUnits);
@@ -38185,7 +39439,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final initialSlopeRatio = targetBoundary?.slopeRatio ?? 1.5;
     final initialEdgeOverrides = targetBoundary?.edgeOverrides ??
         const <int, ArchitectTerrainEdgeTransition>{};
-    final selectedEdge = _polygonEditId == id &&
+    final selectedEdge = !from3d && _polygonEditId == id &&
             (_polygonSelectedEdge ?? -1) >= 0 &&
             _polygonSelectedEdge! < (targetBoundary?.polygon.length ?? 0)
         ? _polygonSelectedEdge
@@ -38257,16 +39511,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   RadioGroup<ArchitectTerrainState>(
                     groupValue: selected,
                     onChanged: (value) {
-                      if (value != null) update(() => selected = value);
+                      if (value != null && (!from3d || targetBoundary != null)) {
+                        update(() => selected = value);
+                      }
                     },
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         RadioListTile(
+                          enabled: !from3d || targetBoundary != null,
                           value: ArchitectTerrainState.existing,
                           title: Text(l.architectTerrainStateExisting),
                         ),
                         RadioListTile(
+                          enabled: !from3d || targetBoundary != null,
                           value: ArchitectTerrainState.proposed,
                           title: Text(l.architectTerrainStateProposed),
                         ),
@@ -38473,10 +39731,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (!mounted ||
         result == null ||
         !identical(document, _modelCommands.project) ||
-        _effectiveSelection.singleOrNull != id)
+        (!from3d && _effectiveSelection.singleOrNull != id))
       return;
 
-    var updatedProject = _project;
+    var updatedProject = from3d ? document : _project;
     if (result.landscapeUnderlay != initialUnderlay) {
       updatedProject = updatedProject.copyWith(
         landscapeUnderlay: result.landscapeUnderlay,
@@ -38538,6 +39796,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       updatedProject = ArchitectLandscapeTool.setFlatPadElevation(
         updatedProject, finalId, result.padElevation,
       );
+    }
+    if (from3d) {
+      _commit3dProperties(updatedProject);
+      _saveBiMProjectIfAttached();
+      return;
     }
     setState(() {
       if (finalId != id) {
@@ -40076,6 +41339,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_activeTool == ArchitectTool.hatch) { _commitHatch(); return; }
 
+      if (_activeTool == ArchitectTool.mask) { _commitMaskDraft(); return; }
+
       if (_activeTool == ArchitectTool.floorDrain) { _commitFloorDrain(); return; }
 
       if (_activeTool == ArchitectTool.ceiling) { _commitCeilingDraft(); return; }
@@ -40296,6 +41561,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         singlePointerPan: _dragController.isActive || !_multiSelect,
 
+        isTemporaryPanActive: _isSpacePanActive,
+
+        cursor: _canvasMouseCursor,
+
         holdToEdit:
 
             _stairDraft == null && !_dragController.isActive && _duplicateMove == null &&
@@ -40358,6 +41627,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ? _isHandleEngaged
             : _selectionBoxDown != null ||
             _newPointTargetId != null || _isActivelyDraggingHandle ||
+            (!_touchInput && _hasActiveCanvasEditSession) ||
             (_curvedDraftTool && _draftStart != null),
 
         onToolDown: _onPointerDown,
@@ -40365,6 +41635,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         onToolMove: _onPointerMove,
 
         onToolHover: _onPointerHover,
+
+        onPointerExit: _clearStatusPointer,
 
         onToolUp: _onPointerUp,
 
@@ -40415,7 +41687,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             RepaintBoundary(
               child: ValueListenableBuilder<int>(
-                valueListenable: _previewRevision,
+                valueListenable: _underlayPreviewRevision,
                 builder: (_, _, _) => CustomPaint(
                   painter: ArchitectUnderlayPainter(
                     palette: _canvasPalette,
@@ -40550,7 +41822,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
               child: ValueListenableBuilder<int>(
 
-                valueListenable: _previewRevision,
+                valueListenable: _modelPreviewRevision,
 
                 builder: (_, revision, child) => CustomPaint(
 
@@ -41383,6 +42655,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_activeTool == ArchitectTool.hatch && _effectiveSelection.isEmpty)
 
         Positioned(top: 8, left: 8, child: _hatchControl()),
+
+      if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty)
+        Positioned(top: 8, left: 8, child: _maskControl()),
 
       if (_activeTool == ArchitectTool.spline && _effectiveSelection.isEmpty)
         Positioned(
@@ -42571,6 +43846,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             toScreen:(p)=>_viewport.toScreen(Offset(p.dx,-p.dy)),
 
+            keyboardActions: _terrainKeyboardActions,
+
             onCancel:()=>setState(()=>_terrainDrafting=false),
 
             onApply:(points) {
@@ -42607,6 +43884,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               key: ValueKey(_viewDraft),
 
               controller: _modelCommands,
+              keyboardActions: _viewPlacementKeyboardActions,
               onCommit: _commandPreview == null ? null : (next) => _commands.commit(next),
               onPreview: _commandPreview == null ? null : (next) {
                 final original = _commandPreview!.original;
@@ -42713,23 +43991,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ],
           shape: edit.shape,
           singleRegion: !edit.hideArea,
+          keyboardActions: _areaMaskKeyboardActions,
           onApply: _commitUnderlayMask,
           onCancel: _cancelUnderlayMaskDraft,
-        )
-      else if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty)
-        _buildPlanMaskEditor(
-          editorKey: ObjectKey(_project),
-          regions: const [],
-          shape: ArchitectMaskShape.polygon,
-          singleRegion: true,
-          onApply: (regions) => _commitMask(regions.single),
-          onCancel: () => _changeTool(ArchitectTool.pan, toggle: false),
-          option: IconButton(
-            tooltip: context.l10n.architectMaskBorderShow,
-            isSelected: _maskBorder,
-            onPressed: () => setState(() => _maskBorder = !_maskBorder),
-            icon: const Icon(Icons.border_all),
-          ),
         ),
       if (_siteCadVisibilityActive && _canEditSiteCadVisibility)
         Positioned.fill(
@@ -42750,6 +44014,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteOrientationOverlay(
               key: const ValueKey('architect-site-orientation-overlay'),
+              keyboardActions: _siteOrientationKeyboardActions,
               toModel: _screenToModel,
               toScreen: _viewport.toScreen,
               pickSegments: _siteOrientationUseCad ? _siteUnderlaySegments : null,
@@ -42773,6 +44038,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteParcelOverlay(
               key: ValueKey(('architect-site-parcel', editing, _project.activeStoreyId)),
+              keyboardActions: _siteParcelKeyboardActions,
               project: _project,
               editingSetbacks: editing,
               scale: _currentScale,
@@ -42798,6 +44064,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned.fill(child: AnimatedBuilder(animation: _viewport,
           builder: (_, _) => ArchitectRotationOverlay(
             key: ValueKey(_rotationSource), initialPivot: _rotationPivot,
+            keyboardActions: _rotationKeyboardActions,
             toModel: _screenToModel, toScreen: _viewport.toScreen,
             snap: (raw, touch, selectionOnly) => _snapTransformPoint(raw, touch, selectionOnly: selectionOnly),
             localizeSnap: _localizedSnapLabel,
@@ -42966,7 +44233,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _commitMask(List<Offset> points) {
+  void _commitMaskDraft() {
+    final points = List<Offset>.unmodifiable(_elementTool.slabDraftPoints);
+    if (!ArchitectPolygonGeometry.valid(points)) {
+      _operationError();
+      return;
+    }
     final bounds = ArchitectSceneGeometry.boundsOf(points);
     final id = ArchitectElementId.next('mask');
     try {
@@ -42979,12 +44251,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             startPoint: bounds.topLeft,
             endPoint: bounds.bottomRight,
             polygon: points,
-            maskBorder: _maskBorder,
+            maskBorder: false,
             colorValue: 0xFFFFFFFF,
           ),
         ),
         applyDraftingDefaults: true,
       );
+      setState(_elementTool.cancelSlabDrafting);
       _saveBiMProjectIfAttached();
       HapticFeedback.lightImpact();
     } on ArgumentError {
@@ -44003,13 +45276,43 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Widget _build3DViewport() => Architect3dViewport(
 
-    project: _modelCommands.project,
+    project: _commands.editPreview ?? _modelCommands.project,
 
     controller: _camera3D,
 
     onBackToPlan: _returnToPlan,
 
+    onProperties: _show3dProperties,
   );
+
+  // --- SUBSECTION: [TAG:VIEW_3D_SELECTION] Properties for the picked BIM element ---
+  void _show3dProperties(String id) {
+    final document = _modelCommands.project;
+    final terrainState = ArchitectTerrainComposite.selectionState(id) ??
+        ArchitectLandscapeTool.terrainStateOf(document, id);
+    if (terrainState != null) {
+      _showTerrainProperties(id, terrainState, from3d: true);
+      return;
+    }
+
+    final json = document.toJson();
+    for (final storey in document.storeys) {
+      if (ArchitectSelection.records(json, storey.id)
+          .any((record) => record['id'] == id)) {
+        _showProperties(
+          modelElementId: id,
+          modelProject: document.copyWith(activeStoreyId: storey.id),
+        );
+        return;
+      }
+    }
+  }
+
+  void _commit3dProperties(ArchitectProject next) {
+    _modelCommands.commit(
+      next.copyWith(activeStoreyId: _modelCommands.project.activeStoreyId),
+    );
+  }
 
 }
 

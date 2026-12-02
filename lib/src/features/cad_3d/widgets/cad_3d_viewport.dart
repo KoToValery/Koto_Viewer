@@ -12,6 +12,7 @@ import '../models/mesh_3d.dart';
 import '../rendering/cad_3d_backend.dart';
 import '../rendering/cad_3d_camera.dart';
 import '../rendering/cad_3d_mesh_painter.dart';
+import '../rendering/cad_3d_picking.dart';
 import '../rendering/cad_3d_gpu_platform.dart';
 import 'cad_3d_gpu_surface.dart';
 import 'cad_3d_virtual_joystick.dart';
@@ -31,6 +32,9 @@ class Cad3DViewport extends StatefulWidget {
   final double? unitsPerMeter;
   final double controlsTop;
   final Cad3DRenderBackend? backend;
+  final void Function(Offset position, Cad3DPickRay ray)? onSceneTap;
+  final Set<Triangle3D> selectedTriangles;
+  final Color selectionColor;
 
   const Cad3DViewport({
     super.key,
@@ -45,6 +49,9 @@ class Cad3DViewport extends StatefulWidget {
     this.unitsPerMeter,
     this.controlsTop = 12,
     this.backend,
+    this.onSceneTap,
+    this.selectedTriangles = const {},
+    this.selectionColor = const Color(0xFF007CC4),
   });
 
   @override
@@ -342,6 +349,7 @@ class _Cad3DViewportState extends State<Cad3DViewport>
             _useNative &&
             _frame != null &&
             _frameSceneRevision == _sceneRevision;
+        final renderedCamera = useFrame ? _frameCamera! : _controller.camera;
         return ColoredBox(
           color: widget.theme.background,
           child: Stack(
@@ -356,6 +364,8 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                       shadingMode: widget.shadingMode,
                       modelColor: widget.modelColor,
                       showGrid: widget.showGrid,
+                      selectedTriangles: widget.selectedTriangles,
+                      selectionColor: widget.selectionColor,
                       active: TickerMode.valuesOf(context).enabled,
                       onReady: (ready) {
                         if (mounted && _gpuReady != ready) {
@@ -442,6 +452,23 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onDoubleTap: _controller.reset,
+                      onTapUp: widget.onSceneTap == null
+                          ? null
+                          : (details) {
+                              final ray = Cad3DPickRay.fromScreen(
+                                camera: renderedCamera,
+                                bounds: widget.mesh.bounds,
+                                viewport: size,
+                                position: details.localPosition,
+                                filament: _useGpu && _gpuReady,
+                              );
+                              if (ray != null) {
+                                widget.onSceneTap?.call(
+                                  details.localPosition,
+                                  ray,
+                                );
+                              }
+                            },
                       onScaleStart: (details) {
                         _lastFocal = details.localFocalPoint;
                         _pointerCount = details.pointerCount;
@@ -482,7 +509,7 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                         size: size,
                         painter: Cad3DMeshPainter(
                           mesh: widget.mesh,
-                          camera: useFrame ? _frameCamera! : _controller.camera,
+                          camera: renderedCamera,
                           shadingMode: widget.shadingMode,
                           theme: widget.theme,
                           showGrid: widget.showGrid,
@@ -491,6 +518,8 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                           isInteracting: _interacting,
                           gpuImage: useFrame ? _frame : null,
                           textureImages: _textureImages,
+                          selectedTriangles: widget.selectedTriangles,
+                          selectionColor: widget.selectionColor,
                         ),
                       ),
                     ),

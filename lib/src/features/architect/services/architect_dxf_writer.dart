@@ -130,15 +130,7 @@ class _Document {
     for (final name in ['0', 'KOTO_VIEWPORTS']) {
       layer(name);
     }
-    for (final name in [
-      'Standard',
-      'KOTO_REGULAR',
-      'KOTO_BOLD',
-      'KOTO_ITALIC',
-      'KOTO_BOLD_ITALIC',
-    ]) {
-      styles[name] = next();
-    }
+    styles['Standard'] = next();
   }
   final Map<String, Object?> packet;
   var counter = 0x100;
@@ -146,7 +138,10 @@ class _Document {
   final tables = <String, String>{};
   final layers = <String, String>{};
   final styles = <String, String>{};
+  final usedLtypes = <String>{'ByBlock', 'ByLayer', 'Continuous'};
   final blocks = <_Block>[];
+  final sharedBlocks = <String, _Block>{};
+  final sharedBlockCounters = <String, int>{};
   final clippedObjects = _Tags();
   late final String root, layouts, groups, modelLayout, paperLayout;
   late final _Block model, paper;
@@ -158,6 +153,7 @@ class _Document {
   double get height => (sheet['height'] as num?)?.toDouble() ?? 210;
   String get sheetName => sheet['name'] as String? ?? 'Layout1';
   int get units => packet['units'] as int;
+  double get ltscale => (packet['ltscale'] as num?)?.toDouble() ?? 1.0;
   String layer(String name) => layers.putIfAbsent(name, next);
   _Block block(String name) {
     final value = _Block(name, next(), next(), next());
@@ -165,31 +161,63 @@ class _Document {
     return value;
   }
 
+  static const _ltypes = <String, (double length, List<double> segments)>{
+    'DASHED': (9.0, [6.0, -3.0]),
+    'DASHED2': (12.0, [9.0, -3.0]),
+    'HIDDEN': (6.0, [4.0, -2.0]),
+    'DOTTED': (3.0, [0.4, -2.6]),
+    'DOTTED2': (4.5, [0.4, -4.1]),
+    'DASHDOT': (14.0, [8.0, -2.5, 0.4, -3.1]),
+    'DASHDOT2': (16.5, [6.0, -2.0, 6.0, -2.0, 0.4, -2.0]),
+    'DIVIDE': (17.0, [8.0, -2.5, 0.4, -2.5, 0.4, -2.5]),
+    'CENTER': (20.0, [12.0, -3.0, 0.4, -3.0]),
+    'PHANTOM': (19.0, [10.0, -3.0, 3.0, -3.0]),
+  };
+
+  String _useLtype(String? name) {
+    if (name != null && _ltypes.containsKey(name)) {
+      usedLtypes.add(name);
+      return name;
+    }
+    return 'Continuous';
+  }
+
+  static (int colorIndex, int weightHundredths) _layerDefaults(String name) =>
+      switch (name) {
+        'A-WALL' || 'S-COLUMN' => (7, 35),
+        'A-WALL-HATCH' || 'S-COL-HATCH' => (8, 9),
+        'S-BEAM' => (7, 25),
+        'A-DOOR' || 'A-WINDOW' => (7, 18),
+        'A-FURN' || 'A-VEG' => (8, 15),
+        'A-GRID' => (8, 13),
+        'A-CONTOUR' => (8, 15),
+        'A-TERRAIN' ||
+        'A-SITE' ||
+        'A-SITE-PATH' ||
+        'A-SITE-ROAD' ||
+        'A-SITE-FENCE' ||
+        'A-SITE-BLDG' => (7, 15),
+        'A-DIMS' || 'A-TEXT' || 'A-NOTE' || 'A-LEVEL' => (7, 13),
+        'A-STAIR' || 'A-SLAB' || 'A-ROOF' => (7, 18),
+        'A-ROOF-OVHD' => (8, 13),
+        'A-SITESETBACK' => (1, 18),
+        'KOTO_VIEWPORTS' => (7, 13),
+        _ => (7, 18),
+      };
+
   String write() {
     final modelEntities = _Tags(), paperEntities = _Tags();
     final views = (packet['views'] as List).cast<Map<String, Object?>>();
-    final viewLayers = <String>[];
     for (var index = 0; index < views.length; index++) {
       final source = views[index];
-      final prefix = isSheet ? 'KOTO_VIEW_${index + 1}' : '';
-      if (isSheet) {
-        layer(prefix);
-        viewLayers.add(prefix);
-        final b = block('KOTO_DRAWING_${index + 1}');
-        for (final e
-            in (source['entities'] as List).cast<Map<String, Object?>>()) {
-          entity(b.entities, e, b.record, prefix: prefix);
-        }
-        final insert = base('INSERT', model.record, prefix, false);
-        insert.add(100, 'AcDbBlockReference');
-        insert.add(2, b.name);
-        insert.point(10, const [0, 0], three: true);
-        modelEntities.append(insert);
-      } else {
-        for (final e
-            in (source['entities'] as List).cast<Map<String, Object?>>()) {
-          entity(modelEntities, e, model.record);
-        }
+      final insertAt = source['insertAt'] != null
+          ? _point(source['insertAt'])
+          : const [0.0, 0.0];
+      final dx = insertAt[0], dy = insertAt[1];
+      for (final raw
+          in (source['entities'] as List).cast<Map<String, Object?>>()) {
+        final e = (dx == 0.0 && dy == 0.0) ? raw : _shiftEntity(raw, dx, dy);
+        entity(modelEntities, e, model.record);
       }
     }
     if (isSheet) {
@@ -205,7 +233,8 @@ class _Document {
           'width': width,
           'height': height,
           'viewHeight': height,
-          'target': [width / 2, height / 2],
+          'viewCenter': [width / 2, height / 2],
+          'target': [0.0, 0.0],
           'rotation': 0.0,
         },
         1,
@@ -233,14 +262,7 @@ class _Document {
             handle: boundary,
           );
         }
-        viewport(paperEntities, v, i + 2, [
-          for (var k = 0; k < viewLayers.length; k++)
-            if (k != i)
-              for (final entry in layers.entries)
-                if (entry.key == viewLayers[k] ||
-                    entry.key.startsWith('${viewLayers[k]}_'))
-                  entry.value,
-        ], boundary: boundary);
+        viewport(paperEntities, v, i + 2, const [], boundary: boundary);
       }
     }
     final out = _Tags();
@@ -259,10 +281,27 @@ class _Document {
     header(r'$MEASUREMENT', 70, units == 1 || units == 2 ? 0 : 1);
     header(r'$TILEMODE', 70, isSheet ? 0 : 1);
     header(r'$CTAB', 1, isSheet ? sheetName : 'Model');
+    header(r'$LTSCALE', 40, ltscale);
+    header(r'$PSLTSCALE', 70, 1);
     header(r'$LWDISPLAY', 290, 1);
     header(r'$INSBASE', 10, 0.0);
     out.add(20, 0.0);
     out.add(30, 0.0);
+    if (isSheet) {
+      header(r'$PLIMMIN', 10, 0.0);
+      out.add(20, 0.0);
+      header(r'$PLIMMAX', 10, width);
+      out.add(20, height);
+      header(r'$PINSBASE', 10, 0.0);
+      out.add(20, 0.0);
+      out.add(30, 0.0);
+      header(r'$PEXTMIN', 10, 0.0);
+      out.add(20, 0.0);
+      out.add(30, 0.0);
+      header(r'$PEXTMAX', 10, width);
+      out.add(20, height);
+      out.add(30, 0.0);
+    }
     // All remaining sections are prepared before HANDSEED is emitted.
     final tableSection = tableData();
     final blockSection = blockData();
@@ -311,14 +350,23 @@ class _Document {
     return t;
   }
 
-  void appearance(_Tags t, Map<String, Object?> e) {
-    final rgb = e['color'] as int? ?? 0;
-    t.add(62, 7);
-    if (rgb != 0) t.add(420, rgb);
+  void appearance(_Tags t, Map<String, Object?> e, String layerName) {
+    final (_, layerWeight) = _layerDefaults(layerName);
+    final rgb = e['color'] as int?;
+    if (rgb == null || rgb == 0) {
+      t.add(62, 256); // ByLayer
+    } else {
+      t.add(62, 7);
+      t.add(420, rgb);
+    }
+    final lineType = _useLtype(e['lineType'] as String?);
+    if (lineType != 'Continuous') {
+      t.add(6, lineType);
+    }
     final opacity = (e['opacity'] as num?)?.toDouble() ?? 1.0;
     if (opacity < 1) {
       // DXF alpha byte is opacity (0 transparent, 255 opaque), with the
-      // explicit-transparency flag. Preserve overlapping fills and labels.
+      // explicit-transparency flag. Preserve explicit transparent entities.
       t.add(440, 0x02000000 | (opacity.clamp(0.0, 1.0) * 255).round());
     }
     final weight = (e['weight'] as num?)?.toDouble() ?? .18;
@@ -349,12 +397,54 @@ class _Document {
       211,
     ];
     final target = weight * 100;
-    t.add(
-      370,
-      standard.reduce(
-        (a, b) => (a - target).abs() <= (b - target).abs() ? a : b,
-      ),
+    final snappedWeight = standard.reduce(
+      (a, b) => (a - target).abs() <= (b - target).abs() ? a : b,
     );
+    t.add(370, snappedWeight == layerWeight ? -1 : snappedWeight);
+  }
+
+  Map<String, Object?> _shiftEntity(
+    Map<String, Object?> e,
+    double dx,
+    double dy,
+  ) {
+    List<double> shiftPt(Object? pt) {
+      final p = _point(pt);
+      return [p[0] + dx, p[1] + dy, if (p.length > 2) p[2]];
+    }
+
+    final copy = <String, Object?>{...e};
+    if (e['at'] != null) copy['at'] = shiftPt(e['at']);
+    if (e['points'] is List) {
+      copy['points'] = [for (final p in e['points'] as List) shiftPt(p)];
+    }
+    if (e['loops'] is List) {
+      copy['loops'] = [
+        for (final loop in (e['loops'] as List).cast<Map<String, Object?>>())
+          {
+            ...loop,
+            'points': [for (final p in loop['points'] as List) shiftPt(p)],
+          },
+      ];
+    }
+    if (e['pattern'] is List) {
+      copy['pattern'] = [
+        for (final raw in e['pattern'] as List)
+          [
+            raw[0],
+            (raw[1] as num).toDouble() + dx,
+            (raw[2] as num).toDouble() + dy,
+            ...raw.skip(3),
+          ],
+      ];
+    }
+    if (e['clipPolygons'] is List) {
+      copy['clipPolygons'] = [
+        for (final poly in e['clipPolygons'] as List)
+          [for (final p in poly as List) shiftPt(p)],
+      ];
+    }
+    return copy;
   }
 
   void entity(
@@ -370,6 +460,33 @@ class _Document {
     final name = prefix.isEmpty || role == 'KOTO_VIEWPORTS'
         ? role
         : '${prefix}_$role';
+    if (type == 'insert') {
+      final key = e['blockKey'] as String;
+      final blockPrefix = e['blockPrefix'] as String? ?? 'KOTO_BLOCK';
+      final b = sharedBlocks.putIfAbsent(key, () {
+        final n = (sharedBlockCounters[blockPrefix] ?? 0) + 1;
+        sharedBlockCounters[blockPrefix] = n;
+        final created = block('${blockPrefix}_$n');
+        for (final inner
+            in (e['blockEntities'] as List).cast<Map<String, Object?>>()) {
+          entity(created.entities, inner, created.record);
+        }
+        return created;
+      });
+      final t = base('INSERT', owner, name, paperSpace, handle: handle);
+      t.add(100, 'AcDbBlockReference');
+      t.add(2, b.name);
+      t.point(10, _point(e['at']), three: true);
+      final ids = (e['sources'] as List?)?.cast<String>() ?? const [];
+      if (ids.isNotEmpty) {
+        t.add(1001, 'KOTO');
+        for (final id in ids) {
+          t.add(1000, id);
+        }
+      }
+      out.append(t);
+      return;
+    }
     final masks = e['clipPolygons'] as List?;
     if (type == 'text' && masks != null) {
       if (masks.isEmpty) return;
@@ -457,10 +574,11 @@ class _Document {
       'text' => 'MTEXT',
       'hatch' => 'HATCH',
       'circle' => 'CIRCLE',
+      'arc' => 'ARC',
       _ => 'LWPOLYLINE',
     };
     final t = base(kind, owner, name, paperSpace, handle: handle);
-    appearance(t, e);
+    appearance(t, e, name);
     if (type == 'text') {
       t.add(100, 'AcDbMText');
       t.point(10, _point(e['at']), three: true);
@@ -511,6 +629,13 @@ class _Document {
       t.add(100, 'AcDbCircle');
       t.point(10, _point(e['at']), three: true);
       t.add(40, e['radius']!);
+    } else if (type == 'arc') {
+      t.add(100, 'AcDbCircle');
+      t.point(10, _point(e['at']), three: true);
+      t.add(40, e['radius']!);
+      t.add(100, 'AcDbArc');
+      t.add(50, e['startAngle']!);
+      t.add(51, e['endAngle']!);
     } else if (type == 'hatch') {
       t.add(100, 'AcDbHatch');
       t.point(10, const [0, 0], three: true);
@@ -556,7 +681,9 @@ class _Document {
       t.add(100, 'AcDbPolyline');
       final points = (e['points'] as List).map(_point).toList();
       t.add(90, points.length);
-      t.add(70, e['closed'] == true ? 1 : 0);
+      var flags = e['closed'] == true ? 1 : 0;
+      if (e['lineType'] != null) flags |= 128; // PLINEGEN across vertices
+      t.add(70, flags);
       for (final p in points) {
         t.point(10, p);
       }
@@ -592,7 +719,7 @@ class _Document {
     t.add(41, v['height']!);
     t.add(68, id == 1 ? 1 : id);
     t.add(69, id);
-    t.point(12, const [0, 0]);
+    t.point(12, v['viewCenter'] != null ? _point(v['viewCenter']) : const [0, 0]);
     t.point(13, const [0, 0]);
     t.point(14, const [10, 10]);
     t.point(15, const [10, 10]);
@@ -608,7 +735,10 @@ class _Document {
     for (final layer in frozen) {
       t.add(331, layer);
     }
-    t.add(90, 32768 | 16384 | (boundary == null ? 0 : 65536));
+    t.add(
+      90,
+      id == 1 ? 32800 : (32768 | 16384 | (boundary == null ? 0 : 65536)),
+    );
     if (boundary != null) t.add(340, boundary);
     t.add(281, 0);
     t.add(71, 0);
@@ -670,7 +800,7 @@ class _Document {
       t.add(50, 0.0);
       t.add(51, 0.0);
     });
-    table('LTYPE', 3, (t, o) {
+    table('LTYPE', usedLtypes.length, (t, o) {
       for (final n in ['ByBlock', 'ByLayer', 'Continuous']) {
         record(t, 'LTYPE', next(), o, 'AcDbLinetypeTableRecord', n);
         t.add(70, 0);
@@ -679,15 +809,30 @@ class _Document {
         t.add(73, 0);
         t.add(40, 0.0);
       }
+      for (final n in usedLtypes) {
+        final spec = _ltypes[n];
+        if (spec == null) continue;
+        record(t, 'LTYPE', next(), o, 'AcDbLinetypeTableRecord', n);
+        t.add(70, 0);
+        t.add(3, n);
+        t.add(72, 65);
+        t.add(73, spec.$2.length);
+        t.add(40, spec.$1);
+        for (final seg in spec.$2) {
+          t.add(49, seg);
+          t.add(74, 0);
+        }
+      }
     });
     table('LAYER', layers.length, (t, o) {
       for (final e in layers.entries) {
+        final (aci, weight) = _layerDefaults(e.key);
         record(t, 'LAYER', e.value, o, 'AcDbLayerTableRecord', e.key);
         t.add(70, 0);
-        t.add(62, 7);
+        t.add(62, aci);
         t.add(6, 'Continuous');
         t.add(290, e.key == 'KOTO_VIEWPORTS' ? 0 : 1);
-        t.add(370, -3);
+        t.add(370, weight);
       }
     });
     table('STYLE', styles.length, (t, o) {
@@ -782,28 +927,51 @@ class _Document {
     dict(root, '0', {'ACAD_GROUP': groups, 'ACAD_LAYOUT': layouts});
     dict(groups, root, {});
     dict(layouts, root, {'Model': modelLayout, sheetName: paperLayout});
+    String mediaName() {
+      String fmt(double v) => v.toStringAsFixed(2);
+      const iso = <(double, double, String)>[
+        (210, 297, 'A4'),
+        (297, 210, 'A4'),
+        (297, 420, 'A3'),
+        (420, 297, 'A3'),
+        (420, 594, 'A2'),
+        (594, 420, 'A2'),
+        (594, 841, 'A1'),
+        (841, 594, 'A1'),
+        (841, 1189, 'A0'),
+        (1189, 841, 'A0'),
+      ];
+      for (final (w, h, code) in iso) {
+        if ((width - w).abs() < 0.5 && (height - h).abs() < 0.5) {
+          return 'ISO_full_bleed_${code}_(${fmt(w)}_x_${fmt(h)}_MM)';
+        }
+      }
+      return 'UserDefinedMetric (${fmt(width)} x ${fmt(height)}MM)';
+    }
+
     void layout(String id, String name, int order, String record) {
       out.add(0, 'LAYOUT');
       out.add(5, id);
       out.add(330, layouts);
       out.add(100, 'AcDbPlotSettings');
       out.add(1, '');
-      out.add(4, 'KOTO_${width}x$height');
+      out.add(2, 'none_device');
+      out.add(4, order == 0 ? 'ISO_A4_(210.00_x_297.00_MM)' : mediaName());
       out.add(6, '');
       for (final code in [40, 41, 42, 43]) {
         out.add(code, 0.0);
       }
-      out.add(44, width);
-      out.add(45, height);
+      out.add(44, order == 0 ? 210.0 : width);
+      out.add(45, order == 0 ? 297.0 : height);
       for (final c in [46, 47, 48, 49, 140, 141]) {
         out.add(c, 0.0);
       }
       out.add(142, 1.0);
       out.add(143, 1.0);
-      out.add(70, 672);
+      out.add(70, order == 0 ? 1712 : 688);
       out.add(72, 1);
       out.add(73, 0);
-      out.add(74, 5);
+      out.add(74, order == 0 ? 0 : 5);
       out.add(7, '');
       out.add(75, 16);
       out.add(76, 0);
@@ -825,7 +993,7 @@ class _Document {
       out.point(13, const [0, 0, 0], three: true);
       out.point(16, const [1, 0, 0], three: true);
       out.point(17, const [0, 1, 0], three: true);
-      out.add(76, 1);
+      out.add(76, 0);
       out.add(330, record);
       if (order == 1 && mainViewport != null) out.add(331, mainViewport!);
     }

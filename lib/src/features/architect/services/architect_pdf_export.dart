@@ -58,8 +58,13 @@ class ArchitectPdfExport {
             case ArchitectVectorPath():
               final color = _color(op.color);
               graphics.setTransparency(op.color.a);
+              final pdfPath = !op.fill &&
+                      op.dashPattern != null &&
+                      op.dashPattern!.isNotEmpty
+                  ? architectDashPath(op.path, op.dashPattern!)
+                  : op.path;
               graphics.drawPath(
-                _path(op.path),
+                _path(pdfPath),
                 pen: op.fill ? null : _pen(color, op),
                 brush: op.fill ? PdfSolidBrush(color) : null,
               );

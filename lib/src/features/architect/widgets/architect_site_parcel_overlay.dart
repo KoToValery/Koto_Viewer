@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../../bim_editing/interaction/bim_pointer_interaction.dart';
 import '../../bim_editing/properties/bim_numeric_rule.dart';
 import '../../bim_editing/widgets/bim_numeric_keypad.dart';
@@ -28,6 +30,7 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
   final ValueChanged<ArchitectSiteParcel> onCommit;
   final ValueChanged<List<ArchitectSiteSegment>?> onSetbackPreview;
   final VoidCallback onCancel;
+  final BimOverlayKeyboardActions? keyboardActions;
 
   const ArchitectSiteParcelOverlay({
     super.key,
@@ -43,6 +46,7 @@ class ArchitectSiteParcelOverlay extends StatefulWidget {
     required this.onCancel,
     this.pickSides,
     this.traceContour,
+    this.keyboardActions,
   });
 
   @override
@@ -58,6 +62,55 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
   int? _vertex, _side;
   bool _dialogOpen = false, _invalid = false;
   bool _manual = false;
+  final _segmentKeyboardActions = BimOverlayKeyboardActions();
+
+  bool get _usesSegmentMode =>
+      !widget.editingSetbacks &&
+      _parcel == null &&
+      widget.pickSides != null &&
+      !_manual;
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (_dialogOpen) return false;
+        if (_usesSegmentMode) return _segmentKeyboardActions.confirm();
+        if (!widget.editingSetbacks && _vertices.length >= 3 && _vertex == null) {
+          _finish();
+          return true;
+        }
+        return false;
+      },
+      onCancel: () {
+        if (_dialogOpen) return false;
+        if (_usesSegmentMode) return _segmentKeyboardActions.cancel();
+        widget.onCancel();
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArchitectSiteParcelOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
+  }
 
   double _tolerance(bool touch) => (touch ? 12 : 8) / widget.scale;
 
@@ -153,76 +206,110 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           final distance = starting ? current : rule.parse(input);
-          return AlertDialog(
-            alignment: Alignment.bottomCenter,
-            constraints: const BoxConstraints(maxWidth: 320),
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-            title: Text(l.architectSiteSetback),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: l.bimOffsetDistance,
-                      suffixText: unit.symbol,
-                      errorText: input.isNotEmpty && !valid
-                          ? l.architectSiteInvalidSetback
-                          : null,
-                    ),
-                    child: Text(
-                      input.isEmpty ? ' ' : input,
-                      key: const ValueKey('architect-site-setback-distance'),
-                    ),
-                  ),
-                  BimNumericKeypad(
-                    keyPrefix: 'architect-site-setback-key',
-                    decimals: 4,
-                    onKey: (key) {
-                      refresh(() {
-                        input = BimNumericKeypad.edit(
-                          starting && key != '⌫' ? '' : input,
-                          key,
-                          decimals: 4,
-                        );
-                        starting = false;
-                        final value = rule.parse(input);
-                        final candidate = parcel.withBoundarySetback(
-                          index,
-                          value,
-                        );
-                        valid =
-                            value != null &&
-                            candidate.hasTrimmedBoundarySetback(index);
-                        widget.onSetbackPreview(
-                          valid ? candidate.trimmedSetbacks : null,
-                        );
-                      });
-                    },
-                  ),
-                ],
+          void handleKey(String key) {
+            refresh(() {
+              input = BimNumericKeypad.edit(
+                starting && key != '⌫' ? '' : input,
+                key,
+                decimals: 4,
+              );
+              starting = false;
+              final value = rule.parse(input);
+              final candidate = parcel.withBoundarySetback(
+                index,
+                value,
+              );
+              valid =
+                  value != null &&
+                  candidate.hasTrimmedBoundarySetback(index);
+              widget.onSetbackPreview(
+                valid ? candidate.trimmedSetbacks : null,
+              );
+            });
+          }
+
+          return Focus(
+            autofocus: true,
+            onKeyEvent: (_, event) {
+              if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+                return KeyEventResult.ignored;
+              }
+              if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+                Navigator.pop(dialogContext);
+                return KeyEventResult.handled;
+              }
+              if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
+                final currentDistance = starting ? current : rule.parse(input);
+                if (valid && currentDistance != null) {
+                  Navigator.pop(dialogContext, currentDistance);
+                }
+                return KeyEventResult.handled;
+              }
+              if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+                refresh(() {
+                  input = '';
+                  starting = false;
+                  valid = false;
+                  widget.onSetbackPreview(null);
+                });
+                return KeyEventResult.handled;
+              }
+              final mapped = BimNumericKeypad.keyFromEvent(event, decimals: 4);
+              if (mapped == null) return KeyEventResult.ignored;
+              handleKey(mapped);
+              return KeyEventResult.handled;
+            },
+            child: AlertDialog(
+              alignment: Alignment.bottomCenter,
+              constraints: const BoxConstraints(maxWidth: 320),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
               ),
-            ),
-            actions: [
-              if (hasSetback)
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, 0.0),
-                  child: Text(l.delete),
+              title: Text(l.architectSiteSetback),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: l.bimOffsetDistance,
+                        suffixText: unit.symbol,
+                        errorText: input.isNotEmpty && !valid
+                            ? l.architectSiteInvalidSetback
+                            : null,
+                      ),
+                      child: Text(
+                        input.isEmpty ? ' ' : input,
+                        key: const ValueKey('architect-site-setback-distance'),
+                      ),
+                    ),
+                    BimNumericKeypad(
+                      keyPrefix: 'architect-site-setback-key',
+                      decimals: 4,
+                      onKey: handleKey,
+                    ),
+                  ],
                 ),
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(l.cancel),
               ),
-              FilledButton(
-                onPressed: valid
-                    ? () => Navigator.pop(dialogContext, distance)
-                    : null,
-                child: Text(l.applyAction),
-              ),
-            ],
+              actions: [
+                if (hasSetback)
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, 0.0),
+                    child: Text(l.delete),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(l.cancel),
+                ),
+                FilledButton(
+                  onPressed: valid
+                      ? () => Navigator.pop(dialogContext, distance)
+                      : null,
+                  child: Text(l.applyAction),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -257,6 +344,7 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
             onCommit: widget.onCommit,
             onCancel: widget.onCancel,
             onManual: () => setState(() => _manual = true),
+            keyboardActions: _segmentKeyboardActions,
           ),
           _pointOverlay(
             onAutomatic: () => setState(() {
@@ -374,6 +462,7 @@ class _ParcelSegmentOverlay extends StatefulWidget {
   final void Function(Offset, double, Offset) onNavigate;
   final ValueChanged<ArchitectSiteParcel> onCommit;
   final VoidCallback onCancel, onManual;
+  final BimOverlayKeyboardActions? keyboardActions;
 
   const _ParcelSegmentOverlay({
     required this.toModel,
@@ -384,6 +473,7 @@ class _ParcelSegmentOverlay extends StatefulWidget {
     required this.onCommit,
     required this.onCancel,
     required this.onManual,
+    this.keyboardActions,
   });
 
   @override
@@ -404,6 +494,46 @@ class _ParcelSegmentOverlayState extends State<_ParcelSegmentOverlay> {
   _ParcelDraft? _next;
   Offset _aim = Offset.zero;
   bool _reviewing = false, _lifted = false, _incompatible = false;
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (!_reviewing) return false;
+        _accept();
+        return true;
+      },
+      onCancel: () {
+        if (_reviewing) {
+          setState(_clearReview);
+          return true;
+        }
+        widget.onCancel();
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ParcelSegmentOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
+  }
 
   List<Offset> get _vertices => _history.last.vertices;
 

@@ -149,6 +149,7 @@ class ArchitectLandscapePainterHelper {
     }
 
     if (showProposed) {
+      architectDrawingSources(canvas, const [], 'terrain');
       _drawTerrainSurface(
         canvas: canvas,
         project: project,
@@ -181,6 +182,7 @@ class ArchitectLandscapePainterHelper {
         ..color = palette.foreground(ArchitectPaperStyle.ink)
         ..strokeWidth = ArchitectLineWeights.projection / zoomScale
         ..style = PaintingStyle.stroke;
+      architectDrawingSources(canvas, const [], 'terrain');
       for (final coping in ArchitectTerrainComposite.retainingWallCopings(
         zones,
         cutouts: [
@@ -326,6 +328,7 @@ class ArchitectLandscapePainterHelper {
     // 1. Boundaries / Building Pads
     for (final boundary in surface.boundaries) {
       if (boundary.polygon.length < 3) continue;
+      architectDrawingSources(canvas, {boundary.id}, 'terrain');
       final isSelected = highlightedIds.contains(boundary.id);
       final path = _polygonPath(boundary.polygon, closed: true);
 
@@ -522,6 +525,7 @@ class ArchitectLandscapePainterHelper {
     // 3. Spot Elevations
     final crossRadius = (4.5 / zoomScale).clamp(0.08, 0.28);
     for (final spot in surface.spots) {
+      architectDrawingSources(canvas, {spot.id}, 'terrain');
       final isSelected = highlightedIds.contains(spot.id);
       final color = isSelected ? const Color(0xFF2563EB) : primaryColor;
       final p = spot.position;
@@ -642,6 +646,7 @@ class ArchitectLandscapePainterHelper {
     for (final pathway in visiblePathways) {
       final polyPath = pathwayPolys[pathway.id];
       if (polyPath == null) continue;
+      architectDrawingSources(canvas, {pathway.id}, 'sitePathway');
       final isSelected = selectedIds.contains(pathway.id);
 
       canvas.drawPath(
@@ -655,6 +660,7 @@ class ArchitectLandscapePainterHelper {
 
       final hatchPattern = _pavingHatchPattern(pathway.material);
       if (hatchPattern != null && unitsPerMm > 0) {
+        architectDrawingSources(canvas, {pathway.id}, 'sitePathwayHatch');
         final hatchPath = ArchitectHatchGeometry.path(
           boundary: polyPath,
           pattern: hatchPattern,
@@ -673,10 +679,16 @@ class ArchitectLandscapePainterHelper {
             ..style = PaintingStyle.stroke,
         );
         canvas.restore();
+        architectDrawingSources(canvas, {pathway.id}, 'sitePathway');
       }
     }
 
     // 2. Draw Automatic Left/Right Curbs merged with mitered corner blocks
+    architectDrawingSources(
+      canvas,
+      visiblePathways.map((p) => p.id),
+      'sitePathway',
+    );
     Path mergedCurbs = Path();
     Path selectedCurbs = Path();
     for (final pathway in visiblePathways) {
@@ -1021,6 +1033,47 @@ class ArchitectLandscapePainterHelper {
     }
   }
 
+  /// Offset touch-grip point for a selected terrain spot elevation.
+  /// Placed below the cross so the elevation label (upper-right) stays clear.
+  static Offset spotOffsetHandle(Offset position, double clearance) =>
+      position + Offset(0, clearance);
+
+  /// Draws the selection dot and offset touch-grip handle for a selected spot.
+  static void drawSelectedSpotHandles({
+    required Canvas canvas,
+    required ArchitectTerrainSpot spot,
+    required double zoomScale,
+    required double handleOffsetLength,
+  }) {
+    final draftingScale = math.max(zoomScale, 80.0);
+    const color = Color(0xFF00BCD4);
+    canvas.drawCircle(spot.position, 3.5 / draftingScale, Paint()..color = color);
+    if (handleOffsetLength <= 0) return;
+    final handle = spotOffsetHandle(spot.position, handleOffsetLength / zoomScale);
+    canvas.drawLine(
+      spot.position,
+      handle,
+      Paint()
+        ..color = const Color(0xFF00E5FF)
+        ..strokeWidth = 1.6 / draftingScale
+        ..style = PaintingStyle.stroke,
+    );
+    canvas.drawCircle(
+      handle,
+      5.5 / draftingScale,
+      Paint()..color = const Color(0xFF1E1E26),
+    );
+    canvas.drawCircle(
+      handle,
+      5.5 / draftingScale,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 / draftingScale,
+    );
+    canvas.drawCircle(handle, 2.5 / draftingScale, Paint()..color = color);
+  }
+
 // === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
 // --- SUBSECTION: [TAG:ARCH_PAINTER_DRAW_STREETS] Core Operations & Helpers: `drawStreets`, `_drawCurbJointTicks`, `_pavingHatchPattern`, `_pavingFillTint` (4 methods) ---
   static void _drawCurbJointTicks({
@@ -1102,6 +1155,7 @@ class ArchitectLandscapePainterHelper {
     final unitsPerMm = project.dimensionScale.paperToModel(1.0);
 
     for (final street in visibleStreets) {
+      architectDrawingSources(canvas, {street.id}, 'siteStreet');
       final isSelected = selectedIds.contains(street.id);
       final roadPoly = street.roadwayPolygon;
       if (roadPoly.length < 3) continue;
@@ -1121,6 +1175,7 @@ class ArchitectLandscapePainterHelper {
       // 2. Asphalt Hatch (subtle dots/texture)
       final roadHatch = _pavingHatchPattern(street.roadMaterial);
       if (roadHatch != null && unitsPerMm > 0) {
+        architectDrawingSources(canvas, {street.id}, 'siteStreetHatch');
         final hatchPath = ArchitectHatchGeometry.path(
           boundary: roadPath,
           pattern: roadHatch,
@@ -1137,6 +1192,7 @@ class ArchitectLandscapePainterHelper {
             ..style = PaintingStyle.stroke,
         );
         canvas.restore();
+        architectDrawingSources(canvas, {street.id}, 'siteStreet');
       }
 
       // 3. Roadway Outer Edge Stroke
@@ -1169,6 +1225,7 @@ class ArchitectLandscapePainterHelper {
 
         final swHatch = _pavingHatchPattern(street.sidewalkMaterial);
         if (swHatch != null && unitsPerMm > 0) {
+          architectDrawingSources(canvas, {street.id}, 'siteStreetHatch');
           final hatchPath = ArchitectHatchGeometry.path(
             boundary: swPath,
             pattern: swHatch,
@@ -1185,6 +1242,7 @@ class ArchitectLandscapePainterHelper {
               ..style = PaintingStyle.stroke,
           );
           canvas.restore();
+          architectDrawingSources(canvas, {street.id}, 'siteStreet');
         }
 
         canvas.drawPath(
@@ -1383,6 +1441,7 @@ class ArchitectLandscapePainterHelper {
     required double zoomScale,
     required bool isSelected,
   }) {
+    architectDrawingSources(canvas, {fence.id}, 'siteFence');
     final halfT = fence.thickness * 0.5;
     final leftChain = ArchitectPathway.offsetChain(
       fence.points,
@@ -1573,6 +1632,17 @@ class ArchitectLandscapePainterHelper {
     required double zoomScale,
     required bool isSelected,
   }) {
+    final isHedge =
+        item.species == ArchitectPlantSpecies.trimmedHedge &&
+        item.points.length >= 2;
+    architectDrawingSources(
+      canvas,
+      {item.id},
+      'vegetation',
+      blockTag: isHedge
+          ? null
+          : 'veg:${item.species.name}:${item.crownDiameter.toStringAsFixed(3)}:${item.rotation.toStringAsFixed(2)}',
+    );
     final strokeColor = isSelected
         ? const Color(0xFF2563EB)
         : const Color(0xFF1E3A2F);
@@ -2457,16 +2527,13 @@ class ArchitectLandscapePainterHelper {
     required double dashLength,
     required double gapLength,
   }) {
-    final dashed = Path();
-    for (final metric in path.computeMetrics()) {
-      double distance = 0.0;
-      while (distance < metric.length) {
-        final next = math.min(distance + dashLength, metric.length);
-        dashed.addPath(metric.extractPath(distance, next), Offset.zero);
-        distance = next + gapLength;
-      }
-    }
-    canvas.drawPath(dashed, paint);
+    architectDrawStyledPath(
+      canvas,
+      path,
+      paint,
+      lineType: dashLength >= 0.30 ? 'DASHED' : 'HIDDEN',
+      dashPattern: [dashLength, gapLength],
+    );
   }
 
   static bool _drawSmallLabel({
@@ -2756,25 +2823,12 @@ class ArchitectLandscapePainterHelper {
 
     // Architectural entrance pointer outside the door pointing toward the entrance
     final tip = outerFaceCenter + outwardNormal * 0.08;
-    final baseCenter = tip + outwardNormal * 0.44;
-    const halfBase = 0.20;
-    final arrowPath = Path()
-      ..moveTo(tip.dx, tip.dy)
-      ..lineTo(
-        baseCenter.dx + tangent.dx * halfBase,
-        baseCenter.dy + tangent.dy * halfBase,
-      )
-      ..lineTo(
-        baseCenter.dx - tangent.dx * halfBase,
-        baseCenter.dy - tangent.dy * halfBase,
-      )
-      ..close();
-    canvas.drawPath(
-      arrowPath,
-      Paint()
-        ..color = inkColor
-        ..style = PaintingStyle.fill,
-    );
+    final tail = outerFaceCenter + outwardNormal * 0.50;
+    final wingBase = tip + outwardNormal * 0.22;
+    const halfBase = 0.16;
+    canvas.drawLine(tail, tip, tickPaint);
+    canvas.drawLine(tip, wingBase + tangent * halfBase, tickPaint);
+    canvas.drawLine(tip, wingBase - tangent * halfBase, tickPaint);
   }
 
   static bool _isNearOuterLoops(

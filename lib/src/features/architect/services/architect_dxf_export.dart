@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -102,16 +103,20 @@ abstract final class ArchitectDxfExport {
         factor: drawing.scale / 1000 / project.units.scaleToMeters,
         drawingScale: drawing.scale,
         geodeticFrame: geodeticFrame,
+        isPlan: drawing.kind == ArchitectDrawingKind.plan,
         isCancelled: isCancelled,
       );
       final name = _unique(
         result,
         '${project.name}_${ArchitectSheetComposer.drawingName(drawing, l)}',
       );
+      final cadUnitsPerMeter =
+          geodeticFrame?.unitsPerMeter ?? (1.0 / project.units.scaleToMeters);
       final bytes = await ArchitectDxfWriter.writeInWorker(<String, Object?>{
         'units': geodeticFrame == null
             ? _units(project.units)
             : _geodeticUnits(geodeticFrame.unitsPerMeter, project.units),
+        'ltscale': (drawing.scale / 1000.0) * cadUnitsPerMeter,
         'views': [
           <String, Object?>{'entities': entities},
         ],
@@ -150,6 +155,10 @@ abstract final class ArchitectDxfExport {
     for (final sheet in sheets) {
       final views = <Map<String, Object?>>[], ports = <Map<String, Object?>>[];
       BimCoordinateFrame? sheetGeodeticFrame;
+      var hasNonGeodetic = false;
+      var cursorX = 0.0;
+      var baselineY = 0.0;
+      var prevSpan = 0.0;
       for (final raw in sheet.placements) {
         await architectExportCheckpoint(
           finished++ / work,
@@ -178,6 +187,8 @@ abstract final class ArchitectDxfExport {
           place.visibilityOverrides,
         );
         final rotation = isSite ? place.rotation * math.pi / 180 : 0.0;
+        final bakeModelRotation =
+            isSite && geodeticFrame == null && rotation.abs() > 1e-9;
         final key = ArchitectDrawingPublisher.sceneKey(
           effective,
           place.scale,
@@ -196,24 +207,62 @@ abstract final class ArchitectDxfExport {
             viewRotationRad: rotation,
           ),
         );
+        final preparedEntities = await _prepare(
+          scene,
+          factor: place.scale / 1000 / project.units.scaleToMeters,
+          drawingScale: place.scale,
+          geodeticFrame: geodeticFrame,
+          rotateRad: bakeModelRotation ? rotation : 0.0,
+          hiddenRegions: place.hiddenRegions,
+          isPlan: drawing.kind == ArchitectDrawingKind.plan,
+          isCancelled: isCancelled,
+        );
+        var insertDx = 0.0;
+        var insertDy = 0.0;
+        if (geodeticFrame == null) {
+          final bounds = _entitiesBounds(preparedEntities);
+          final curSpan = bounds == null
+              ? 0.0
+              : math.max(bounds.width, bounds.height);
+          if (!hasNonGeodetic) {
+            hasNonGeodetic = true;
+            if (bounds != null) {
+              cursorX = bounds.right;
+              baselineY = bounds.top;
+              prevSpan = curSpan;
+            }
+          } else {
+            final gap = math.max(
+              math.max(prevSpan, curSpan) * 0.15,
+              project.units.toUnit(5.0),
+            );
+            if (bounds != null) {
+              insertDx = (cursorX + gap) - bounds.left;
+              insertDy = baselineY - bounds.top;
+              cursorX = cursorX + gap + bounds.width;
+              prevSpan = curSpan;
+            } else {
+              insertDx = cursorX + gap;
+              cursorX += gap;
+            }
+          }
+        }
         views.add({
-          'entities': await _prepare(
-            scene,
-            factor: place.scale / 1000 / project.units.scaleToMeters,
-            drawingScale: place.scale,
-            geodeticFrame: geodeticFrame,
-            hiddenRegions: place.hiddenRegions,
-            isCancelled: isCancelled,
-          ),
+          'entities': preparedEntities,
+          if (insertDx != 0.0 || insertDy != 0.0)
+            'insertAt': [insertDx, insertDy],
         });
-        final target = ArchitectSheetGeometry.paperToSource(
+        final rawTarget = ArchitectSheetGeometry.paperToSource(
           place,
           place.frame.center,
         );
+        final rotatedTarget = bakeModelRotation
+            ? _rotateYDown(rawTarget, rotation)
+            : rawTarget;
         final scale = geodeticFrame != null
             ? 1000 / (geodeticFrame.unitsPerMeter * place.scale)
             : 1000 * project.units.scaleToMeters / place.scale;
-        final cadTarget = geodeticFrame?.toCad(target);
+        final cadTarget = geodeticFrame?.toCad(rawTarget);
         final cadTwist = geodeticFrame == null
             ? 0.0
             : (geodeticFrame.invertY ? 1.0 : -1.0) *
@@ -229,12 +278,12 @@ abstract final class ArchitectDxfExport {
           'height': place.frame.height,
           'viewHeight': place.frame.height / scale,
           'target': cadTarget != null
-              ? [cadTarget.dx, cadTarget.dy]
+              ? [cadTarget.dx + insertDx, cadTarget.dy + insertDy]
               : [
-                  project.units.toUnit(target.dx),
-                  -project.units.toUnit(target.dy),
+                  project.units.toUnit(rotatedTarget.dx) + insertDx,
+                  -project.units.toUnit(rotatedTarget.dy) + insertDy,
                 ],
-          'rotation': -place.rotation - cadTwist,
+          'rotation': bakeModelRotation ? 0.0 : (-place.rotation - cadTwist),
           if (place.crop != null)
             'crop': [
               for (final p in ArchitectSheetGeometry.contour(place))
@@ -286,6 +335,7 @@ abstract final class ArchitectDxfExport {
         'units': sheetGeodeticFrame == null
             ? _units(project.units)
             : _geodeticUnits(sheetGeodeticFrame.unitsPerMeter, project.units),
+        'ltscale': 1.0,
         'sheet': <String, Object?>{
           'name': _layoutName(sheet.number),
           'width': sheet.widthMm,
@@ -412,8 +462,22 @@ List<_Contour> _flatten(Path path) {
 
 String _layer(String role) => switch (role.toLowerCase()) {
   'walls' || 'wall' || 'wallmaterial' => 'A-WALL',
+  'wallhatch' => 'A-WALL-HATCH',
   'doors' || 'door' => 'A-DOOR',
   'windows' || 'window' => 'A-WINDOW',
+  'components' => 'A-FURN',
+  'vegetation' => 'A-VEG',
+  'sitepathway' => 'A-SITE-PATH',
+  'sitestreet' => 'A-SITE-ROAD',
+  'sitefence' => 'A-SITE-FENCE',
+  'terrain' => 'A-TERRAIN',
+  'terraincontour' || 'contourlevel' => 'A-CONTOUR',
+  'sitebuildingoutline' || 'siteentrance' => 'A-SITE-BLDG',
+  'floordrain' => 'A-FDRAIN',
+  'roofdrainage' => 'A-ROOF-DRAIN',
+  'roofoverhead' || 'overhang' => 'A-ROOF-OVHD',
+  'decorative' => 'A-DECOR',
+  'underlay' => 'A-UNDERLAY',
   'slabs' || 'slab' => 'A-SLAB',
   'roof' || 'roofs' => 'A-ROOF',
   'dimensions' || 'dimension' => 'A-DIMS',
@@ -421,10 +485,10 @@ String _layer(String role) => switch (role.toLowerCase()) {
   'leadernote' => 'A-NOTE',
   'axis' || 'axes' || 'siteaxis' => 'A-GRID',
   'projectlevel' || 'elevationmarkers' => 'A-LEVEL',
-  'terraincontour' || 'contourlevel' => 'A-CONTOUR',
   'zone' || 'zones' => 'A-SPACE',
   'stairs' || 'stair' => 'A-STAIR',
   'column' || 'columns' => 'S-COLUMN',
+  'columnhatch' => 'S-COL-HATCH',
   'beam' || 'beams' => 'S-BEAM',
   _ => 'A-${role.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_').toUpperCase()}',
 };
@@ -442,13 +506,73 @@ int? _color(Color c, {required bool fill}) {
   return (r << 16) | (g << 8) | b;
 }
 
+Offset _rotateYDown(Offset point, double radians) {
+  final c = math.cos(radians), s = math.sin(radians);
+  return Offset(point.dx * c - point.dy * s, point.dx * s + point.dy * c);
+}
+
+Rect? _entitiesBounds(List<Map<String, Object?>> entities) {
+  var minX = double.infinity,
+      minY = double.infinity,
+      maxX = double.negativeInfinity,
+      maxY = double.negativeInfinity;
+  void include(Object? pt) {
+    if (pt is! List || pt.length < 2) return;
+    final x = (pt[0] as num).toDouble(), y = (pt[1] as num).toDouble();
+    if (!x.isFinite || !y.isFinite) return;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+
+  for (final e in entities) {
+    switch (e['type']) {
+      case 'polyline':
+        for (final p in (e['points'] as List? ?? const [])) {
+          include(p);
+        }
+      case 'circle' || 'arc':
+        final at = e['at'] as List?;
+        final r = (e['radius'] as num?)?.toDouble() ?? 0.0;
+        if (at != null && at.length >= 2) {
+          final cx = (at[0] as num).toDouble(), cy = (at[1] as num).toDouble();
+          include([cx - r, cy - r]);
+          include([cx + r, cy + r]);
+        }
+      case 'insert':
+        final b = e['bounds'] as List?;
+        if (b != null && b.length >= 4) {
+          include([b[0], b[1]]);
+          include([b[2], b[3]]);
+        } else {
+          include(e['at']);
+        }
+      case 'hatch':
+        for (final loop in (e['loops'] as List? ?? const [])) {
+          for (final p in ((loop as Map)['points'] as List? ?? const [])) {
+            include(p);
+          }
+        }
+      case 'text':
+        include(e['at']);
+    }
+  }
+  if (!minX.isFinite || !minY.isFinite || !maxX.isFinite || !maxY.isFinite) {
+    return null;
+  }
+  return Rect.fromLTRB(minX, minY, maxX, maxY);
+}
+
 Future<List<Map<String, Object?>>> _prepare(
   ArchitectVectorScene scene, {
   double factor = 1,
   double yOrigin = 0,
   int? drawingScale,
   BimCoordinateFrame? geodeticFrame,
+  double rotateRad = 0.0,
   List<List<Offset>> hiddenRegions = const [],
+  bool isPlan = false,
   bool Function()? isCancelled,
 }) async {
   final result = <Map<String, Object?>>[];
@@ -522,19 +646,28 @@ Future<List<Map<String, Object?>>> _prepare(
   final spatialFactor = geodeticFrame != null && modelPerScene != null
       ? modelPerScene * geodeticFrame.unitsPerMeter
       : factor;
+  final hasRotate = geodeticFrame == null && rotateRad.abs() > 1e-9;
+  final cosR = hasRotate ? math.cos(rotateRad) : 1.0;
+  final sinR = hasRotate ? math.sin(rotateRad) : 0.0;
+  Offset rotScene(Offset p) => hasRotate
+      ? Offset(p.dx * cosR - p.dy * sinR, p.dx * sinR + p.dy * cosR)
+      : p;
+
   List<double> point(Offset p) {
     if (geodeticFrame != null && modelPerScene != null) {
       final cad = geodeticFrame.toCad(p * modelPerScene);
       return [cad.dx, cad.dy];
     }
-    return [p.dx * factor, yOrigin - p.dy * factor];
+    final rp = rotScene(p);
+    return [rp.dx * factor, yOrigin - rp.dy * factor];
   }
 
   Offset vectorDelta(Offset v) {
     if (geodeticFrame != null && modelPerScene != null) {
       return geodeticFrame.toCadDelta(v * modelPerScene);
     }
-    return Offset(v.dx * factor, -v.dy * factor);
+    final rv = rotScene(v);
+    return Offset(rv.dx * factor, -rv.dy * factor);
   }
   Map<String, Object?> style(
     ArchitectVectorOp op,
@@ -546,6 +679,7 @@ Future<List<Map<String, Object?>>> _prepare(
     'opacity': color.a,
     'weight': weight,
     'sources': op.sources.toList()..sort(),
+    if (op.blockTag != null) 'blockTag': op.blockTag,
   };
   List<Map<String, Object?>> loops(Path path) {
     final contours = _flatten(
@@ -650,14 +784,23 @@ Future<List<Map<String, Object?>>> _prepare(
       result.add(data);
     } else if (op is ArchitectVectorPath) {
       if (op.color.a <= 0) continue;
-      if ((clip, op.circle) case (null, (final center, final radius))) {
-        result.add({
-          'type': 'circle',
-          ...style(op, op.color, op.width),
-          'at': point(center),
-          'radius': radius * spatialFactor,
-        });
-      } else if (op.fill) {
+      final roleLower = op.role.toLowerCase();
+      if (isPlan &&
+          (roleLower == 'sitepathwayhatch' || roleLower == 'sitestreethatch')) {
+        continue;
+      }
+      if (op.fill) {
+        if (isPlan && _suppressedPlanHatchRoles.contains(roleLower)) {
+          continue;
+        }
+        final isPaperWhite =
+            op.color.r > 0.94 && op.color.g > 0.94 && op.color.b > 0.94;
+        final isExplicitHatch =
+            roleLower == 'cadfill' || roleLower == 'sectionhatch';
+        if (!isExplicitHatch &&
+            (op.color.a < 0.25 || (isPlan && isPaperWhite))) {
+          continue;
+        }
         final region = clip == null
             ? op.path
             : Path.combine(PathOperation.intersect, op.path, clip);
@@ -669,6 +812,63 @@ Future<List<Map<String, Object?>>> _prepare(
             'loops': rings,
           });
         }
+      } else if ((clip, op.circle) case (null, (final center, final radius))) {
+        result.add({
+          'type': 'circle',
+          ...style(op, op.color, op.width),
+          'at': point(center),
+          'radius': radius * spatialFactor,
+          if (op.lineType != null) 'lineType': op.lineType,
+        });
+      } else if ((clip, op.arc) case (null, final arc?)) {
+        final pStart =
+            arc.center +
+            Offset(math.cos(arc.startAngle), math.sin(arc.startAngle)) *
+                arc.radius;
+        final pMid =
+            arc.center +
+            Offset(
+                  math.cos(arc.startAngle + arc.sweepAngle * .5),
+                  math.sin(arc.startAngle + arc.sweepAngle * .5),
+                ) *
+                arc.radius;
+        final pEnd =
+            arc.center +
+            Offset(
+                  math.cos(arc.startAngle + arc.sweepAngle),
+                  math.sin(arc.startAngle + arc.sweepAngle),
+                ) *
+                arc.radius;
+        final c = point(arc.center),
+            q0 = point(pStart),
+            qMid = point(pMid),
+            q1 = point(pEnd);
+        double deg(List<double> pt) {
+          var a = math.atan2(pt[1] - c[1], pt[0] - c[0]) * 180 / math.pi;
+          while (a < 0) {
+            a += 360.0;
+          }
+          while (a >= 360.0) {
+            a -= 360.0;
+          }
+          return a;
+        }
+
+        final a0 = deg(q0), aMid = deg(qMid), a1 = deg(q1);
+        final midDiff = (aMid - a0 + 360.0) % 360.0;
+        final endDiff = (a1 - a0 + 360.0) % 360.0;
+        final ccw = midDiff <= endDiff;
+        result.add({
+          'type': 'arc',
+          ...style(op, op.color, op.width),
+          'at': c,
+          'radius': math.sqrt(
+            (q0[0] - c[0]) * (q0[0] - c[0]) + (q0[1] - c[1]) * (q0[1] - c[1]),
+          ),
+          'startAngle': ccw ? a0 : a1,
+          'endAngle': ccw ? a1 : a0,
+          if (op.lineType != null) 'lineType': op.lineType,
+        });
       } else {
         final contours = _flatten(op.path);
         if (clip != null &&
@@ -698,23 +898,22 @@ Future<List<Map<String, Object?>>> _prepare(
                 ...style(op, op.color, op.width),
                 'points': c.points.map(point).toList(),
                 'closed': c.closed,
+                if (op.lineType != null) 'lineType': op.lineType,
               });
             } else {
-              final points = [...c.points, if (c.closed) c.points.first];
-              for (var i = 1; i < points.length; i++) {
-                for (final (a, b) in _clipLine(
-                  points[i - 1],
-                  points[i],
-                  clip,
-                  rings: mask(clip),
-                )) {
-                  result.add({
-                    'type': 'polyline',
-                    ...style(op, op.color, op.width),
-                    'points': [point(a), point(b)],
-                    'closed': false,
-                  });
-                }
+              for (final chain in _clippedContours(
+                c.points,
+                c.closed,
+                clip,
+                mask(clip),
+              )) {
+                result.add({
+                  'type': 'polyline',
+                  ...style(op, op.color, op.width),
+                  'points': chain.points.map(point).toList(),
+                  'closed': chain.closed,
+                  if (op.lineType != null) 'lineType': op.lineType,
+                });
               }
             }
           }
@@ -771,19 +970,273 @@ Future<List<Map<String, Object?>>> _prepare(
     }
   }
   result.removeWhere((packet) => packet.isEmpty);
-  return result;
+  final deduped = _deduplicateEntities(result);
+  return isPlan
+      ? _groupIntoBlocks(deduped, drawingScale: drawingScale)
+      : deduped;
 }
+
+const _suppressedPlanHatchRoles = {
+  'terrain',
+  'terraincontour',
+  'sitepathway',
+  'sitepathwayhatch',
+  'sitestreet',
+  'sitestreethatch',
+  'sitefence',
+  'vegetation',
+  'sitebuildingoutline',
+  'siteentrance',
+  'site',
+  'siteparcelboundary',
+  'sitesetback',
+  'siteclearance',
+  'decorative',
+  'floordrain',
+  'zone',
+  'zones',
+  'zoneschedule',
+  'slabs',
+  'slab',
+  'ceilings',
+  'ceiling',
+  'roof',
+  'roofs',
+};
 
 const _clippedLineworkRoles = {
   'openings',
   'opening',
+  'door',
+  'window',
   'stair',
   'components',
+  'vegetation',
+  'floorDrain',
+  'roofDrainage',
+  'roofOverhead',
+  'overhang',
+  'decorative',
+  'underlay',
+  'sheet-title-block',
+  'sitePathway',
+  'siteStreet',
+  'siteFence',
+  'siteBuildingOutline',
+  'siteEntrance',
+  'terrain',
   'siteParcelBoundary',
   'siteSetback',
   'siteClearance',
   'terrainContour',
 };
+
+List<_Contour> _clippedContours(
+  List<Offset> rawPoints,
+  bool closed,
+  Path clip,
+  List<_Contour> rings,
+) {
+  final points = [...rawPoints, if (closed) rawPoints.first];
+  final chains = <List<Offset>>[];
+  for (var i = 1; i < points.length; i++) {
+    for (final (a, b) in _clipLine(points[i - 1], points[i], clip, rings: rings)) {
+      if ((b - a).distance < 1e-8) continue;
+      if (chains.isNotEmpty && (a - chains.last.last).distance < 1e-5) {
+        if ((b - chains.last.last).distance >= 1e-8) {
+          chains.last.add(b);
+        }
+      } else {
+        chains.add([a, b]);
+      }
+    }
+  }
+  if (chains.isEmpty) return const [];
+  if (closed &&
+      chains.length >= 2 &&
+      (chains.last.last - chains.first.first).distance < 1e-5) {
+    final tail = chains.removeLast();
+    chains[0] = [...tail.sublist(0, tail.length - 1), ...chains[0]];
+  }
+  return [
+    for (final c in chains)
+      if (c.length >= 2)
+        if (closed &&
+            chains.length == 1 &&
+            (c.first - c.last).distance < 1e-5 &&
+            c.length >= 4)
+          _Contour(c.sublist(0, c.length - 1), true)
+        else
+          _Contour(c, false),
+  ];
+}
+
+List<Map<String, Object?>> _deduplicateEntities(
+  List<Map<String, Object?>> entities,
+) {
+  String q(double v) => (v * 1e4).round().toString();
+  final seen = <String>{};
+  final output = <Map<String, Object?>>[];
+  for (final e in entities) {
+    final type = e['type'] as String;
+    final layer = e['layer'] ?? '0';
+    final ltype = e['lineType'] ?? 'Continuous';
+    final sources = (e['sources'] as List?)?.join(',') ?? '';
+    if (type == 'polyline') {
+      final pts = (e['points'] as List).cast<List>();
+      if (pts.length < 2) continue;
+      if (pts.length == 2) {
+        final a = pts[0], b = pts[1];
+        final dx = (a[0] as num) - (b[0] as num);
+        final dy = (a[1] as num) - (b[1] as num);
+        if (dx * dx + dy * dy < 1e-14) continue;
+        final k1 = '${q((a[0] as num).toDouble())},${q((a[1] as num).toDouble())}';
+        final k2 = '${q((b[0] as num).toDouble())},${q((b[1] as num).toDouble())}';
+        final ordered = k1.compareTo(k2) <= 0 ? '$k1|$k2' : '$k2|$k1';
+        if (!seen.add('L|$layer|$ltype|$sources|$ordered')) continue;
+      }
+    } else if (type == 'circle') {
+      final at = e['at'] as List;
+      final r = (e['radius'] as num).toDouble();
+      if (r <= 1e-8) continue;
+      final key =
+          'C|$layer|$ltype|$sources|${q((at[0] as num).toDouble())},${q((at[1] as num).toDouble())}|${q(r)}';
+      if (!seen.add(key)) continue;
+    } else if (type == 'arc') {
+      final at = e['at'] as List;
+      final r = (e['radius'] as num).toDouble();
+      final sa = (e['startAngle'] as num).toDouble();
+      final ea = (e['endAngle'] as num).toDouble();
+      if (r <= 1e-8) continue;
+      final key =
+          'A|$layer|$ltype|$sources|${q((at[0] as num).toDouble())},${q((at[1] as num).toDouble())}|${q(r)}|${q(sa)}|${q(ea)}';
+      if (!seen.add(key)) continue;
+    }
+    output.add(e);
+  }
+  return output;
+}
+
+const _blockLayerPrefixes = <String, String>{
+  'A-DOOR': 'KOTO_DOOR',
+  'A-WINDOW': 'KOTO_WIN',
+  'A-FURN': 'KOTO_FURN',
+  'A-VEG': 'KOTO_VEG',
+};
+
+List<Map<String, Object?>> _groupIntoBlocks(
+  List<Map<String, Object?>> entities, {
+  int? drawingScale,
+}) {
+  final groups = <(String, String), List<Map<String, Object?>>>{};
+  final order = <(String, String)>[];
+  final inserted = <(String, String)>{};
+  final groupedIndexes = <int, (String, String)>{};
+  for (var i = 0; i < entities.length; i++) {
+    final e = entities[i];
+    final layer = e['layer'] as String?;
+    final prefix = layer == null ? null : _blockLayerPrefixes[layer];
+    final sources = e['sources'] as List?;
+    if (prefix == null ||
+        sources == null ||
+        sources.length != 1 ||
+        e['clipPolygons'] != null) {
+      continue;
+    }
+    final key = (layer!, sources.single as String);
+    if (!groups.containsKey(key)) order.add(key);
+    groups.putIfAbsent(key, () => []).add(e);
+    groupedIndexes[i] = key;
+  }
+  if (groups.isEmpty) return entities;
+
+  Map<String, Object?> shiftLocal(
+    Map<String, Object?> e,
+    double dx,
+    double dy,
+  ) {
+    List<double> shiftPt(Object? pt) {
+      final list = pt as List;
+      return [
+        (list[0] as num).toDouble() - dx,
+        (list[1] as num).toDouble() - dy,
+        if (list.length > 2) (list[2] as num).toDouble(),
+      ];
+    }
+
+    final copy = <String, Object?>{...e};
+    copy.remove('sources');
+    copy.remove('blockTag');
+    if (e['at'] != null) copy['at'] = shiftPt(e['at']);
+    if (e['points'] is List) {
+      copy['points'] = [for (final p in e['points'] as List) shiftPt(p)];
+    }
+    if (e['loops'] is List) {
+      copy['loops'] = [
+        for (final loop in (e['loops'] as List).cast<Map<String, Object?>>())
+          {
+            ...loop,
+            'points': [for (final p in loop['points'] as List) shiftPt(p)],
+          },
+      ];
+    }
+    return copy;
+  }
+
+  Object normalizeValue(Object? value) {
+    if (value is num) return (value * 997).round();
+    if (value is List) return [for (final v in value) normalizeValue(v)];
+    if (value is Map) {
+      final keys = value.keys.map((k) => k.toString()).toList()..sort();
+      return {
+        for (final k in keys) k: normalizeValue(value[k]),
+      };
+    }
+    return value ?? '';
+  }
+
+  final blockPackets = <(String, String), Map<String, Object?>>{};
+  for (final key in order) {
+    final members = groups[key]!;
+    final bounds = _entitiesBounds(members);
+    if (bounds == null) continue;
+    final cx = bounds.center.dx, cy = bounds.center.dy;
+    final explicitTag = members
+        .map((m) => m['blockTag'] as String?)
+        .whereType<String>()
+        .firstOrNull;
+    final localEntities = [for (final m in members) shiftLocal(m, cx, cy)];
+    final blockKey = explicitTag != null
+        ? '${key.$1}|${drawingScale ?? 0}|$explicitTag'
+        : jsonEncode(normalizeValue(localEntities));
+    blockPackets[key] = {
+      'type': 'insert',
+      'layer': key.$1,
+      'blockPrefix': _blockLayerPrefixes[key.$1]!,
+      'blockKey': blockKey,
+      'blockEntities': localEntities,
+      'at': [cx, cy],
+      'bounds': [bounds.left, bounds.top, bounds.right, bounds.bottom],
+      'sources': [key.$2],
+    };
+  }
+
+  final output = <Map<String, Object?>>[];
+  for (var i = 0; i < entities.length; i++) {
+    final key = groupedIndexes[i];
+    if (key == null) {
+      output.add(entities[i]);
+    } else {
+      final packet = blockPackets[key];
+      if (packet == null) {
+        output.add(entities[i]);
+      } else if (inserted.add(key)) {
+        output.add(packet);
+      }
+    }
+  }
+  return output;
+}
 
 class _Pattern {
   _Pattern(this.clip, this.style);

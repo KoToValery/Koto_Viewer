@@ -434,12 +434,19 @@ class ArchitectGridAxisPainterHelper {
               ).paperToModel(1) /
               (96 / 25.4)
         : 1 / zoomScale;
-    ArchitectLinePattern.drawLine(canvas, p1, p2, paint, [
-      12 * unit,
-      4 * unit,
-      2 * unit,
-      4 * unit,
-    ]);
+    final pattern = [12 * unit, 4 * unit, 2 * unit, 4 * unit];
+    if (canvas is ArchitectVectorCanvas) {
+      canvas.drawStyledPath(
+        Path()
+          ..moveTo(p1.dx, p1.dy)
+          ..lineTo(p2.dx, p2.dy),
+        paint,
+        lineType: 'DASHDOT',
+        dashPattern: pattern,
+      );
+    } else {
+      ArchitectLinePattern.drawLine(canvas, p1, p2, paint, pattern);
+    }
   }
 
   static void _drawDashedLine(
@@ -449,9 +456,18 @@ class ArchitectGridAxisPainterHelper {
     Paint paint,
     double zoomScale,
   ) {
-    ArchitectLinePattern.drawLine(canvas, p1, p2, paint, [
-      8 / zoomScale,
-      5 / zoomScale,
-    ]);
+    final pattern = [8 / zoomScale, 5 / zoomScale];
+    if (canvas is ArchitectVectorCanvas) {
+      canvas.drawStyledPath(
+        Path()
+          ..moveTo(p1.dx, p1.dy)
+          ..lineTo(p2.dx, p2.dy),
+        paint,
+        lineType: 'DASHED',
+        dashPattern: pattern,
+      );
+    } else {
+      ArchitectLinePattern.drawLine(canvas, p1, p2, paint, pattern);
+    }
   }
 }

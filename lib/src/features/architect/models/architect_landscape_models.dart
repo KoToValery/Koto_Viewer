@@ -415,12 +415,15 @@ class ArchitectTerrainSpot {
     double? elevation,
     double? rawAbsoluteElevation,
     String? hostBoundaryId,
+    bool clearHostBoundaryId = false,
   }) => ArchitectTerrainSpot(
     id: id ?? this.id,
     position: position ?? this.position,
     elevation: elevation ?? this.elevation,
     rawAbsoluteElevation: rawAbsoluteElevation ?? this.rawAbsoluteElevation,
-    hostBoundaryId: hostBoundaryId ?? this.hostBoundaryId,
+    hostBoundaryId: clearHostBoundaryId
+        ? null
+        : (hostBoundaryId ?? this.hostBoundaryId),
   );
 
   Map<String, dynamic> toJson() => {
@@ -627,6 +630,7 @@ class ArchitectTerrainSurface {
   /// Translates every boundary, contour, and spot matching [ids] by [delta].
   ArchitectTerrainSurface translatedMembers(Set<String> ids, Offset delta) {
     if (ids.isEmpty || delta == Offset.zero) return this;
+    final outerIds = {for (final b in outerBoundaries) b.id};
     return copyWith(
       boundaries: [
         for (final b in boundaries)
@@ -642,7 +646,24 @@ class ArchitectTerrainSurface {
       ],
       spots: [
         for (final s in spots)
-          ids.contains(s.id) ? s.copyWith(position: s.position + delta) : s,
+          if (ids.contains(s.id))
+            () {
+              final nextPos = s.position + delta;
+              final rehost =
+                  !s.id.contains('_pt_') &&
+                  (s.hostBoundaryId == null ||
+                      (!ids.contains(s.hostBoundaryId) &&
+                          outerIds.contains(s.hostBoundaryId)));
+              if (!rehost) return s.copyWith(position: nextPos);
+              final nextHost = resolveHostBoundaryIdForPoint(nextPos);
+              return s.copyWith(
+                position: nextPos,
+                hostBoundaryId: nextHost,
+                clearHostBoundaryId: nextHost == null,
+              );
+            }()
+          else
+            s,
       ],
     );
   }

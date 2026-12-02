@@ -126,18 +126,31 @@ class ArchitectRoofPainterHelper {
     ) {
       if (path.computeMetrics().isEmpty) return;
       architectDrawingSources(canvas, wallIds, role);
-      canvas.drawPath(
-        ArchitectLinePattern.path(
+      final pen = Paint()
+        ..color = palette.foreground(color)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width;
+      if (canvas is ArchitectVectorCanvas) {
+        final pattern = ArchitectLineStyle.dashed.segmentsMm
+            .map((v) => v * patternUnit * dashScale)
+            .toList();
+        canvas.drawStyledPath(
           path,
-          ArchitectLineStyle.dashed,
-          patternUnit * dashScale,
-          visibleBounds: clip,
-        ),
-        Paint()
-          ..color = palette.foreground(color)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width,
-      );
+          pen,
+          lineType: 'DASHED',
+          dashPattern: pattern,
+        );
+      } else {
+        canvas.drawPath(
+          ArchitectLinePattern.path(
+            path,
+            ArchitectLineStyle.dashed,
+            patternUnit * dashScale,
+            visibleBounds: clip,
+          ),
+          pen,
+        );
+      }
     }
 
     draw(
@@ -1286,15 +1299,15 @@ class ArchitectRoofPainterHelper {
     required double dashLength,
     required double gapLength,
   }) {
-    final d = p2 - p1;
-    final len = d.distance;
-    if (len < 1e-6) return;
-    final u = d / len;
-    var cursor = 0.0;
-    while (cursor < len) {
-      final end = math.min(cursor + dashLength, len);
-      canvas.drawLine(p1 + u * cursor, p1 + u * end, paint);
-      cursor += dashLength + gapLength;
-    }
+    if ((p2 - p1).distance < 1e-6) return;
+    architectDrawStyledPath(
+      canvas,
+      Path()
+        ..moveTo(p1.dx, p1.dy)
+        ..lineTo(p2.dx, p2.dy),
+      paint,
+      lineType: 'DASHED',
+      dashPattern: [dashLength, gapLength],
+    );
   }
 }

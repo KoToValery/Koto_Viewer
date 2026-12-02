@@ -240,14 +240,14 @@ class ArchitectColumn {
     final columnDepth = shape == ColumnShape.circular ? width : depth;
     if (isCut) {
       final shapePath = localOutlinePath();
-      canvas.drawPath(
+      architectDrawKnockout(
+        canvas,
         shapePath,
-        Paint()
-          ..color = ArchitectLinePresentation.paper(canvas)
-              ? Colors.white
-              : palette.background
-          ..style = PaintingStyle.fill,
+        ArchitectLinePresentation.paper(canvas)
+            ? Colors.white
+            : palette.background,
       );
+      architectDrawingSources(canvas, {id}, 'columnHatch');
       _paintConcreteHatch(
         canvas,
         shapePath,
@@ -255,6 +255,7 @@ class ArchitectColumn {
         zoomScale: zoomScale,
         minDimension: math.min(width, columnDepth),
       );
+      architectDrawingSources(canvas, {id}, 'column');
     }
 
     if (shape == ColumnShape.circular) {

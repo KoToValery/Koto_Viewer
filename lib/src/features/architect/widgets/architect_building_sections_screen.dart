@@ -1506,14 +1506,13 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
         ..color = color.withValues(alpha: 0.78)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth(ArchitectSectionLineWeight.projection);
-      for (final metric in screenEx.computeMetrics()) {
-        for (var s = 0.0; s < metric.length; s += 13.0) {
-          canvas.drawPath(
-            metric.extractPath(s, math.min(s + 8.0, metric.length)),
-            dashPaint,
-          );
-        }
-      }
+      architectDrawStyledPath(
+        canvas,
+        screenEx,
+        dashPaint,
+        lineType: 'DASHED',
+        dashPattern: const [8.0, 5.0],
+      );
     }
     void text(
       String value,

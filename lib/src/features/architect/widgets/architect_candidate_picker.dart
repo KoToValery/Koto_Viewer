@@ -39,6 +39,7 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
     ArchitectTool.cadRect => l.architectToolCadRect,
     ArchitectTool.cadCircle => l.architectToolCadCircle,
     ArchitectTool.hatch => l.architectToolHatch,
+    ArchitectTool.mask => l.architectToolMask,
     ArchitectTool.floorDrain => l.architectToolFloorDrain,
     ArchitectTool.axis => l.architectToolAxis,
     ArchitectTool.section => l.architectToolSection,
@@ -137,8 +138,41 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
       add(e.id, e.toJson);
     }
     if (storey.isSite) {
+      final elevUnit = terrainElevationUnit(project.units, project.levelUnits);
+      String formatTerrainZ(double relZ, double absZ) =>
+          (absZ - relZ).abs() > 1e-4
+              ? '${elevUnit.toUnit(absZ).toStringAsFixed(2)} ${elevUnit.symbol}'
+              : project.formatLevel(relZ);
       for (final surface in [project.proposedTerrain, project.existingTerrain]) {
         final terrainLabel = surface.state.fullLabel(l);
+        for (final spot in surface.spots) {
+          if (!wanted.contains(spot.id) || labels.containsKey(spot.id)) {
+            continue;
+          }
+          final zLabel = formatTerrainZ(
+            spot.elevation,
+            spot.effectiveAbsolute(surface.datumElevation),
+          );
+          labels[spot.id] = ArchitectCandidateLabel(
+            spot.id,
+            l.architectPickNamed(l.architectTerrainModeSpot, zLabel),
+            includeStorey ? storey.name : null,
+          );
+        }
+        for (final contour in surface.contours) {
+          if (!wanted.contains(contour.id) || labels.containsKey(contour.id)) {
+            continue;
+          }
+          final zLabel = formatTerrainZ(
+            contour.elevation,
+            contour.effectiveAbsolute(surface.datumElevation),
+          );
+          labels[contour.id] = ArchitectCandidateLabel(
+            contour.id,
+            l.architectPickNamed(l.architectTerrainModeContour, zLabel),
+            includeStorey ? storey.name : null,
+          );
+        }
         for (final boundary in surface.boundaries) {
           if (!wanted.contains(boundary.id) || labels.containsKey(boundary.id)) {
             continue;

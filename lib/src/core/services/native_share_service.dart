@@ -16,6 +16,8 @@ class NativeShareService {
         'subject': subject ?? 'Shared Document',
       });
       return result ?? false;
+    } on MissingPluginException {
+      return false;
     } on PlatformException catch (e) {
       debugPrint('Error sharing via email: ${e.message}');
       return false;
@@ -33,6 +35,8 @@ class NativeShareService {
         'text': text ?? 'Shared Document',
       });
       return result ?? false;
+    } on MissingPluginException {
+      return false;
     } on PlatformException catch (e) {
       debugPrint('Error sharing via messaging: ${e.message}');
       return false;
@@ -46,6 +50,8 @@ class NativeShareService {
         'filePath': filePath,
       });
       return result ?? false;
+    } on MissingPluginException {
+      return false;
     } on PlatformException catch (e) {
       debugPrint('Error sharing via cloud: ${e.message}');
       return false;

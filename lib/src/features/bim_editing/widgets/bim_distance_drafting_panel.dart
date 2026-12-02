@@ -187,21 +187,11 @@ class _BimDistanceDraftingPanelState extends State<BimDistanceDraftingPanel> {
         if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
           return KeyEventResult.ignored;
         }
-        final character = event.character;
-        if (widget.canEditLength &&
-            character != null &&
-            RegExp(r'^[0-9.,]$').hasMatch(character)) {
-          _key(character == ',' ? '.' : character);
+        if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+          widget.onCancel();
           return KeyEventResult.handled;
         }
-        if (widget.canEditLength &&
-            event.logicalKey == LogicalKeyboardKey.backspace) {
-          _key('⌫');
-          return KeyEventResult.handled;
-        }
-        if ((event.logicalKey == LogicalKeyboardKey.enter ||
-                event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-            _valid) {
+        if (BimNumericKeypad.isConfirmKey(event.logicalKey) && _valid) {
           if (widget.showContinue && widget.continuePrimary) {
             if (canContinue) widget.onContinue();
           } else if (canEnd) {
@@ -209,9 +199,19 @@ class _BimDistanceDraftingPanelState extends State<BimDistanceDraftingPanel> {
           }
           return KeyEventResult.handled;
         }
-        if (event.logicalKey == LogicalKeyboardKey.escape) {
-          widget.onCancel();
+        if (widget.canEditLength && BimNumericKeypad.isClearKey(event.logicalKey)) {
+          setState(() => _input = '');
           return KeyEventResult.handled;
+        }
+        if (widget.canEditLength) {
+          final mapped = BimNumericKeypad.keyFromEvent(
+            event,
+            decimals: widget.decimals,
+          );
+          if (mapped != null) {
+            _key(mapped);
+            return KeyEventResult.handled;
+          }
         }
         return KeyEventResult.ignored;
       },

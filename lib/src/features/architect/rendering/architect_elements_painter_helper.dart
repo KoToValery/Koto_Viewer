@@ -55,6 +55,7 @@ class ArchitectElementsPainterHelper {
     bool useOriginalLineweights = false,
   }) {
     if (underlayDoc == null || underlayDoc.entities.isEmpty) return;
+    architectDrawingSources(canvas, const [], 'underlay');
 
     final presentation = ArchitectUnderlayPresentation(
       palette: palette, zoomScale: zoomScale, opacity: opacity,
@@ -926,15 +927,15 @@ class ArchitectElementsPainterHelper {
           prim.holes,
           bulges: prim.bulges,
         );
-        architectDrawKnockout(canvas, boundary, palette.background);
-        if ((prim.maskBorder ?? true) || isSelected) {
+        if (!hatchSelectionOnly) {
+          architectDrawKnockout(canvas, boundary, palette.background);
+        }
+        if (isSelected) {
           canvas.drawPath(
             boundary,
             Paint()
-              ..color = isSelected
-                  ? const Color(0xFF00E5FF)
-                  : palette.foreground(const Color(0x669E9E9E))
-              ..strokeWidth = (isSelected ? 2.0 : 1.0) / zoomScale
+              ..color = const Color(0xFF00E5FF)
+              ..strokeWidth = 2.0 / zoomScale
               ..style = PaintingStyle.stroke,
           );
         }
@@ -990,28 +991,30 @@ class ArchitectElementsPainterHelper {
               : prim.hatchPattern.isSolid
               ? palette.foreground(ArchitectPaperStyle.rule)
               : color;
-          canvas.drawPath(
-            prim.hatchBorder
-                ? ArchitectLinePattern.path(
-                    boundary,
-                    prim.lineStyle,
-                    patternUnits,
-                    visibleBounds: visible,
-                  )
-                : boundary,
-            Paint()
-              ..color = borderColor
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = isSelected
-                  ? paint.strokeWidth
-                  : ArchitectLinePresentation.stroke(
-                      zoomScale,
-                      .18,
-                      pixels: 1,
-                      canvas: canvas,
-                      denominator: dimensionScale.denominator,
-                    ),
-          );
+          final borderPaint = Paint()
+            ..color = borderColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = isSelected
+                ? paint.strokeWidth
+                : ArchitectLinePresentation.stroke(
+                    zoomScale,
+                    .18,
+                    pixels: 1,
+                    canvas: canvas,
+                    denominator: dimensionScale.denominator,
+                  );
+          if (prim.hatchBorder) {
+            _drawCadStyledPath(
+              canvas: canvas,
+              path: boundary,
+              style: prim.lineStyle,
+              patternUnits: patternUnits,
+              visible: visible,
+              paint: borderPaint,
+            );
+          } else {
+            canvas.drawPath(boundary, borderPaint);
+          }
         }
       } else if (prim.type == CadPrimitiveType.line) {
         if (prim.isCurved && prim.arc != null) {
@@ -1019,14 +1022,13 @@ class ArchitectElementsPainterHelper {
           final pts = arc.face(0, 0);
           if (pts.isNotEmpty) {
             final arcPath = Path()..addPolygon(pts, false);
-            canvas.drawPath(
-              ArchitectLinePattern.path(
-                arcPath,
-                prim.lineStyle,
-                patternUnits,
-                visibleBounds: visible,
-              ),
-              paint,
+            _drawCadStyledPath(
+              canvas: canvas,
+              path: arcPath,
+              style: prim.lineStyle,
+              patternUnits: patternUnits,
+              visible: visible,
+              paint: paint,
             );
           }
           final capSz = (prim.capSize * 2.0) / zoomScale;
@@ -1051,14 +1053,13 @@ class ArchitectElementsPainterHelper {
             );
           }
         } else {
-          canvas.drawPath(
-            ArchitectLinePattern.path(
-              Path()..addPolygon(prim.linePoints, false),
-              prim.lineStyle,
-              patternUnits,
-              visibleBounds: visible,
-            ),
-            paint,
+          _drawCadStyledPath(
+            canvas: canvas,
+            path: Path()..addPolygon(prim.linePoints, false),
+            style: prim.lineStyle,
+            patternUnits: patternUnits,
+            visible: visible,
+            paint: paint,
           );
           final lineVec = prim.endPoint - prim.startPoint;
           final lineLen = lineVec.distance;
@@ -1097,14 +1098,13 @@ class ArchitectElementsPainterHelper {
                     : (prim.customWidth! * unitsPerMm))
                 ..style = PaintingStyle.stroke)
             : paint;
-        canvas.drawPath(
-          ArchitectLinePattern.path(
-            polyPath,
-            prim.lineStyle,
-            patternUnits,
-            visibleBounds: visible,
-          ),
-          polyPaint,
+        _drawCadStyledPath(
+          canvas: canvas,
+          path: polyPath,
+          style: prim.lineStyle,
+          patternUnits: patternUnits,
+          visible: visible,
+          paint: polyPaint,
         );
       } else if (prim.type == CadPrimitiveType.arc) {
         final arc = prim.arc;
@@ -1112,14 +1112,13 @@ class ArchitectElementsPainterHelper {
           final pts = arc.face(0, 0);
           if (pts.isNotEmpty) {
             final arcPath = Path()..addPolygon(pts, false);
-            canvas.drawPath(
-              ArchitectLinePattern.path(
-                arcPath,
-                prim.lineStyle,
-                patternUnits,
-                visibleBounds: visible,
-              ),
-              paint,
+            _drawCadStyledPath(
+              canvas: canvas,
+              path: arcPath,
+              style: prim.lineStyle,
+              patternUnits: patternUnits,
+              visible: visible,
+              paint: paint,
             );
           }
         }
@@ -1128,43 +1127,83 @@ class ArchitectElementsPainterHelper {
           prim.linePoints,
           closed: prim.closed == true,
         );
-        canvas.drawPath(
-          ArchitectLinePattern.path(
-            splinePath,
-            prim.lineStyle,
-            patternUnits,
-            visibleBounds: visible,
-          ),
-          paint,
+        _drawCadStyledPath(
+          canvas: canvas,
+          path: splinePath,
+          style: prim.lineStyle,
+          patternUnits: patternUnits,
+          visible: visible,
+          paint: paint,
         );
       } else if (prim.type == CadPrimitiveType.ellipse) {
         final ellipse = ArchitectEllipseGeometry.fromPrimitive(prim);
         if (ellipse.isValid) {
-          canvas.drawPath(
-            ArchitectLinePattern.path(
-              ellipse.path,
-              prim.lineStyle,
-              patternUnits,
-              visibleBounds: visible,
-            ),
-            paint,
+          _drawCadStyledPath(
+            canvas: canvas,
+            path: ellipse.path,
+            style: prim.lineStyle,
+            patternUnits: patternUnits,
+            visible: visible,
+            paint: paint,
           );
         }
       } else if (prim.type == CadPrimitiveType.rect) {
-        canvas.drawPath(
-          ArchitectLinePattern.path(
-            ArchitectContour.path(prim.polygonCorners, prim.holes),
-            prim.lineStyle,
-            patternUnits,
-            visibleBounds: visible,
-          ),
-          paint,
+        _drawCadStyledPath(
+          canvas: canvas,
+          path: ArchitectContour.path(prim.polygonCorners, prim.holes),
+          style: prim.lineStyle,
+          patternUnits: patternUnits,
+          visible: visible,
+          paint: paint,
         );
       } else if (prim.type == CadPrimitiveType.circle) {
         final r = (prim.endPoint - prim.startPoint).distance;
         canvas.drawCircle(prim.startPoint, r, paint);
       }
     }
+  }
+
+  static void _drawCadStyledPath({
+    required Canvas canvas,
+    required Path path,
+    required ArchitectLineStyle style,
+    required double patternUnits,
+    required Rect? visible,
+    required Paint paint,
+  }) {
+    if (canvas is ArchitectVectorCanvas &&
+        !style.isSolid &&
+        style.symbol == null) {
+      final lineType = switch (style.id) {
+        'dashed' => 'DASHED',
+        'shortDashed' => 'HIDDEN',
+        'longDashed' => 'DASHED2',
+        'dotted' => 'DOTTED',
+        'sparseDotted' => 'DOTTED2',
+        'dashDot' => 'DASHDOT',
+        'dashDoubleDot' => 'DIVIDE',
+        'longDashDot' => 'CENTER',
+        'longShortDash' => 'PHANTOM',
+        'doubleDashDot' => 'DASHDOT2',
+        _ => 'DASHED',
+      };
+      canvas.drawStyledPath(
+        path,
+        paint,
+        lineType: lineType,
+        dashPattern: [for (final v in style.segmentsMm) v * patternUnits],
+      );
+      return;
+    }
+    canvas.drawPath(
+      ArchitectLinePattern.path(
+        path,
+        style,
+        patternUnits,
+        visibleBounds: visible,
+      ),
+      paint,
+    );
   }
 
   // ===========================================================================
@@ -1208,7 +1247,17 @@ class ArchitectElementsPainterHelper {
           (onlyServiceComponents && !comp.isServiceComponent)) {
         continue;
       }
-      architectDrawingSources(canvas, {comp.id}, 'components');
+      final paramKeys = comp.parameters.keys.toList()..sort();
+      final paramSig = [
+        for (final k in paramKeys) '$k=${comp.parameters[k]}',
+      ].join(',');
+      architectDrawingSources(
+        canvas,
+        {comp.id},
+        'components',
+        blockTag:
+            'comp:${comp.definitionId}:${comp.rotation.toStringAsFixed(3)}:$paramSig',
+      );
       final def = ComponentLibraryService.instance.findDefinition(
         comp.definitionId,
       );

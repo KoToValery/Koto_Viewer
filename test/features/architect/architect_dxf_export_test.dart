@@ -249,7 +249,7 @@ void main() {
       ).where((r) => _tag(r, 8) == 'A-WALL');
       expect(wallOutlines, isNotEmpty);
       for (final outline in wallOutlines) {
-        expect(_tag(outline, 62), '7');
+        expect(_tag(outline, 62), '256');
         expect(_tag(outline, 420), isNull);
         final xs = outline
             .where((p) => p.$1 == 10)
@@ -258,6 +258,14 @@ void main() {
           expect(xs.any((x) => x < gap) && xs.any((x) => x > gap), isFalse);
         }
       }
+      expect(
+        _entities(bytes, 'INSERT').where((e) => _tag(e, 8) == 'A-DOOR'),
+        hasLength(1),
+      );
+      expect(
+        _entities(bytes, 'INSERT').where((e) => _tag(e, 8) == 'A-WINDOW'),
+        hasLength(1),
+      );
       await _artifact('clean_plan.dxf', bytes);
     },
   );
@@ -339,19 +347,50 @@ void main() {
       expect(_tag(ports[0], 51), '-27.0');
       expect(_tag(ports[0], 340), isNotNull);
       expect(_tag(ports[1], 340), isNull);
-      expect(ports.every((p) => _tag(p, 331) != null), isTrue);
+      expect(ports.every((p) => _tag(p, 331) == null), isTrue);
       final boundary = _records(
         bytes,
       ).singleWhere((e) => _tag(e, 5) == _tag(ports[0], 340));
       expect(_tag(boundary, 0), 'LWPOLYLINE');
       expect(_tag(boundary, 90), '6');
       expect(_entities(bytes, 'LAYOUT').length, 2);
+      final paperLayout = _entities(
+        bytes,
+        'LAYOUT',
+      ).singleWhere((r) => _tag(r, 71) == '1');
+      expect(_tag(paperLayout, 2), 'none_device');
+      expect(_tag(paperLayout, 4), 'ISO_full_bleed_A3_(420.00_x_297.00_MM)');
+      expect(_tag(paperLayout, 70), '688');
+      final mainVp = _entities(
+        bytes,
+        'VIEWPORT',
+      ).singleWhere((v) => _tag(v, 69) == '1');
+      expect(double.parse(_tag(mainVp, 12)!), closeTo(210.0, 1e-6));
+      expect(double.parse(_tag(mainVp, 22)!), closeTo(148.5, 1e-6));
+      expect(double.parse(_tag(mainVp, 17)!), closeTo(0.0, 1e-6));
+      expect(double.parse(_tag(mainVp, 27)!), closeTo(0.0, 1e-6));
+      expect(
+        _entities(bytes, 'INSERT')
+            .where((e) => (_tag(e, 2) ?? '').startsWith('KOTO_DRAWING_')),
+        isEmpty,
+      );
       expect(
         _entities(
           bytes,
           'BLOCK',
-        ).where((b) => (_tag(b, 2) ?? '').startsWith('KOTO_DRAWING_')).length,
-        2,
+        ).where((b) => (_tag(b, 2) ?? '').startsWith('KOTO_DRAWING_')),
+        isEmpty,
+      );
+      expect(
+        _entities(bytes, 'LWPOLYLINE')
+            .where((p) => _tag(p, 8) == 'A-WALL')
+            .expand((p) => p.where((t) => t.$1 == 10).map((t) => double.parse(t.$2)))
+            .any((x) => x > 10.0),
+        isTrue,
+      );
+      expect(
+        double.parse(_tag(ports[1], 17)!),
+        greaterThan(10.0),
       );
       expect(progress.last, 1);
       expect([...progress]..sort(), progress);
@@ -497,10 +536,14 @@ void main() {
       expect(_entities(bytes, 'HATCH'), isNotEmpty);
       await _artifact('phone_sheet.dxf', bytes);
       expect(
-        _entities(bytes, 'HATCH').any((h) => _tag(h, 440) != null),
+        _entities(bytes, 'HATCH').every((h) => _tag(h, 8) == 'A-WALL-HATCH'),
         isTrue,
-        reason:
-            'Semitransparent floor fills must preserve the room text below them.',
+        reason: 'Only wall material hatches should remain on plan sheets.',
+      );
+      expect(
+        _entities(bytes, 'HATCH').any((h) => _tag(h, 440) != null),
+        isFalse,
+        reason: 'No invisible or semitransparent hatches should appear in DXF.',
       );
       await _artifact(
         'phone_sheet.pdf',
@@ -758,6 +801,383 @@ void main() {
       expect((targetX - 8500000).abs() < 50, isTrue);
       expect((targetY - 4720000).abs() < 50, isTrue);
       expect(double.parse(_tag(viewports.single, 51)!), closeTo(-30.0, 1e-6));
+    },
+  );
+
+  test(
+    'non-geodetic sheet export rotates site plan upright in model space with zero viewport twist',
+    () async {
+      const site = ArchitectStorey(
+        id: 'site',
+        name: 'Ситуация',
+        isSite: true,
+        walls: [
+          ArchitectWall(
+            id: 'w',
+            startPoint: Offset.zero,
+            endPoint: Offset(10, 0),
+          ),
+        ],
+      );
+      const siteDrawing = ArchitectSavedDrawing(
+        id: 'plan:site',
+        sourceId: 'site',
+        kind: ArchitectDrawingKind.plan,
+      );
+      final project = ArchitectProject(
+        id: 'site-rot',
+        name: 'SiteRot',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        activeStoreyId: 'site',
+        northSymbol: const ArchitectNorthSymbol(
+          position: Offset(2, 2),
+          angle: math.pi / 6, // +30 deg CW -> trueNorth sheet rotation = -30 deg
+        ),
+        storeys: const [site],
+        document: const ArchitectDocument(
+          drawings: [siteDrawing],
+          sheets: [
+            ArchitectSheet(
+              id: 'sheet',
+              placements: [
+                ArchitectDrawingPlacement(
+                  id: 'p1',
+                  drawingId: 'plan:site',
+                  frame: Rect.fromLTWH(20, 20, 150, 120),
+                  anchor: Offset(-2, -2),
+                  scale: 100,
+                  orientation: ArchitectPlacementOrientation.trueNorth,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      final files = await ArchitectDxfExport.exportSheets(
+        project,
+        project.document.sheets,
+        l,
+      );
+      final bytes = files.values.single;
+      final vp = _entities(
+        bytes,
+        'VIEWPORT',
+      ).singleWhere((v) => _tag(v, 69) != '1');
+      expect(double.parse(_tag(vp, 51)!), closeTo(0.0, 1e-6));
+      // An unrotated horizontal wall (0,0)->(10,0) becomes tilted by +30 deg in CAD Y-up
+      // when rotated by -30 deg in Y-down (sin(30°) = 0.5).
+      final wallYs = _entities(bytes, 'LWPOLYLINE')
+          .where((p) => _tag(p, 8)?.contains('WALL') == true)
+          .expand((p) => p.where((t) => t.$1 == 20).map((t) => double.parse(t.$2)));
+      expect(wallYs.any((y) => y > 4.0), isTrue);
+    },
+  );
+
+  test(
+    'existing and proposed terrain contours export as whole continuous polylines with CAD DASHED linetype and zero landscape hatches',
+    () async {
+      final starter = ArchitectProject.starterWithCatalog(
+        name: 'SiteContours',
+        storeyCount: 1,
+      );
+      final site = starter.siteStorey!;
+      final ground = starter.storeys.firstWhere((s) => !s.isSite);
+      final siteDrawing = ArchitectSavedDrawing(
+        id: 'plan:${site.id}',
+        sourceId: site.id,
+        kind: ArchitectDrawingKind.plan,
+        sitePlan: true,
+      );
+      final sectionDrawing = ArchitectSavedDrawing(
+        id: 'section:s1',
+        sourceId: 's1',
+        kind: ArchitectDrawingKind.section,
+      );
+      final elevationDrawing = ArchitectSavedDrawing(
+        id: 'elevation:e1',
+        sourceId: 'e1',
+        kind: ArchitectDrawingKind.elevation,
+      );
+      final project = starter
+          .copyWith(
+            activeStoreyId: site.id,
+            existingTerrain: const ArchitectTerrainSurface(
+              boundaries: [
+                ArchitectTerrainBoundary(
+                  id: 'ex-bnd',
+                  polygon: [
+                    Offset(-12, -12),
+                    Offset(18, -12),
+                    Offset(18, 12),
+                    Offset(-12, 12),
+                  ],
+                  elevation: 0,
+                ),
+              ],
+              contours: [
+                ArchitectTerrainContour(
+                  id: 'ex-c1',
+                  points: [
+                    Offset(-10, -4),
+                    Offset(-2, -3),
+                    Offset(5, -3.5),
+                    Offset(12, -4),
+                    Offset(16, -4),
+                  ],
+                  elevation: 1.0,
+                ),
+              ],
+            ),
+            proposedTerrain: const ArchitectTerrainSurface(
+              contours: [
+                ArchitectTerrainContour(
+                  id: 'pr-c1',
+                  points: [
+                    Offset(-10, 6),
+                    Offset(-2, 6.5),
+                    Offset(6, 6.2),
+                    Offset(15, 6),
+                  ],
+                  elevation: 2.0,
+                ),
+              ],
+            ),
+            sections: const [
+              ArchitectSection(
+                id: 's1',
+                start: Offset(-1, 2),
+                end: Offset(7, 2),
+              ),
+            ],
+            elevations: const [
+              ArchitectElevation(
+                id: 'e1',
+                start: Offset(-1, -1),
+                end: Offset(7, -1),
+              ),
+            ],
+            document: ArchitectDocument(
+              drawings: [siteDrawing, sectionDrawing, elevationDrawing],
+            ),
+          )
+          .updateStorey(
+            ground.copyWith(
+              walls: const [
+                ArchitectWall(
+                  id: 'w1',
+                  startPoint: Offset.zero,
+                  endPoint: Offset(6, 0),
+                ),
+                ArchitectWall(
+                  id: 'w2',
+                  startPoint: Offset(6, 0),
+                  endPoint: Offset(6, 4),
+                ),
+                ArchitectWall(
+                  id: 'w3',
+                  startPoint: Offset(6, 4),
+                  endPoint: Offset(0, 4),
+                ),
+                ArchitectWall(
+                  id: 'w4',
+                  startPoint: Offset(0, 4),
+                  endPoint: Offset.zero,
+                ),
+              ],
+            ),
+          )
+          .updateStorey(
+            site.copyWith(
+              pathways: const [
+                ArchitectPathway(
+                  id: 'p1',
+                  points: [Offset(2, -8), Offset(2, -1)],
+                  width: 1.5,
+                ),
+              ],
+              streets: const [
+                ArchitectStreet(
+                  id: 'st1',
+                  points: [Offset(-10, -9), Offset(14, -9)],
+                ),
+              ],
+              siteFences: const [
+                ArchitectSiteFence(
+                  id: 'f1',
+                  points: [Offset(-8, -8), Offset(12, -8)],
+                ),
+              ],
+              vegetation: const [
+                ArchitectVegetationItem(
+                  id: 't1',
+                  position: Offset(-5, 3),
+                  crownDiameter: 3.0,
+                ),
+                ArchitectVegetationItem(
+                  id: 't2',
+                  position: Offset(-5, 8),
+                  crownDiameter: 3.0,
+                ),
+              ],
+            ),
+          );
+
+      final siteFiles = await ArchitectDxfExport.exportViews(
+        project,
+        [siteDrawing],
+        l,
+      );
+      final siteBytes = siteFiles.values.single;
+      // Zero hatches on terrain/landscape plan elements.
+      expect(_entities(siteBytes, 'HATCH'), isEmpty);
+
+      // Existing and proposed contours export as continuous polylines (split only
+      // where masked by the pathway), with DASHED linetype on the existing contour.
+      final contours = _entities(siteBytes, 'LWPOLYLINE')
+          .where((e) => _tag(e, 8) == 'A-CONTOUR')
+          .toList();
+      expect(contours, hasLength(3));
+      expect(
+        contours.where((c) => _tag(c, 6) == 'DASHED'),
+        hasLength(2),
+      );
+      for (final contour in contours) {
+        expect(int.parse(_tag(contour, 90)!), greaterThanOrEqualTo(4));
+      }
+
+      // Repeated identical vegetation items share one reusable KOTO_VEG block.
+      final vegInserts = _entities(siteBytes, 'INSERT')
+          .where((e) => _tag(e, 8) == 'A-VEG')
+          .toList();
+      expect(vegInserts, hasLength(2));
+      expect(_tag(vegInserts[0], 2), _tag(vegInserts[1], 2));
+
+      // Section & elevation hatches remain preserved.
+      final viewFiles = await ArchitectDxfExport.exportViews(
+        project,
+        [sectionDrawing, elevationDrawing],
+        l,
+      );
+      for (final bytes in viewFiles.values) {
+        expect(
+          _entities(bytes, 'HATCH').isNotEmpty ||
+              _entities(bytes, 'LWPOLYLINE')
+                  .where((p) => _tag(p, 8)?.contains('HATCH') == true)
+                  .isNotEmpty,
+          isTrue,
+        );
+      }
+    },
+  );
+
+  test(
+    'doors, windows and furniture export as reusable blocks while wall closing jambs stay on A-WALL',
+    () async {
+      final project = ArchitectProject(
+        id: 'blocks-test',
+        name: 'Blocks',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        activeStoreyId: 's',
+        storeys: const [
+          ArchitectStorey(
+            id: 's',
+            name: 'Floor 1',
+            walls: [
+              ArchitectWall(
+                id: 'w1',
+                startPoint: Offset.zero,
+                endPoint: Offset(10, 0),
+                doors: [
+                  ArchitectDoor(
+                    id: 'd1',
+                    wallId: 'w1',
+                    offsetRatio: .2,
+                    uuid: 'D1',
+                  ),
+                  ArchitectDoor(
+                    id: 'd2',
+                    wallId: 'w1',
+                    offsetRatio: .45,
+                    uuid: 'D1',
+                  ),
+                ],
+                windows: [
+                  ArchitectWindow(
+                    id: 'win1',
+                    wallId: 'w1',
+                    offsetRatio: .7,
+                    uuid: 'W1',
+                  ),
+                  ArchitectWindow(
+                    id: 'win2',
+                    wallId: 'w1',
+                    offsetRatio: .88,
+                    uuid: 'W1',
+                  ),
+                ],
+              ),
+            ],
+            components: [
+              ArchitectComponentInstance(
+                id: 'bed1',
+                definitionId: 'furniture_bed_double',
+                position: Offset(2, 3),
+              ),
+              ArchitectComponentInstance(
+                id: 'bed2',
+                definitionId: 'furniture_bed_double',
+                position: Offset(6, 3),
+              ),
+            ],
+          ),
+        ],
+        document: const ArchitectDocument(drawings: [_drawing]),
+      );
+
+      final files = await ArchitectDxfExport.exportViews(project, [_drawing], l);
+      final bytes = files.values.single;
+
+      final doorInserts = _entities(bytes, 'INSERT')
+          .where((e) => _tag(e, 8) == 'A-DOOR')
+          .toList();
+      final winInserts = _entities(bytes, 'INSERT')
+          .where((e) => _tag(e, 8) == 'A-WINDOW')
+          .toList();
+      final furnInserts = _entities(bytes, 'INSERT')
+          .where((e) => _tag(e, 8) == 'A-FURN')
+          .toList();
+      expect(doorInserts, hasLength(2));
+      expect(winInserts, hasLength(2));
+      expect(furnInserts, hasLength(2));
+      expect(_tag(doorInserts[0], 2), _tag(doorInserts[1], 2));
+      expect(_tag(winInserts[0], 2), _tag(winInserts[1], 2));
+      expect(_tag(furnInserts[0], 2), _tag(furnInserts[1], 2));
+
+      // Door block keeps swing ARC and MTEXT bubble inside A-DOOR block.
+      expect(
+        _entities(bytes, 'ARC').where((a) => _tag(a, 8) == 'A-DOOR'),
+        isNotEmpty,
+      );
+      expect(
+        _entities(bytes, 'MTEXT').where((t) => _tag(t, 8) == 'A-DOOR'),
+        isNotEmpty,
+      );
+      expect(
+        _entities(bytes, 'MTEXT').where((t) => _tag(t, 8) == 'A-WINDOW'),
+        isNotEmpty,
+      );
+      // Opening closing jamb lines stay directly on A-WALL outside blocks.
+      expect(
+        _entities(bytes, 'LWPOLYLINE').where((p) => _tag(p, 8) == 'A-WALL'),
+        isNotEmpty,
+      );
+      // Plan contains zero invisible/background SOLID hatches.
+      expect(
+        _entities(bytes, 'HATCH').where((h) => _tag(h, 2) == 'SOLID'),
+        isEmpty,
+      );
     },
   );
 }

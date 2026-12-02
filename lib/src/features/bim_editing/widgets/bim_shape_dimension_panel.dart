@@ -80,14 +80,19 @@ class _BimShapeDimensionPanelState extends State<BimShapeDimensionPanel> {
       return KeyEventResult.ignored;
     }
     final character = event.character;
-    if (character != null && RegExp(r'^[0-9.,]$').hasMatch(character)) {
-      key(character == ',' ? '.' : character);
-      return KeyEventResult.handled;
-    }
-    if (widget.signed && (character == '-' || character == '+')) {
+    if (widget.signed &&
+        (character == '-' ||
+            character == '+' ||
+            event.logicalKey == LogicalKeyboardKey.minus ||
+            event.logicalKey == LogicalKeyboardKey.numpadSubtract ||
+            event.logicalKey == LogicalKeyboardKey.numpadAdd)) {
+      final isMinus =
+          character == '-' ||
+          event.logicalKey == LogicalKeyboardKey.minus ||
+          event.logicalKey == LogicalKeyboardKey.numpadSubtract;
       final negative = (input[active] ?? widget.values[active].toString())
           .startsWith('-');
-      if (negative != (character == '-')) {
+      if (negative != isMinus) {
         input[active] ??= widget.values[active].toStringAsFixed(
           widget.decimals,
         );
@@ -95,8 +100,17 @@ class _BimShapeDimensionPanelState extends State<BimShapeDimensionPanel> {
       }
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.backspace) {
-      key('⌫');
+    if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+      setState(() => input[active] = '');
+      return KeyEventResult.handled;
+    }
+    final mapped = BimNumericKeypad.keyFromEvent(
+      event,
+      allowNegative: false,
+      decimals: widget.decimals,
+    );
+    if (mapped != null) {
+      key(mapped);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.tab) {
@@ -110,12 +124,11 @@ class _BimShapeDimensionPanelState extends State<BimShapeDimensionPanel> {
       );
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+    if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
       if (canSave) widget.onSave();
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
+    if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
       widget.onCancel();
       return KeyEventResult.handled;
     }
