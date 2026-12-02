@@ -218,6 +218,62 @@ void main() {
             .where((p) => p.type == CadPrimitiveType.mask)
             .toList();
         expect(masks, hasLength(1));
+        expect(masks.single.maskBorder, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Mask snaps to wall/slab corners when drafting and uses standard polygon edit bar when selected',
+      (tester) async {
+        final base = ArchitectProject.starterWithCatalog(
+          name: 'Mask Snap & Edit Test',
+          storeyCount: 1,
+        );
+        final seeded = base.updateActiveStorey(
+          base.activeStorey.copyWith(
+            slabs: const [
+              ArchitectSlab(
+                id: 'slab-1',
+                polygon: [
+                  Offset(0, 0),
+                  Offset(4, 0),
+                  Offset(4, 3),
+                  Offset(0, 3),
+                ],
+              ),
+            ],
+          ),
+        );
+        final model = ArchitectCommandController(seeded);
+        addTearDown(model.dispose);
+
+        await workspace.open(tester, model);
+        await revision.tool(tester, ArchitectTool.mask);
+
+        // Tap near slab corners (0.04m away -> should snap exactly to (0,0), (4,0), (4,3))
+        await workspace.wallTap(tester, const Offset(0.04, 0.04));
+        await workspace.wallTap(tester, const Offset(3.96, 0.04));
+        await workspace.wallTap(tester, const Offset(3.96, 2.96));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('architect-draft-confirm')));
+        await tester.pumpAndSettle();
+
+        final masks = model.project.activeStorey.cadPrimitives
+            .where((p) => p.type == CadPrimitiveType.mask)
+            .toList();
+        expect(masks, hasLength(1));
+        expect(masks.single.maskBorder, isFalse);
+        expect(masks.single.polygonCorners[0].dx, closeTo(0.0, 1e-6));
+        expect(masks.single.polygonCorners[1].dx, closeTo(4.0, 1e-6));
+        expect(masks.single.polygonCorners[2].dy, closeTo(3.0, 1e-6));
+
+        // Select the committed mask with Select tool -> standard polygon edit bar appears
+        await revision.tool(tester, ArchitectTool.select);
+        await workspace.wallTap(tester, const Offset(2, 1));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('polygon-exact-offset')), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

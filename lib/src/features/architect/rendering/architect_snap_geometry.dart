@@ -1,3 +1,4 @@
+import '../services/architect_decorative_geometry.dart';
 import '../services/architect_ellipse_geometry.dart';
 import '../services/architect_overhang_detector.dart';
 import '../services/architect_roof_junctions.dart';
@@ -390,6 +391,43 @@ class ArchitectSnapGeometry {
         polygon(slab.polygon, slab.id);
         for (final h in slab.holes) {
           polygon(h, slab.id);
+        }
+      }
+      for (final ceiling in storey.ceilings) {
+        if (!project.isElementVisible(ceiling.id, ArchitectLayer.ceilingLayerId)) {
+          continue;
+        }
+        polygon(ceiling.polygon, ceiling.id);
+        for (final h in ceiling.holes) {
+          polygon(h, ceiling.id);
+        }
+      }
+      for (final drain in storey.floorDrains) {
+        if (!project.isElementVisible(drain.id, ArchitectLayer.drainageLayerId)) {
+          continue;
+        }
+        polygon(drain.polygon, drain.id);
+        for (final h in drain.holes) {
+          polygon(h, drain.id);
+        }
+        point(drain.position, 'Center', drain.id);
+      }
+      for (final comp in storey.components) {
+        if (!comp.isVisible ||
+            !project.isElementVisible(comp.id, ArchitectLayer.furnitureLayerId)) {
+          continue;
+        }
+        polygon(comp.worldPolygonCorners, comp.id);
+        point(comp.position, 'Endpoint', comp.id);
+      }
+      for (final decor in storey.decorativeElements) {
+        if ((!decor.showOnPlan && !project.showDecorativeOnPlan) ||
+            !project.isElementVisible(decor.id, ArchitectLayer.wallLayerId)) {
+          continue;
+        }
+        final pts = ArchitectDecorativeGeometry.planFootprint(decor);
+        if (pts.length >= 3) {
+          polygon(pts, decor.id);
         }
       }
     }

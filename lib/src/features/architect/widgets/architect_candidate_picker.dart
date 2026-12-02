@@ -39,6 +39,7 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
     ArchitectTool.cadRect => l.architectToolCadRect,
     ArchitectTool.cadCircle => l.architectToolCadCircle,
     ArchitectTool.hatch => l.architectToolHatch,
+    ArchitectTool.mask => l.architectToolMask,
     ArchitectTool.floorDrain => l.architectToolFloorDrain,
     ArchitectTool.axis => l.architectToolAxis,
     ArchitectTool.section => l.architectToolSection,

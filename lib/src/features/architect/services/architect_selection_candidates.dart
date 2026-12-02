@@ -46,6 +46,7 @@ class ArchitectSelectionCandidates {
           CadPrimitiveType.circle => ArchitectTool.cadCircle,
           CadPrimitiveType.rect => ArchitectTool.cadRect,
           CadPrimitiveType.hatch => ArchitectTool.hatch,
+          CadPrimitiveType.mask => ArchitectTool.mask,
           _ => ArchitectTool.cadLine,
         },
       for (final e in s.walls) e.id: ArchitectTool.wall,

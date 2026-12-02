@@ -1,8 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
-import 'package:kotoview/src/features/architect/models/architect_roof.dart';
+import 'package:kotoview/src/features/architect/models/architect_floor_drain.dart';
+import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_elements_painter_helper.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_snap_geometry.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_spline_geometry.dart';
 
 void main() {
@@ -300,6 +303,94 @@ void main() {
       expect(revived.isCurved, isTrue);
       expect(revived.arcBulge, closeTo(bulge, 1e-6));
       expect(revived.endCap, equals(ArchitectLineEndCap.arrowOpen));
+    });
+  });
+
+  group('9. Borderless Mask Rendering & Expanded Snap Geometry', () {
+    test('Unselected mask emits only knockout op with zero border stroke', () {
+      final canvas = ArchitectVectorCanvas();
+      final storey = ArchitectStorey(
+        id: 's1',
+        name: 'Ground',
+        cadPrimitives: [
+          ArchitectCadPrimitive(
+            id: 'mask-1',
+            type: CadPrimitiveType.mask,
+            startPoint: const Offset(0, 0),
+            endPoint: const Offset(4, 3),
+            polygon: const [
+              Offset(0, 0),
+              Offset(4, 0),
+              Offset(4, 3),
+              Offset(0, 3),
+            ],
+            maskBorder: true,
+          ),
+        ],
+      );
+      ArchitectElementsPainterHelper.drawCadPrimitives(
+        canvas: canvas,
+        storey: storey,
+        zoomScale: 100,
+      );
+      final paths = canvas.operations.whereType<ArchitectVectorPath>().toList();
+      expect(paths, hasLength(1));
+      expect(paths.single.knockout, isTrue);
+    });
+
+    test('ArchitectSnapGeometry indexes ceilings, floor drains, and components', () {
+      final base = ArchitectProject.starterWithCatalog(
+        name: 'Snap Expansion',
+        storeyCount: 1,
+      );
+      final project = base.updateActiveStorey(
+        base.activeStorey.copyWith(
+          ceilings: const [
+            ArchitectSuspendedCeiling(
+              id: 'ceil-1',
+              polygon: [
+                Offset(10, 10),
+                Offset(14, 10),
+                Offset(14, 14),
+                Offset(10, 14),
+              ],
+            ),
+          ],
+          floorDrains: const [
+            ArchitectFloorDrain(
+              id: 'drain-1',
+              position: Offset(20, 20),
+              polygon: [
+                Offset(19, 19),
+                Offset(21, 19),
+                Offset(21, 21),
+                Offset(19, 21),
+              ],
+            ),
+          ],
+          components: const [
+            ArchitectComponentInstance(
+              id: 'comp-1',
+              definitionId: 'desk',
+              position: Offset(30, 30),
+              parameters: {'width': 2.0, 'depth': 1.0},
+            ),
+          ],
+        ),
+      );
+      final snap = ArchitectSnapGeometry.of(project);
+      expect(
+        snap.query(const Offset(10, 10), 0.1).any((p) => p.owner == 'ceil-1'),
+        isTrue,
+      );
+      expect(
+        snap.query(const Offset(20, 20), 0.1).any((p) => p.owner == 'drain-1'),
+        isTrue,
+      );
+      expect(
+        snap.query(const Offset(30, 30), 0.1).any((p) => p.owner == 'comp-1'),
+        isTrue,
+      );
     });
   });
 }

@@ -926,15 +926,15 @@ class ArchitectElementsPainterHelper {
           prim.holes,
           bulges: prim.bulges,
         );
-        architectDrawKnockout(canvas, boundary, palette.background);
-        if ((prim.maskBorder ?? true) || isSelected) {
+        if (!hatchSelectionOnly) {
+          architectDrawKnockout(canvas, boundary, palette.background);
+        }
+        if (isSelected) {
           canvas.drawPath(
             boundary,
             Paint()
-              ..color = isSelected
-                  ? const Color(0xFF00E5FF)
-                  : palette.foreground(const Color(0x669E9E9E))
-              ..strokeWidth = (isSelected ? 2.0 : 1.0) / zoomScale
+              ..color = const Color(0xFF00E5FF)
+              ..strokeWidth = 2.0 / zoomScale
               ..style = PaintingStyle.stroke,
           );
         }

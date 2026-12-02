@@ -838,7 +838,7 @@ class Architect2dPainter extends CustomPainter {
           storey: ArchitectStorey(id: 'preview', name: '', cadPrimitives: [
             ArchitectCadPrimitive(id: 'mask-preview', type: CadPrimitiveType.mask,
               startPoint: bounds.topLeft, endPoint: bounds.bottomRight,
-              polygon: points, maskBorder: true),
+              polygon: points, maskBorder: false),
           ]), zoomScale: zoomScale, dimensionScale: _project.dimensionScale);
       }
       if (activeTool == ArchitectTool.spline && slabDraftPoints.isNotEmpty && slabCandidatePoint != null) {
@@ -982,8 +982,10 @@ class Architect2dPainter extends CustomPainter {
             if (!isVisible(e.id, defLayer)) return false;
             if (selectedOnly) return e.id == selectedElementId;
             if (layer == ArchitectPaintLayer.model && selectedElementId != null) {
-              return e.id != selectedElementId || e.type == CadPrimitiveType.hatch;
-          }
+              return e.id != selectedElementId ||
+                  e.type == CadPrimitiveType.hatch ||
+                  e.type == CadPrimitiveType.mask;
+            }
             return true;
         })
           .toList(),

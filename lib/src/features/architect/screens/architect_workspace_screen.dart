@@ -2174,6 +2174,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           .any((p) => p.id == id && p.type == CadPrimitiveType.hatch,
       ),
 
+      ArchitectTool.mask => storey.cadPrimitives
+          .any((p) => p.id == id && p.type == CadPrimitiveType.mask),
+
       ArchitectTool.axis => _project.gridAxes.any((a) => a.id == id),
 
       ArchitectTool.zone => storey.zones.any((z) => z.id == id),
@@ -3440,6 +3443,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ArchitectTool.cadRect,
           ArchitectTool.cadCircle,
           ArchitectTool.hatch,
+          ArchitectTool.mask,
         }.contains(tool)) {
       return null;
     }
@@ -4223,7 +4227,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             ArchitectTool.wall, ArchitectTool.cadLine, ArchitectTool.cadRect,
 
-            ArchitectTool.cadCircle, ArchitectTool.slab, ArchitectTool.hatch, ArchitectTool.roof,
+            ArchitectTool.cadCircle, ArchitectTool.slab, ArchitectTool.hatch, ArchitectTool.mask, ArchitectTool.roof,
 
             ArchitectTool.beam, ArchitectTool.opening, ArchitectTool.stair,
 
@@ -7097,10 +7101,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() => _siteCadVisibilityActive = false);
       return;
     }
-    if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty) {
-      _changeTool(ArchitectTool.pan, toggle: false);
-      return;
-    }
     if (_stairDraft != null) { _cancelFreeStair(); return; }
     if (_dragController.isActive) {
       _cancelDragPlacement();
@@ -8150,6 +8150,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool get _hatchOrSlabSelected =>
       _selectedHatch != null ||
+      _selectedMask != null ||
       _selectedSlab != null ||
       _selectedCeiling != null ||
       _selectedTerrainBoundary != null ||
@@ -9093,7 +9094,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   double _activeLineCapSize = 0.20;
   double? _activePolylineWidth;
   bool _polylineArcSegmentMode = false;
-  bool _maskBorder = true;
   bool _splineTraceMode = false;
   ArchitectSplineTraceCandidate? _splineTracePreview;
   RoofSlopeFormat _activeRoofSlopeFormat = RoofSlopeFormat.percent;
@@ -9852,6 +9852,70 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     } on ArgumentError { _operationError(); }
 
+  }
+
+  Widget _maskControl() {
+    final l = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final pointCount = _elementTool.slabDraftPoints.length;
+    final canFinish = ArchitectPolygonGeometry.valid(_elementTool.slabDraftPoints);
+    return Material(
+      color: colors.surface,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 10, right: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppIcon(AppIconId.mask, size: 18),
+                const SizedBox(width: 6),
+                Text(l.architectToolMask),
+              ],
+            ),
+          ),
+          if (pointCount > 0) ...[
+            IconButton(
+              key: const ValueKey('architect-mask-undo'),
+              tooltip: l.undoAction,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: () => setState(() {
+                _elementTool.slabDraftPoints.removeLast();
+                _elementTool.slabCandidatePoint = null;
+              }),
+              icon: const AppIcon(AppIconId.undo, size: 20),
+            ),
+            IconButton(
+              key: const ValueKey('architect-mask-save'),
+              tooltip: l.applyAction,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: canFinish ? _commitMaskDraft : null,
+              icon: AppIcon(
+                AppIconId.confirm,
+                size: 20,
+                color: canFinish ? const Color(0xFF16A34A) : null,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('architect-mask-cancel'),
+              tooltip: l.cancel,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              onPressed: () => setState(_elementTool.cancelSlabDrafting),
+              icon: const AppIcon(AppIconId.close, size: 20),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   void _startCutOpening(String id) {
@@ -13975,6 +14039,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ).firstOrNull
       : null;
 
+  ArchitectCadPrimitive? get _selectedMask => _effectiveSelection.length == 1
+      ? _project.activeStorey.cadPrimitives
+            .where(
+              (p) =>
+                  p.id == _selectedElementId && p.type == CadPrimitiveType.mask,
+            )
+            .firstOrNull
+      : null;
+
   List<Offset>? get _selectedPolygon {
 
     if (_effectiveSelection.length > 1) return null;
@@ -15665,7 +15738,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ? '${traced.elevation!.toStringAsFixed(2)} m'
                 : context.l10n.architectSplineTraceReady);
       _activeMagneticGuides = [];
-    } else if ((_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.spline) &&
+    } else if ((_activeTool == ArchitectTool.slab ||
+            _activeTool == ArchitectTool.ceiling ||
+            _activeTool == ArchitectTool.hatch ||
+            _activeTool == ArchitectTool.mask ||
+            _activeTool == ArchitectTool.floorDrain ||
+            _activeTool == ArchitectTool.spline) &&
 
         _elementTool.slabDraftPoints.isNotEmpty) {
       if (_wallDirectionLocked) return;
@@ -16803,7 +16881,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
       final isHatchOrSlab = source.activeStorey.slabs.any((s) => s.id == id) ||
           source.activeStorey.ceilings.any((c) => c.id == id) ||
-          source.activeStorey.cadPrimitives.any((p) => p.id == id && p.type == CadPrimitiveType.hatch);
+          source.activeStorey.cadPrimitives.any(
+            (p) =>
+                p.id == id &&
+                (p.type == CadPrimitiveType.hatch ||
+                    p.type == CadPrimitiveType.mask),
+          );
       final isRoofEdge =
           holeIndex == null &&
           source.activeStorey.roofs.any((r) => r.id == id);
@@ -18862,7 +18945,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
-    if (_activeTool == ArchitectTool.slab || _activeTool == ArchitectTool.ceiling || _activeTool == ArchitectTool.hatch || _activeTool == ArchitectTool.floorDrain || _activeTool == ArchitectTool.spline) {
+    if (_activeTool == ArchitectTool.slab ||
+        _activeTool == ArchitectTool.ceiling ||
+        _activeTool == ArchitectTool.hatch ||
+        _activeTool == ArchitectTool.mask ||
+        _activeTool == ArchitectTool.floorDrain ||
+        _activeTool == ArchitectTool.spline) {
       if (_wallDirectionLocked) return;
 
       final pt = _resolveSlabPoint(rawModel);
@@ -18879,6 +18967,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         if (_activeTool == ArchitectTool.spline) { _commitSpline(closed: true); return; }
 
         if (_activeTool == ArchitectTool.hatch) { _commitHatch(); return; }
+
+        if (_activeTool == ArchitectTool.mask) { _commitMaskDraft(); return; }
 
         if (_activeTool == ArchitectTool.floorDrain) { _commitFloorDrain(); return; }
 
@@ -23861,6 +23951,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_activeTool == ArchitectTool.slab ||
         _activeTool == ArchitectTool.ceiling ||
         _activeTool == ArchitectTool.hatch ||
+        _activeTool == ArchitectTool.mask ||
         _activeTool == ArchitectTool.floorDrain ||
         _activeTool == ArchitectTool.spline ||
         _cutOpeningTargetId != null) {
@@ -37364,6 +37455,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       (_activeTool == ArchitectTool.slab ||
           _activeTool == ArchitectTool.ceiling ||
           _activeTool == ArchitectTool.hatch ||
+          _activeTool == ArchitectTool.mask ||
           _activeTool == ArchitectTool.floorDrain) &&
 
       ArchitectPolygonGeometry.valid(_elementTool.slabDraftPoints);
@@ -40248,6 +40340,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_activeTool == ArchitectTool.hatch) { _commitHatch(); return; }
 
+      if (_activeTool == ArchitectTool.mask) { _commitMaskDraft(); return; }
+
       if (_activeTool == ArchitectTool.floorDrain) { _commitFloorDrain(); return; }
 
       if (_activeTool == ArchitectTool.ceiling) { _commitCeilingDraft(); return; }
@@ -41555,6 +41649,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_activeTool == ArchitectTool.hatch && _effectiveSelection.isEmpty)
 
         Positioned(top: 8, left: 8, child: _hatchControl()),
+
+      if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty)
+        Positioned(top: 8, left: 8, child: _maskControl()),
 
       if (_activeTool == ArchitectTool.spline && _effectiveSelection.isEmpty)
         Positioned(
@@ -42887,21 +42984,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           singleRegion: !edit.hideArea,
           onApply: _commitUnderlayMask,
           onCancel: _cancelUnderlayMaskDraft,
-        )
-      else if (_activeTool == ArchitectTool.mask && _effectiveSelection.isEmpty)
-        _buildPlanMaskEditor(
-          editorKey: ObjectKey(_project),
-          regions: const [],
-          shape: ArchitectMaskShape.polygon,
-          singleRegion: true,
-          onApply: (regions) => _commitMask(regions.single),
-          onCancel: () => _changeTool(ArchitectTool.pan, toggle: false),
-          option: IconButton(
-            tooltip: context.l10n.architectMaskBorderShow,
-            isSelected: _maskBorder,
-            onPressed: () => setState(() => _maskBorder = !_maskBorder),
-            icon: const Icon(Icons.border_all),
-          ),
         ),
       if (_siteCadVisibilityActive && _canEditSiteCadVisibility)
         Positioned.fill(
@@ -43138,7 +43220,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _commitMask(List<Offset> points) {
+  void _commitMaskDraft() {
+    final points = List<Offset>.unmodifiable(_elementTool.slabDraftPoints);
+    if (!ArchitectPolygonGeometry.valid(points)) {
+      _operationError();
+      return;
+    }
     final bounds = ArchitectSceneGeometry.boundsOf(points);
     final id = ArchitectElementId.next('mask');
     try {
@@ -43151,12 +43238,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             startPoint: bounds.topLeft,
             endPoint: bounds.bottomRight,
             polygon: points,
-            maskBorder: _maskBorder,
+            maskBorder: false,
             colorValue: 0xFFFFFFFF,
           ),
         ),
         applyDraftingDefaults: true,
       );
+      setState(_elementTool.cancelSlabDrafting);
       _saveBiMProjectIfAttached();
       HapticFeedback.lightImpact();
     } on ArgumentError {
