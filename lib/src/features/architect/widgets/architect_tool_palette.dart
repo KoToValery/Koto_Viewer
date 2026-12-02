@@ -75,6 +75,7 @@ typedef ArchitectToolWorkspaceBuilder =
 /// Shares selection between the tool categories and contextual bottom bar.
 class ArchitectToolPalette extends StatefulWidget {
   final ArchitectToolWorkspaceBuilder? workspaceBuilder;
+  final bool openingSettingsOnly;
   final ArchitectTool activeTool;
   final bool drawingOnly;
   final bool sitePlan;
@@ -223,6 +224,7 @@ class ArchitectToolPalette extends StatefulWidget {
   const ArchitectToolPalette({
     super.key,
     this.workspaceBuilder,
+    this.openingSettingsOnly = false,
     this.zonePresets = const ArchitectZonePresets(),
     required this.activeTool,
     this.drawingOnly = false,
@@ -642,6 +644,14 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
   // --- SUBSECTION: [TAG:ARCH_PALETTE_BUILD_LAYOUT] Category Rail & Bottom Tools: `build`, `_buildBottomTools`, `_buildToolButton` ---
   @override
   Widget build(BuildContext context) {
+    if (widget.openingSettingsOnly) {
+      return _buildBottomTools(
+        context,
+        openingSettings: widget.selectedDoor != null
+            ? _buildDoorSubBar(context)
+            : _buildWindowSubBar(context),
+      );
+    }
     final buildWorkspace = widget.workspaceBuilder;
     final tools = _buildBottomTools(context);
     if (buildWorkspace == null) return tools;
@@ -657,7 +667,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     );
   }
 
-  Widget _buildBottomTools(BuildContext context) {
+  Widget _buildBottomTools(BuildContext context, {Widget? openingSettings}) {
     final l10n = context.l10n;
     final compactComponents =
         activeTool == ArchitectTool.component &&
@@ -683,7 +693,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: SafeArea(
           top: false,
-          child: Column(
+          child: openingSettings ?? Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

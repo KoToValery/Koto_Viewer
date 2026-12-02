@@ -24,12 +24,14 @@ class Architect3dViewport extends StatefulWidget {
   final Cad3DController controller;
   final VoidCallback? onBackToPlan;
   final ValueChanged<String>? onProperties;
+  final Widget? Function(String elementId)? selectionSettingsBuilder;
   const Architect3dViewport({
     super.key,
     required this.project,
     required this.controller,
     this.onBackToPlan,
     this.onProperties,
+    this.selectionSettingsBuilder,
   });
 
   @override
@@ -203,7 +205,10 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     final mesh = _highlightedMesh ?? _scene?.mesh;
     final selectedId = _selectedId;
     final menuPosition = _menuPosition;
-    return Stack(
+    final settings = selectedId == null
+        ? null
+        : widget.selectionSettingsBuilder?.call(selectedId);
+    final viewport = Stack(
       children: [
         if (mesh != null)
           Positioned.fill(
@@ -364,6 +369,13 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
               onDismiss: () => setState(() => _menuPosition = null),
             ),
           ),
+      ],
+    );
+    if (widget.selectionSettingsBuilder == null) return viewport;
+    return Column(
+      children: [
+        Expanded(child: viewport),
+        if (settings != null) settings,
       ],
     );
   }

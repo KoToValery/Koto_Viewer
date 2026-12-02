@@ -449,7 +449,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ELLIPSE_DRAFT] Three-point axes, exact review and atomic placement
 //   ↳ [SUB]        [TAG:SHAPE_EXACT_INPUT] Shared bounded shape dimensions
 // [SEC-14-VIEW3D]  [TAG:VIEW_3D] 3D Solid Viewport & Publication Preview
-//   ↳ [SUB]        [TAG:VIEW_3D_SELECTION] Properties for the picked BIM element
+//   ↳ [SUB]        [TAG:VIEW_3D_SELECTION] Info and opening settings for picked BIM elements
 // ============================================================================
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATION & PUBLIC API ===
@@ -24512,25 +24512,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _openFenestrationEditor() async {
-
-    final kind = _activeTool == ArchitectTool.door
-
-        ? FenestrationKind.door
-
-        : FenestrationKind.window;
-
-    final initialStyle = kind == FenestrationKind.door
-
-        ? (_elementTool.activeDoorStyle ??
-
-              FenestrationLibraryService.instance.activeDoorStyle)
-
-        : (_elementTool.activeWindowStyle ??
-
-              FenestrationLibraryService.instance.activeWindowStyle);
-
-
+  void _openFenestrationEditor({
+    FenestrationKind? openingKind,
+    ArchitectFenestrationStyle? openingStyle,
+  }) async {
+    final kind =
+        openingKind ??
+        (_activeTool == ArchitectTool.door
+            ? FenestrationKind.door
+            : FenestrationKind.window);
+    final initialStyle =
+        openingStyle ??
+        (kind == FenestrationKind.door
+            ? _elementTool.activeDoorStyle ??
+                  FenestrationLibraryService.instance.activeDoorStyle
+            : _elementTool.activeWindowStyle ??
+                  FenestrationLibraryService.instance.activeWindowStyle);
 
     final result = await Navigator.push<ArchitectFenestrationStyle>(
 
@@ -33839,6 +33836,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   // --- SUBSECTION: [TAG:FENESTRATION_SELECTION_UPDATES] Live Door & Window Parameter Mutators ---
   void _updateSelectedDoor({
+    ({String storeyId, String elementId})? opening3d,
     double? width,
     double? height,
     double? sill,
@@ -33846,8 +33844,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     bool? hasCasing,
     String? styleId,
   }) {
-    final id = _selectedElementId;
-    if (id == null) return;
     final values = <String, double>{
       if (width != null) 'width': width,
       if (height != null) 'height': height,
@@ -33858,24 +33854,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (hasCasing != null) 'hasCasing': '$hasCasing',
       if (styleId != null) 'styleId': styleId,
     };
-    try {
-      _commands.execute(
-        SetArchitectElementProperties(
-          storeyId: _project.activeStoreyId,
-          elementIds: {id},
-          values: values,
-          textValues: texts,
-        ),
-      );
-      _saveBiMProjectIfAttached();
-      HapticFeedback.lightImpact();
-      setState(() {});
-    } on ArgumentError {
-      _operationError();
-    }
+    _updateOpeningSettings(values, texts, opening3d: opening3d);
   }
 
   void _updateSelectedWindow({
+    ({String storeyId, String elementId})? opening3d,
     double? width,
     double? height,
     double? sill,
@@ -33883,8 +33866,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     bool? hasCasing,
     String? styleId,
   }) {
-    final id = _selectedElementId;
-    if (id == null) return;
     final values = <String, double>{
       if (width != null) 'width': width,
       if (height != null) 'height': height,
@@ -33895,15 +33876,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (hasCasing != null) 'hasCasing': '$hasCasing',
       if (styleId != null) 'styleId': styleId,
     };
+    _updateOpeningSettings(values, texts, opening3d: opening3d);
+  }
+
+  void _updateOpeningSettings(
+    Map<String, double> values,
+    Map<String, String> texts, {
+    ({String storeyId, String elementId})? opening3d,
+  }) {
+    final id = opening3d?.elementId ?? _selectedElementId;
+    if (id == null) return;
+    final command = SetArchitectElementProperties(
+      storeyId: opening3d?.storeyId ?? _project.activeStoreyId,
+      elementIds: {id},
+      values: values,
+      textValues: texts,
+    );
     try {
-      _commands.execute(
-        SetArchitectElementProperties(
-          storeyId: _project.activeStoreyId,
-          elementIds: {id},
-          values: values,
-          textValues: texts,
-        ),
-      );
+      if (opening3d == null) {
+        _commands.execute(command);
+      } else {
+        final document = _modelCommands.project;
+        _commit3dProperties(
+          command.apply(document.copyWith(activeStoreyId: opening3d.storeyId)),
+        );
+      }
       _saveBiMProjectIfAttached();
       HapticFeedback.lightImpact();
       setState(() {});
@@ -36667,9 +36664,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     );
 
-    Widget buildWithTools(ArchitectToolWorkspaceBuilder builder) =>
-        ArchitectToolPalette(
+    Widget buildWithTools(
+      ArchitectToolWorkspaceBuilder? builder, {
+      ArchitectDoor? selectedDoor,
+      ArchitectWindow? selectedWindow,
+      ({String storeyId, String elementId})? opening3d,
+    }) => ArchitectToolPalette(
+      key: opening3d == null ? null : ValueKey(opening3d),
       workspaceBuilder: builder,
+      openingSettingsOnly: opening3d != null,
       zonePresets: _zonePresets,
 
       drawingOnly: !_commands.isPlan,
@@ -36766,7 +36769,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       wallProjectId: _project.id,
       wallUnit: _project.units,
 
-      onCreateFenestration: _openFenestrationEditor,
+      onCreateFenestration: opening3d == null
+          ? _openFenestrationEditor
+          : () => _openFenestrationEditor(
+                openingKind: selectedDoor != null
+                    ? FenestrationKind.door
+                    : FenestrationKind.window,
+                openingStyle:
+                    selectedDoor?.resolvedStyle ?? selectedWindow?.resolvedStyle,
+              ),
 
       activeWindowStyle:
           selectedWindow?.resolvedStyle ??
@@ -36778,13 +36789,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _elementTool.activeDoorStyle ??
           FenestrationLibraryService.instance.activeDoorStyle,
 
-      selectedDoor: _touchHoldSelecting ? null : selectedDoor,
-      selectedWindow: _touchHoldSelecting ? null : selectedWindow,
+      selectedDoor: opening3d == null && _touchHoldSelecting
+          ? null
+          : selectedDoor,
+      selectedWindow: opening3d == null && _touchHoldSelecting
+          ? null
+          : selectedWindow,
 
       doorHasCasing: selectedDoor?.effectiveHasCasing ?? _doorHasCasing,
       onDoorHasCasingChanged: (c) {
         if (selectedDoor != null) {
-          _updateSelectedDoor(hasCasing: c);
+          _updateSelectedDoor(hasCasing: c, opening3d: opening3d);
         } else {
           setState(() => _doorHasCasing = c);
         }
@@ -36794,7 +36809,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _elementTool.windowHasCasing,
       onWindowHasCasingChanged: (c) {
         if (selectedWindow != null) {
-          _updateSelectedWindow(hasCasing: c);
+          _updateSelectedWindow(hasCasing: c, opening3d: opening3d);
         } else {
           _elementTool.setWindowParams(hasCasing: c);
         }
@@ -36803,13 +36818,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       windowIsFlipped: selectedWindow?.isFlipped,
       onWindowFlippedChanged: (f) {
         if (selectedWindow != null) {
-          _updateSelectedWindow(isFlipped: f);
+          _updateSelectedWindow(isFlipped: f, opening3d: opening3d);
         }
       },
 
       onWindowStyleSelected: (style) {
         if (selectedWindow != null) {
-          _updateSelectedWindow(styleId: style.id);
+          _updateSelectedWindow(styleId: style.id, opening3d: opening3d);
         } else {
           setState(() {
             _elementTool.setWindowStyle(style);
@@ -36819,7 +36834,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onDoorStyleSelected: (style) {
         if (selectedDoor != null) {
-          _updateSelectedDoor(styleId: style.id);
+          _updateSelectedDoor(styleId: style.id, opening3d: opening3d);
         } else {
           setState(() {
             _doorWidth = style.defaultWidth;
@@ -36834,7 +36849,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onDoorWidthChanged: (w) {
         if (selectedDoor != null) {
-          _updateSelectedDoor(width: w);
+          _updateSelectedDoor(width: w, opening3d: opening3d);
         } else {
           setState(() => _doorWidth = w);
         }
@@ -36844,7 +36859,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onDoorHeightChanged: (h) {
         if (selectedDoor != null) {
-          _updateSelectedDoor(height: h);
+          _updateSelectedDoor(height: h, opening3d: opening3d);
         } else {
           setState(() => _doorHeight = h);
         }
@@ -36854,7 +36869,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onDoorSillChanged: (s) {
         if (selectedDoor != null) {
-          _updateSelectedDoor(sill: s);
+          _updateSelectedDoor(sill: s, opening3d: opening3d);
         } else {
           setState(() => _doorSill = s);
         }
@@ -36864,7 +36879,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onHingeSideChanged: (left) {
         if (selectedDoor != null) {
-          _updateSelectedDoor(isHingeLeft: left);
+          _updateSelectedDoor(isHingeLeft: left, opening3d: opening3d);
         } else {
           setState(() => _isHingeLeft = left);
         }
@@ -36874,7 +36889,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onWindowWidthChanged: (w) {
         if (selectedWindow != null) {
-          _updateSelectedWindow(width: w);
+          _updateSelectedWindow(width: w, opening3d: opening3d);
         } else {
           _elementTool.setWindowParams(width: w);
         }
@@ -36884,7 +36899,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onWindowHeightChanged: (h) {
         if (selectedWindow != null) {
-          _updateSelectedWindow(height: h);
+          _updateSelectedWindow(height: h, opening3d: opening3d);
         } else {
           _elementTool.setWindowParams(height: h);
         }
@@ -36894,7 +36909,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       onWindowSillChanged: (s) {
         if (selectedWindow != null) {
-          _updateSelectedWindow(sill: s);
+          _updateSelectedWindow(sill: s, opening3d: opening3d);
         } else {
           _elementTool.setWindowParams(sill: s);
         }
@@ -37294,6 +37309,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     );
 
+    Widget? build3dOpeningSettings(String id) {
+      for (final storey in _modelCommands.project.storeys) {
+        for (final wall in storey.walls) {
+          final door = wall.doors.where((door) => door.id == id).firstOrNull;
+          final window = wall.windows
+              .where((window) => window.id == id)
+              .firstOrNull;
+          if (door != null || window != null) {
+            return buildWithTools(
+              null,
+              selectedDoor: door,
+              selectedWindow: window,
+              opening3d: (storeyId: storey.id, elementId: id),
+            );
+          }
+        }
+      }
+      return null;
+    }
+
     Widget buildWorkspace(
       Widget? categories,
       Widget? tools,
@@ -37306,7 +37341,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                     _is3DView
 
-                        ? _build3DViewport()
+                        ? _build3DViewport(build3dOpeningSettings)
 
                         : !_commands.hasView
 
@@ -38150,7 +38185,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         child: _is3DView || !_commands.hasView
             ? buildWorkspace(null, null, null)
-            : buildWithTools(buildWorkspace),
+            : buildWithTools(
+                buildWorkspace,
+                selectedDoor: selectedDoor,
+                selectedWindow: selectedWindow,
+              ),
       ),
     );
   }
@@ -45294,7 +45333,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  Widget _build3DViewport() => Architect3dViewport(
+  Widget _build3DViewport(
+    Widget? Function(String elementId) selectionSettingsBuilder,
+  ) => Architect3dViewport(
 
     project: _commands.editPreview ?? _modelCommands.project,
 
@@ -45303,9 +45344,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     onBackToPlan: _returnToPlan,
 
     onProperties: _show3dProperties,
+    selectionSettingsBuilder: selectionSettingsBuilder,
   );
 
-  // --- SUBSECTION: [TAG:VIEW_3D_SELECTION] Properties for the picked BIM element ---
+  // --- SUBSECTION: [TAG:VIEW_3D_SELECTION] Info and opening settings for picked BIM elements ---
   void _show3dProperties(String id) {
     final document = _modelCommands.project;
     final terrainState = ArchitectTerrainComposite.selectionState(id) ??

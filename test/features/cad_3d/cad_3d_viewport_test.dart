@@ -709,26 +709,52 @@ END-ISO-10303-21;
       final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
       view.controller.setPreset(Cad3DViewPreset.front);
       await tester.pumpAndSettle();
-      final size = tester.getSize(viewport);
-      final scale = size.shortestSide * .55 / view.mesh.bounds.maxDimension;
       final camera = view.controller.camera;
       final wall = commands.project.storeys.last.walls.single;
       final base = commands.project.storeys.last.elevation + wall.baseOffset;
-      Offset screen(Vector3 point) =>
-          tester.getTopLeft(viewport) +
-          camera.projectToScreen(
-            camera.transformVertex(point - view.mesh.bounds.center),
-            size,
-            scale,
-          );
+      Offset screen(Vector3 point) {
+        final size = tester.getSize(viewport);
+        final scale = size.shortestSide * .55 / view.mesh.bounds.maxDimension;
+        return tester.getTopLeft(viewport) +
+            camera.projectToScreen(
+              camera.transformVertex(point - view.mesh.bounds.center),
+              size,
+              scale,
+            );
+      }
 
       final action = find.byKey(const ValueKey('architect-radial-properties'));
+      final settings = find.byKey(const ValueKey('architect-bottom-tools'));
+      final doorWidth = find.byKey(const ValueKey('door-width-input'));
+      final windowWidth = find.byKey(const ValueKey('window-width-input'));
       final undoCount = commands.undoCount;
+      expect(settings, findsNothing);
       await tester.tapAt(screen(Vector3(6, 0, base + 1)));
       await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
       expect(action, findsOneWidget);
       expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+      expect(doorWidth, findsOneWidget);
+      expect(windowWidth, findsNothing);
+      expect(tester.getTopLeft(settings).dy, tester.getBottomLeft(viewport).dy);
+      await tester.tap(doorWidth);
+      await tester.pumpAndSettle();
+      for (final digit in ['8', '5']) {
+        await tester.tap(find.byKey(ValueKey('bim-number-key-$digit')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+      await tester.pumpAndSettle();
+      double currentDoorWidth() =>
+          commands.project.storeys.last.walls.single.doors.single.width;
+      expect(currentDoorWidth(), closeTo(.85, 1e-8));
+      expect(commands.project.activeStoreyId, 's');
+      expect(commands.undoCount, undoCount + 1);
+      commands.undo();
+      await tester.pumpAndSettle();
+      expect(currentDoorWidth(), wall.doors.single.width);
+      expect(doorWidth, findsOneWidget);
+
       await tester.tap(action);
       await tester.pumpAndSettle();
       var dialog = tester.widget<ArchitectElementPropertiesDialog>(
@@ -741,7 +767,12 @@ END-ISO-10303-21;
       await tester.tapAt(screen(Vector3(2, 0, base + 1.5)));
       await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
-      expect(tester.getSize(action).width, lessThan(size.width / 2));
+      expect(doorWidth, findsNothing);
+      expect(windowWidth, findsOneWidget);
+      expect(
+        tester.getSize(action).width,
+        lessThan(tester.getSize(viewport).width / 2),
+      );
       await tester.tap(action);
       await tester.pumpAndSettle();
       dialog = tester.widget<ArchitectElementPropertiesDialog>(
@@ -774,13 +805,44 @@ END-ISO-10303-21;
         isFalse,
       );
 
+      await tester.tap(
+        find.descendant(of: settings, matching: find.byType(ChoiceChip)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        commands.project.storeys.last.walls.single.windows.single.isFlipped,
+        isTrue,
+      );
+      expect(commands.project.activeStoreyId, 's');
+
       await tester.tapAt(
-        tester.getTopLeft(viewport) + Offset(size.width / 2, 20),
+        tester.getTopLeft(viewport) +
+            Offset(tester.getSize(viewport).width / 2, 20),
       );
       await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
       expect(action, findsNothing);
+      expect(settings, findsNothing);
       expect(painter(tester).selectedTriangles, isEmpty);
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      final aim = screen(Vector3(6, 0, base + 1));
+      final touch = await tester.startGesture(
+        aim + const Offset(0, BimPointerInteraction.touchClearancePx),
+      );
+      await tester.pump(BimPointerInteraction.placementHoldDuration);
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(action, findsOneWidget);
+      expect(doorWidth.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(settings).dy, tester.getBottomLeft(viewport).dy);
+      await tester.tap(doorWidth);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('bim-numeric-dialog-apply')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );

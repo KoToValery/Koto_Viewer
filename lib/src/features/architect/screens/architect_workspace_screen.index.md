@@ -94,7 +94,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:SLAB_DRAFT_CONTROLS] | Manual slab toolbar and staged composition defaults |
 | [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab on-canvas angle constraint |
 | [TAG:VIEW_3D] | 3D viewport and publication preview |
-| [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. Edits use model history and autosave. |
+| [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. `build3dOpeningSettings` also shows the 2D palette settings for picked doors and windows. |
 
 ## 3. Tool archetypes and reference flows
 
@@ -103,7 +103,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Interaction archetype | Reference examples to inspect | What to trace |
 | --- | --- | --- |
 | Drafting and placement with live preview | Wall chain: [TAG:TOUCH_DOWN], [TAG:TOUCH_MOVE], [TAG:TOUCH_UP], [TAG:WALL_DRAFT], [TAG:CANVAS_2D]; _onPointerDown, _onPointerMove, _onPointerUp, _placeDraftSegment, _finishChainedWall | Tool activation/configuration, viewport input, snapping, preview, finish/cancel behavior, commit and undo/persistence |
-| Opening placement and editing | [TAG:FENEST_RADIAL], [TAG:FENESTRATION_SELECTION_UPDATES], [TAG:TOUCH_DOWN], [TAG:TOUCH_UP]; _tryPlaceDoorAt, _commitOpeningPlacement | Candidate selection, host detection, placement preview, selection actions, property UI, confirmation, model update |
+| Opening placement and editing | [TAG:FENEST_RADIAL], [TAG:FENESTRATION_SELECTION_UPDATES], [TAG:TOUCH_DOWN], [TAG:TOUCH_UP]; _tryPlaceDoorAt, _commitOpeningPlacement | Candidate selection, host detection, placement preview, selection actions and property UI. `_updateOpeningSettings` uses the same model command, undo and autosave for plan and 3D edits. |
 | Selected-element context actions | [TAG:SELECTION_BAR], [TAG:FENEST_RADIAL], [TAG:GRID_AXIS]; _handleSelectionTap, _buildSelectionBar | Selection hit path, contextual actions, property controls, cancellation/closing, state updates |
 | Selected roof direction | [TAG:ROOF_DIRECTION_ACTIONS]; _buildRadialMenuItems, ArchitectRoofBar | Existing edge-cycle and flip commands update the roof plane through UpdateArchitectRoofPlane; the bar and automatic plan arrow read drainageDirection. |
 | Terrain center free-move & 2-point drag | [TAG:TERRAIN_DIRECT_DRAG], [TAG:DRAG_TOOL]; _tryStartTerrainDirectDrag, _updateTerrainDirectDrag, _finishTerrainDirectDrag, _startDragSession, ArchitectTerrainMoveOverlay | Selected non-hole terrain boundaries show a shared center 4-arrow move badge matching underlays; dragging it (or using 2-point Drag) translates the boundary together with linked contours, spots, pads, and holes via one command commit while locking viewport pan. |
