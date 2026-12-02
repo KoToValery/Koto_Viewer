@@ -192,7 +192,8 @@ class StructuralStudioTabState extends State<StructuralStudioTab>
         project: project,
         structural: structProject,
       );
-      if (mounted) {
+      final shared = await BimExportService.shareFile(zipFile);
+      if (shared && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -204,7 +205,6 @@ class StructuralStudioTabState extends State<StructuralStudioTab>
           ),
         );
       }
-      await BimExportService.shareFile(zipFile);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

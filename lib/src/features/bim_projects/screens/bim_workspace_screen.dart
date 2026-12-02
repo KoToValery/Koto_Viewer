@@ -325,7 +325,8 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen>
                           storeyId: activeStoreyId,
                           cadUnitsPerMeter: _underlays?.cadUnitsPerMeter ?? 1.0,
                         );
-                        if (context.mounted) {
+                        final shared = await BimExportService.shareFile(file);
+                        if (shared && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -337,7 +338,6 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen>
                             ),
                           );
                         }
-                        await BimExportService.shareFile(file);
                       } catch (e) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -384,7 +384,8 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen>
                         structural: project,
                         cadUnitsPerMeter: _underlays?.cadUnitsPerMeter ?? 1.0,
                       );
-                      if (context.mounted) {
+                      final shared = await BimExportService.shareFile(file);
+                      if (shared && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
@@ -396,7 +397,6 @@ class _BimWorkspaceScreenState extends State<BimWorkspaceScreen>
                           ),
                         );
                       }
-                      await BimExportService.shareFile(file);
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(

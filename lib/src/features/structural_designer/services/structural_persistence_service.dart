@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -35,7 +36,7 @@ class StructuralPersistenceService {
       final bytes = await DwgExportService.encode(await source.readAsBytes());
       final name = source.uri.pathSegments.last;
       return File(
-        '${dir.path}/${name.substring(0, name.length - 4)}.dwg',
+        '${dir.path}${Platform.pathSeparator}${name.substring(0, name.length - 4)}.dwg',
       ).writeAsBytes(bytes, flush: true);
     } finally {
       await work.delete(recursive: true);
@@ -112,7 +113,9 @@ class StructuralPersistenceService {
   }) async {
     final dir = outputDirectory ?? await getTemporaryDirectory();
     final cleanName = baseName.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
-    final file = File('${dir.path}/${cleanName}_structural_model.bim.json');
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}${cleanName}_structural_model.bim.json',
+    );
     final jsonString = const JsonEncoder.withIndent(
       '  ',
     ).convert(project.toJson());
@@ -135,7 +138,9 @@ class StructuralPersistenceService {
   }) async {
     final dir = outputDirectory ?? await getTemporaryDirectory();
     final cleanName = baseName.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
-    final file = File('${dir.path}/${cleanName}_structural.dxf');
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}${cleanName}_structural.dxf',
+    );
 
     final sb = StringBuffer();
 
@@ -184,7 +189,9 @@ class StructuralPersistenceService {
   }) async {
     final dir = outputDirectory ?? await getTemporaryDirectory();
     final cleanName = baseName.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
-    final file = File('${dir.path}/${cleanName}_structural_storey.dxf');
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}${cleanName}_structural_storey.dxf',
+    );
 
     final sb = StringBuffer();
 
@@ -422,9 +429,33 @@ class StructuralPersistenceService {
     }
   }
 
-  /// Prompts system share dialog for exported file.
-  static Future<void> shareFile(File file, {String? subject}) async {
-    await Share.shareXFiles([XFile(file.path)], subject: subject);
+  /// Prompts the system share dialog on mobile/macOS or a Save As dialog on
+  /// Windows/Linux. Returns `true` if shared/saved, `false` if cancelled.
+  static Future<bool> shareFile(File file, {String? subject}) async {
+    final normalizedPath = file.path.replaceAll('/', Platform.pathSeparator);
+    final sourceFile = File(normalizedPath);
+    if (Platform.isWindows || Platform.isLinux) {
+      final fileName = sourceFile.uri.pathSegments.isNotEmpty
+          ? sourceFile.uri.pathSegments.last
+          : normalizedPath.split(Platform.pathSeparator).last;
+      final dotIndex = fileName.lastIndexOf('.');
+      final ext = dotIndex > 0 && dotIndex < fileName.length - 1
+          ? fileName.substring(dotIndex + 1)
+          : '';
+      final bytes = await sourceFile.readAsBytes();
+      final savePath = await FilePicker.platform.saveFile(
+        dialogTitle: subject ?? fileName,
+        fileName: fileName,
+        type: ext.isNotEmpty ? FileType.custom : FileType.any,
+        allowedExtensions: ext.isNotEmpty ? [ext] : null,
+        bytes: bytes,
+      );
+      if (savePath == null) return false;
+      await File(savePath).writeAsBytes(bytes, flush: true);
+      return true;
+    }
+    await Share.shareXFiles([XFile(normalizedPath)], subject: subject);
+    return true;
   }
 
   static void _writeClosedPolyline(

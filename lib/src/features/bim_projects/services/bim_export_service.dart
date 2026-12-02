@@ -176,7 +176,9 @@ class BimExportService {
       }
 
       if (await underlayFile.exists()) {
-        final finalDxfFile = File('${tempDir.path}/$outBaseName.dxf');
+        final finalDxfFile = File(
+          '${tempDir.path}${Platform.pathSeparator}$outBaseName.dxf',
+        );
         return _mergeStoreySource(
           underlayFile: underlayFile,
           importedFiles: [structDxfFile],
@@ -442,7 +444,9 @@ class BimExportService {
       'files': files.values.toList(),
     }, 'packageInventory');
     final zipBytes = ZipEncoder().encode(archive)!;
-    final zipFile = File('${tempDir.path}/${cleanProjName}_BimPackage.zip');
+    final zipFile = File(
+      '${tempDir.path}${Platform.pathSeparator}${cleanProjName}_BimPackage.zip',
+    );
     final pending = File(
       '${zipFile.path}.tmp_${DateTime.now().microsecondsSinceEpoch}',
     );
@@ -660,7 +664,9 @@ class BimExportService {
     }, 'packageInventory');
 
     final zipBytes = ZipEncoder().encode(archive)!;
-    final zipFile = File('${tempDir.path}/${cleanProjName}_ArchBimPackage.zip');
+    final zipFile = File(
+      '${tempDir.path}${Platform.pathSeparator}${cleanProjName}_ArchBimPackage.zip',
+    );
     final pending = File(
       '${zipFile.path}.tmp_${DateTime.now().microsecondsSinceEpoch}',
     );
@@ -711,8 +717,7 @@ class BimExportService {
     }
   }
 
-  /// Prompts the system share dialog for the exported file.
-  static Future<void> shareFile(File file, {String? subject}) async {
-    await StructuralPersistenceService.shareFile(file, subject: subject);
-  }
+  /// Prompts the system share dialog or desktop save dialog for the exported file.
+  static Future<bool> shareFile(File file, {String? subject}) =>
+      StructuralPersistenceService.shareFile(file, subject: subject);
 }

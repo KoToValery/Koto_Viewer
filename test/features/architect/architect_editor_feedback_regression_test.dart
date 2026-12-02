@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -695,4 +696,63 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Mouse click fixes New Point candidate in place during subsequent hover',
+    (tester) async {
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [editing.wall('w', Offset.zero, const Offset(8, 0))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await phone(tester, model, 'en');
+      workspace.camera(tester).fit(const Rect.fromLTWH(-1, -3, 10, 6));
+      await tester.pumpAndSettle();
+
+      await editing.contextHold(tester, const Offset(2, 0));
+      await tester.tap(
+        find.byKey(const ValueKey('architect-radial-newPoint')),
+      );
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(2, 0)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(3, 0)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .01));
+
+      // Click fixes the point like lifting a finger on touch.
+      await mouse.down(workspace.screen(tester, const Offset(3, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .01));
+
+      // Moving the mouse toward the confirmation checkmark must not drag it.
+      await mouse.moveTo(workspace.screen(tester, const Offset(6, -2)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(3, .01));
+
+      // Clicking another location repositions and fixes the candidate there.
+      await mouse.down(workspace.screen(tester, const Offset(5, 0)));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(5, .01));
+      await mouse.moveTo(workspace.screen(tester, const Offset(1, -2)));
+      await tester.pump();
+      expect(workspace.overlay(tester).newPointCandidate!.dx, closeTo(5, .01));
+
+      await mouse.removePointer();
+      await editing.acceptGeometryCommand(tester);
+      expect(model.project.activeStorey.walls, hasLength(2));
+      expect(
+        model.project.activeStorey.walls.first.endPoint.dx,
+        closeTo(5, .01),
+      );
+    },
+  );
 }

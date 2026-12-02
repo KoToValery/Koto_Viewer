@@ -8676,6 +8676,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _newPointLeaderLine = null;
     _newPointDistanceEditorOpen = false;
     _newPointExactPlacement = false;
+    _newPointPlaced = false;
     _polygonEditId = null;
     _polygonSelectedEdge = null;
     _cutOpeningTargetId = null;
@@ -8905,6 +8906,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset? _offsetSide;
 
+  bool _offsetSidePlaced = false;
+
   bool _offsetValid = false;
 
   int _offsetEpoch = 0;
@@ -8953,6 +8956,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _newPointValid = false;
   bool _newPointDistanceEditorOpen = false;
   bool _newPointExactPlacement = false;
+  bool _newPointPlaced = false;
   Offset _newPointDragOffset = Offset.zero;
   Offset _newPointGripDirection = const Offset(0, -1);
 
@@ -11607,6 +11611,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_offsetOptions != null) {
 
+      _offsetSidePlaced = false;
+
       _previewOffset(_screenToModel(_placementPosition(event.localPosition)));
 
       return;
@@ -11616,6 +11622,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_newPointTargetId != null) {
       if (_newPointDistanceEditorOpen) return;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
       _touchPosition = null;
       _placingWithHold = false;
       final grip = _newPointGrip;
@@ -16052,6 +16059,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_commandReady || _placementStaged) return;
+    if (_newPointTargetId != null &&
+        (_newPointPlaced || _newPointDistanceEditorOpen || _newPointExactPlacement)) {
+      return;
+    }
+    if (_offsetOptions != null && _offsetSidePlaced) return;
     if (_interactionMode == ArchitectInteractionMode.navigation &&
         !_terrainDrafting && !_dragController.isActive) return;
 
@@ -16163,6 +16175,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _screenToModel(event.localPosition + _newPointDragOffset), isTouch: _touchInput,
       );
       _newPointDragOffset = Offset.zero;
+      _newPointPlaced = true;
       return;
     }
 
@@ -16340,6 +16353,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _offsetSource = null;
 
     _offsetSide = null;
+
+    _offsetSidePlaced = false;
 
     _offsetValid = false;
     _pendingDetachWallIds = null;
@@ -17017,6 +17032,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_offsetOptions != null) {
 
       _previewOffset(rawModel);
+
+      _offsetSidePlaced = true;
 
       return;
 
@@ -25608,6 +25625,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _newPointLeaderLine = null;
       _newPointDistanceEditorOpen = false;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
       _radialMenuScreenPosition = null;
       _activeSnapLabel = null;
     });
@@ -25654,6 +25672,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _newPointDistanceEditorOpen = false;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
 
       _activeSnapLabel = null;
 
@@ -26431,6 +26450,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _newPointDistanceEditorOpen = false;
       _newPointExactPlacement = false;
+      _newPointPlaced = false;
 
       _activeSnapLabel = null;
 
@@ -30356,6 +30376,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         setState(() {
           _offsetOptions = null;
           _offsetSide = null;
+          _offsetSidePlaced = false;
           _elementMovePreview = null;
         });
         _repaintPreview();
@@ -31855,6 +31876,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             } : {};
 
       _offsetSide = null;
+
+      _offsetSidePlaced = false;
 
       _offsetValid = false;
     _pendingDetachWallIds = null;
