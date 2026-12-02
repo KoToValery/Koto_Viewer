@@ -16,6 +16,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import 'architect_canvas_palette.dart';
 import 'architect_elevation_markers.dart';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import '../../bim_projects/controllers/bim_viewport_controller.dart';
 import '../../dxf_viewer/models/dxf_models.dart';
@@ -715,19 +716,23 @@ class Architect2dPainter extends CustomPainter {
         layerVisible: showFurniture,
         onlyServiceComponents: isCeilingPlan,
       );
+      _drawDecorativeElements(canvas, _elementLayerStorey);
+    }
+    if (layer != ArchitectPaintLayer.model) {
       if (componentPreview != null) {
         ArchitectElementsPainterHelper.drawComponents(
           palette: palette,
           canvas: canvas,
-          storey: ArchitectStorey(id: "preview", name: "preview", components: [componentPreview!]),
+          storey: ArchitectStorey(
+            id: 'preview',
+            name: 'preview',
+            components: [componentPreview!],
+          ),
           zoomScale: zoomScale,
           selectedElementId: componentPreview!.id,
           layerVisible: true,
         );
       }
-      _drawDecorativeElements(canvas, _elementLayerStorey);
-    }
-    if (layer != ArchitectPaintLayer.model) {
       if (layer == ArchitectPaintLayer.interaction) {
         _drawGridAxes(canvas);
         if (!isCeilingPlan) {
@@ -2866,52 +2871,33 @@ class Architect2dPainter extends CustomPainter {
 // === SECTION: [SEC-10-CORE] CORE OPERATIONS & HELPERS ===
 // --- SUBSECTION: [TAG:ARCH_PAINTER_SHOULD_REPAINT] Core Operations & Helpers: `shouldRepaint` (1 methods) ---
   @override
-  bool shouldRepaint(covariant Architect2dPainter oldDelegate) =>
-      l10n != oldDelegate.l10n ||
-      palette.isDark != oldDelegate.palette.isDark ||
-      layer != oldDelegate.layer ||
-      layer != ArchitectPaintLayer.model ||
-      !identical(_project, oldDelegate._project) ||
-      !identical(siteSetbackPreview, oldDelegate.siteSetbackPreview) ||
-      showSiteClearances != oldDelegate.showSiteClearances ||
-      showSiteParcelArea != oldDelegate.showSiteParcelArea ||
-      showContourLevels != oldDelegate.showContourLevels ||
-      showSurveyLevels != oldDelegate.showSurveyLevels ||
-      showProjectLevels != oldDelegate.showProjectLevels ||
-      viewport != oldDelegate.viewport ||
-      selectedZoneId != oldDelegate.selectedZoneId ||
-      selectedAxisId != oldDelegate.selectedAxisId ||
-      selectedElementId != oldDelegate.selectedElementId ||
-      doorPreview != oldDelegate.doorPreview ||
-      windowPreview != oldDelegate.windowPreview ||
-      openingClearances != oldDelegate.openingClearances ||
-      showOpeningClearanceBadges != oldDelegate.showOpeningClearanceBadges ||
-      polygonLeaderLine != oldDelegate.polygonLeaderLine ||
-      wallEndpointLeaderLine != oldDelegate.wallEndpointLeaderLine ||
-      newPointCandidate != oldDelegate.newPointCandidate ||
-      newPointHandleOffset != oldDelegate.newPointHandleOffset ||
-      newPointValid != oldDelegate.newPointValid ||
-      newPointLeaderLine != oldDelegate.newPointLeaderLine ||
-      handleOffsetLength != oldDelegate.handleOffsetLength ||
-      wallCutGuideLine != oldDelegate.wallCutGuideLine ||
-      wallCutAnchor != oldDelegate.wallCutAnchor ||
-      wallCutLine != oldDelegate.wallCutLine ||
-      mirrorAnchor != oldDelegate.mirrorAnchor ||
-      mirrorAxisLine != oldDelegate.mirrorAxisLine ||
-      splitPoint1 != oldDelegate.splitPoint1 ||
-      splitPerpendicularGuide != oldDelegate.splitPerpendicularGuide ||
-      splitCutLine != oldDelegate.splitCutLine ||
-      activeOvershoot != oldDelegate.activeOvershoot ||
-      showUpperOverhangs != oldDelegate.showUpperOverhangs ||
-      showFurniture != oldDelegate.showFurniture ||
-      planMode != oldDelegate.planMode ||
-      componentPreview != oldDelegate.componentPreview ||
-      activeEllipsePreview != oldDelegate.activeEllipsePreview ||
-      upperOverhangs != oldDelegate.upperOverhangs ||
-      isZoneTableSelected != oldDelegate.isZoneTableSelected ||
-      zoneTableDragPreviewOrigin != oldDelegate.zoneTableDragPreviewOrigin ||
-      _zoomScale != oldDelegate._zoomScale ||
-      underlayDoc != oldDelegate.underlayDoc ||
-      dragController != oldDelegate.dragController ||
-      localizeSnap != oldDelegate.localizeSnap;
+  bool shouldRepaint(covariant Architect2dPainter oldDelegate) {
+    if (layer != ArchitectPaintLayer.model) return true;
+    return l10n != oldDelegate.l10n ||
+        palette.isDark != oldDelegate.palette.isDark ||
+        layer != oldDelegate.layer ||
+        !identical(_project, oldDelegate._project) ||
+        !identical(siteSetbackPreview, oldDelegate.siteSetbackPreview) ||
+        showSiteClearances != oldDelegate.showSiteClearances ||
+        showSiteParcelArea != oldDelegate.showSiteParcelArea ||
+        showContourLevels != oldDelegate.showContourLevels ||
+        showSurveyLevels != oldDelegate.showSurveyLevels ||
+        showProjectLevels != oldDelegate.showProjectLevels ||
+        viewport != oldDelegate.viewport ||
+        selectedZoneId != oldDelegate.selectedZoneId ||
+        selectedAxisId != oldDelegate.selectedAxisId ||
+        selectedElementId != oldDelegate.selectedElementId ||
+        !setEquals(selectedElementIds, oldDelegate.selectedElementIds) ||
+        activeOvershoot != oldDelegate.activeOvershoot ||
+        showUpperOverhangs != oldDelegate.showUpperOverhangs ||
+        showFurniture != oldDelegate.showFurniture ||
+        planMode != oldDelegate.planMode ||
+        upperOverhangs != oldDelegate.upperOverhangs ||
+        isZoneTableSelected != oldDelegate.isZoneTableSelected ||
+        _zoomScale != oldDelegate._zoomScale ||
+        underlayDoc != oldDelegate.underlayDoc ||
+        dragController != oldDelegate.dragController ||
+        paintGrid != oldDelegate.paintGrid ||
+        paintOrigin != oldDelegate.paintOrigin;
+  }
 }

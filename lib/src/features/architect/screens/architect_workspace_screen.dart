@@ -42,7 +42,11 @@ import '../widgets/architect_curving_edge_overlay.dart';
 import '../services/architect_command_preview.dart';
 import '../../bim_editing/commands/bim_edit_history.dart';
 import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
+import '../../bim_editing/widgets/bim_desktop_status_bar.dart';
+import '../../../core/platform/desktop_file_drop_service.dart';
 import '../../../core/services/ui_settings_service.dart';
+import '../widgets/architect_desktop_inspector_panel.dart';
+import '../widgets/architect_tool_catalog.dart';
 
 import '../models/architect_floor_drain.dart';
 import '../services/architect_decorative_library_service.dart';
@@ -1889,6 +1893,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   final ValueNotifier<int> _previewRevision = ValueNotifier(0);
 
+  final ValueNotifier<int> _underlayPreviewRevision = ValueNotifier(0);
+
+  final ValueNotifier<int> _modelPreviewRevision = ValueNotifier(0);
+
+  final ValueNotifier<BimStatusPointer> _statusPointerNotifier =
+      ValueNotifier(const BimStatusPointer());
+
+  ArchitectProject? _lastModelPaintProject;
+
+  List<ArchitectSiteSegment>? _lastModelPaintSetback;
+
+  bool _lastModelPaintDragActive = false;
+
+  bool _showDesktopInspector = true;
+
   Object? _toolUiState;
 
   int _interactionEpoch = 0;
@@ -3334,6 +3353,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _previewRevision.value++;
 
+    if ((_dragController.isActive && _dragController.isUnderlay) ||
+        _underlayRotationPreview != null ||
+        _cadDragPreview != null ||
+        _rasterDragPreview != null ||
+        _rasterCalibrationStep > 0 ||
+        _underlayCropEditor.active ||
+        _elementMovePreview != null) {
+      _underlayPreviewRevision.value++;
+    }
+
+    final currentModelProject = _drawingProject;
+    final currentSetback = _siteSetbackPreview;
+    final currentDragActive = _dragController.isActive;
+    if (!identical(_lastModelPaintProject, currentModelProject) ||
+        !identical(_lastModelPaintSetback, currentSetback) ||
+        _lastModelPaintDragActive != currentDragActive) {
+      _lastModelPaintProject = currentModelProject;
+      _lastModelPaintSetback = currentSetback;
+      _lastModelPaintDragActive = currentDragActive;
+      _modelPreviewRevision.value++;
+    }
+
     // Tool configuration/selection changes refresh controls; pointer coordinates
 
     // only refresh the interaction painter and the tool's own HUD listeners.
@@ -3711,6 +3752,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _showUnderlay = preferences.getBool('architect_show_underlay') ?? true;
 
+        _showDesktopInspector =
+            preferences.getBool('architect_desktop_inspector') ?? true;
+
         final core = preferences.getDouble('architect_axis_wall_core') ?? .25;
 
         _axisWallCoreThickness = core.isFinite && core >= .001 ? core : .25;
@@ -3791,6 +3835,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       await writeBool('architect_drawing_grid', _showDrawingGrid);
       await writeBool('architect_magnetic_snap', _magnetEnabled);
       await writeBool('architect_show_underlay', _showUnderlay);
+      await writeBool('architect_desktop_inspector', _showDesktopInspector);
       await writeDouble('architect_axis_wall_core', _axisWallCoreThickness);
       await writeDouble('architect_handle_offset_length', _handleOffsetLength);
       await writeString('architect_display_units', _project.units.name);
@@ -3804,6 +3849,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
 
+
+  void _toggleDesktopInspector() =>
+      _changeViewPreference(() => _showDesktopInspector = !_showDesktopInspector);
 
   void _changeViewPreference(VoidCallback change) {
 
@@ -5242,6 +5290,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     bool refresh = false,
     bool includeRaster = false,
     bool replaceCurrent = false,
+    File? preselectedFile,
   }) async {
     if (_underlayBusy || !mounted) return;
     final ownerId = _underlayOwnerId;
@@ -5277,8 +5326,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final pickFile = includeRaster
           ? BimUnderlayPickerHelper.pickArchitectUnderlayFile
           : BimUnderlayPickerHelper.pickCadUnderlayFile;
-      final file = reload ? external : await pickFile(context);
+      final file = reload
+          ? external
+          : (preselectedFile ?? await pickFile(context));
       if (file == null || !hasTarget()) return;
+      final isSupportedPreselected = preselectedFile != null &&
+          (includeRaster
+              ? BimUnderlayPickerHelper.isArchitectUnderlayFile(file)
+              : BimUnderlayPickerHelper.isCadFile(file));
+      if (preselectedFile != null && !isSupportedPreselected) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.architectUnderlayUnsupportedFormat)),
+        );
+        return;
+      }
       importingRaster = includeRaster && !BimUnderlayPickerHelper.isCadFile(file);
       if (importingRaster) {
         autoStraightenRasterId = await _importRasterUnderlay(
@@ -5413,6 +5474,38 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       await prepared?.dispose();
     }
+  }
+
+  void _handleDroppedFiles(List<String> paths) {
+    if (!mounted ||
+        _underlayBusy ||
+        _is3DView ||
+        _printPreview ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    File? supported;
+    for (final rawPath in paths) {
+      final candidate = File(rawPath);
+      if (candidate.existsSync() &&
+          BimUnderlayPickerHelper.isArchitectUnderlayFile(candidate)) {
+        supported = candidate;
+        break;
+      }
+    }
+    if (supported == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(context.l10n.architectUnderlayUnsupportedFormat)),
+      );
+      return;
+    }
+    unawaited(
+      _loadExternalUnderlayForStorey(
+        storeyId: _project.activeStoreyId,
+        includeRaster: true,
+        preselectedFile: supported,
+      ),
+    );
   }
 
   void _toggleCadOriginLock(bool value) {
@@ -9173,6 +9266,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
     }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyI) {
+      if (_is3DView ||
+          _printPreview ||
+          MediaQuery.sizeOf(context).width < 1100) {
+        return KeyEventResult.ignored;
+      }
+      _toggleDesktopInspector();
+      return KeyEventResult.handled;
+    }
     if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.f3) {
       return _toggleSnapShortcut()
           ? KeyEventResult.handled
@@ -11733,6 +11835,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _commands.addListener(_onModelChanged);
     _viewport.addListener(_onTouchViewportChanged);
+    DesktopFileDropService.instance.addListener(_handleDroppedFiles);
 
     unawaited(_loadWorkspacePreferences());
 
@@ -11996,9 +12099,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _viewport.dispose();
 
+    DesktopFileDropService.instance.removeListener(_handleDroppedFiles);
+
     _camera3D.dispose();
 
     _previewRevision.dispose();
+
+    _underlayPreviewRevision.dispose();
+
+    _modelPreviewRevision.dispose();
+
+    _statusPointerNotifier.dispose();
 
     _workspaceFocusNode.dispose();
 
@@ -16948,7 +17059,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  void _updateStatusPointer(Offset? modelPoint, {String? snapLabel}) {
+    final next = BimStatusPointer(
+      coordMeters: modelPoint,
+      snapLabel: snapLabel,
+    );
+    if (_statusPointerNotifier.value != next) {
+      _statusPointerNotifier.value = next;
+    }
+  }
+
+  void _clearStatusPointer() {
+    _updateStatusPointer(null);
+  }
+
   void _onPointerHover(PointerHoverEvent event) {
+    final hoverModel = _screenToModel(event.localPosition);
+    _updateStatusPointer(hoverModel);
     if (_stairDraft != null) {
       _touchInput = false;
       _aimFreeStair(event.localPosition);
@@ -16969,6 +17096,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _touchInput = false;
     _newPointDragOffset = Offset.zero;
     _updatePointerPreview(event.localPosition);
+    _updateStatusPointer(
+      _cursorModel ?? hoverModel,
+      snapLabel: _localizedSnapLabel(_activeSnapLabel),
+    );
 
   }
 
@@ -36217,6 +36348,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                         ),
 
+                      if (!compactActions &&
+                          !_is3DView &&
+                          MediaQuery.sizeOf(context).width >= 1100)
+                        IconButton(
+                          key: const ValueKey('architect-inspector-toggle'),
+                          tooltip: l10n.desktopInspectorTooltip,
+                          icon: Icon(
+                            Icons.view_sidebar_rounded,
+                            color: _showDesktopInspector
+                                ? const Color(0xFF00E5FF)
+                                : Colors.white54,
+                          ),
+                          onPressed: _toggleDesktopInspector,
+                        ),
+
                       if (compactActions)
 
                         PopupMenuButton<String>(
@@ -37828,6 +37974,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   ],
       );
 
+      final workspaceWidth = MediaQuery.sizeOf(context).width;
+      final showInspector =
+          workspaceWidth >= 1100 &&
+          _showDesktopInspector &&
+          showTools &&
+          !_is3DView &&
+          !_printPreview;
+      final showDesktopStatus =
+          workspaceWidth >= 900 && !_is3DView && !_printPreview;
+      final (_, toolLabel) = _activeTool.presentation(l10n);
+      final (toolIcon, _) = _activeTool.presentation(l10n);
+
       return Scaffold(
         backgroundColor: const Color(0xFF141419),
         appBar: appBar,
@@ -37852,6 +38010,25 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       child: categories,
                     ),
                   Expanded(child: viewport),
+                  if (showInspector)
+                    ArchitectDesktopInspectorPanel(
+                      project: _project,
+                      activeTool: _activeTool,
+                      selectedIds: _effectiveSelection,
+                      onClose: _toggleDesktopInspector,
+                      onOpenProperties: _showProperties,
+                      onStartDrag:
+                          _effectiveSelection.isNotEmpty &&
+                                  !_dragController.isActive
+                              ? _startDragSession
+                              : null,
+                      onClearSelection: _clearSelection,
+                      onDeleteSelection: _deleteSelection,
+                      onAddUnderlay: _addUnderlay,
+                      onOpenLayers: _openLayersDialog,
+                      onOpenSettings: _showWorkspaceSettings,
+                      onToggle3D: _toggle3DView,
+                    ),
                 ],
               ),
             ),
@@ -37861,6 +38038,30 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         )
                   : const SizedBox.shrink(),
                 ),
+            if (showDesktopStatus)
+              BimDesktopStatusBar(
+                activeToolLabel: toolLabel,
+                activeToolIcon: toolIcon,
+                pointerListenable: _statusPointerNotifier,
+                formatCoordinates: (p) =>
+                    'X: ${_project.formatLength(p.dx)}  Y: ${_project.formatLength(p.dy)}',
+                storeyLabel: _project.activeStorey.name,
+                selectedCount: _effectiveSelection.length,
+                zoomListenable: _viewport,
+                zoomLabelBuilder: () =>
+                    '${(_viewport.scale / 50.0 * 100).clamp(1, 99999).round()}%',
+                snapEnabled: _magnetEnabled,
+                onToggleSnap: _toggleSnapShortcut,
+                orthoEnabled: _orthoEnabled,
+                onToggleOrtho: _toggleOrthoShortcut,
+                gridEnabled: _showDrawingGrid,
+                onToggleGrid: () => _changeViewPreference(
+                  () => _showDrawingGrid = !_showDrawingGrid,
+                ),
+                inspectorOpen: _showDesktopInspector,
+                onToggleInspector:
+                    workspaceWidth >= 1100 ? _toggleDesktopInspector : null,
+              ),
           ],
         ),
       );
@@ -41380,6 +41581,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         onToolHover: _onPointerHover,
 
+        onPointerExit: _clearStatusPointer,
+
         onToolUp: _onPointerUp,
 
         onToolCancel: () {
@@ -41429,7 +41632,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             RepaintBoundary(
               child: ValueListenableBuilder<int>(
-                valueListenable: _previewRevision,
+                valueListenable: _underlayPreviewRevision,
                 builder: (_, _, _) => CustomPaint(
                   painter: ArchitectUnderlayPainter(
                     palette: _canvasPalette,
@@ -41564,7 +41767,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
               child: ValueListenableBuilder<int>(
 
-                valueListenable: _previewRevision,
+                valueListenable: _modelPreviewRevision,
 
                 builder: (_, revision, child) => CustomPaint(
 

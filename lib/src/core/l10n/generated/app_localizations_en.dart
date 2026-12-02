@@ -14768,4 +14768,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectTextureSeam => 'Standing seam';
+
+  @override
+  String get desktopInspectorTitle => 'Inspector';
+
+  @override
+  String get desktopInspectorTooltip => 'Toggle inspector panel (Ctrl+I)';
+
+  @override
+  String get desktopInspectorActiveTool => 'Active tool';
+
+  @override
+  String get desktopInspectorActiveStorey => 'Active storey';
+
+  @override
+  String desktopInspectorStoreyCounts(int walls, int columns, int slabs) {
+    return '$walls walls · $columns cols · $slabs slabs';
+  }
+
+  @override
+  String desktopInspectorSelectionCount(int count) {
+    return '$count elements selected';
+  }
+
+  @override
+  String get desktopInspectorNoSelectionHint =>
+      'Select an element to inspect properties, or drag and drop a DWG, DXF, PDF, or image file onto the canvas.';
+
+  @override
+  String get desktopInspectorDropHint => 'Drag & drop DWG, DXF, PDF, or image';
+
+  @override
+  String get desktopInspectorDimensions => 'Dimensions';
+
+  @override
+  String get desktopInspectorActions => 'Actions';
+
+  @override
+  String get desktopStatusSnapShort => 'Snap';
+
+  @override
+  String desktopStatusSelectedCount(int count) {
+    return '$count selected';
+  }
 }

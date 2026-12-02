@@ -20,6 +20,7 @@ import '../bim_editing/interaction/bim_drag_session.dart';
 import '../bim_editing/interaction/bim_polygon_editor.dart';
 import '../bim_editing/interaction/bim_transform_navigation.dart';
 import '../bim_editing/widgets/bim_editing_viewport.dart';
+import '../bim_editing/widgets/bim_desktop_status_bar.dart';
 import '../bim_editing/properties/bim_distance_unit.dart';
 import '../bim_editing/widgets/bim_numeric_keypad.dart';
 import 'dart:math' as math;
@@ -495,6 +496,9 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   bool _toolPointerActive = false;
   bool _mouseHoverActive = false;
   bool _spacePanHeld = false;
+  final ValueNotifier<int> _hoverPreviewRevision = ValueNotifier(0);
+  final ValueNotifier<BimStatusPointer> _statusPointerNotifier =
+      ValueNotifier(const BimStatusPointer());
   PointerDeviceKind? _activePointerKind;
   double _renderScale = 1.0;
   Timer? _scaleSettleTimer;
@@ -651,6 +655,8 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       _document.layers[entry.key]?.isVisible = entry.value;
     }
     _transformController.dispose();
+    _hoverPreviewRevision.dispose();
+    _statusPointerNotifier.dispose();
     _workspaceFocusNode.dispose();
     super.dispose();
   }
@@ -780,32 +786,54 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
     };
   }
 
-  void _clearMouseHover() {
+  String? _localizedSnapTypeLabel(DxfSnapType? type) {
+    if (type == null || !mounted) return null;
+    final l = context.l10n;
+    return switch (type) {
+      DxfSnapType.endpoint => l.snapEndpoint,
+      DxfSnapType.intersection => l.snapIntersection,
+      DxfSnapType.apparentIntersection => l.snapApparentIntersection,
+      DxfSnapType.midpoint => l.snapMidpoint,
+      DxfSnapType.center => l.snapCenter,
+      DxfSnapType.quadrant => l.snapQuadrant,
+      DxfSnapType.nearest => l.snapNearest,
+      DxfSnapType.perpendicular => l.snapPerpendicular,
+      DxfSnapType.point => l.snapPoint,
+    };
+  }
+
+  void _clearMouseHover({bool clearStatus = true}) {
+    if (clearStatus) {
+      _statusPointerNotifier.value = const BimStatusPointer();
+    }
     if (!_mouseHoverActive) return;
-    setState(() {
-      _mouseHoverActive = false;
-      if (!_isPlacingWithHold &&
-          !_isMovingColumn &&
-          !_isMovingShearWall &&
-          !_isMovingOpening &&
-          !(_activeTool == StructuralDrawTool.measure &&
-              _measurementStartCad != null)) {
-        _touchScreenPos = null;
-        _targetScreenPos = null;
-        _snappedScreenPos = null;
-        _snappedScreenPositions = [];
-        _activeSnap = null;
-        _activeMagneticGuides = null;
-        _activeDynamicDimensionLine = null;
-        _liveDimensionText = null;
-        _currentCadCoord = null;
-      }
-    });
+    _mouseHoverActive = false;
+    if (!_isPlacingWithHold &&
+        !_isMovingColumn &&
+        !_isMovingShearWall &&
+        !_isMovingOpening &&
+        !(_activeTool == StructuralDrawTool.measure &&
+            _measurementStartCad != null)) {
+      _touchScreenPos = null;
+      _targetScreenPos = null;
+      _snappedScreenPos = null;
+      _snappedScreenPositions = [];
+      _activeSnap = null;
+      _activeMagneticGuides = null;
+      _activeDynamicDimensionLine = null;
+      _liveDimensionText = null;
+      _currentCadCoord = null;
+    }
+    _hoverPreviewRevision.value++;
   }
 
   void _handlePointerHover(PointerHoverEvent event) {
-    if (_viewportSize == Size.zero ||
-        _toolPointerActive ||
+    if (_viewportSize == Size.zero) return;
+    final rawCad = _screenToCad(event.localPosition);
+    _statusPointerNotifier.value = BimStatusPointer(
+      coordMeters: rawCad / _cadUnitsPerMeter,
+    );
+    if (_toolPointerActive ||
         _isEditingSlab ||
         _duplicateDraft != null ||
         _beamMove != null ||
@@ -823,18 +851,24 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
     }
     if (_activeTool == StructuralDrawTool.select ||
         _activeTool == StructuralDrawTool.layers) {
-      _clearMouseHover();
+      _clearMouseHover(clearStatus: false);
       return;
     }
     if ((_activeTool == StructuralDrawTool.column ||
             _activeTool == StructuralDrawTool.shearWall) &&
         _hasSelectedElement) {
-      _clearMouseHover();
+      _clearMouseHover(clearStatus: false);
       return;
     }
     _activePointerKind = PointerDeviceKind.mouse;
     _mouseHoverActive = true;
-    _updatePointer(event.localPosition, isMouse: true);
+    _updatePointer(event.localPosition, isMouse: true, notify: false);
+    final coordCad = _currentCadCoord ?? rawCad;
+    _statusPointerNotifier.value = BimStatusPointer(
+      coordMeters: coordCad / _cadUnitsPerMeter,
+      snapLabel: _localizedSnapTypeLabel(_activeSnap?.type),
+    );
+    _hoverPreviewRevision.value++;
   }
 
   void _showShortcutToast(String message) {
@@ -4417,9 +4451,9 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
     });
   }
 
-  void _updatePointer(Offset screenPos, {bool isMouse = false}) {
+  void _updatePointer(Offset screenPos, {bool isMouse = false, bool notify = true}) {
     if (_activeTool == StructuralDrawTool.measure) {
-      _updateMeasurementPointer(screenPos, isMouse: isMouse);
+      _updateMeasurementPointer(screenPos, isMouse: isMouse, notify: notify);
       return;
     }
     final touchPos = screenPos;
@@ -5013,16 +5047,25 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       }
     }
 
-    setState(() {
+    void applyPointerState() {
       _touchScreenPos = touchPos;
       _targetScreenPos = targetPos;
       _snappedScreenPos = snappedScreen;
       _activeSnap = snap;
       _currentCadCoord = effectiveCad;
-    });
+    }
+    if (notify) {
+      setState(applyPointerState);
+    } else {
+      applyPointerState();
+    }
   }
 
-  void _updateMeasurementPointer(Offset screenPos, {required bool isMouse}) {
+  void _updateMeasurementPointer(
+    Offset screenPos, {
+    required bool isMouse,
+    bool notify = true,
+  }) {
     final target = isMouse ? screenPos : screenPos - const Offset(0, 56);
     final raw = _screenToCad(target);
     DxfSnapResult? snap;
@@ -5065,7 +5108,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       );
       snap = result.snap;
       _activeMagneticGuides = result.guides;
-      if (snap != null && (_activeSnap?.point != snap.point ||
+      if (!isMouse && snap != null && (_activeSnap?.point != snap.point ||
           _activeSnap?.type != snap.type)) {
         HapticFeedback.selectionClick();
       }
@@ -5073,7 +5116,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
     final effective = snap?.point ?? raw;
     final distance = _measurementStartCad == null ? null :
         (effective - _measurementStartCad!).distance / _cadUnitsPerMeter;
-    setState(() {
+    void applyMeasurementState() {
       _touchScreenPos = screenPos;
       _targetScreenPos = target;
       _snappedScreenPos = snap == null ? null : _cadToScreen(snap.point);
@@ -5083,7 +5126,12 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       _liveDimensionText = distance == null ? null : distance >= 1
           ? '${distance.toStringAsFixed(2)} m'
           : '${(distance * 100).toStringAsFixed(1)} cm';
-    });
+    }
+    if (notify) {
+      setState(applyMeasurementState);
+    } else {
+      applyMeasurementState();
+    }
   }
 
   bool get _measurementTracksParallel {
@@ -8212,46 +8260,14 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
         ),
         actions: _buildAppBarActions(context),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          _viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
+      body: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
 
-          Offset? previewAxisStart;
-          Offset? previewAxisEnd;
-          if (_activeTool == StructuralDrawTool.gridAxis &&
-              _firstWallEdgeStartCad != null &&
-              _firstWallEdgeEndCad != null &&
-              _currentCadCoord != null) {
-            final double fitScale = _getCadFitScale();
-            final double currentScale = _transformController.value.getMaxScaleOnAxis();
-            final double toleranceCad = 36.0 / (fitScale * currentScale.clamp(0.001, 10000.0));
-            final seg2 = _findClosestSegmentInCad(_currentCadCoord!, toleranceCad * 2.0,
-            );
-            if (seg2 != null) {
-              final rawPreviewAxis = StructuralGridAxis.fromTwoSegments(
-                id: 'preview',
-                name: _getSuggestedAxisName(_firstWallEdgeStartCad!, _firstWallEdgeEndCad!,
-                ),
-                a1: _firstWallEdgeStartCad!,
-                a2: _firstWallEdgeEndCad!,
-                b1: seg2.$1,
-                b2: seg2.$2,
-                extensionLength: 1.5 * _cadUnitsPerMeter,
-              );
-              if (rawPreviewAxis != null) {
-                final existingParallel = _project.activeStorey.gridAxes
-                    .where((a) => a.isParallelTo(rawPreviewAxis))
-                    .firstOrNull;
-                final previewAxis = existingParallel != null
-                    ? rawPreviewAxis.alignWith(existingParallel)
-                    : rawPreviewAxis;
-                previewAxisStart = previewAxis.start;
-                previewAxisEnd = previewAxis.end;
-              }
-            }
-          }
-
-          return Stack(
+                return Stack(
             fit: StackFit.expand,
             children: [
               // One shared owner routes tools and camera; rendering adds no gestures.
@@ -8315,8 +8331,43 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
                             ),
                             // Structural Elements Layer (Columns, Walls, Slabs, Ghost Story, Cantilever badges)
                             Positioned.fill(
-                              child: CustomPaint(
-                                painter: Structural2dPainter(
+                              child: ValueListenableBuilder<int>(
+                                valueListenable: _hoverPreviewRevision,
+                                builder: (_, _, _) {
+                                  Offset? previewAxisStart;
+                                  Offset? previewAxisEnd;
+                                  if (_activeTool == StructuralDrawTool.gridAxis &&
+                                      _firstWallEdgeStartCad != null &&
+                                      _firstWallEdgeEndCad != null &&
+                                      _currentCadCoord != null) {
+                                    final double fitScale = _getCadFitScale();
+                                    final double currentScale = _transformController.value.getMaxScaleOnAxis();
+                                    final double toleranceCad = 36.0 / (fitScale * currentScale.clamp(0.001, 10000.0));
+                                    final seg2 = _findClosestSegmentInCad(_currentCadCoord!, toleranceCad * 2.0);
+                                    if (seg2 != null) {
+                                      final rawPreviewAxis = StructuralGridAxis.fromTwoSegments(
+                                        id: 'preview',
+                                        name: _getSuggestedAxisName(_firstWallEdgeStartCad!, _firstWallEdgeEndCad!),
+                                        a1: _firstWallEdgeStartCad!,
+                                        a2: _firstWallEdgeEndCad!,
+                                        b1: seg2.$1,
+                                        b2: seg2.$2,
+                                        extensionLength: 1.5 * _cadUnitsPerMeter,
+                                      );
+                                      if (rawPreviewAxis != null) {
+                                        final existingParallel = _project.activeStorey.gridAxes
+                                            .where((a) => a.isParallelTo(rawPreviewAxis))
+                                            .firstOrNull;
+                                        final previewAxis = existingParallel != null
+                                            ? rawPreviewAxis.alignWith(existingParallel)
+                                            : rawPreviewAxis;
+                                        previewAxisStart = previewAxis.start;
+                                        previewAxisEnd = previewAxis.end;
+                                      }
+                                    }
+                                  }
+                                  return CustomPaint(
+                                    painter: Structural2dPainter(
                                   currentStorey: _withBeamMove(_withDuplicate((_axisPreviewProject ?? _project).activeStorey,
                                   ),
                                 ),
@@ -8421,6 +8472,8 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
                                   cadToScene: _cadToScene,
                                   cadScale: _getCadFitScale(),
                                 ),
+                              );
+                                },
                               ),
                             ),
                             if (_isFilteringUnderlay)
@@ -8466,66 +8519,73 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
               ),
 
               // 2. Screen-Space Offset Target Pointer with Stem Guideline & Live Dimensioning
-              if ((_isPlacingWithHold ||
-                      _mouseHoverActive ||
-                      _isMovingColumn ||
-                      _isMovingShearWall ||
-                      _isMovingOpening ||
-                      (_activeTool == StructuralDrawTool.measure &&
-                          _measurementStartCad != null)) &&
-                  _touchScreenPos != null &&
-                  _targetScreenPos != null)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: StructuralPointerOverlay(
-                      painter: StructuralPointerPainter(
-                        touchPos: _touchScreenPos!,
-                        targetPos: _targetScreenPos!,
-                        placementPos: _currentCadCoord != null ? _cadToScreen(_currentCadCoord!) : null,
-                        previewElementPolygon: _pointerElementPolygon(),
-                        snappedPos: _snappedScreenPos,
-                        snappedPositions: _snappedScreenPositions,
-                        snapType: _activeSnap?.type,
-                        activeTool: _isMovingOpening
-                            ? StructuralDrawTool.slabOpening
-                            : (_isMovingColumn
-                                ? StructuralDrawTool.column
-                                : (_isMovingShearWall
-                                    ? StructuralDrawTool.shearWall
-                                    : _activeTool)),
-                        previewColumn: _isMovingColumn
-                            ? _selectedColumn!.copyWith(
-                                width: _selectedColumn!.width / _cadUnitsPerMeter,
-                                height: _selectedColumn!.height / _cadUnitsPerMeter,
-                              )
-                            : _currentColumnPreset,
-                        previewWallLengthScreen: _isMovingShearWall
-                            ? (_selectedShearWall!.length * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis())
-                            : (_currentWallLength * _cadUnitsPerMeter * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis()),
-                        previewWallThicknessScreen: _isMovingShearWall
-                            ? (_selectedShearWall!.thickness * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis())
-                            : (_currentWallThickness * _cadUnitsPerMeter * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis()),
-                        previewWallRotationRad: _isMovingShearWall
-                            ? _selectedShearWall!.rotationRad
-                            : _currentWallRotationRad,
-                        wallStartPos: _wallStartCad != null ? _cadToScreen(_wallStartCad!) : null,
-                        beamStartPos: _beamStartCad != null ? _cadToScreen(_beamStartCad!) : null,
-                        slabStartCornerPos: _slabStartCornerCad != null ? _cadToScreen(_slabStartCornerCad!) : null,
-                        openingStartCornerPos: _openingStartCad != null ? _cadToScreen(_openingStartCad!) : null,
-                        measureStartPos: _measurementStartCad != null ? _cadToScreen(_measurementStartCad!) : null,
-                        previewOpeningSize: _getPreviewOpeningSize(),
-                        previewOpeningPolygon: _getPreviewOpeningScreenPolygon(),
-                        slabPoints: _slabPointsCad.map(_cadToScreen).toList(),
-                        openingPoints: _openingPointsCad.map(_cadToScreen).toList(),
-                        activeOpeningType: _currentOpeningType,
-                        liveDimensionText: _liveDimensionText,
-                        measurementParallel: _measurementTracksParallel,
-                        scale: _cadUnitsPerMeter * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis(),
-                        l10n: context.l10n,
+              Positioned.fill(
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _hoverPreviewRevision,
+                  builder: (context, _, _) {
+                    if (!(_isPlacingWithHold ||
+                            _mouseHoverActive ||
+                            _isMovingColumn ||
+                            _isMovingShearWall ||
+                            _isMovingOpening ||
+                            (_activeTool == StructuralDrawTool.measure &&
+                                _measurementStartCad != null)) ||
+                        _touchScreenPos == null ||
+                        _targetScreenPos == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return IgnorePointer(
+                      child: StructuralPointerOverlay(
+                        painter: StructuralPointerPainter(
+                          touchPos: _touchScreenPos!,
+                          targetPos: _targetScreenPos!,
+                          placementPos: _currentCadCoord != null ? _cadToScreen(_currentCadCoord!) : null,
+                          previewElementPolygon: _pointerElementPolygon(),
+                          snappedPos: _snappedScreenPos,
+                          snappedPositions: _snappedScreenPositions,
+                          snapType: _activeSnap?.type,
+                          activeTool: _isMovingOpening
+                              ? StructuralDrawTool.slabOpening
+                              : (_isMovingColumn
+                                  ? StructuralDrawTool.column
+                                  : (_isMovingShearWall
+                                      ? StructuralDrawTool.shearWall
+                                      : _activeTool)),
+                          previewColumn: _isMovingColumn
+                              ? _selectedColumn!.copyWith(
+                                  width: _selectedColumn!.width / _cadUnitsPerMeter,
+                                  height: _selectedColumn!.height / _cadUnitsPerMeter,
+                                )
+                              : _currentColumnPreset,
+                          previewWallLengthScreen: _isMovingShearWall
+                              ? (_selectedShearWall!.length * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis())
+                              : (_currentWallLength * _cadUnitsPerMeter * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis()),
+                          previewWallThicknessScreen: _isMovingShearWall
+                              ? (_selectedShearWall!.thickness * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis())
+                              : (_currentWallThickness * _cadUnitsPerMeter * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis()),
+                          previewWallRotationRad: _isMovingShearWall
+                              ? _selectedShearWall!.rotationRad
+                              : _currentWallRotationRad,
+                          wallStartPos: _wallStartCad != null ? _cadToScreen(_wallStartCad!) : null,
+                          beamStartPos: _beamStartCad != null ? _cadToScreen(_beamStartCad!) : null,
+                          slabStartCornerPos: _slabStartCornerCad != null ? _cadToScreen(_slabStartCornerCad!) : null,
+                          openingStartCornerPos: _openingStartCad != null ? _cadToScreen(_openingStartCad!) : null,
+                          measureStartPos: _measurementStartCad != null ? _cadToScreen(_measurementStartCad!) : null,
+                          previewOpeningSize: _getPreviewOpeningSize(),
+                          previewOpeningPolygon: _getPreviewOpeningScreenPolygon(),
+                          slabPoints: _slabPointsCad.map(_cadToScreen).toList(),
+                          openingPoints: _openingPointsCad.map(_cadToScreen).toList(),
+                          activeOpeningType: _currentOpeningType,
+                          liveDimensionText: _liveDimensionText,
+                          measurementParallel: _measurementTracksParallel,
+                          scale: _cadUnitsPerMeter * _getCadFitScale() * _transformController.value.getMaxScaleOnAxis(),
+                          l10n: context.l10n,
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
+              ),
 
               // 3. Floor slab reference and trace status.
               if (widget.bimContext != null && _project.activeStorey.slabs.isNotEmpty)
@@ -8875,6 +8935,22 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
             ],
           );
         },
+      ),
+          ),
+          if (MediaQuery.sizeOf(context).width >= 900)
+            BimDesktopStatusBar(
+              activeToolLabel: _activeTool.label(context.l10n),
+              activeToolIcon: _activeTool.iconId,
+              pointerListenable: _statusPointerNotifier,
+              storeyLabel: _project.activeStorey.elevationLabel,
+              selectedCount: _hasSelectedElement ? 1 : 0,
+              zoomListenable: _transformController,
+              zoomLabelBuilder: () =>
+                  '${(_transformController.value.getMaxScaleOnAxis() * 100).clamp(1, 99999).round()}%',
+              snapEnabled: _snapEnabled,
+              onToggleSnap: _toggleSnapShortcut,
+            ),
+        ],
       ),
       ),
     );

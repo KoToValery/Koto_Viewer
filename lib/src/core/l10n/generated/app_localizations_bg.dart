@@ -14816,4 +14816,48 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectTextureSeam => 'Фалцова ламарина';
+
+  @override
+  String get desktopInspectorTitle => 'Инспектор';
+
+  @override
+  String get desktopInspectorTooltip => 'Покажи/скрий панел Инспектор (Ctrl+I)';
+
+  @override
+  String get desktopInspectorActiveTool => 'Активен инструмент';
+
+  @override
+  String get desktopInspectorActiveStorey => 'Активен етаж';
+
+  @override
+  String desktopInspectorStoreyCounts(int walls, int columns, int slabs) {
+    return '$walls стени · $columns колони · $slabs плочи';
+  }
+
+  @override
+  String desktopInspectorSelectionCount(int count) {
+    return '$count избрани елемента';
+  }
+
+  @override
+  String get desktopInspectorNoSelectionHint =>
+      'Изберете елемент за преглед на свойствата или провлачете DWG, DXF, PDF или изображение върху чертежа.';
+
+  @override
+  String get desktopInspectorDropHint =>
+      'Провлачете DWG, DXF, PDF или изображение';
+
+  @override
+  String get desktopInspectorDimensions => 'Размери';
+
+  @override
+  String get desktopInspectorActions => 'Действия';
+
+  @override
+  String get desktopStatusSnapShort => 'Прилепване';
+
+  @override
+  String desktopStatusSelectedCount(int count) {
+    return '$count избр.';
+  }
 }
