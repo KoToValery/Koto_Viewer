@@ -299,7 +299,7 @@ class ArchitectDoor {
     FenestrationElevationDetail detailLevel =
         FenestrationElevationDetail.full3D,
   }) {
-    architectDrawingSources(canvas, {id}, 'opening');
+    architectDrawingSources(canvas, {id}, 'wall');
     final wallVec = wallEnd - wallStart;
     final wallLen = wallVec.distance;
     if (wallLen < 1e-4) return;
@@ -319,6 +319,7 @@ class ArchitectDoor {
         : resolvedStyle;
     if (effectiveStyle != null) {
       effectiveStyle.paintPlan2D(
+        elementId: id,
         canvas: canvas,
         palette: palette,
         wallStart: wallStart,
@@ -413,7 +414,7 @@ class ArchitectDoor {
       architectDrawKnockout(canvas, openingPath, palette.background);
     }
 
-    // 2. Wall jamb cut lines (Линии на зида при светлия отвор)
+    // 2. Wall jamb cut lines (Линии на зида при светлия отвор) - stay on A-WALL
     if (!wallGeometryProvided) {
       canvas.drawLine(
         pLeftBase - n * halfThick,
@@ -426,6 +427,7 @@ class ArchitectDoor {
         wallCutEdgePaint,
       );
     }
+    architectDrawingSources(canvas, {id}, 'door');
     // 3. Draw 2 Door Frame Jambs (Каси: frameThickness x wallThickness, matching door.dxf New_ramka)
     // Transparent interior, thin stroke outline only (no solid hatch)
     void drawJamb(Offset baseCorner, bool isLeft) {
@@ -490,23 +492,19 @@ class ArchitectDoor {
       final startAngle = isHingeLeft ? baseAngle : baseAngle + math.pi;
       final sweepAngle =
           (isHingeLeft ? 1.0 : -1.0) * (openInward ? angleRad : -angleRad);
-      final totalSweep = sweepAngle.abs();
-      if (totalSweep > 1e-4) {
-        const stepAngle = 0.08; // ~4.5 degrees
-        const dashRatio = 0.65; // 65% dash, 35% gap
-        var curA = 0.0;
-        final sign = sweepAngle.sign;
-        while (curA < totalSweep) {
-          final curSweep = math.min(stepAngle * dashRatio, totalSweep - curA);
-          canvas.drawArc(
-            Rect.fromCircle(center: hingePos, radius: leafLen),
-            startAngle + sign * curA,
-            sign * curSweep,
-            false,
-            swingArcPaint,
-          );
-          curA += stepAngle;
-        }
+      if (sweepAngle.abs() > 1e-4) {
+        const stepAngle = 0.08;
+        const dashRatio = 0.65;
+        final stepLen = math.max(0.02, stepAngle * leafLen);
+        architectDrawStyledArc(
+          canvas,
+          Rect.fromCircle(center: hingePos, radius: leafLen),
+          startAngle,
+          sweepAngle,
+          swingArcPaint,
+          lineType: 'DASHED',
+          dashPattern: [stepLen * dashRatio, stepLen * (1.0 - dashRatio)],
+        );
       }
     }
 

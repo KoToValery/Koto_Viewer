@@ -237,7 +237,8 @@ sealed class ArchitectVectorOp {
   final Path? clip;
   final Set<String> sources;
   final String role;
-  const ArchitectVectorOp(this.clip, this.sources, this.role);
+  final String? blockTag;
+  const ArchitectVectorOp(this.clip, this.sources, this.role, {this.blockTag});
   Rect get bounds;
   void paint(Canvas canvas);
 }
@@ -249,6 +250,10 @@ class ArchitectVectorPath extends ArchitectVectorOp {
   final bool fill;
   final bool knockout;
   final (Offset, double)? circle;
+  final ({Offset center, double radius, double startAngle, double sweepAngle})?
+  arc;
+  final String? lineType;
+  final List<double>? dashPattern;
   final StrokeJoin strokeJoin;
   final StrokeCap strokeCap;
   final double strokeMiterLimit;
@@ -260,8 +265,12 @@ class ArchitectVectorPath extends ArchitectVectorOp {
     super.clip,
     super.sources,
     super.role, {
+    super.blockTag,
     this.knockout = false,
     this.circle,
+    this.arc,
+    this.lineType,
+    this.dashPattern,
     this.strokeJoin = StrokeJoin.miter,
     this.strokeCap = StrokeCap.butt,
     this.strokeMiterLimit = 4.0,
@@ -292,10 +301,36 @@ class ArchitectVectorPath extends ArchitectVectorOp {
       ..strokeMiterLimit = strokeMiterLimit;
     if (circle case (final center, final radius)) {
       canvas.drawCircle(center, radius, paint);
+    } else if (!fill && dashPattern != null && dashPattern!.isNotEmpty) {
+      canvas.drawPath(architectDashPath(path, dashPattern!), paint);
     } else {
       canvas.drawPath(path, paint);
     }
   }
+}
+
+/// Expands a continuous [path] according to alternating dash/gap [pattern]
+/// lengths for screen and PDF rendering while keeping the underlying geometry
+/// unsplit for CAD export.
+Path architectDashPath(Path path, List<double> pattern) {
+  final valid = [for (final v in pattern) if (v.isFinite && v > 1e-6) v];
+  if (valid.length < 2) return path;
+  final out = Path();
+  for (final metric in path.computeMetrics()) {
+    if (metric.length <= 1e-9) continue;
+    var cursor = 0.0;
+    var index = 0;
+    while (cursor < metric.length) {
+      final span = valid[index % valid.length];
+      final next = math.min(cursor + span, metric.length);
+      if (index.isEven) {
+        out.addPath(metric.extractPath(cursor, next), Offset.zero);
+      }
+      cursor = next;
+      index++;
+    }
+  }
+  return out;
 }
 
 class ArchitectVectorText extends ArchitectVectorOp {
@@ -317,6 +352,7 @@ class ArchitectVectorText extends ArchitectVectorOp {
     super.clip,
     super.sources,
     super.role, {
+    super.blockTag,
     this.fontStyle = FontStyle.normal,
     this.decoration = TextDecoration.none,
     this.cadCenter,
@@ -443,9 +479,11 @@ class ArchitectVectorCanvas implements Canvas {
   final Set<String> sourceIds;
   Set<String>? _owners;
   String? _role;
-  void sources(Set<String> owners, String role) {
+  String? _blockTag;
+  void sources(Set<String> owners, String role, {String? blockTag}) {
     _owners = Set.unmodifiable(owners);
     _role = role;
+    _blockTag = blockTag;
   }
 
   Matrix4 _matrix = Matrix4.identity();
@@ -456,6 +494,23 @@ class ArchitectVectorCanvas implements Canvas {
     _matrix.entry(0, 0) * _matrix.entry(0, 0) +
         _matrix.entry(1, 0) * _matrix.entry(1, 0),
   );
+  bool get _hasUniformScale {
+    final sx = math.sqrt(
+      _matrix.entry(0, 0) * _matrix.entry(0, 0) +
+          _matrix.entry(1, 0) * _matrix.entry(1, 0),
+    );
+    final sy = math.sqrt(
+      _matrix.entry(0, 1) * _matrix.entry(0, 1) +
+          _matrix.entry(1, 1) * _matrix.entry(1, 1),
+    );
+    final dot =
+        _matrix.entry(0, 0) * _matrix.entry(0, 1) +
+        _matrix.entry(1, 0) * _matrix.entry(1, 1);
+    return sx > 1e-9 &&
+        (sx - sy).abs() <= 1e-4 * math.max(sx, sy) &&
+        dot.abs() <= 1e-4 * sx * sy;
+  }
+
   Offset _point(Offset p) => MatrixUtils.transformPoint(_matrix, p);
   void text(
     String text,
@@ -475,7 +530,10 @@ class ArchitectVectorCanvas implements Canvas {
         style.fontWeight ?? FontWeight.normal,
         _clip,
         id == null ? (_owners ?? sourceIds) : {id},
-        _role == 'sheet-title-block' ? _role! : role.name,
+        (_role == 'sheet-title-block' || _role == 'door' || _role == 'window')
+            ? _role!
+            : role.name,
+        blockTag: _blockTag,
         fontStyle: style.fontStyle ?? FontStyle.normal,
         decoration: style.decoration ?? TextDecoration.none,
         cadCenter: cadCenter == null ? null : _point(cadCenter),
@@ -491,6 +549,9 @@ class ArchitectVectorCanvas implements Canvas {
     Paint paint, {
     bool knockout = false,
     (Offset, double)? circle,
+    ({Offset center, double radius, double startAngle, double sweepAngle})? arc,
+    String? lineType,
+    List<double>? dashPattern,
   }) {
     if (paint.color.a == 0) return;
     final transformed = path.transform(_matrix.storage);
@@ -514,12 +575,84 @@ class ArchitectVectorCanvas implements Canvas {
         _clip,
         _owners ?? sourceIds,
         _role ?? paint.style.name,
+        blockTag: _blockTag,
         knockout: knockout,
         circle: circle,
+        arc: arc,
+        lineType: lineType,
+        dashPattern: dashPattern == null
+            ? null
+            : [for (final d in dashPattern) d * _scale],
         strokeJoin: paint.strokeJoin,
         strokeCap: paint.strokeCap,
         strokeMiterLimit: paint.strokeMiterLimit,
       ),
+    );
+  }
+
+  void drawStyledPath(
+    Path path,
+    Paint paint, {
+    required String lineType,
+    List<double>? dashPattern,
+  }) => _drawPath(
+    path,
+    paint,
+    lineType: lineType,
+    dashPattern: dashPattern,
+  );
+
+  void drawStyledArc(
+    Rect rect,
+    double startAngle,
+    double sweepAngle,
+    Paint paint, {
+    String? lineType,
+    List<double>? dashPattern,
+  }) {
+    final path = Path()..addArc(rect, startAngle, sweepAngle);
+    _drawPath(
+      path,
+      paint,
+      arc: _transformedArc(rect, startAngle, sweepAngle),
+      lineType: lineType,
+      dashPattern: dashPattern,
+    );
+  }
+
+  ({Offset center, double radius, double startAngle, double sweepAngle})?
+  _transformedArc(Rect rect, double startAngle, double sweepAngle) {
+    if (!_hasUniformScale ||
+        rect.width <= 1e-9 ||
+        (rect.width - rect.height).abs() > 1e-5 * rect.width ||
+        sweepAngle.abs() < 1e-6 ||
+        sweepAngle.abs() >= 2 * math.pi - 1e-4) {
+      return null;
+    }
+    final c = rect.center;
+    final r = rect.width * 0.5;
+    Offset pt(double a) =>
+        _point(c + Offset(math.cos(a) * r, math.sin(a) * r));
+    final tc = _point(c);
+    final p0 = pt(startAngle);
+    final pMid = pt(startAngle + sweepAngle * 0.5);
+    final p1 = pt(startAngle + sweepAngle);
+    final a0 = math.atan2(p0.dy - tc.dy, p0.dx - tc.dx);
+    final aMid = math.atan2(pMid.dy - tc.dy, pMid.dx - tc.dx);
+    final a1 = math.atan2(p1.dy - tc.dy, p1.dx - tc.dx);
+    double signedDelta(double from, double to) {
+      var d = (to - from) % (2 * math.pi);
+      if (d > math.pi) d -= 2 * math.pi;
+      if (d <= -math.pi) d += 2 * math.pi;
+      return d;
+    }
+
+    final sweep = signedDelta(a0, aMid) + signedDelta(aMid, a1);
+    return (
+      center: tc,
+      radius: r * _scale,
+      startAngle: a0,
+      sweepAngle: sweep,
     );
   }
 
@@ -636,7 +769,7 @@ class ArchitectVectorCanvas implements Canvas {
   void drawCircle(Offset c, double radius, Paint paint) => _drawPath(
     Path()..addOval(Rect.fromCircle(center: c, radius: radius)),
     paint,
-    circle: _role == 'axis' && paint.style == PaintingStyle.stroke
+    circle: _hasUniformScale && paint.style == PaintingStyle.stroke
         ? (_point(c), radius * _scale)
         : null,
   );
@@ -652,7 +785,11 @@ class ArchitectVectorCanvas implements Canvas {
     if (useCenter) path.moveTo(rect.center.dx, rect.center.dy);
     path.arcTo(rect, startAngle, sweepAngle, !useCenter);
     if (useCenter) path.close();
-    drawPath(path, paint);
+    _drawPath(
+      path,
+      paint,
+      arc: useCenter ? null : _transformedArc(rect, startAngle, sweepAngle),
+    );
   }
 
   @override
@@ -664,8 +801,15 @@ class ArchitectVectorCanvas implements Canvas {
   );
 }
 
-void architectDrawingSources(Canvas canvas, Iterable<String> ids, String role) {
-  if (canvas is ArchitectVectorCanvas) canvas.sources(ids.toSet(), role);
+void architectDrawingSources(
+  Canvas canvas,
+  Iterable<String> ids,
+  String role, {
+  String? blockTag,
+}) {
+  if (canvas is ArchitectVectorCanvas) {
+    canvas.sources(ids.toSet(), role, blockTag: blockTag);
+  }
 }
 
 /// A background mask is painted on paper and removes covered geometry in CAD.
@@ -675,5 +819,52 @@ void architectDrawKnockout(Canvas canvas, Path path, Color color) {
     canvas._drawPath(path, paint, knockout: true);
   } else {
     canvas.drawPath(path, paint);
+  }
+}
+
+/// Records an unbroken path with CAD linetype metadata when publishing to
+/// [ArchitectVectorCanvas], while drawing real dashes on standard [Canvas].
+void architectDrawStyledPath(
+  Canvas canvas,
+  Path path,
+  Paint paint, {
+  required String lineType,
+  required List<double> dashPattern,
+}) {
+  if (canvas is ArchitectVectorCanvas) {
+    canvas.drawStyledPath(
+      path,
+      paint,
+      lineType: lineType,
+      dashPattern: dashPattern,
+    );
+  } else {
+    canvas.drawPath(architectDashPath(path, dashPattern), paint);
+  }
+}
+
+/// Records an unbroken circular arc with CAD linetype metadata when publishing
+/// to [ArchitectVectorCanvas], while drawing real dashes on standard [Canvas].
+void architectDrawStyledArc(
+  Canvas canvas,
+  Rect rect,
+  double startAngle,
+  double sweepAngle,
+  Paint paint, {
+  required String lineType,
+  required List<double> dashPattern,
+}) {
+  if (canvas is ArchitectVectorCanvas) {
+    canvas.drawStyledArc(
+      rect,
+      startAngle,
+      sweepAngle,
+      paint,
+      lineType: lineType,
+      dashPattern: dashPattern,
+    );
+  } else {
+    final path = Path()..addArc(rect, startAngle, sweepAngle);
+    canvas.drawPath(architectDashPath(path, dashPattern), paint);
   }
 }

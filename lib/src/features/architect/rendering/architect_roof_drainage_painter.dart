@@ -12,6 +12,7 @@ class ArchitectRoofDrainagePainter {
     ArchitectRoofPlane roof,
     double scale,
   ) {
+    architectDrawingSources(canvas, {roof.id}, 'roofDrainage');
     final geometry = ArchitectRoofDrainageGeometry.build(project, storey, roof);
     final ink = Paint()
       ..color = const Color(0xff51585c)
@@ -120,6 +121,7 @@ class ArchitectRoofDrainagePainter {
           if (!isInternal) continue;
           if (activeStorey.elevation < pipe.outletElevation - 0.5) continue;
 
+          architectDrawingSources(canvas, {pipe.id}, 'roofDrainage');
           final edgePt = ea + (eb - ea) * (pipe.offset / len).clamp(0.0, 1.0);
           final pos = edgePt - n * gOffset;
           final r = pipe.diameter / 2;
@@ -129,11 +131,12 @@ class ArchitectRoofDrainagePainter {
             ..color = const Color(0xFF1E1E26)
             ..strokeWidth = 1.0 / scale
             ..style = PaintingStyle.stroke;
-          final fill = Paint()
-            ..color = const Color(0xFFFFFFFF)
-            ..style = PaintingStyle.fill;
 
-          canvas.drawCircle(pos, r, fill);
+          architectDrawKnockout(
+            canvas,
+            Path()..addOval(Rect.fromCircle(center: pos, radius: r)),
+            const Color(0xFFFFFFFF),
+          );
           canvas.drawCircle(pos, r, ink);
 
           // Diagonal cross

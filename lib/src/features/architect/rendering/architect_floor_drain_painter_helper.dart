@@ -59,6 +59,7 @@ class ArchitectFloorDrainPainterHelper {
     bool selected = false,
     bool preview = false,
   }) {
+    architectDrawingSources(canvas, {drain.id}, 'floorDrain');
     final field = ArchitectFloorDrainGeometry.field(drain, walls);
     final floor = ArchitectContourPaths.of(drain);
     final ink = palette.foreground(_ink);

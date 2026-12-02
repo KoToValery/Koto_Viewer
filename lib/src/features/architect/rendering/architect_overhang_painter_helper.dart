@@ -1,7 +1,6 @@
 // === SECTION: ARCHITECTURAL UPPER OVERHANG PAINTER HELPER ===
 import 'package:flutter/material.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
-import '../../dxf_viewer/rendering/dxf_linetype_helper.dart';
 import '../models/architect_overhang.dart';
 import 'architect_canvas_palette.dart';
 import 'architect_vector_scene.dart';
@@ -66,11 +65,13 @@ class ArchitectOverhangPainterHelper {
       }
 
       // Draw thin dashed line without plan hatching/fill
-      final dashedPath = DxfLinetypeHelper.createDashedPath(
+      architectDrawStyledPath(
+        canvas,
         continuousPath,
-        [dashLength, gapLength],
+        paint,
+        lineType: 'DASHED',
+        dashPattern: [dashLength, gapLength],
       );
-      canvas.drawPath(dashedPath, paint);
     }
   }
 }

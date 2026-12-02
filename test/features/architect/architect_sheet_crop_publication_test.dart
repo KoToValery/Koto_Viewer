@@ -160,9 +160,8 @@ void main() {
 
       final files = await ArchitectDxfExport.exportSheets(project, [saved], l);
       void check(DxfDocument cad) {
-        final hatches = cad.blocks['KOTO_DRAWING_1']!.entities
-            .whereType<DxfHatch>()
-            .toList();
+        expect(cad.blocks.containsKey('KOTO_DRAWING_1'), isFalse);
+        final hatches = cad.entities.whereType<DxfHatch>().toList();
         expect(hatches, isNotEmpty);
         expect(hatches.any((hatch) => hatch.isWipeout), isFalse);
         final paths = hatches.map((hatch) {

@@ -980,6 +980,7 @@ class ArchitectFenestrationStyle {
   /// Draws the horizontal 2D architectural CAD plan cut of the window/door in the wall.
   void paintPlan2D({
     required Canvas canvas,
+    String? elementId,
     ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
     required Offset wallStart,
     required Offset wallEnd,
@@ -1056,7 +1057,7 @@ class ArchitectFenestrationStyle {
       architectDrawKnockout(canvas, openingPath, palette.background);
     }
 
-    // 2. Wall jamb edges (Линии на зида при светлия отвор)
+    // 2. Wall jamb edges (Линии на зида при светлия отвор) - stay on A-WALL
     if (!wallGeometryProvided) {
       canvas.drawLine(
         pLeftBase - n * halfWallThick,
@@ -1069,6 +1070,11 @@ class ArchitectFenestrationStyle {
         framePaint,
       );
     }
+    architectDrawingSources(
+      canvas,
+      {?elementId},
+      kind == FenestrationKind.door ? 'door' : 'window',
+    );
     // 3. Frame Positioning: Center in masonry core (5-chamber depth = 70 mm)
     // Frame center is offset along normal by (exteriorSign * (wallThickness - coreThickness)/2) if asymmetric
     final resolvedCoreShift =
@@ -1175,13 +1181,16 @@ class ArchitectFenestrationStyle {
       while (sweep < -math.pi) {
         sweep += 2 * math.pi;
       }
-      for (var angle = 0.0; angle < sweep.abs(); angle += .08) {
-        canvas.drawArc(
+      if (sweep.abs() > 1e-4 && leaf.length > 1e-4) {
+        final stepLen = math.max(0.02, 0.08 * leaf.length);
+        architectDrawStyledArc(
+          canvas,
           Rect.fromCircle(center: a, radius: leaf.length),
-          start + sweep.sign * angle,
-          sweep.sign * math.min(.052, sweep.abs() - angle),
-          false,
+          start,
+          sweep,
           framePaint,
+          lineType: 'DASHED',
+          dashPattern: [stepLen * 0.65, stepLen * 0.35],
         );
       }
     }

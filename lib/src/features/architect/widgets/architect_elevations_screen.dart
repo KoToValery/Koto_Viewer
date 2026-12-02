@@ -632,15 +632,13 @@ class ArchitectFacadePainter extends CustomPainter {
     for (final operation in geometry.operations) {
       canvas.save();
       canvas.clipPath(operation.clip.transform(matrix.storage));
-      for (final line
-          in operation.lines.transform(matrix.storage).computeMetrics()) {
-        for (var start = 0.0; start < line.length; start += 7) {
-          canvas.drawPath(
-            line.extractPath(start, math.min(start + 4, line.length)),
-            symbolPaint,
-          );
-        }
-      }
+      architectDrawStyledPath(
+        canvas,
+        operation.lines.transform(matrix.storage),
+        symbolPaint,
+        lineType: 'HIDDEN',
+        dashPattern: const [4.0, 3.0],
+      );
       canvas.restore();
     }
     if (geometry.terrain.length >= 2) {
@@ -691,14 +689,13 @@ class ArchitectFacadePainter extends CustomPainter {
         if (seg.length < 2) continue;
         final exPath = (Path()..addPolygon(seg, false))
             .transform(matrix.storage);
-        for (final metric in exPath.computeMetrics()) {
-          for (var s = 0.0; s < metric.length; s += 13.0) {
-            canvas.drawPath(
-              metric.extractPath(s, math.min(s + 8.0, metric.length)),
-              dashPaint,
-            );
-          }
-        }
+        architectDrawStyledPath(
+          canvas,
+          exPath,
+          dashPaint,
+          lineType: 'DASHED',
+          dashPattern: const [8.0, 5.0],
+        );
       }
     }
     final labels = <Rect>[];

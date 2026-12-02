@@ -444,7 +444,14 @@ void main() {
           .whereType<ArchitectVectorPath>()
           .where((op) => op.role == 'siteSetback')
           .toList();
-      expect(dashes.length, greaterThan(2));
+      expect(dashes, hasLength(1));
+      expect(dashes.single.lineType, 'DASHED');
+      expect(
+        architectDashPath(dashes.single.path, dashes.single.dashPattern!)
+            .computeMetrics()
+            .length,
+        greaterThan(2),
+      );
       expect(
         dashes.every((op) {
           final bounds = op.path.getBounds();

@@ -1254,6 +1254,7 @@ class Architect2dPainter extends CustomPainter {
           !isSelected) {
         continue;
       }
+      architectDrawingSources(canvas, {decor.id}, 'decorative');
       final footprint = ArchitectDecorativeGeometry.planFootprintPath(decor);
       final fillColor = isSelected
           ? const Color(0x2400BCD4)
@@ -1265,16 +1266,13 @@ class Architect2dPainter extends CustomPainter {
             : palette.foreground(const Color(0xFF546E7A))
         ..style = PaintingStyle.stroke
         ..strokeWidth = (isSelected ? 1.8 : 1.0) / draftingScale;
-      for (final metric in footprint.computeMetrics()) {
-        double d = 0.0;
-        final dash = 6.0 / draftingScale;
-        final gap = 4.0 / draftingScale;
-        while (d < metric.length) {
-          final next = math.min(d + dash, metric.length);
-          canvas.drawPath(metric.extractPath(d, next), strokePaint);
-          d = next + gap;
-        }
-      }
+      architectDrawStyledPath(
+        canvas,
+        footprint,
+        strokePaint,
+        lineType: 'DASHED',
+        dashPattern: [6.0 / draftingScale, 4.0 / draftingScale],
+      );
     }
   }
 
@@ -2026,15 +2024,18 @@ class Architect2dPainter extends CustomPainter {
     for (final wall in layers.walls) {
       final region = layers.coreRegions[wall.id];
       if (region != null && wall.layers.isEmpty && !wall.plinth.enabled) {
+        architectDrawingSources(canvas, {wall.id}, 'wallHatch');
         ArchitectWallHatch.paint(canvas, wall, region, zoomScale, hatchColor);
       }
     }
     for(final material in layers.materials.where((r)=>r.wall.layers.isNotEmpty||r.wall.plinth.enabled)) {
       final region=material.path;
       if(material.layer.role==ArchitectLayerRole.core) {
+        architectDrawingSources(canvas, {material.wall.id}, 'wallHatch');
         ArchitectWallHatch.paint(canvas,material.wall,region,zoomScale,hatchColor,material:WallCoreMaterial.values.where((m)=>m.name==material.layer.material.name).firstOrNull);
       }
     }
+    architectDrawingSources(canvas, project.activeStorey.walls.map((w) => w.id), 'wall');
     for(final contour in layers.materialContours.values) {
       canvas.drawPath(contour,Paint()..color=border.color..style=PaintingStyle.stroke..strokeWidth=ArchitectLineWeights.cutThin/zoomScale);
     }

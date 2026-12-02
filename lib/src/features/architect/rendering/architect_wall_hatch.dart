@@ -22,6 +22,7 @@ class ArchitectWallHatch {
     final spacing = math.max(.12, 8 / scale);
     final paint = Paint()
       ..color = color
+      ..style = PaintingStyle.stroke
       ..strokeWidth = .6 / scale;
     if ((material ?? wall.coreMaterial) == WallCoreMaterial.aeratedConcrete) {
       final start = ((bounds.left - bounds.height) / spacing).floor() * spacing;
