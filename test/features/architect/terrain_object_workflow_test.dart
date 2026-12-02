@@ -2,7 +2,10 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
+import 'package:kotoview/src/features/architect/services/architect_selection_candidates.dart';
 
 void main() {
   group('Package 1 — Terrain Object Lifecycle, Datum & Spline Contours', () {
@@ -254,6 +257,176 @@ void main() {
         expect(contour.isSpline, isTrue);
         expect(contour.elevation, closeTo(2.5, 1e-4));
         expect(contour.rawAbsoluteElevation, closeTo(502.5, 1e-4));
+      },
+    );
+
+    test(
+      'planHits prioritizes SpotZ over enclosing terrain boundary and flat pad interior',
+      () {
+        var project = ArchitectProject.starterWithCatalog(
+          name: 'SpotZ Pick Priority',
+          storeyCount: 1,
+        );
+        project = project
+            .copyWith(activeStoreyId: project.siteStorey!.id)
+            .copyWith(
+              existingTerrain: const ArchitectTerrainSurface(
+                state: ArchitectTerrainState.existing,
+                datumElevation: 100.0,
+                boundaries: [
+                  ArchitectTerrainBoundary(
+                    id: 'bnd_outer',
+                    polygon: [
+                      Offset(0, 0),
+                      Offset(40, 0),
+                      Offset(40, 40),
+                      Offset(0, 40),
+                    ],
+                  ),
+                  ArchitectTerrainBoundary(
+                    id: 'pad_1',
+                    polygon: [
+                      Offset(10, 10),
+                      Offset(20, 10),
+                      Offset(20, 20),
+                      Offset(10, 20),
+                    ],
+                    isFlatPad: true,
+                    hostBoundaryId: 'bnd_outer',
+                  ),
+                ],
+                spots: [
+                  ArchitectTerrainSpot(
+                    id: 'terr_spot_1',
+                    position: Offset(15, 15),
+                    elevation: 2.5,
+                    rawAbsoluteElevation: 102.5,
+                    hostBoundaryId: 'bnd_outer',
+                  ),
+                  ArchitectTerrainSpot(
+                    id: 'terr_spot_2',
+                    position: Offset(30, 30),
+                    elevation: 4.0,
+                    rawAbsoluteElevation: 104.0,
+                    hostBoundaryId: 'bnd_outer',
+                  ),
+                ],
+              ),
+            );
+        final tool = ArchitectElementTool();
+        addTearDown(tool.dispose);
+
+        // Zoomed-out site scale (10 px/m => touch tolerance 2.2m); tap 0.8m from spot_1 (> 0.2m & > 0.4m).
+        final hitsOnPad = ArchitectSelectionCandidates.planHits(
+          project,
+          tool,
+          const Offset(15.8, 15.0),
+          10.0,
+          allowed: (_) => true,
+        );
+        expect(hitsOnPad.first, 'terr_spot_1');
+        expect(hitsOnPad, containsAllInOrder(['terr_spot_1', 'pad_1', 'bnd_outer']));
+
+        // Exact hit within 0.40m on outer boundary also picks SpotZ first.
+        final hitsOnOuter = ArchitectSelectionCandidates.planHits(
+          project,
+          tool,
+          const Offset(30.25, 30.0),
+          20.0,
+          allowed: (_) => true,
+        );
+        expect(hitsOnOuter.first, 'terr_spot_2');
+        expect(hitsOnOuter, containsAllInOrder(['terr_spot_2', 'bnd_outer']));
+      },
+    );
+
+    test(
+      'MoveArchitectElement moves manual SpotZ and updates hostBoundaryId; deleteSelected removes it',
+      () {
+        var project = ArchitectProject.starterWithCatalog(
+          name: 'SpotZ Move & Delete',
+          storeyCount: 1,
+        );
+        final siteId = project.siteStorey!.id;
+        project = project
+            .copyWith(activeStoreyId: siteId)
+            .copyWith(
+              existingTerrain: const ArchitectTerrainSurface(
+                state: ArchitectTerrainState.existing,
+                boundaries: [
+                  ArchitectTerrainBoundary(
+                    id: 'bnd_1',
+                    polygon: [
+                      Offset(0, 0),
+                      Offset(10, 0),
+                      Offset(10, 10),
+                      Offset(0, 10),
+                    ],
+                  ),
+                  ArchitectTerrainBoundary(
+                    id: 'bnd_2',
+                    polygon: [
+                      Offset(15, 0),
+                      Offset(25, 0),
+                      Offset(25, 10),
+                      Offset(15, 10),
+                    ],
+                  ),
+                ],
+                spots: [
+                  ArchitectTerrainSpot(
+                    id: 'terr_spot_1',
+                    position: Offset(5, 5),
+                    elevation: 1.2,
+                    hostBoundaryId: 'bnd_1',
+                  ),
+                  ArchitectTerrainSpot(
+                    id: 'terr_spot_2',
+                    position: Offset(2, 2),
+                    elevation: 0.8,
+                    hostBoundaryId: 'bnd_1',
+                  ),
+                ],
+              ),
+            );
+
+        // Move spot inside same boundary -> keeps hostBoundaryId
+        final movedInside = MoveArchitectElement(
+          storeyId: siteId,
+          elementId: 'terr_spot_1',
+          delta: const Offset(2, 1),
+        ).apply(project);
+        final spotInside = movedInside.existingTerrain.spots.first;
+        expect(spotInside.position, const Offset(7, 6));
+        expect(spotInside.hostBoundaryId, 'bnd_1');
+
+        // Move spot into second outer boundary -> updates hostBoundaryId to bnd_2
+        final movedOther = MoveArchitectElement(
+          storeyId: siteId,
+          elementId: 'terr_spot_1',
+          delta: const Offset(15, 0),
+        ).apply(movedInside);
+        final spotOther = movedOther.existingTerrain.spots.first;
+        expect(spotOther.position, const Offset(22, 6));
+        expect(spotOther.hostBoundaryId, 'bnd_2');
+
+        // Move spot outside both boundaries -> clears hostBoundaryId
+        final movedOutside = MoveArchitectElement(
+          storeyId: siteId,
+          elementId: 'terr_spot_1',
+          delta: const Offset(30, 30),
+        ).apply(movedOther);
+        final spotOutside = movedOutside.existingTerrain.spots.first;
+        expect(spotOutside.position, const Offset(52, 36));
+        expect(spotOutside.hostBoundaryId, isNull);
+
+        // Delete only terr_spot_1
+        final afterDelete = ArchitectLandscapeTool.deleteSelected(
+          project: movedOutside,
+          selectedIds: const {'terr_spot_1'},
+        );
+        expect(afterDelete.existingTerrain.spots.map((s) => s.id), ['terr_spot_2']);
+        expect(afterDelete.existingTerrain.boundaries, hasLength(2));
       },
     );
   });

@@ -1021,6 +1021,47 @@ class ArchitectLandscapePainterHelper {
     }
   }
 
+  /// Offset touch-grip point for a selected terrain spot elevation.
+  /// Placed below the cross so the elevation label (upper-right) stays clear.
+  static Offset spotOffsetHandle(Offset position, double clearance) =>
+      position + Offset(0, clearance);
+
+  /// Draws the selection dot and offset touch-grip handle for a selected spot.
+  static void drawSelectedSpotHandles({
+    required Canvas canvas,
+    required ArchitectTerrainSpot spot,
+    required double zoomScale,
+    required double handleOffsetLength,
+  }) {
+    final draftingScale = math.max(zoomScale, 80.0);
+    const color = Color(0xFF00BCD4);
+    canvas.drawCircle(spot.position, 3.5 / draftingScale, Paint()..color = color);
+    if (handleOffsetLength <= 0) return;
+    final handle = spotOffsetHandle(spot.position, handleOffsetLength / zoomScale);
+    canvas.drawLine(
+      spot.position,
+      handle,
+      Paint()
+        ..color = const Color(0xFF00E5FF)
+        ..strokeWidth = 1.6 / draftingScale
+        ..style = PaintingStyle.stroke,
+    );
+    canvas.drawCircle(
+      handle,
+      5.5 / draftingScale,
+      Paint()..color = const Color(0xFF1E1E26),
+    );
+    canvas.drawCircle(
+      handle,
+      5.5 / draftingScale,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 / draftingScale,
+    );
+    canvas.drawCircle(handle, 2.5 / draftingScale, Paint()..color = color);
+  }
+
 // === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
 // --- SUBSECTION: [TAG:ARCH_PAINTER_DRAW_STREETS] Core Operations & Helpers: `drawStreets`, `_drawCurbJointTicks`, `_pavingHatchPattern`, `_pavingFillTint` (4 methods) ---
   static void _drawCurbJointTicks({

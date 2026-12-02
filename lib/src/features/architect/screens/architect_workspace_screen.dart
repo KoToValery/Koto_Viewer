@@ -9117,6 +9117,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset _drainGrabOffset = Offset.zero;
 
+  ArchitectTerrainSpot? _spotDragOriginal;
+
+  bool _spotDragIsOffset = false;
+
+  Offset _spotDragGrabOffset = Offset.zero;
+
   ArchitectStair? _stairHandleOriginal;
 
   StairEndpointHandle? _stairHandleHit;
@@ -10928,6 +10934,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _drainDragOriginal != null ||
 
+      _spotDragOriginal != null ||
+
       _stairHandleOriginal != null ||
 
       _isDraggingZoneTable ||
@@ -12053,6 +12061,38 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       }
 
+    }
+
+    // Selected terrain SpotZ handle check (direct cross or offset touch grip)
+    final selectedSpot = _selectedTerrainSpot;
+    if (selectedSpot != null &&
+        !_moveSelection &&
+        !_mirrorActive &&
+        _offsetOptions == null &&
+        _chamferFilletSourceId == null &&
+        !_splitActive &&
+        _newPointTargetId == null) {
+      final clearance = _handleOffsetLength / _currentScale;
+      final handlePt = ArchitectLandscapePainterHelper.spotOffsetHandle(
+        selectedSpot.position,
+        clearance,
+      );
+      final offsetTol = math.max(28.0 / _currentScale, 0.35);
+      final directTol = math.max(18.0 / _currentScale, 0.40);
+      final hitOffset =
+          _handleOffsetLength > 0 && (rawModel - handlePt).distance <= offsetTol;
+      final hitDirect = (rawModel - selectedSpot.position).distance <= directTol;
+      if (hitOffset || hitDirect) {
+        _spotDragOriginal = selectedSpot;
+        _spotDragIsOffset = hitOffset;
+        _spotDragGrabOffset =
+            (hitOffset ? handlePt : selectedSpot.position) - rawModel;
+        _elementMoveOriginal = _project;
+        _elementMovePreview = _project;
+        _isHandleEngaged = true;
+        HapticFeedback.selectionClick();
+        return;
+      }
     }
 
 
@@ -14872,6 +14912,54 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     }
 
+    if (_spotDragOriginal != null && _elementMoveOriginal != null) {
+      final original = _spotDragOriginal!;
+      final base = _elementMoveOriginal!;
+      final snapProject = _wallSnapProject ??= base.copyWith(
+        existingTerrain: base.existingTerrain.copyWith(
+          spots: base.existingTerrain.spots
+              .where((s) => s.id != original.id)
+              .toList(),
+        ),
+        proposedTerrain: base.proposedTerrain.copyWith(
+          spots: base.proposedTerrain.spots
+              .where((s) => s.id != original.id)
+              .toList(),
+        ),
+      );
+      final clearance = _handleOffsetLength / _currentScale;
+      final handlePt = ArchitectLandscapePainterHelper.spotOffsetHandle(
+        original.position,
+        clearance,
+      );
+      final displacement = _spotDragIsOffset
+          ? (handlePt - original.position)
+          : Offset.zero;
+      final rawTarget = rawModel + _spotDragGrabOffset - displacement;
+      final snap = _snapElement(
+        rawTarget,
+        anchor: original.position,
+        source: snapProject,
+      );
+      final nextPos = snap.point;
+      _wallEndpointLeaderLine = _spotDragIsOffset
+          ? (nextPos, rawModel + _spotDragGrabOffset)
+          : null;
+      _activeSnapLabel = snap.snapLabel;
+      _activeMagneticGuides = snap.magneticGuides;
+      try {
+        _elementMovePreview = MoveArchitectElement(
+          storeyId: _project.activeStoreyId,
+          elementId: original.id,
+          delta: nextPos - original.position,
+        ).apply(base);
+      } on ArgumentError {
+        /* ignore */
+      }
+      _repaintPreview();
+      return;
+    }
+
     if (_stairHandleOriginal != null &&
         _stairHandleHit != null &&
         _elementMoveOriginal != null) {
@@ -16455,6 +16543,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _drainGrabOffset = Offset.zero;
 
+    _spotDragOriginal = null;
+
+    _spotDragIsOffset = false;
+
+    _spotDragGrabOffset = Offset.zero;
+
     _stairHandleOriginal = null;
 
     _stairHandleHit = null;
@@ -16780,6 +16874,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _drainDragOriginal != null ||
 
+        _spotDragOriginal != null ||
+
         _stairHandleOriginal != null ||
 
         _draggingElementId != null) {
@@ -16790,6 +16886,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _pathwayEdgePullOriginal == null &&
           _pathwayStairOriginal == null &&
           _drainDragOriginal == null &&
+          _spotDragOriginal == null &&
           _stairHandleOriginal == null &&
           (_groupDragIds.isNotEmpty || _draggingElementId != null);
       final movedIds = hadWholeElementDrag
@@ -16815,6 +16912,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _pathwayStairOriginal != null ||
 
             _drainDragOriginal != null ||
+
+            _spotDragOriginal != null ||
 
             _stairHandleOriginal != null ||
 
@@ -18827,6 +18926,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_activeTool == ArchitectTool.terrain &&
           _landscapeTool.terrainMode == ArchitectTerrainDraftMode.spot) {
+        final existingSpot = _hitVisibleTerrainSpot(rawModel);
+        if (existingSpot != null) {
+          _applySelectionId(existingSpot.id, rawModel);
+          return;
+        }
         final spotPoint = _snapElement(rawModel).point;
         _promptAndCommitSpot(spotPoint);
         return;
@@ -33925,6 +34029,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ]);
       }
     }
+    if (ids.length == 1 && _hasSelectedTerrainContourOrSpot) {
+      actions.add(
+        action(
+          'architect-selection-edit-elevation',
+          l.architectTerrainEditElevation,
+          Icons.height_rounded,
+          _editSelectedTerrainElevation,
+          primary: true,
+          color: accent,
+        ),
+      );
+    }
     actions.add(
       action(
         'architect-selection-properties',
@@ -33937,16 +34053,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         primary: true,
       ),
     );
-    actions.add(
-      action(
-        'architect-selection-copy-to-storeys',
-        l.architectCopyToStoreys,
-        Icons.copy_all_rounded,
-        () => _openCopyStoreyDialog(selectedElementIds: ids),
-        color: accent,
-        tooltip: l.architectCopyToStoreysTooltip,
-      ),
-    );
+    if (!ids.every(
+      (id) => ArchitectLandscapeTool.terrainStateOf(_project, id) != null,
+    )) {
+      actions.add(
+        action(
+          'architect-selection-copy-to-storeys',
+          l.architectCopyToStoreys,
+          Icons.copy_all_rounded,
+          () => _openCopyStoreyDialog(selectedElementIds: ids),
+          color: accent,
+          tooltip: l.architectCopyToStoreysTooltip,
+        ),
+      );
+    }
 
     final selectedZone = ids.length == 1
         ? storey.zones.where((z) => ids.contains(z.id)).firstOrNull
@@ -34333,6 +34453,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ...storey.streets.map((e) => e.id),
       ...storey.vegetation.map((e) => e.id),
       ...storey.siteFences.map((e) => e.id),
+      if (storey.isSite) ...[
+        ..._project.existingTerrain.spots.map((e) => e.id),
+        ..._project.proposedTerrain.spots.map((e) => e.id),
+        ..._project.existingTerrain.contours.map((e) => e.id),
+        ..._project.proposedTerrain.contours.map((e) => e.id),
+        ..._project.existingTerrain.boundaries.map((e) => e.id),
+        ..._project.proposedTerrain.boundaries.map((e) => e.id),
+      ],
       ..._project.sections.map((e) => e.id),
       ..._project.elevations.map((e) => e.id),
     ].contains(id);
@@ -37660,6 +37788,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
+  ArchitectTerrainSpot? _hitVisibleTerrainSpot(Offset point) {
+    if (!_project.activeStorey.isSite) return null;
+    final tol = math.max(18.0 / _currentScale, 0.35);
+    for (final (surface, layerId) in [
+      (_project.proposedTerrain, ArchitectLayer.terrainProposedLayerId),
+      (_project.existingTerrain, ArchitectLayer.terrainExistingLayerId),
+    ]) {
+      if (!_project.isLayerVisible(layerId)) continue;
+      for (final spot in surface.spots.reversed) {
+        if ((spot.position - point).distance <= tol) return spot;
+      }
+    }
+    return null;
+  }
+
   Future<void> _promptAndCommitSpot(Offset point) async {
     final l = context.l10n;
     final state = _landscapeTool.terrainState;
@@ -37930,6 +38073,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   ) async {
     final document = _modelCommands.project;
     final l = context.l10n;
+    final elevUnit = terrainElevationUnit(_project.units, _project.levelUnits);
     final initialAbs = spot.effectiveAbsolute(datum);
     var absElev = initialAbs;
     var selectedState = initialState;
@@ -37955,26 +38099,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.height_rounded),
                   title: Text(l.architectTerrainSpotElevationTitle),
+                  subtitle: datum.abs() > 1e-4
+                      ? Text(
+                          '${l.architectTerrainRelativeElevation}: ${elevUnit.toUnit(absElev - datum).toStringAsFixed(2)} ${elevUnit.symbol}',
+                        )
+                      : null,
                   trailing: Text(
-                    '${absElev.toStringAsFixed(2)} m',
+                    '${elevUnit.toUnit(absElev).toStringAsFixed(2)} ${elevUnit.symbol}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   onTap: () async {
-                    final picked = await BimNumericKeypad.showInputDialog(
+                    final pickedInUnit = await BimNumericKeypad.showInputDialog(
                       context,
                       title: l.architectTerrainSpotElevationTitle,
                       initialText: formatArchitectNumericValue(
-                        absElev,
+                        elevUnit.toUnit(absElev),
                         decimals: 3,
                       ),
-                      unitLabel: 'm',
+                      unitLabel: elevUnit.symbol,
                       decimals: 3,
                       allowNegative: true,
                     );
-                    if (picked != null) {
-                      update(() => absElev = picked);
+                    if (pickedInUnit != null) {
+                      update(() => absElev = elevUnit.fromUnit(pickedInUnit));
                     }
                   },
                 ),

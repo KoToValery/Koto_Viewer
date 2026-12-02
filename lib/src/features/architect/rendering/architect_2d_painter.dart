@@ -1567,6 +1567,20 @@ class Architect2dPainter extends CustomPainter {
     return null;
   }
 
+  ArchitectTerrainSpot? _selectedTerrainSpot(String targetId) {
+    if (!_project.activeStorey.isSite) return null;
+    for (final (surface, layerId) in [
+      (_project.proposedTerrain, ArchitectLayer.terrainProposedLayerId),
+      (_project.existingTerrain, ArchitectLayer.terrainExistingLayerId),
+    ]) {
+      if (!_project.isLayerVisible(layerId)) continue;
+      for (final spot in surface.spots) {
+        if (spot.id == targetId) return spot;
+      }
+    }
+    return null;
+  }
+
   void _drawPolygonEditing(Canvas canvas) {
     final targetId = selectedElementId ?? selectedZoneId;
     if (targetId == null) return;
@@ -1632,6 +1646,16 @@ class Architect2dPainter extends CustomPainter {
           );
           _drawTouchGrip(canvas, handle, scale, color);
         }
+        return;
+      }
+      final selectedSpot = _selectedTerrainSpot(targetId);
+      if (selectedSpot != null && newPointCandidate == null) {
+        ArchitectLandscapePainterHelper.drawSelectedSpotHandles(
+          canvas: canvas,
+          spot: selectedSpot,
+          zoomScale: zoomScale,
+          handleOffsetLength: handleOffsetLength,
+        );
       }
       return;
     }

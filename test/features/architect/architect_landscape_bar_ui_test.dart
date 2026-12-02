@@ -1,15 +1,19 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_landscape_painter_helper.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_candidate_picker.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_landscape_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_pathway_properties_dialog.dart';
 import 'package:kotoview/src/features/bim_projects/models/bim_work_project.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'architect_elevation_ui_test.dart' as qa;
+import 'architect_workspace_interaction_test.dart' as workspace;
 
 ArchitectCommandController _controller() => ArchitectCommandController(
   ArchitectProject(
@@ -588,6 +592,139 @@ void main() {
       await tester.pumpAndSettle();
       expect(saved, isNotNull);
       expect(saved!.single.slopePercent, closeTo(2.25, 1e-4));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Manual SpotZ points on terrain can be selected, moved, edited in Z, and deleted',
+    (tester) async {
+      var initial = ArchitectProject.starterWithCatalog(
+        name: 'SpotZ Lifecycle Test',
+        storeyCount: 1,
+      );
+      final siteId = initial.siteStorey!.id;
+      initial = initial
+          .copyWith(activeStoreyId: siteId)
+          .copyWith(
+            existingTerrain: const ArchitectTerrainSurface(
+              state: ArchitectTerrainState.existing,
+              datumElevation: 100.0,
+              boundaries: [
+                ArchitectTerrainBoundary(
+                  id: 'bnd_1',
+                  polygon: [
+                    Offset(0, 0),
+                    Offset(20, 0),
+                    Offset(20, 20),
+                    Offset(0, 20),
+                  ],
+                ),
+              ],
+              spots: [
+                ArchitectTerrainSpot(
+                  id: 'terr_spot_1',
+                  position: Offset(10, 10),
+                  elevation: 2.5,
+                  rawAbsoluteElevation: 102.5,
+                  hostBoundaryId: 'bnd_1',
+                ),
+              ],
+            ),
+          );
+      final ctrl = ArchitectCommandController(initial);
+      addTearDown(ctrl.dispose);
+
+      await workspace.open(tester, ctrl);
+
+      // 1. Candidate label for SpotZ uses localized SpotZ name + elevation (not fallback Select).
+      final ctx = tester.element(find.byType(ArchitectWorkspaceScreen));
+      final labels = architectCandidateLabels(
+        ctx,
+        ctrl.project,
+        const ['terr_spot_1', 'bnd_1'],
+      );
+      expect(labels.first.label, contains('Spot Z'));
+      expect(labels.first.label, contains('102.50'));
+
+      // 2. Tap SpotZ on touch inside enclosing boundary -> selects SpotZ (not boundary!).
+      final spotScreen = workspace.screen(tester, const Offset(10, 10));
+      await tester.tapAt(spotScreen, kind: PointerDeviceKind.touch);
+      await tester.pumpAndSettle();
+
+      // Verify selection actions & landscape bar Edit Z are visible.
+      final editZBtn = find.byKey(
+        const ValueKey('architect-selection-edit-elevation'),
+      );
+      expect(editZBtn, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('architect-terrain-edit-elevation')),
+        findsOneWidget,
+      );
+
+      // 3. Edit elevation via selection action bar keypad dialog.
+      await tester.tap(editZBtn);
+      await tester.pumpAndSettle();
+      for (final key in ['1', '0', '4', '.', '2', '5']) {
+        await tester.tap(find.byKey(ValueKey('bim-number-key-$key')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+      await tester.pumpAndSettle();
+
+      expect(ctrl.project.existingTerrain.spots.single.rawAbsoluteElevation, closeTo(104.25, 1e-4));
+      expect(ctrl.project.existingTerrain.spots.single.elevation, closeTo(4.25, 1e-4));
+
+      // 4. Move the selected SpotZ by dragging its offset touch-grip handle.
+      final cam = workspace.camera(tester);
+      final painter = workspace.overlay(tester);
+      final handleModel = ArchitectLandscapePainterHelper.spotOffsetHandle(
+        const Offset(10, 10),
+        painter.handleOffsetLength / cam.scale,
+      );
+      final handleScreen = workspace.screen(tester, handleModel);
+      final targetScreen = workspace.screen(tester, handleModel + const Offset(3, 2));
+      final gesture = await tester.startGesture(
+        handleScreen,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+      await gesture.moveTo(targetScreen);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final movedPos = ctrl.project.existingTerrain.spots.single.position;
+      expect((movedPos - const Offset(13, 12)).distance, lessThan(0.5));
+
+      // 4b. Tapping an existing SpotZ while in Terrain -> Spot Z mode selects it instead of adding a duplicate.
+      await _tapChip(tester, ArchitectTerrainDraftMode.spot.label(_l10n(tester)));
+      await tester.pumpAndSettle();
+      await tester.tapAt(
+        workspace.screen(tester, movedPos),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pumpAndSettle();
+      expect(ctrl.project.existingTerrain.spots, hasLength(1));
+      expect(
+        find.byKey(const ValueKey('architect-selection-edit-elevation')),
+        findsOneWidget,
+      );
+
+      // 5. Delete the selected SpotZ via selection delete action.
+      final deleteBtn = find.byKey(
+        const ValueKey('architect-selection-delete'),
+      );
+      expect(deleteBtn, findsOneWidget);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.project.existingTerrain.spots, isEmpty);
+
+      // Undo restores the SpotZ.
+      ctrl.undo();
+      await tester.pumpAndSettle();
+      expect(ctrl.project.existingTerrain.spots, hasLength(1));
+
       expect(tester.takeException(), isNull);
     },
   );
