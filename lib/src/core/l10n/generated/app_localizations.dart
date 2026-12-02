@@ -1940,6 +1940,18 @@ abstract class AppLocalizations {
   /// **'Snap: Disabled'**
   String get snapDisabledTooltip;
 
+  /// Tooltip or status message when orthogonal lock (F8) is active
+  ///
+  /// In en, this message translates to:
+  /// **'Ortho: Enabled'**
+  String get orthoEnabledTooltip;
+
+  /// Tooltip or status message when orthogonal lock (F8) is inactive
+  ///
+  /// In en, this message translates to:
+  /// **'Ortho: Disabled'**
+  String get orthoDisabledTooltip;
+
   /// General undo action label for snackbars
   ///
   /// In en, this message translates to:
@@ -2274,6 +2286,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Point'**
   String get snapPoint;
+
+  /// Snap label when orthogonal lock constrains drafting angle to horizontal or vertical
+  ///
+  /// In en, this message translates to:
+  /// **'Ortho'**
+  String get snapOrtho;
 
   /// Pointer badge for rectangular column
   ///

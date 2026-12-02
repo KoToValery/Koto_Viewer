@@ -488,6 +488,9 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   );
 
   // Viewport & Scale
+  final FocusNode _workspaceFocusNode = FocusNode(
+    debugLabel: 'structural-workspace',
+  );
   Size _viewportSize = Size.zero;
   bool _toolPointerActive = false;
   PointerDeviceKind? _activePointerKind;
@@ -646,6 +649,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       _document.layers[entry.key]?.isVisible = entry.value;
     }
     _transformController.dispose();
+    _workspaceFocusNode.dispose();
     super.dispose();
   }
 
@@ -713,6 +717,262 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       _saveProject();
       HapticFeedback.lightImpact();
     }
+  }
+
+  void _redo() {
+    if (_history.canRedo) {
+      setState(() {
+        _selectedColumn = null;
+        _isMovingColumn = false;
+        _selectedShearWall = null;
+        _isMovingShearWall = false;
+        _selectedBeam = null;
+        _selectedOpening = null;
+        _selectedGridAxis = null;
+        _editingSlab = null;
+        _initialSlabBeforeCorrection = null;
+        final viewedId = _project.activeStorey.id;
+        final snapshot = _history.redo(_project);
+        final index = snapshot.storeys.indexWhere((s) => s.id == viewedId);
+        _project = index < 0 ? snapshot : snapshot.copyWith(activeStoreyIndex: index);
+        _runAnalysis();
+      });
+      _saveProject();
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  bool get _isTextInputFocused =>
+      FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+
+  void _focusWorkspace() {
+    if (!mounted || _isTextInputFocused || !_workspaceFocusNode.canRequestFocus) {
+      return;
+    }
+    if (_workspaceFocusNode.hasPrimaryFocus) return;
+    _workspaceFocusNode.requestFocus();
+  }
+
+  bool _isSpacePanActive() =>
+      !_isTextInputFocused &&
+      HardwareKeyboard.instance.isLogicalKeyPressed(LogicalKeyboardKey.space);
+
+  void _showShortcutToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1200),
+        ),
+      );
+  }
+
+  bool _confirmWithEnter() {
+    if (_isMovingColumn || _isMovingShearWall) {
+      _confirmCurrentMove();
+      return true;
+    }
+    if (_isEditingSlab) {
+      _saveSlabCorrection();
+      return true;
+    }
+    if (_activeTool == StructuralDrawTool.slab && _slabPointsCad.length >= 3) {
+      _closeSlabPolygon();
+      return true;
+    }
+    if (_activeTool == StructuralDrawTool.slabOpening &&
+        _openingPointsCad.length >= 3) {
+      _closeOpeningPolygon();
+      return true;
+    }
+    return false;
+  }
+
+  bool _cancelWithEscape() {
+    if (_duplicateSession != null) {
+      _cancelDuplicateDrag();
+      return true;
+    }
+    if (_isMovingColumn || _isMovingShearWall) {
+      _cancelCurrentMove();
+      return true;
+    }
+    if (_isEditingSlab) {
+      _cancelSlabCorrection();
+      return true;
+    }
+    if (_axisGesture != null) {
+      setState(_cancelAxisGesture);
+      return true;
+    }
+    final hasDraft =
+        _slabPointsCad.isNotEmpty ||
+        _openingPointsCad.isNotEmpty ||
+        _wallStartCad != null ||
+        _beamStartCad != null ||
+        _slabStartCornerCad != null ||
+        _openingStartCad != null ||
+        _measurementStartCad != null ||
+        _activeMeasurement != null ||
+        _firstWallEdgeStartCad != null;
+    if (hasDraft) {
+      setState(() {
+        _slabPointsCad.clear();
+        _openingPointsCad.clear();
+        _wallStartCad = null;
+        _beamStartCad = null;
+        _slabStartCornerCad = null;
+        _openingStartCad = null;
+        _measurementStartCad = null;
+        _measurementHeldGesture = false;
+        _activeMeasurement = null;
+        _firstWallEdgeStartCad = null;
+        _firstWallEdgeEndCad = null;
+        _liveDimensionText = null;
+        _activeDynamicDimensionLine = null;
+        _activeMagneticGuides = null;
+      });
+      _cancelContourEditors();
+      return true;
+    }
+    if (_hasSelectedElement ||
+        _selectedSlabVertexIndex != null ||
+        _selectedOpeningVertexIndex != null) {
+      setState(() {
+        _selectedColumn = null;
+        _selectedShearWall = null;
+        _selectedBeam = null;
+        _selectedOpening = null;
+        _selectedGridAxis = null;
+        _selectedSlabVertexIndex = null;
+        _selectedOpeningVertexIndex = null;
+        _activeMagneticGuides = null;
+      });
+      return true;
+    }
+    return false;
+  }
+
+  bool _deleteSelectionWithKeyboard() {
+    if (_duplicateSession != null ||
+        _isMovingColumn ||
+        _isMovingShearWall ||
+        _isMovingOpening ||
+        _isExtrudingEdge ||
+        _axisGesture != null) {
+      return false;
+    }
+    if (_isEditingSlab) {
+      if (_selectedSlabVertexIndex != null) {
+        _deleteSelectedSlabVertex();
+      } else {
+        _deleteEditingSlab();
+      }
+      return true;
+    }
+    if (_selectedOpening != null) {
+      if (_selectedOpeningVertexIndex != null) {
+        _deleteSelectedOpeningVertex();
+      } else {
+        _deleteSelectedOpening();
+      }
+      return true;
+    }
+    if (_selectedColumn != null) {
+      _deleteSelectedColumn();
+      return true;
+    }
+    if (_selectedShearWall != null) {
+      _deleteSelectedWall();
+      return true;
+    }
+    if (_selectedBeam != null) {
+      _deleteSelectedBeam();
+      return true;
+    }
+    if (_selectedGridAxis != null) {
+      _deleteSelectedGridAxis();
+      return true;
+    }
+    return false;
+  }
+
+  bool _toggleSnapShortcut() {
+    setState(() => _snapEnabled = !_snapEnabled);
+    _showShortcutToast(
+      _snapEnabled
+          ? context.l10n.snapEnabledTooltip
+          : context.l10n.snapDisabledTooltip,
+    );
+    return true;
+  }
+
+  KeyEventResult _handleStructuralKeyEvent(FocusNode node, KeyEvent event) {
+    if (_isTextInputFocused) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final ctrl =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final alt = HardwareKeyboard.instance.isAltPressed;
+
+    if (key == LogicalKeyboardKey.space &&
+        !ctrl &&
+        !alt &&
+        !shift &&
+        _workspaceFocusNode.hasPrimaryFocus) {
+      return KeyEventResult.handled;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyZ) {
+      if (_isEditingSlab && _slabCorrectionUndoStack.isNotEmpty) {
+        _undoSlabCorrection();
+      } else if (_history.canUndo) {
+        _undo();
+      }
+      return KeyEventResult.handled;
+    }
+    if (ctrl &&
+        !alt &&
+        (key == LogicalKeyboardKey.keyY ||
+            (shift && key == LogicalKeyboardKey.keyZ))) {
+      if (!_isEditingSlab && _history.canRedo) {
+        _redo();
+      }
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.f3) {
+      return _toggleSnapShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl &&
+        !alt &&
+        !shift &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      return _confirmWithEnter()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.escape) {
+      return _cancelWithEscape()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl &&
+        !alt &&
+        !shift &&
+        (key == LogicalKeyboardKey.delete ||
+            key == LogicalKeyboardKey.backspace)) {
+      return _deleteSelectionWithKeyboard()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    return KeyEventResult.ignored;
   }
 
   double get _cadUnitsPerMeter {
@@ -3407,6 +3667,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   // === SECTION: POINTER GESTURES & INTERACTION CONTROLLER ===
 
   void _handlePointerDown(PointerDownEvent event) {
+    _focusWorkspace();
     _slabBadgeSelectionHandled = false;
     _toolPointerActive = true;
     _activePointerKind = event.kind;
@@ -7798,7 +8059,11 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   Widget build(BuildContext context) {
     final floor = _floorSlabStorey;
     final ceiling = _ceilingSlabStorey;
-    return Scaffold(
+    return Focus(
+      focusNode: _workspaceFocusNode,
+      autofocus: true,
+      onKeyEvent: _handleStructuralKeyEvent,
+      child: Scaffold(
       backgroundColor: const Color(0xFF141414),
       appBar: AppBar(
         backgroundColor: const Color(0xFF1C1C1E),
@@ -7897,6 +8162,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
                   singlePointerPan: true,
                   touchHoldToPlace: true,
                   holdExistingHandles: true,
+                  isTemporaryPanActive: _isSpacePanActive,
                   isDraggingHandle: () => _viewportDragging,
                   onToolDown: _handlePointerDown,
                   onToolMove: _moveViewportTool,
@@ -8504,6 +8770,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

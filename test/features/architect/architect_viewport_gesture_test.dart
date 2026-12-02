@@ -366,4 +366,58 @@ void main() {
     );
     expect(camera.scale, closeTo(scale * 3, 1e-9));
   });
+
+  testWidgets(
+    'Temporary pan mode pans on mouse left drag without firing tool callbacks',
+    (tester) async {
+      final camera = BimViewportController();
+      addTearDown(camera.dispose);
+      var spaceHeld = true;
+      var downs = 0;
+      var moves = 0;
+      var ups = 0;
+      var cancels = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ArchitectViewport(
+            controller: camera,
+            singlePointerPan: false,
+            isTemporaryPanActive: () => spaceHeld,
+            isDraggingHandle: () => false,
+            onToolDown: (_) => downs++,
+            onToolMove: (_) => moves++,
+            onToolHover: (_) {},
+            onToolUp: (_) => ups++,
+            onToolCancel: () => cancels++,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final initialTranslation = camera.translation;
+      final panGesture = await tester.startGesture(
+        const Offset(120, 180),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      await panGesture.moveBy(const Offset(45, -25));
+      await panGesture.up();
+      expect(camera.translation, initialTranslation + const Offset(45, -25));
+      expect(downs, 0);
+      expect(moves, 0);
+      expect(ups, 0);
+      expect(cancels, 0);
+
+      spaceHeld = false;
+      final drawClick = await tester.startGesture(
+        const Offset(160, 200),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      await drawClick.up();
+      expect(downs, 1);
+      expect(ups, 1);
+    },
+  );
 }

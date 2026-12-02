@@ -1,6 +1,7 @@
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../models/architect_section.dart';
 import '../models/architect_elevation.dart';
 import '../models/architect_project.dart';
@@ -20,6 +21,7 @@ class ArchitectWorkspaceViewPlacement extends StatefulWidget {
   final ValueChanged<String?> onDone;
   final ValueChanged<ArchitectProject>? onCommit, onPreview;
   final void Function(Offset, double, Offset)? onNavigate;
+  final BimOverlayKeyboardActions? keyboardActions;
   const ArchitectWorkspaceViewPlacement({
     super.key,
     required this.controller,
@@ -33,6 +35,7 @@ class ArchitectWorkspaceViewPlacement extends StatefulWidget {
     this.onCommit,
     this.onPreview,
     this.onNavigate,
+    this.keyboardActions,
   });
   @override
   State<ArchitectWorkspaceViewPlacement> createState() => _PlacementState();
@@ -66,9 +69,27 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
         const Offset(0, 1);
   }
 
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (widget.mode == 'edit' && widget.onPreview == null) {
+          saveEdit();
+          return true;
+        }
+        return false;
+      },
+      onCancel: () {
+        widget.onDone(null);
+        return true;
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _attachKeyboardActions();
     if (widget.mode == 'depth' ||
         widget.mode == 'step' ||
         widget.mode == 'edit') {
@@ -78,6 +99,21 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
       _depth = section?.viewDepth ?? elevation?.viewDepth;
       _originalLength = (second! - first!).distance;
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant ArchitectWorkspaceViewPlacement oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
   }
 
   ArchitectProject? editedProject() {

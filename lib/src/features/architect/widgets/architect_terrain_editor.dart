@@ -1,6 +1,7 @@
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../services/architect_building_elevation.dart';
 
 class ArchitectTerrainEditor extends StatefulWidget {
@@ -8,6 +9,7 @@ class ArchitectTerrainEditor extends StatefulWidget {
   final Offset Function(Offset) toView, toScreen;
   final ValueChanged<List<Offset>> onApply;
   final VoidCallback onCancel;
+  final BimOverlayKeyboardActions? keyboardActions;
   const ArchitectTerrainEditor({
     super.key,
     required this.initial,
@@ -15,6 +17,7 @@ class ArchitectTerrainEditor extends StatefulWidget {
     required this.toScreen,
     required this.onApply,
     required this.onCancel,
+    this.keyboardActions,
   });
   @override
   State<ArchitectTerrainEditor> createState() => _TerrainState();
@@ -24,14 +27,46 @@ class _TerrainState extends State<ArchitectTerrainEditor> {
   late List<Offset> points = List.of(widget.initial);
   int? dragging;
   Offset? pointerDown;
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (!valid && points.isNotEmpty) return false;
+        widget.onApply(List.unmodifiable(points));
+        return true;
+      },
+      onCancel: () {
+        widget.onCancel();
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
+
   @override
   void didUpdateWidget(covariant ArchitectTerrainEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
     if (oldWidget.initial != widget.initial) {
       points = List.of(widget.initial);
       dragging = null;
       pointerDown = null;
     }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
   }
 
   bool get valid {

@@ -41,6 +41,7 @@ import '../widgets/architect_canvas_hint.dart';
 import '../widgets/architect_curving_edge_overlay.dart';
 import '../services/architect_command_preview.dart';
 import '../../bim_editing/commands/bim_edit_history.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../../../core/services/ui_settings_service.dart';
 
 import '../models/architect_floor_drain.dart';
@@ -5950,6 +5951,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     required bool singleRegion,
     required ValueChanged<List<List<Offset>>> onApply,
     required VoidCallback onCancel,
+    BimOverlayKeyboardActions? keyboardActions,
     Widget? option,
   }) => Positioned.fill(
     child: AnimatedBuilder(
@@ -5960,6 +5962,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         initialShape: shape,
         singleRegion: singleRegion,
         option: option,
+        keyboardActions: keyboardActions,
         toModel: _screenToModel,
         toScreen: _viewport.toScreen,
         scale: _currentScale,
@@ -8360,6 +8363,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _magnetEnabled = true;
 
+  bool _orthoEnabled = false;
+
+  final _terrainKeyboardActions = BimOverlayKeyboardActions();
+  final _viewPlacementKeyboardActions = BimOverlayKeyboardActions();
+  final _areaMaskKeyboardActions = BimOverlayKeyboardActions();
+  final _siteOrientationKeyboardActions = BimOverlayKeyboardActions();
+  final _siteParcelKeyboardActions = BimOverlayKeyboardActions();
+  final _rotationKeyboardActions = BimOverlayKeyboardActions();
+
   bool _wallCutStroke = false;
 
   bool _controlTrimClick = false;
@@ -8552,6 +8564,628 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       (_newPointTargetId != null && _newPointValid) ||
       (_commandAction == ArchitectRadialAction.cutOpening &&
           _canConfirmContour);
+
+  bool get _hasActiveCanvasEditSession =>
+      _newPointTargetId != null ||
+      _dragController.isActive ||
+      _curvingEdgeElementId != null ||
+      _offsetOptions != null ||
+      _wallCutIds.isNotEmpty ||
+      _splitActive ||
+      _chamferFilletSourceId != null ||
+      _wallJoinSourceId != null ||
+      _wallAttachSourceId != null ||
+      _wallExtendId != null ||
+      _cutOpeningTargetId != null ||
+      _duplicateMove != null ||
+      _pickingCeilingOrigin ||
+      _placingDownpipe ||
+      _polygonEditor.active ||
+      _isDraggingVertexOrHandle ||
+      _draggingTerrainId != null ||
+      _draggingCadUnderlay ||
+      _draggingRasterId != null ||
+      _underlayCropEditor.active;
+
+  bool get _isTextInputFocused =>
+      FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+
+  bool get _hasActiveNumericEditor =>
+      _wallDirectionLocked ||
+      _pathwayDirectionLocked ||
+      _newPointDistanceEditorOpen ||
+      _polygonDistanceOpen ||
+      _curvingEdgeEditorOpen ||
+      _pendingShape != null;
+
+  bool get _hasActiveStandaloneOverlay =>
+      _terrainDrafting ||
+      _viewDraft != null ||
+      _underlayMaskEdit != null ||
+      _siteCadVisibilityActive ||
+      _siteOrientationActive ||
+      _siteParcelEditingSetbacks != null ||
+      _rotationSource != null ||
+      _viewDirectionDraft != null;
+
+  bool get _canRunCanvasShortcut =>
+      _commands.isPlan &&
+      !_is3DView &&
+      !_printPreview &&
+      !_isTextInputFocused &&
+      !_hasActiveNumericEditor &&
+      !_hasActiveStandaloneOverlay &&
+      _radialMenuScreenPosition == null &&
+      _touchCandidates == null;
+
+  bool _isSpacePanActive() =>
+      !_isTextInputFocused &&
+      !_hasActiveStandaloneOverlay &&
+      HardwareKeyboard.instance.isLogicalKeyPressed(LogicalKeyboardKey.space);
+
+  void _showShortcutToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1200),
+        ),
+      );
+  }
+
+  void _focusWorkspace() {
+    if (!mounted || _isTextInputFocused || !_workspaceFocusNode.canRequestFocus) {
+      return;
+    }
+    if (_workspaceFocusNode.hasPrimaryFocus) return;
+    _workspaceFocusNode.requestFocus();
+  }
+
+  void _cancelOffsetSession() {
+    if (_commandPreview != null) {
+      _cancelGeometryCommand();
+      return;
+    }
+    setState(() {
+      _offsetOptions = null;
+      _offsetSide = null;
+      _offsetSidePlaced = false;
+      _elementMovePreview = null;
+    });
+    _repaintPreview();
+  }
+
+  void _confirmStairDraftWithEnter(ArchitectStairDraftController draft) {
+    final project = _project;
+    if (draft is ArchitectStairPerimeterDraft) {
+      if (draft.reviewing) {
+        if (draft.canAcceptPart) {
+          draft.acceptPart();
+        }
+        return;
+      }
+      final candidate = draft.committedPreview;
+      if (candidate == null || !draft.complete) return;
+      final riser = candidate.design?.riser;
+      final riserWarning =
+          riser != null && ArchitectStairRules.isRiserOutOfRange(riser);
+      final issues = ArchitectStairLayoutResolver.check(candidate.design!);
+      final checks = ArchitectStairRules.check(
+        candidate,
+        project: project,
+        storey: project.activeStorey,
+      );
+      final canFinish =
+          !riserWarning &&
+          issues.isEmpty &&
+          (candidate.design!.isDraft ||
+              !checks.any((c) => c.state == StairCheckState.error));
+      if (canFinish) _applyFreeStair();
+      return;
+    }
+
+    final preview = draft.preview;
+    if (preview == null || !draft.complete || draft.fitCandidate != null) return;
+    try {
+      preview.design?.validate();
+    } on ArgumentError {
+      return;
+    }
+    final issues = ArchitectStairLayoutResolver.check(preview.design!);
+    if (issues.isNotEmpty) return;
+    final checks = ArchitectStairRules.check(
+      preview,
+      project: project,
+      storey: project.activeStorey,
+    );
+    final hasError = checks.any((c) => c.state == StairCheckState.error);
+    if (!hasError || preview.design!.isDraft) {
+      _applyFreeStair();
+    }
+  }
+
+  bool _confirmWithEnter() {
+    if (_isTextInputFocused) return false;
+    if (_radialMenuScreenPosition != null || _touchCandidates != null) {
+      return false;
+    }
+    if (_terrainDrafting) return _terrainKeyboardActions.confirm();
+    if (_underlayMaskEdit != null) return _areaMaskKeyboardActions.confirm();
+    if (_siteParcelEditingSetbacks != null) {
+      return _siteParcelKeyboardActions.confirm();
+    }
+    if (_siteOrientationActive) return _siteOrientationKeyboardActions.confirm();
+    if (_rotationSource != null) return _rotationKeyboardActions.confirm();
+    if (_viewDraft != null) {
+      if (_viewPlacementKeyboardActions.confirm()) return true;
+      if (_commandPreview == null) return false;
+    }
+    if (_stairDraft case final draft?) {
+      _confirmStairDraftWithEnter(draft);
+      return true;
+    }
+    if (_dragController.isActive) {
+      if (_dragTargetPlaced && _hasValidDragTarget) {
+        _confirmDragPlacement();
+      }
+      return true;
+    }
+    if (_newPointTargetId != null) {
+      if (_commandPreview != null) {
+        if (_commandCanConfirm) _confirmGeometryCommand();
+      } else if (_newPointValid && _newPointCandidate != null) {
+        _commitNewPoint();
+      }
+      return true;
+    }
+    if (_mirrorActive) {
+      if (_mirrorReview && _commandReady) {
+        _confirmMirror();
+      }
+      return true;
+    }
+    if (_offsetOptions != null) {
+      if (_offsetSide != null && _offsetValid) {
+        _commitOffset(_offsetSide!);
+      }
+      return true;
+    }
+    if (_curvingEdgeElementId != null) {
+      if (_curvingEdgePendingConfirmation) {
+        _commitCurvingEdgeSession();
+      }
+      return true;
+    }
+    if (_pendingDetachWallIds != null) {
+      _confirmWallDetach();
+      return true;
+    }
+    if (_cutOpeningTargetId != null) {
+      if (_canConfirmContour) {
+        _commitCutOpening();
+      }
+      return true;
+    }
+    if (_commandPreview != null) {
+      if (_commandCanConfirm) {
+        _confirmGeometryCommand();
+      }
+      return true;
+    }
+    if (_hasStagedComponentPlacement) {
+      _commitComponentPlacement();
+      return true;
+    }
+    if (_hasStagedColumnPlacement && !_columnPreviewIsOccupied) {
+      _commitColumnPlacement();
+      return true;
+    }
+    if (_activeTool == ArchitectTool.zoneTable &&
+        _pendingZoneTableOrigin != null) {
+      _confirmZoneTablePlacement();
+      return true;
+    }
+    if (_canFinishActiveDraft) {
+      _finishActiveDraft();
+      return true;
+    }
+    return false;
+  }
+
+  bool _cancelWithEscape() {
+    if (_radialMenuScreenPosition != null) {
+      setState(() => _radialMenuScreenPosition = null);
+      return true;
+    }
+    if (_touchCandidates != null) {
+      setState(() => _touchCandidates = null);
+      return true;
+    }
+    if (_terrainDrafting) return _terrainKeyboardActions.cancel();
+    if (_underlayMaskEdit != null) return _areaMaskKeyboardActions.cancel();
+    if (_siteCadVisibilityActive) {
+      setState(() => _siteCadVisibilityActive = false);
+      return true;
+    }
+    if (_siteOrientationActive) return _siteOrientationKeyboardActions.cancel();
+    if (_siteParcelEditingSetbacks != null) {
+      return _siteParcelKeyboardActions.cancel();
+    }
+    if (_rotationSource != null) return _rotationKeyboardActions.cancel();
+    if (_viewDraft != null) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+        return true;
+      }
+      return _viewPlacementKeyboardActions.cancel();
+    }
+    if (_wallCutIds.isNotEmpty) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelCutSession();
+      }
+      return true;
+    }
+    if (_stairDraft case ArchitectStairPerimeterDraft chain when chain.reviewing) {
+      chain.rejectPart();
+      return true;
+    }
+    if (_mirrorActive) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelMirrorSession();
+      }
+      return true;
+    }
+    if (_curvingEdgeElementId != null) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelCurvingEdgeSession();
+      }
+      return true;
+    }
+    if (_newPointTargetId != null) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelNewPointSession();
+      }
+      return true;
+    }
+    if (_offsetOptions != null) {
+      _cancelOffsetSession();
+      return true;
+    }
+    if (_pendingDetachWallIds != null) {
+      _cancelWallDetach();
+      return true;
+    }
+    if (_duplicateMove != null) {
+      _cancelActiveDrags();
+      _repaintPreview();
+      setState(() {});
+      return true;
+    }
+    if (_activeTool == ArchitectTool.zoneTable &&
+        _pendingZoneTableOrigin != null) {
+      _cancelZoneTablePlacement();
+      return true;
+    }
+    if (_viewDirectionDraft != null) {
+      setState(() => _viewDirectionDraft = null);
+      _repaintPreview();
+      return true;
+    }
+    _cancelDrafting();
+    return true;
+  }
+
+  bool _toggleCutShortcut() {
+    if (!_canRunCanvasShortcut) return false;
+    if (_wallCutIds.isNotEmpty && !_wallCutStroke) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _cancelCutSession();
+      }
+      return true;
+    }
+    if (_hasActiveCanvasEditSession || _mirrorActive || _stairDraft != null) {
+      return false;
+    }
+    final linearIds = _linearEditWalls.map((w) => w.id).toSet();
+    if (linearIds.isEmpty) return false;
+    final selectedLinear = _effectiveSelection.intersection(linearIds);
+    _startCutSession(selectedLinear.isNotEmpty ? selectedLinear : linearIds);
+    return true;
+  }
+
+  bool _deleteSelectionWithKeyboard() {
+    if (!_canRunCanvasShortcut) return false;
+    if (_hasActiveCanvasEditSession ||
+        _mirrorActive ||
+        _stairDraft != null ||
+        _pendingDetachWallIds != null ||
+        _hasStagedComponentPlacement ||
+        _hasStagedColumnPlacement ||
+        (_activeTool == ArchitectTool.zoneTable &&
+            _pendingZoneTableOrigin != null) ||
+        _canFinishActiveDraft) {
+      return false;
+    }
+    if (_effectiveSelection.isNotEmpty || _isZoneTableSelected) {
+      _deleteSelection();
+      return true;
+    }
+    if (_selectedRasterId != null) {
+      _deleteSelectedRaster();
+      return true;
+    }
+    return false;
+  }
+
+  Set<String> _selectableIdsOnActiveStorey() {
+    final storey = _project.activeStorey;
+    final ids = <String>{};
+    void addIfVisible(String id, String defaultLayerId) {
+      if (_project.isElementVisible(id, defaultLayerId)) {
+        ids.add(id);
+      }
+    }
+
+    for (final w in storey.walls) {
+      addIfVisible(w.id, ArchitectLayer.wallLayerId);
+    }
+    for (final c in storey.columns) {
+      addIfVisible(c.id, ArchitectLayer.columnLayerId);
+    }
+    for (final b in storey.beams) {
+      addIfVisible(b.id, ArchitectLayer.beamLayerId);
+    }
+    for (final s in storey.slabs) {
+      addIfVisible(s.id, ArchitectLayer.slabLayerId);
+    }
+    for (final c in storey.ceilings) {
+      addIfVisible(c.id, ArchitectLayer.ceilingLayerId);
+    }
+    for (final r in storey.roofs) {
+      addIfVisible(r.id, ArchitectLayer.roofLayerId);
+    }
+    for (final o in storey.openings) {
+      addIfVisible(o.id, ArchitectLayer.slabLayerId);
+    }
+    for (final s in storey.stairs) {
+      addIfVisible(s.id, ArchitectLayer.stairLayerId);
+    }
+    for (final z in storey.zones) {
+      if (!z.isAutoBoundary) {
+        addIfVisible(z.id, ArchitectLayer.zoneLayerId);
+      }
+    }
+    for (final d in storey.dimensions) {
+      addIfVisible(d.id, ArchitectLayer.dimensionLayerId);
+    }
+    for (final e in storey.elevationMarkers) {
+      addIfVisible(e.id, ArchitectLayer.textLayerId);
+    }
+    for (final a in storey.annotations) {
+      addIfVisible(a.id, ArchitectLayer.textLayerId);
+    }
+    for (final p in storey.cadPrimitives) {
+      addIfVisible(
+        p.id,
+        p.type == CadPrimitiveType.hatch
+            ? ArchitectLayer.hatchLayerId
+            : ArchitectLayer.cadLayerId,
+      );
+    }
+    if (_showFurnitureLayer) {
+      for (final c in storey.components) {
+        if (c.isVisible) {
+          addIfVisible(c.id, ArchitectLayer.furnitureLayerId);
+        }
+      }
+    }
+    for (final d in storey.floorDrains) {
+      addIfVisible(d.id, ArchitectLayer.drainageLayerId);
+    }
+    for (final d in storey.decorativeElements) {
+      addIfVisible(d.id, ArchitectLayer.wallLayerId);
+    }
+    for (final p in storey.pathways) {
+      addIfVisible(p.id, ArchitectLayer.pathwayLayerId);
+    }
+    for (final v in storey.vegetation) {
+      addIfVisible(v.id, ArchitectLayer.vegetationLayerId);
+    }
+    for (final f in storey.siteFences) {
+      addIfVisible(f.id, ArchitectLayer.drainageLayerId);
+    }
+    for (final s in storey.streets) {
+      addIfVisible(s.id, ArchitectLayer.streetLayerId);
+    }
+    for (final a in _project.gridAxes) {
+      addIfVisible(a.id, ArchitectLayer.gridLayerId);
+    }
+    for (final s in _project.sections) {
+      addIfVisible(s.id, ArchitectLayer.textLayerId);
+    }
+    for (final e in _project.elevations) {
+      addIfVisible(e.id, ArchitectLayer.textLayerId);
+    }
+    if (storey.isSite) {
+      for (final (surface, layerId) in [
+        (_project.existingTerrain, ArchitectLayer.terrainExistingLayerId),
+        (_project.proposedTerrain, ArchitectLayer.terrainProposedLayerId),
+      ]) {
+        for (final b in surface.boundaries) {
+          addIfVisible(b.id, layerId);
+        }
+        for (final c in surface.contours) {
+          addIfVisible(c.id, layerId);
+        }
+        for (final s in surface.spots) {
+          addIfVisible(s.id, layerId);
+        }
+      }
+    }
+    return ids;
+  }
+
+  bool _selectAllOnActiveStorey() {
+    if (!_canRunCanvasShortcut ||
+        _hasActiveCanvasEditSession ||
+        _mirrorActive ||
+        _stairDraft != null) {
+      return false;
+    }
+    final ids = _selectableIdsOnActiveStorey();
+    if (ids.isEmpty) return true;
+    final storey = _project.activeStorey;
+    setState(() {
+      _isCadUnderlaySelected = false;
+      _selectedRasterId = null;
+      _isZoneTableSelected = false;
+      _polygonEditId = null;
+      _polygonSelectedEdge = null;
+      _selectionIds
+        ..clear()
+        ..addAll(ids);
+      _selectedElementId = ids.length == 1 ? ids.single : null;
+      _selectedZoneId =
+          ids.length == 1 && storey.zones.any((z) => z.id == ids.single)
+          ? ids.single
+          : null;
+      _multiSelect = ids.length > 1;
+      _selectionContextActive = true;
+    });
+    _repaintPreview();
+    HapticFeedback.selectionClick();
+    return true;
+  }
+
+  bool _toggleSnapShortcut() {
+    if (!_commands.isPlan || _is3DView || _printPreview || _isTextInputFocused) {
+      return false;
+    }
+    _changeViewPreference(() => _magnetEnabled = !_magnetEnabled);
+    _showShortcutToast(
+      _magnetEnabled
+          ? context.l10n.snapEnabledTooltip
+          : context.l10n.snapDisabledTooltip,
+    );
+    return true;
+  }
+
+  bool _toggleOrthoShortcut() {
+    if (!_commands.isPlan || _is3DView || _printPreview || _isTextInputFocused) {
+      return false;
+    }
+    setState(() {
+      _orthoEnabled = !_orthoEnabled;
+      _activeSnapLabel = null;
+      _activeMagneticGuides = [];
+    });
+    _repaintPreview();
+    _showShortcutToast(
+      _orthoEnabled
+          ? context.l10n.orthoEnabledTooltip
+          : context.l10n.orthoDisabledTooltip,
+    );
+    return true;
+  }
+
+  KeyEventResult _handleWorkspaceKeyEvent(FocusNode node, KeyEvent event) {
+    if (_isTextInputFocused) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final ctrl =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final alt = HardwareKeyboard.instance.isAltPressed;
+
+    if (key == LogicalKeyboardKey.space &&
+        !ctrl &&
+        !alt &&
+        !shift &&
+        _workspaceFocusNode.hasPrimaryFocus) {
+      return KeyEventResult.handled;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyZ) {
+      _undoModel();
+      return KeyEventResult.handled;
+    }
+    if (ctrl &&
+        !alt &&
+        (key == LogicalKeyboardKey.keyY ||
+            (shift && key == LogicalKeyboardKey.keyZ))) {
+      _redoModel();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyD) {
+      if (_hasActiveNumericEditor || _hasActiveStandaloneOverlay) {
+        return KeyEventResult.ignored;
+      }
+      _startDragSession();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyF) {
+      if (_hasActiveStandaloneOverlay) return KeyEventResult.ignored;
+      _openFindAndSelectDialog();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && !alt && !shift && key == LogicalKeyboardKey.keyA) {
+      return _selectAllOnActiveStorey()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.f3) {
+      return _toggleSnapShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.f8) {
+      return _toggleOrthoShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.keyK) {
+      return _toggleCutShortcut()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl &&
+        !alt &&
+        !shift &&
+        (key == LogicalKeyboardKey.delete ||
+            key == LogicalKeyboardKey.backspace)) {
+      return _deleteSelectionWithKeyboard()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl &&
+        !alt &&
+        !shift &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      return _confirmWithEnter()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (!ctrl && !alt && !shift && key == LogicalKeyboardKey.escape) {
+      return _cancelWithEscape()
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    return KeyEventResult.ignored;
+  }
 
   void _beginGeometryCommand(ArchitectRadialAction action) {
     if (_commandPreview != null && !_commandReady && _commandAction == action) {
@@ -8968,6 +9602,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _viewport.toScreen(_newPointCandidate!) + _newPointGripOffset;
 
 
+
+  final FocusNode _workspaceFocusNode = FocusNode(
+    debugLabel: 'architectWorkspaceFocus',
+  );
 
   bool _touchInput = false;
 
@@ -11335,6 +11973,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _previewRevision.dispose();
 
+    _workspaceFocusNode.dispose();
+
     super.dispose();
 
   }
@@ -11569,6 +12209,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _onPointerDown(PointerDownEvent event) {
     _touchHoldSelecting = false;
+    final stairDraft = _stairDraft;
+    final stairReviewing =
+        stairDraft is ArchitectStairPerimeterDraft && stairDraft.reviewing;
+    if (!_wallDirectionLocked &&
+        !_newPointDistanceEditorOpen &&
+        !_polygonDistanceOpen &&
+        !stairReviewing) {
+      _focusWorkspace();
+    }
     if (_stairDraft != null) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
@@ -11593,7 +12242,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_interactionMode == ArchitectInteractionMode.navigation &&
-        !_terrainDrafting && !_dragController.isActive) {
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
       _handleMoved = false;
@@ -11838,6 +12488,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_polygonDistanceOpen) return;
+
+    if (_wallJoinSourceId != null ||
+        _wallAttachSourceId != null ||
+        _splitActive ||
+        _cutOpeningTargetId != null ||
+        _pickingCeilingOrigin ||
+        _placingDownpipe) {
+      return;
+    }
 
     _selectPolygonContour(rawModel);
     if (_polygonEditId != null || _selectedRoof != null) {
@@ -12931,7 +13590,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return;
     }
-    if (_interactionMode == ArchitectInteractionMode.navigation && !_terrainDrafting) return;
+    if (_interactionMode == ArchitectInteractionMode.navigation &&
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) return;
     if (_selectionBoxDown != null && _selectionBoxDownScreen != null &&
         _marqueeTool.mode == ArchitectSelectMode.rectangle) {
       if (_selectionBoxDragging || (event.localPosition - _selectionBoxDownScreen!).distance > 8) {
@@ -13316,14 +13977,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  Offset _constrainOrtho(Offset raw, Offset? anchor) {
+    if (!_orthoEnabled || anchor == null) return raw;
+    final dx = raw.dx - anchor.dx;
+    final dy = raw.dy - anchor.dy;
+    return dx.abs() >= dy.abs()
+        ? Offset(raw.dx, anchor.dy)
+        : Offset(anchor.dx, raw.dy);
+  }
+
   ArchitectSnapResult _snapWall(Offset raw, {Offset? anchor}) {
+    Offset effectiveRaw() => _constrainOrtho(raw, anchor);
     if (anchor != null && _wallStartAttachment?.corePoint != null) {
-      _orientWallReference(raw);
+      _orientWallReference(effectiveRaw());
       anchor = _draftStart;
     }
     ArchitectSnapResult resolve() => ArchitectWallSnap.resolve(
       midpointReferences: _midpointTracking.references,
-      raw: raw,
+      raw: effectiveRaw(),
       anchor: anchor,
       project: _project,
       scale: _currentScale,
@@ -13334,13 +14005,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       frame: _effectiveUnderlayFrame,
       visibility: _effectiveUnderlayLayerVisibility,
     );
-    final snap = resolve();
+    var snap = resolve();
     if (anchor != null &&
         _wallStartAttachment?.corePoint != null &&
         snap.angleDeg != null) {
       _orientWallReference(snap.point, angleDeg: snap.angleDeg);
       anchor = _draftStart;
-      return resolve();
+      snap = resolve();
+    }
+    if (_orthoEnabled && anchor != null) {
+      final orthoPt = _constrainOrtho(snap.point, anchor);
+      return ArchitectSnapResult(
+        point: orthoPt,
+        snapLabel: snap.snapLabel ?? context.l10n.snapOrtho,
+        magneticGuides: snap.magneticGuides.isNotEmpty
+            ? snap.magneticGuides
+            : [(anchor, orthoPt)],
+        angleDeg: (orthoPt.dy - anchor.dy).abs() < 1e-9 ? 0.0 : 90.0,
+        wallAttachment: snap.wallAttachment,
+        isSnapped: true,
+      );
     }
     return snap;
   }
@@ -13386,13 +14070,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final wallCoresOnly =
         !(_activeTool.isLandscapeTool || (source ?? _project).activeStorey.isSite);
+    final effectiveRaw = _constrainOrtho(raw, anchor);
     final snap = anchor == null
 
         ? ArchitectSnapHelper.snapFree(
 
             midpointReferences: _midpointTracking.references,
 
-            rawPoint: raw,
+            rawPoint: effectiveRaw,
 
             project: source ?? _project,
 
@@ -13419,7 +14104,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             midpointReferences: _midpointTracking.references,
 
-            rawPoint: raw,
+            rawPoint: effectiveRaw,
 
             anchor: anchor,
 
@@ -13443,6 +14128,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             extraUnderlays: _extraSnapUnderlays,
 
           );
+
+    if (_orthoEnabled && anchor != null) {
+      final orthoPt = _constrainOrtho(snap.point, anchor);
+      final label = snap.snapLabel ?? context.l10n.snapOrtho;
+      final guides = snap.magneticGuides.isNotEmpty
+          ? snap.magneticGuides
+          : [(anchor, orthoPt)];
+      _activeSnapLabel = label;
+      _activeMagneticGuides = guides;
+      return ArchitectSnapResult(
+        point: orthoPt,
+        snapLabel: label,
+        magneticGuides: guides,
+        angleDeg: (orthoPt.dy - anchor.dy).abs() < 1e-9 ? 0.0 : 90.0,
+        wallAttachment: snap.wallAttachment,
+        isSnapped: true,
+      );
+    }
 
     _activeSnapLabel = snap.snapLabel;
 
@@ -15908,7 +16611,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             points: points,
 
-            raw: raw,
+            raw: _orthoEnabled ? snap.point : raw,
 
             tolerance: math.max(16 / _currentScale, 0.30),
 
@@ -16190,7 +16893,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             points: points,
 
-            raw: raw,
+            raw: _orthoEnabled ? snap.point : raw,
 
             tolerance: math.max(16 / _currentScale, 0.30),
 
@@ -16231,7 +16934,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     if (_offsetOptions != null && _offsetSidePlaced) return;
     if (_interactionMode == ArchitectInteractionMode.navigation &&
-        !_terrainDrafting && !_dragController.isActive) return;
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) return;
 
     if (_draftOverlayContains(event.localPosition)) return;
 
@@ -16303,7 +17007,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _repaintPreview();
       return;
     }
-    if (_interactionMode == ArchitectInteractionMode.navigation && !_terrainDrafting) {
+    if (_interactionMode == ArchitectInteractionMode.navigation &&
+        !_terrainDrafting &&
+        !_hasActiveCanvasEditSession) {
       _handleTap(_screenToModel(event.localPosition));
       return;
     }
@@ -16341,7 +17047,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _screenToModel(event.localPosition + _newPointDragOffset), isTouch: _touchInput,
       );
       _newPointDragOffset = Offset.zero;
-      _newPointPlaced = true;
+      setState(() => _newPointPlaced = true);
+      _repaintPreview();
       return;
     }
 
@@ -17215,7 +17922,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _previewOffset(rawModel);
 
-      _offsetSidePlaced = true;
+      setState(() => _offsetSidePlaced = true);
+
+      _repaintPreview();
 
       return;
 
@@ -25852,6 +26561,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     _newPointGripDirection = normal;
     _updateNewPointCandidate(seed, isTouch: false);
+    _focusWorkspace();
   }
 
   void _cancelNewPointSession() {
@@ -29369,8 +30079,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset _clampOverlayPosition(Offset screenPos, {double width = 240, double height = 48}) {
     final media = MediaQuery.sizeOf(context);
-    final left = (screenPos.dx + 12).clamp(8.0, math.max(8.0, media.width - width - 8.0));
-    final top = (screenPos.dy - height - 12).clamp(8.0, math.max(8.0, media.height - height - 12.0));
+    final viewportSize = _viewport.size;
+    final boundsWidth =
+        viewportSize.width > 0 ? math.min(media.width, viewportSize.width) : media.width;
+    final boundsHeight =
+        viewportSize.height > 0 ? math.min(media.height, viewportSize.height) : media.height;
+    final left = (screenPos.dx + 12).clamp(8.0, math.max(8.0, boundsWidth - width - 8.0));
+    final top = (screenPos.dy - height - 12).clamp(8.0, math.max(8.0, boundsHeight - height - 12.0));
     return Offset(left.toDouble(), top.toDouble());
   }
 
@@ -30033,6 +30748,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _elementMoveDelta = null;
     _dragTargetPlaced = false;
     setState(() {});
+    _focusWorkspace();
   }
 
   bool get _hasValidDragTarget =>
@@ -30079,6 +30795,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       dxfDoc: _currentUnderlayDoc,
       frame: _effectiveUnderlayFrame,
       visibility: _effectiveUnderlayLayerVisibility,
+      magnetic: _magnetEnabled,
+      ortho: _orthoEnabled,
+      orthoLabel: context.l10n.snapOrtho,
     );
     _cursorModel = _dragController.currentPointModel;
     _activeSnapLabel = _dragController.currentSnapLabel;
@@ -30481,12 +31200,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final l = context.l10n;
     final anchor = _newPointCandidate ?? _cursorModel ?? Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
-    final clamped = _clampOverlayPosition(screenPos, width: 200);
+    final anchorOffset = _newPointGripDirection.dy < 0
+        ? const Offset(0, 68)
+        : const Offset(0, -12);
+    final clamped = _clampOverlayPosition(
+      screenPos + anchorOffset,
+      width: 248,
+    );
+    final viewportWidth = _viewport.size.width > 0 ? _viewport.size.width : null;
     return ArchitectFloatingCommandOverlay(
       surfaceKey: const ValueKey('architect-new-point-banner'),
       position: clamped,
       label: l.bimNewPoint,
       ready: _newPointValid,
+      maxWidth: viewportWidth,
       onCancel: _commandPreview != null
           ? _cancelGeometryCommand
           : _cancelNewPointSession,
@@ -30559,23 +31286,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final screenPos = _viewport.toScreen(anchor);
     final clamped = _clampOverlayPosition(screenPos, width: 220);
     final options = _offsetOptions;
+    final viewportWidth = _viewport.size.width > 0 ? _viewport.size.width : null;
     return ArchitectFloatingCommandOverlay(
       position: clamped,
+      maxWidth: viewportWidth,
       label: _offsetSide != null && !_offsetValid
           ? l.bimOffsetInvalid
           : (_offsetSide == null
               ? l.bimOffsetSide
               : l.architectOffsetDynamicDistance),
       ready: _offsetValid,
-      onCancel: () {
-        setState(() {
-          _offsetOptions = null;
-          _offsetSide = null;
-          _offsetSidePlaced = false;
-          _elementMovePreview = null;
-        });
-        _repaintPreview();
-      },
+      onCancel: _cancelOffsetSession,
       onConfirm: () {
         if (_offsetSide != null) {
           _commitOffset(_offsetSide!);
@@ -32095,9 +32816,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     });
 
+    _focusWorkspace();
+
   }
-
-
 
   OffsetArchitectElements _offsetCommand(Offset side) => OffsetArchitectElements(
 
@@ -32164,7 +32885,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final ids = _offsetOptions!.copy ? _offsetIdMap.values.toSet() : Set<String>.of(_offsetIds);
 
-    _cancelActiveDrags();
+    _discardGeometryCommand();
 
     _commands.commit(next);
 
@@ -32275,6 +32996,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _elementMovePreview = null;
 
     });
+
+    _focusWorkspace();
 
     HapticFeedback.selectionClick();
 
@@ -37098,57 +37821,32 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
     }
 
-    return CallbackShortcuts(
+    return Focus(
 
-      bindings: {
+      focusNode: _workspaceFocusNode,
 
-        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+      autofocus: true,
 
-            _undoModel,
+      onKeyEvent: _handleWorkspaceKeyEvent,
 
-        const SingleActivator(LogicalKeyboardKey.keyY, control: true):
+      child: PopScope(
 
-            _redoModel,
+        canPop: _allowDirectPop ||
+            (_isInPlanCanvas && !Navigator.of(context).canPop()),
 
-        const SingleActivator(LogicalKeyboardKey.keyD, control: true):
-            _startDragSession,
+        onPopInvokedWithResult: (didPop, result) {
 
-        const SingleActivator(LogicalKeyboardKey.keyD, meta: true):
-            _startDragSession,
+          if (!didPop) {
 
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _openFindAndSelectDialog,
+            unawaited(_handleWorkspaceBack());
 
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-            _openFindAndSelectDialog,
+          }
 
-        const SingleActivator(LogicalKeyboardKey.escape): _cancelDrafting,
+        },
 
-      },
-
-      child: Focus(
-
-        autofocus: true,
-
-        child: PopScope(
-
-          canPop: _allowDirectPop ||
-              (_isInPlanCanvas && !Navigator.of(context).canPop()),
-
-          onPopInvokedWithResult: (didPop, result) {
-
-            if (!didPop) {
-
-              unawaited(_handleWorkspaceBack());
-
-            }
-
-          },
-
-          child: _is3DView || !_commands.hasView
-              ? buildWorkspace(null, null, null)
-              : buildWithTools(buildWorkspace),
-        ),
+        child: _is3DView || !_commands.hasView
+            ? buildWorkspace(null, null, null)
+            : buildWithTools(buildWorkspace),
       ),
     );
   }
@@ -40562,6 +41260,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         singlePointerPan: _dragController.isActive || !_multiSelect,
 
+        isTemporaryPanActive: _isSpacePanActive,
+
         holdToEdit:
 
             _stairDraft == null && !_dragController.isActive && _duplicateMove == null &&
@@ -40624,6 +41324,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ? _isHandleEngaged
             : _selectionBoxDown != null ||
             _newPointTargetId != null || _isActivelyDraggingHandle ||
+            (!_touchInput && _hasActiveCanvasEditSession) ||
             (_curvedDraftTool && _draftStart != null),
 
         onToolDown: _onPointerDown,
@@ -42840,6 +43541,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             toScreen:(p)=>_viewport.toScreen(Offset(p.dx,-p.dy)),
 
+            keyboardActions: _terrainKeyboardActions,
+
             onCancel:()=>setState(()=>_terrainDrafting=false),
 
             onApply:(points) {
@@ -42876,6 +43579,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               key: ValueKey(_viewDraft),
 
               controller: _modelCommands,
+              keyboardActions: _viewPlacementKeyboardActions,
               onCommit: _commandPreview == null ? null : (next) => _commands.commit(next),
               onPreview: _commandPreview == null ? null : (next) {
                 final original = _commandPreview!.original;
@@ -42982,6 +43686,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ],
           shape: edit.shape,
           singleRegion: !edit.hideArea,
+          keyboardActions: _areaMaskKeyboardActions,
           onApply: _commitUnderlayMask,
           onCancel: _cancelUnderlayMaskDraft,
         ),
@@ -43004,6 +43709,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteOrientationOverlay(
               key: const ValueKey('architect-site-orientation-overlay'),
+              keyboardActions: _siteOrientationKeyboardActions,
               toModel: _screenToModel,
               toScreen: _viewport.toScreen,
               pickSegments: _siteOrientationUseCad ? _siteUnderlaySegments : null,
@@ -43027,6 +43733,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             animation: _viewport,
             builder: (_, _) => ArchitectSiteParcelOverlay(
               key: ValueKey(('architect-site-parcel', editing, _project.activeStoreyId)),
+              keyboardActions: _siteParcelKeyboardActions,
               project: _project,
               editingSetbacks: editing,
               scale: _currentScale,
@@ -43052,6 +43759,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned.fill(child: AnimatedBuilder(animation: _viewport,
           builder: (_, _) => ArchitectRotationOverlay(
             key: ValueKey(_rotationSource), initialPivot: _rotationPivot,
+            keyboardActions: _rotationKeyboardActions,
             toModel: _screenToModel, toScreen: _viewport.toScreen,
             snap: (raw, touch, selectionOnly) => _snapTransformPoint(raw, touch, selectionOnly: selectionOnly),
             localizeSnap: _localizedSnapLabel,

@@ -25,6 +25,7 @@ class BimEditingViewport extends StatefulWidget {
 
   /// Optional stationary right click; dragging the same button still pans.
   final bool Function(Offset)? onSecondaryTap;
+  final bool Function()? isTemporaryPanActive;
   final bool Function() isDraggingHandle;
   final ValueChanged<PointerDownEvent> onToolDown;
   final ValueChanged<PointerMoveEvent> onToolMove;
@@ -48,6 +49,7 @@ class BimEditingViewport extends StatefulWidget {
     this.onSelectionHold,
     this.onContextHold,
     this.onSecondaryTap,
+    this.isTemporaryPanActive,
     required this.isDraggingHandle,
     required this.onToolDown,
     required this.onToolMove,
@@ -120,10 +122,16 @@ class _BimEditingViewportState extends State<BimEditingViewport> {
       return;
     }
     _down = event.localPosition;
+    final temporaryPan =
+        event.kind == PointerDeviceKind.mouse &&
+        (event.buttons & kPrimaryMouseButton) != 0 &&
+        (widget.isTemporaryPanActive?.call() ?? false);
     _secondaryTapCandidate =
+        !temporaryPan &&
         event.kind == PointerDeviceKind.mouse &&
         (event.buttons & kSecondaryMouseButton) != 0;
     _navigation =
+        temporaryPan ||
         (event.buttons & (kMiddleMouseButton | kSecondaryMouseButton)) != 0;
     _suppressRelease = _navigation;
     bool deferredEdit = false;

@@ -1065,6 +1065,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get snapDisabledTooltip => 'Прилепване (Snap): Изключено';
 
   @override
+  String get orthoEnabledTooltip => 'Ортогоналност (Ortho): Включена';
+
+  @override
+  String get orthoDisabledTooltip => 'Ортогоналност (Ortho): Изключена';
+
+  @override
   String get undoAction => 'Отмени';
 
   @override
@@ -1250,6 +1256,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get snapPoint => 'Точка';
+
+  @override
+  String get snapOrtho => 'Орто';
 
   @override
   String previewColumnTag(int width, int height) {

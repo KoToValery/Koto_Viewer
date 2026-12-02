@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../services/architect_rotation.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../../bim_editing/widgets/bim_numeric_keypad.dart';
 import '../rendering/architect_snap_helper.dart';
 import '../rendering/architect_angular_guides.dart';
@@ -19,6 +20,7 @@ class ArchitectRotationOverlay extends StatefulWidget {
   final void Function(Offset delta, double factor, Offset focal) onNavigate;
   final VoidCallback onCancel;
   final bool alignReferenceToAxes;
+  final BimOverlayKeyboardActions? keyboardActions;
   const ArchitectRotationOverlay({
     super.key,
     required this.initialPivot,
@@ -31,6 +33,7 @@ class ArchitectRotationOverlay extends StatefulWidget {
     required this.onNavigate,
     required this.onCancel,
     this.alignReferenceToAxes = false,
+    this.keyboardActions,
   });
   @override
   State<ArchitectRotationOverlay> createState() => _RotationState();
@@ -44,6 +47,48 @@ class _RotationState extends State<ArchitectRotationOverlay> {
   double angle = 0;
   int stage = 0;
   _UnderlayAlignAxis _alignAxis = _UnderlayAlignAxis.auto;
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (widget.alignReferenceToAxes && stage == 2) {
+          _confirmUnderlayAlignment();
+          return true;
+        }
+        if (!widget.alignReferenceToAxes && stage == 2 && angle.abs() > 1e-8) {
+          widget.onApply(pivot, angle);
+          return true;
+        }
+        return false;
+      },
+      onCancel: () {
+        widget.onCancel();
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArchitectRotationOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
+  }
 
   static double _angleBetween(Offset start, Offset end) => math.atan2(
     start.dx * end.dy - start.dy * end.dx,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_transform_2d.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../models/architect_site_parcel.dart';
 import '../rendering/architect_snap_helper.dart';
 import '../services/architect_site_orientation.dart';
@@ -18,6 +19,7 @@ class ArchitectSiteOrientationOverlay extends StatefulWidget {
   final void Function(Offset delta, double factor, Offset focal) onNavigate;
   final VoidCallback onCancel;
   final double toolbarRightInset;
+  final BimOverlayKeyboardActions? keyboardActions;
 
   const ArchitectSiteOrientationOverlay({
     super.key,
@@ -29,6 +31,7 @@ class ArchitectSiteOrientationOverlay extends StatefulWidget {
     required this.onNavigate,
     required this.onCancel,
     this.toolbarRightInset = 8,
+    this.keyboardActions,
   });
 
   @override
@@ -47,6 +50,49 @@ class _ArchitectSiteOrientationOverlayState
   bool get _pointsMode => _twoPoints || widget.pickSegments == null;
   ArchitectSiteSegment? get _selected =>
       _choices.isEmpty ? null : _choices[_index];
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        final selected = _selected;
+        if (selected == null) return false;
+        final delta = ArchitectSiteOrientation.deltaToAlignSide(
+          selected.$1,
+          selected.$2,
+          vertical: _vertical,
+          flipped: _flipped,
+        );
+        widget.onApply((selected.$1 + selected.$2) / 2, delta);
+        return true;
+      },
+      onCancel: () {
+        widget.onCancel();
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArchitectSiteOrientationOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
+  }
 
   void _clear() {
     _start = _aim = null;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../rendering/architect_snap_helper.dart';
 import '../services/architect_polygon_editor.dart';
 import 'architect_transform_point_input.dart';
@@ -28,6 +29,7 @@ class ArchitectAreaMaskOverlay extends StatefulWidget {
     this.initialShape,
     this.option,
     this.toolbarRightInset = 8,
+    this.keyboardActions,
   });
 
   final List<List<Offset>> regions;
@@ -41,6 +43,7 @@ class ArchitectAreaMaskOverlay extends StatefulWidget {
   final bool singleRegion;
   final ArchitectMaskShape? initialShape;
   final Widget? option;
+  final BimOverlayKeyboardActions? keyboardActions;
 
   @override
   State<ArchitectAreaMaskOverlay> createState() => _AreaMaskState();
@@ -57,6 +60,48 @@ class _AreaMaskState extends State<ArchitectAreaMaskOverlay> {
   Offset? _aim;
   bool _changed = false;
   bool _invalid = false;
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (_editor.active || !((_shape == null && _changed) || _hasDraft)) {
+          return false;
+        }
+        _apply();
+        return true;
+      },
+      onCancel: () {
+        if (_editor.active) {
+          setState(_editor.cancel);
+          return true;
+        }
+        widget.onCancel();
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArchitectAreaMaskOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keyboardActions != widget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
+  }
 
   List<Offset> _rectangle(Offset a, Offset b) {
     final rect = Rect.fromPoints(a, b);

@@ -416,21 +416,34 @@ class ArchitectDragController extends ChangeNotifier {
     DxfDocument? dxfDoc,
     BimCoordinateFrame frame = const BimCoordinateFrame(),
     Map<String, bool> visibility = const {},
+    bool magnetic = true,
+    bool ortho = false,
+    String? orthoLabel,
   }) {
     if (_phase != ArchitectDragPhase.draggingToTarget ||
         _basePointModel == null) {
       return;
     }
 
+    final base = _basePointModel!;
+    Offset constrainOrtho(Offset p) {
+      final dx = p.dx - base.dx;
+      final dy = p.dy - base.dy;
+      return dx.abs() >= dy.abs()
+          ? Offset(p.dx, base.dy)
+          : Offset(base.dx, p.dy);
+    }
+
+    final effectiveRaw = ortho ? constrainOrtho(rawModelPoint) : rawModelPoint;
     final tolerance = (22.0 / math.max(scale, 1e-4)).clamp(0.08, 0.60);
 
     // Snap to the project excluding the element(s) being moved
     final snap = ArchitectSnapHelper.snapWithAnchor(
-      anchor: _basePointModel!,
-      rawPoint: rawModelPoint,
+      anchor: base,
+      rawPoint: effectiveRaw,
       project: project,
       tolerance: tolerance,
-      magnetic: true,
+      magnetic: magnetic,
       wallCoresOnly: _usesWallCores(project),
       alignment: true,
       excludedIds: _elementIds,
@@ -439,10 +452,19 @@ class ArchitectDragController extends ChangeNotifier {
       visibility: visibility,
     );
 
-    _currentPointModel = snap.point;
-    _isSnapped = snap.isSnapped;
-    _currentSnapLabel = snap.snapLabel;
-    _magneticGuides = snap.magneticGuides;
+    if (ortho) {
+      final target = constrainOrtho(snap.point);
+      _currentPointModel = target;
+      _isSnapped = true;
+      _currentSnapLabel = snap.snapLabel ?? orthoLabel;
+      _magneticGuides =
+          snap.magneticGuides.isNotEmpty ? snap.magneticGuides : [(base, target)];
+    } else {
+      _currentPointModel = snap.point;
+      _isSnapped = snap.isSnapped;
+      _currentSnapLabel = snap.snapLabel;
+      _magneticGuides = snap.magneticGuides;
+    }
     notifyListeners();
   }
 

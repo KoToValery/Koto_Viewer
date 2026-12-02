@@ -1061,6 +1061,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snapDisabledTooltip => 'Snap: Disabled';
 
   @override
+  String get orthoEnabledTooltip => 'Ortho: Enabled';
+
+  @override
+  String get orthoDisabledTooltip => 'Ortho: Disabled';
+
+  @override
   String get undoAction => 'Undo';
 
   @override
@@ -1246,6 +1252,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get snapPoint => 'Point';
+
+  @override
+  String get snapOrtho => 'Ortho';
 
   @override
   String previewColumnTag(int width, int height) {
