@@ -5229,7 +5229,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRadialFlip => 'Flip';
 
   @override
-  String get architectRadialProperties => 'Properties';
+  String get architectRadialProperties => 'Info';
+
+  @override
+  String get architectRadialPoint => 'Point';
 
   @override
   String get architectRadialSplit => 'Split';

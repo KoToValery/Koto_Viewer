@@ -543,7 +543,8 @@ void main() {
       expect(workspace.overlay(tester).activeDraftStart, isNull);
       expect(model.project.activeStorey.walls, hasLength(1));
 
-      // 2. In default single-line mode, left-click on existing wall face starts drafting and 2nd click commits directly.
+      // 2. When precision prompt is toggled off, left-click on existing wall face commits directly on 2nd click.
+      await command(tester, 'wall-dimension-mode');
       await mouseClick(source.centerPointAt(.5));
       expect(workspace.overlay(tester).selectedElementIds, isEmpty);
       expect(

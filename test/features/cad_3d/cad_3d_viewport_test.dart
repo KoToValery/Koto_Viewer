@@ -26,6 +26,8 @@ import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.d
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_3d_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
+import 'package:kotoview/src/features/bim_editing/interaction/bim_pointer_interaction.dart';
 import 'package:kotoview/src/features/structural_designer/models/structural_element.dart';
 import 'package:kotoview/src/features/structural_designer/widgets/structural_3d_viewport.dart';
 import 'package:kotoview/src/features/dxf_3d_viewer/dxf_3d_viewer_screen.dart';
@@ -720,14 +722,13 @@ END-ISO-10303-21;
             scale,
           );
 
-      final action = find.byKey(
-        const ValueKey('architect-3d-selection-properties'),
-      );
+      final action = find.byKey(const ValueKey('architect-radial-properties'));
       final undoCount = commands.undoCount;
       await tester.tapAt(screen(Vector3(6, 0, base + 1)));
       await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
       expect(action, findsOneWidget);
+      expect(find.byType(ArchitectRadialMenu), findsOneWidget);
       await tester.tap(action);
       await tester.pumpAndSettle();
       var dialog = tester.widget<ArchitectElementPropertiesDialog>(
@@ -783,4 +784,95 @@ END-ISO-10303-21;
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final (language, info) in [('en', 'Info'), ('bg', 'Инфо')]) {
+    testWidgets('phone 3D chooses at the held aim point ($language)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = Cad3DController()..setPreset(Cad3DViewPreset.front);
+      addTearDown(controller.dispose);
+      final opened = <String>[];
+      await tester.pumpWidget(
+        host(
+          Architect3dViewport(
+            project: project(),
+            controller: controller,
+            onProperties: opened.add,
+          ),
+          language: language,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final input = find.byKey(const ValueKey('cad-3d-input'));
+      final aim = find.byKey(const ValueKey('cad-3d-touch-pick-aim'));
+      final menu = find.byType(ArchitectRadialMenu);
+      final infoButton = find.byKey(
+        const ValueKey('architect-radial-properties'),
+      );
+      final size = tester.getSize(input);
+      final mesh = painter(tester).mesh;
+      final wall =
+          tester.getTopLeft(input) +
+          controller.camera.projectToScreen(
+            controller.camera.transformVertex(
+              const Vector3(4, 0, 1.4) - mesh.bounds.center,
+            ),
+            size,
+            size.shortestSide * .55 / mesh.bounds.maxDimension,
+          );
+      final clearance = Offset(0, BimPointerInteraction.touchClearancePx);
+
+      await tester.tapAt(wall);
+      await tester.pump(kDoubleTapTimeout);
+      expect(menu, findsNothing);
+
+      final touch = await tester.startGesture(
+        wall + clearance - const Offset(35, 0),
+      );
+      await tester.pump(BimPointerInteraction.placementHoldDuration);
+      expect(aim, findsOneWidget);
+      expect(menu, findsNothing);
+      final yaw = controller.camera.yaw;
+      await touch.moveBy(const Offset(35, 0));
+      await tester.pump();
+      expect(controller.camera.yaw, yaw);
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(aim, findsNothing);
+      expect(infoButton, findsOneWidget);
+      expect(
+        find.descendant(of: menu, matching: find.text(info)),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('architect-radial-more')), findsNothing);
+      await tester.tap(infoButton);
+      await tester.pumpAndSettle();
+      expect(opened, ['w']);
+
+      final first = await tester.startGesture(
+        wall + clearance - const Offset(25, 0),
+      );
+      await tester.pump(BimPointerInteraction.placementHoldDuration);
+      expect(aim, findsOneWidget);
+      final second = await tester.startGesture(
+        wall + clearance + const Offset(25, 0),
+      );
+      await tester.pump();
+      expect(aim, findsNothing);
+      final zoom = controller.camera.zoom;
+      await second.moveBy(const Offset(60, 0));
+      await second.moveBy(const Offset(25, 0));
+      await tester.pump();
+      expect(controller.camera.zoom, greaterThan(zoom));
+      await first.up();
+      await second.up();
+      await tester.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(opened, ['w']);
+    });
+  }
 }

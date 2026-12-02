@@ -36,6 +36,17 @@ enum BimEditAction {
 }
 
 class BimEditActions {
+  static String contextLabel(BimEditAction action, AppLocalizations l) =>
+      switch (action) {
+        BimEditAction.properties => l.architectRadialProperties,
+        BimEditAction.cutOpening => l.toolOpening,
+        BimEditAction.newPoint => l.architectRadialPoint,
+        _ => label(action, l),
+      };
+
+  static AppIconId contextIcon(BimEditAction action) =>
+      action == BimEditAction.properties ? AppIconId.info : icon(action);
+
   static String label(BimEditAction action, AppLocalizations l) =>
       switch (action) {
         BimEditAction.move => l.architectRadialMove,
@@ -44,7 +55,7 @@ class BimEditActions {
         BimEditAction.duplicate => l.dragDuplicateAction,
         BimEditAction.rotate => l.architectRadialRotate,
         BimEditAction.flip => l.architectRadialFlip,
-        BimEditAction.properties => l.architectRadialProperties,
+        BimEditAction.properties => l.architectProperties,
         BimEditAction.split => l.architectRadialSplit,
         BimEditAction.cut => l.architectRadialCut,
         BimEditAction.cutOpening => l.architectCutOpening,

@@ -1141,6 +1141,8 @@ void main() {
       await mouse.down(endScreen);
       await mouse.up();
       await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
 
       final draftedWall = model.project.activeStorey.walls.last;
       expect(draftedWall.startPoint.dy, closeTo(-1, 1e-4));
@@ -1200,11 +1202,14 @@ void main() {
       );
       expect(model.project.activeStorey.walls, hasLength(1));
 
-      // Next click still completes the in-progress wall.
+      // Next click locks the in-progress wall in precision modal; Enter commits it.
       final endPt = workspace.screen(tester, const Offset(3, 2));
       await mouse.moveTo(endPt);
       await mouse.down(endPt);
       await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('wall-length-input')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(model.project.activeStorey.walls, hasLength(2));
 

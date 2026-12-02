@@ -2,6 +2,7 @@ import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_editing/widgets/bim_edit_actions.dart';
 import '../../cad_3d/cad_3d_controller.dart';
 import '../../cad_3d/models/mesh_3d.dart';
 import '../../cad_3d/rendering/cad_3d_backend.dart';
@@ -15,6 +16,7 @@ import '../rendering/architect_3d_builder.dart';
 import '../rendering/architect_3d_finishes.dart';
 import '../services/architect_projection_loader.dart';
 import 'architect_projection_status.dart';
+import 'architect_radial_menu.dart';
 
 /// Caches the architectural scene independently of workspace and camera builds.
 class Architect3dViewport extends StatefulWidget {
@@ -102,10 +104,10 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     _updateHighlight();
   }
 
-  void _pick(Offset position, Cad3DPickRay ray) {
+  void _pick(Offset position, Cad3DPickRay? ray) {
     final scene = _scene;
-    if (scene == null) return;
-    final hit = ray.firstHit(
+    if (scene == null || _loader.loading || _loader.failed) return;
+    final hit = ray?.firstHit(
       scene.mesh.triangles,
       twoSided:
           _shading == Cad3DShadingMode.wireframe ||
@@ -197,6 +199,7 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final compactTouch = MediaQuery.sizeOf(context).shortestSide < 600;
     final mesh = _highlightedMesh ?? _scene?.mesh;
     final selectedId = _selectedId;
     final menuPosition = _menuPosition;
@@ -214,6 +217,7 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                 shadingMode: _shading,
                 preferNativeDepth: _nativeDepth,
                 onSceneTap: _pick,
+                precisionTouchPicking: compactTouch,
                 selectedTriangles: _highlightedTriangles,
                 selectionColor: _selectionColor,
               ),
@@ -339,52 +343,28 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
             menuPosition != null &&
             widget.onProperties != null)
           Positioned.fill(
-            child: CustomSingleChildLayout(
-              delegate: _SelectionMenuLayout(menuPosition),
-              child: Material(
-                elevation: 5,
-                borderRadius: BorderRadius.circular(8),
-                child: TextButton.icon(
-                  key: const ValueKey('architect-3d-selection-properties'),
-                  onPressed: () => widget.onProperties?.call(selectedId),
-                  icon: const AppIcon(AppIconId.properties, size: 18),
-                  label: Text(l10n.architectProperties),
+            child: ArchitectRadialMenu(
+              center: menuPosition,
+              availableOnly: true,
+              items: [
+                ArchitectRadialMenuItem(
+                  action: BimEditAction.properties,
+                  icon: BimEditActions.contextIcon(BimEditAction.properties),
+                  label: BimEditActions.contextLabel(
+                    BimEditAction.properties,
+                    l10n,
+                  ),
+                  color: const Color(0xFFB388FF),
                 ),
-              ),
+              ],
+              onActionSelected: (_) {
+                setState(() => _menuPosition = null);
+                widget.onProperties?.call(selectedId);
+              },
+              onDismiss: () => setState(() => _menuPosition = null),
             ),
           ),
       ],
     );
   }
-}
-
-class _SelectionMenuLayout extends SingleChildLayoutDelegate {
-  final Offset anchor;
-
-  const _SelectionMenuLayout(this.anchor);
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final maxX = size.width - childSize.width;
-    final maxY = size.height - childSize.height;
-    const gap = 10.0;
-    return Offset(
-      (anchor.dx + gap <= maxX
-              ? anchor.dx + gap
-              : anchor.dx - childSize.width - gap)
-          .clamp(0.0, maxX.clamp(0.0, double.infinity)),
-      (anchor.dy + gap <= maxY
-              ? anchor.dy + gap
-              : anchor.dy - childSize.height - gap)
-          .clamp(0.0, maxY.clamp(0.0, double.infinity)),
-    );
-  }
-
-  @override
-  bool shouldRelayout(_SelectionMenuLayout oldDelegate) =>
-      anchor != oldDelegate.anchor;
 }

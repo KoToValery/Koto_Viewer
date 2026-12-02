@@ -194,8 +194,8 @@ List<ArchitectRadialMenuItem> _allItems(AppLocalizations l) => [
   for (final a in BimEditAction.values)
     ArchitectRadialMenuItem(
       action: a,
-      icon: BimEditActions.icon(a),
-      label: BimEditActions.label(a, l),
+      icon: BimEditActions.contextIcon(a),
+      label: BimEditActions.contextLabel(a, l),
       color: a == BimEditAction.delete
           ? Colors.redAccent
           : const Color(0xFF80CBC4),
@@ -245,8 +245,8 @@ class _ContextMenuPresetEditorState extends State<ContextMenuPresetEditor> {
               for (final a in BimEditAction.values)
                 ListTile(
                   key: ValueKey('context-menu-choose-${a.name}'),
-                  leading: BimEditingSymbol(a),
-                  title: Text(BimEditActions.label(a, l)),
+                  leading: AppIcon(BimEditActions.contextIcon(a)),
+                  title: Text(BimEditActions.contextLabel(a, l)),
                   trailing: _slots[slot] == a ? const AppIcon(AppIconId.confirm) : null,
                   onTap: () => Navigator.pop(ctx, a.name),
                 ),

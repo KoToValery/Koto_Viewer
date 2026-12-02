@@ -9212,8 +9212,14 @@ abstract class AppLocalizations {
   /// Radial menu properties action
   ///
   /// In en, this message translates to:
-  /// **'Properties'**
+  /// **'Info'**
   String get architectRadialProperties;
+
+  /// Short context menu label for inserting a point
+  ///
+  /// In en, this message translates to:
+  /// **'Point'**
+  String get architectRadialPoint;
 
   /// Radial menu split action
   ///

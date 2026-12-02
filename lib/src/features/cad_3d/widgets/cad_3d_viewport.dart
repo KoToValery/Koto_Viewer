@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_editing/interaction/bim_pointer_interaction.dart';
+import '../../bim_editing/rendering/bim_pointer_marks.dart';
 import '../cad_3d_controller.dart';
 import '../models/mesh_3d.dart';
 import '../rendering/cad_3d_backend.dart';
@@ -32,7 +34,10 @@ class Cad3DViewport extends StatefulWidget {
   final double? unitsPerMeter;
   final double controlsTop;
   final Cad3DRenderBackend? backend;
-  final void Function(Offset position, Cad3DPickRay ray)? onSceneTap;
+
+  /// A null ray clears selection after a short tap in precision touch mode.
+  final void Function(Offset position, Cad3DPickRay? ray)? onSceneTap;
+  final bool precisionTouchPicking;
   final Set<Triangle3D> selectedTriangles;
   final Color selectionColor;
 
@@ -50,6 +55,7 @@ class Cad3DViewport extends StatefulWidget {
     this.controlsTop = 12,
     this.backend,
     this.onSceneTap,
+    this.precisionTouchPicking = false,
     this.selectedTriangles = const {},
     this.selectionColor = const Color(0xFF007CC4),
   });
@@ -67,6 +73,11 @@ class _Cad3DViewportState extends State<Cad3DViewport>
   Offset? _lastFocal;
   int? _mousePointer;
   Offset? _mousePosition;
+  final _sceneTouches = <int>{};
+  final _touchAim = ValueNotifier<Offset?>(null);
+  ({int pointer, Offset origin, Offset finger})? _touchPickPress;
+  Timer? _touchPickTimer;
+  Offset _touchAimOffset = Offset.zero;
   double _baseZoom = 1;
   int _pointerCount = 0;
   bool _interacting = false;
@@ -166,6 +177,12 @@ class _Cad3DViewportState extends State<Cad3DViewport>
   @override
   void didUpdateWidget(Cad3DViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.precisionTouchPicking ||
+        widget.onSceneTap == null ||
+        oldWidget.mesh != widget.mesh ||
+        oldWidget.controller != _controller) {
+      _cancelTouchPick();
+    }
     if (oldWidget.controller != _controller) {
       oldWidget.controller.removeListener(_changed);
       _controller.addListener(_changed);
@@ -293,12 +310,71 @@ class _Cad3DViewportState extends State<Cad3DViewport>
         ? .016
         : (elapsed - _lastTick!).inMicroseconds / 1000000;
     _lastTick = elapsed;
-    _controller.walk(_direction, seconds);
+    if (_touchAim.value == null) _controller.walk(_direction, seconds);
+  }
+
+  bool get _precisionTouch =>
+      widget.precisionTouchPicking && widget.onSceneTap != null;
+
+  void _startTouchPick(PointerDownEvent event) {
+    if (!_precisionTouch || event.kind != PointerDeviceKind.touch) return;
+    _sceneTouches.add(event.pointer);
+    _cancelTouchPick();
+    if (_sceneTouches.length != 1) return;
+    final finger = event.localPosition;
+    _touchPickPress = (pointer: event.pointer, origin: finger, finger: finger);
+    _touchPickTimer = Timer(BimPointerInteraction.placementHoldDuration, () {
+      final press = _touchPickPress;
+      if (!mounted || press == null || _direction != Offset.zero) return;
+      const clearance = BimPointerInteraction.touchClearancePx;
+      final finger = press.finger;
+      // Aim from the side in the bottom strip, where an upper tip cannot reach.
+      _touchAimOffset = finger.dy >= _size.height - clearance
+          ? Offset(finger.dx < _size.width / 2 ? clearance : -clearance, 0)
+          : BimPointerInteraction.placementTarget(finger, isMouse: false) -
+                finger;
+      _touchAim.value = finger;
+    });
+  }
+
+  void _moveTouchPick(PointerMoveEvent event) {
+    final press = _touchPickPress;
+    if (press == null || press.pointer != event.pointer) return;
+    final finger = event.localPosition;
+    if (_touchAim.value != null) {
+      _touchAim.value = finger;
+    } else if ((finger - press.origin).distance > 8) {
+      _cancelTouchPick();
+    } else {
+      _touchPickPress = (
+        pointer: press.pointer,
+        origin: press.origin,
+        finger: finger,
+      );
+    }
+  }
+
+  Offset _touchAimPoint(Offset finger, Size size) {
+    final target = finger + _touchAimOffset;
+    return Offset(
+      target.dx.clamp(0, size.width),
+      target.dy.clamp(0, size.height),
+    );
+  }
+
+  void _cancelTouchPick() {
+    _touchPickTimer?.cancel();
+    _touchPickPress = null;
+    _touchAim.value = null;
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _stopWalking();
+    if (state != AppLifecycleState.resumed) {
+      _stopWalking();
+      _sceneTouches.clear();
+      _cancelTouchPick();
+    }
   }
 
   @override
@@ -320,6 +396,8 @@ class _Cad3DViewportState extends State<Cad3DViewport>
     _controller.removeListener(_changed);
     _ticker.dispose();
     _scrollEnd?.cancel();
+    _touchPickTimer?.cancel();
+    _touchAim.dispose();
     _backend.dispose();
     _frame?.dispose();
     _textureRevision++;
@@ -350,6 +428,17 @@ class _Cad3DViewportState extends State<Cad3DViewport>
             _frame != null &&
             _frameSceneRevision == _sceneRevision;
         final renderedCamera = useFrame ? _frameCamera! : _controller.camera;
+        void pickAt(Offset position) {
+          final ray = Cad3DPickRay.fromScreen(
+            camera: renderedCamera,
+            bounds: widget.mesh.bounds,
+            viewport: size,
+            position: position,
+            filament: _useGpu && _gpuReady,
+          );
+          if (ray != null) widget.onSceneTap?.call(position, ray);
+        }
+
         return ColoredBox(
           color: widget.theme.background,
           child: Stack(
@@ -393,6 +482,7 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                         GestureBinding.instance.pointerSignalResolver.register(
                           event,
                           (_) {
+                            _cancelTouchPick();
                             _scrolling = true;
                             _scrollEnd?.cancel();
                             _scrollEnd = Timer(
@@ -408,6 +498,7 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                       }
                     },
                     onPointerDown: (event) {
+                      _startTouchPick(event);
                       if ((event.buttons &
                               (kSecondaryMouseButton | kMiddleMouseButton)) !=
                           0) {
@@ -421,6 +512,7 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                       }
                     },
                     onPointerMove: (event) {
+                      _moveTouchPick(event);
                       if (_mousePointer == event.pointer &&
                           _mousePosition != null) {
                         final delta = event.localPosition - _mousePosition!;
@@ -429,6 +521,19 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                       }
                     },
                     onPointerUp: (event) {
+                      _sceneTouches.remove(event.pointer);
+                      if (_touchPickPress?.pointer == event.pointer) {
+                        final finger = event.localPosition;
+                        final aim = _touchAim.value == null
+                            ? null
+                            : _touchAimPoint(finger, size);
+                        _cancelTouchPick();
+                        if (aim == null) {
+                          widget.onSceneTap?.call(finger, null);
+                        } else {
+                          pickAt(aim);
+                        }
+                      }
                       if (_mousePointer == event.pointer) {
                         _mousePointer = null;
                         _mousePosition = null;
@@ -439,7 +544,10 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                         _scheduleFrame();
                       }
                     },
-                    onPointerCancel: (_) {
+                    onPointerCancel: (event) {
+                      if (_sceneTouches.remove(event.pointer)) {
+                        _cancelTouchPick();
+                      }
                       _mousePointer = null;
                       _mousePosition = null;
                       setState(() {
@@ -451,23 +559,17 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                     },
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onDoubleTap: _controller.reset,
+                      onDoubleTap: () {
+                        if (_touchAim.value == null) _controller.reset();
+                      },
                       onTapUp: widget.onSceneTap == null
                           ? null
                           : (details) {
-                              final ray = Cad3DPickRay.fromScreen(
-                                camera: renderedCamera,
-                                bounds: widget.mesh.bounds,
-                                viewport: size,
-                                position: details.localPosition,
-                                filament: _useGpu && _gpuReady,
-                              );
-                              if (ray != null) {
-                                widget.onSceneTap?.call(
-                                  details.localPosition,
-                                  ray,
-                                );
+                              if (_precisionTouch &&
+                                  details.kind == PointerDeviceKind.touch) {
+                                return;
                               }
+                              pickAt(details.localPosition);
                             },
                       onScaleStart: (details) {
                         _lastFocal = details.localFocalPoint;
@@ -490,6 +592,7 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                           _baseZoom = _controller.camera.zoom / details.scale;
                           return;
                         }
+                        if (_touchAim.value != null) return;
                         if (details.pointerCount > 1 &&
                             !_controller.camera.isFlyMode) {
                           _controller.scale(_baseZoom * details.scale, delta);
@@ -526,6 +629,26 @@ class _Cad3DViewportState extends State<Cad3DViewport>
                   ),
                 ),
               ),
+              if (_precisionTouch)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: ValueListenableBuilder<Offset?>(
+                        valueListenable: _touchAim,
+                        builder: (_, finger, _) => finger == null
+                            ? const SizedBox.shrink()
+                            : CustomPaint(
+                                key: const ValueKey('cad-3d-touch-pick-aim'),
+                                painter: _Cad3DTouchAimPainter(
+                                  finger,
+                                  _touchAimPoint(finger, size),
+                                  widget.selectionColor,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
               if (widget.showControls)
                 Positioned(
                   top: widget.controlsTop,
@@ -580,4 +703,22 @@ class _Cad3DViewportState extends State<Cad3DViewport>
       },
     );
   }
+}
+
+class _Cad3DTouchAimPainter extends CustomPainter {
+  final Offset finger;
+  final Offset tip;
+  final Color color;
+
+  const _Cad3DTouchAimPainter(this.finger, this.tip, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      BimPointerMarks.touchAndStem(canvas, finger, tip, color);
+
+  @override
+  bool shouldRepaint(_Cad3DTouchAimPainter oldDelegate) =>
+      finger != oldDelegate.finger ||
+      tip != oldDelegate.tip ||
+      color != oldDelegate.color;
 }

@@ -5253,7 +5253,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRadialFlip => 'Обърни';
 
   @override
-  String get architectRadialProperties => 'Свойства';
+  String get architectRadialProperties => 'Инфо';
+
+  @override
+  String get architectRadialPoint => 'Точка';
 
   @override
   String get architectRadialSplit => 'Раздели';

@@ -302,4 +302,61 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Windows mouse wall drafting opens modal with direct size input, leading line, and flip',
+    (tester) async {
+      final model = await _pumpArchitectWorkspace(
+        tester,
+        size: const Size(1280, 800),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('architect-tool-wall')));
+      await tester.pumpAndSettle();
+
+      final canvasFinder = find.byKey(const ValueKey('architect-canvas'));
+      final center = tester.getCenter(canvasFinder);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: center);
+
+      // Click start and end points of a wall with mouse.
+      await mouse.down(center);
+      await mouse.up();
+      await tester.pump();
+      await mouse.moveTo(center + const Offset(120, 0));
+      await mouse.down(center + const Offset(120, 0));
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      // Modal review panel appears with exact size input, leading line reference, and flip.
+      expect(find.byKey(const ValueKey('wall-length-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wall-panel-reference')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wall-panel-flip')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wall-panel-curve')), findsOneWidget);
+
+      // Type exact length via hardware keyboard, change leading line to Outer, and Flip exterior side.
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.period);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('wall-panel-reference-outer')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('wall-panel-flip')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('wall-end')));
+      await tester.pumpAndSettle();
+
+      final placed = model.project.activeStorey.walls.single;
+      expect(placed.length, closeTo(4.5, 1e-6));
+      expect(placed.referenceLine, WallReferenceLine.outer);
+      expect(placed.exteriorSide, WallExteriorSide.right);
+      expect(find.byKey(const ValueKey('wall-length-input')), findsNothing);
+    },
+  );
 }

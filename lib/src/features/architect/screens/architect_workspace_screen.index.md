@@ -94,7 +94,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:SLAB_DRAFT_CONTROLS] | Manual slab toolbar and staged composition defaults |
 | [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab on-canvas angle constraint |
 | [TAG:VIEW_3D] | 3D viewport and publication preview |
-| [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. Edits use model history and autosave. |
+| [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. Edits use model history and autosave. |
 
 ## 3. Tool archetypes and reference flows
 

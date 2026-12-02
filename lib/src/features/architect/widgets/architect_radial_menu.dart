@@ -35,6 +35,7 @@ class ArchitectRadialMenu extends StatefulWidget {
   final List<Rect> elementBounds;
   final BimContextMenuSettings? settings;
   final ValueChanged<int>? onSlotSelected;
+  final bool availableOnly;
   const ArchitectRadialMenu({
     super.key,
     required this.center,
@@ -45,6 +46,7 @@ class ArchitectRadialMenu extends StatefulWidget {
     this.elementBounds = const [],
     this.settings,
     this.onSlotSelected,
+    this.availableOnly = false,
   });
   @override
   State<ArchitectRadialMenu> createState() => _ArchitectRadialMenuState();
@@ -64,11 +66,17 @@ class _ArchitectRadialMenuState extends State<ArchitectRadialMenu> {
         _presetId = settings.selectedPresetId;
         _page = 0;
       }
-      final pages = settings.pages;
-      _page %= pages.length;
       final l =
           context.l10nOrNull ?? lookupAppLocalizations(const Locale('en'));
       final available = {for (final item in widget.items) item.action: item};
+      final pages = widget.availableOnly
+          ? settings.pages
+                .where((page) => page.any(available.containsKey))
+                .toList()
+          : settings.pages;
+      if (pages.isEmpty) return const SizedBox.shrink();
+      _page %= pages.length;
+      final page = pages[_page];
       return LayoutBuilder(
         builder: (context, constraints) {
           final layout = ArchitectRadialLayout.compute(
@@ -169,61 +177,66 @@ class _ArchitectRadialMenuState extends State<ArchitectRadialMenu> {
                   ),
                 ),
               for (var i = 0; i < 8; i++) ...[
-                Builder(
-                  builder: (_) {
-                    final action = pages[_page][i];
-                    final item = available[action];
-                    final color = item?.color ?? const Color(0xFF90A4AE);
-                    final label = action == null
-                        ? l.contextMenuEmpty
-                        : BimEditActions.label(action, l);
-                    return button(
-                      target: layout.targets[i],
-                      key: action == null
-                          ? ValueKey('architect-radial-empty-$i')
-                          : ValueKey('architect-radial-${action.name}'),
-                      label: item?.label ?? label,
-                      tooltip: widget.onSlotSelected != null
-                          ? l.contextMenuAssignHint
-                          : item?.tooltip ?? label,
-                      color: color,
-                      icon: action == null
-                          ? const AppIcon(
-                              AppIconId.add,
-                              size: 19,
-                              color: Colors.white70,
-                            )
-                          : BimEditingSymbol(
-                              action,
-                              fallback: item?.icon,
-                              size: 19,
-                              color: color,
-                            ),
-                      onTap: widget.onSlotSelected != null
-                          ? () => widget.onSlotSelected!(i)
-                          : item == null
-                          ? null
-                          : () => widget.onActionSelected(action!),
-                    );
-                  },
-                ),
+                if (!widget.availableOnly || available.containsKey(page[i]))
+                  Builder(
+                    builder: (_) {
+                      final action = page[i];
+                      final item = available[action];
+                      final color = item?.color ?? const Color(0xFF90A4AE);
+                      final label = action == null
+                          ? l.contextMenuEmpty
+                          : BimEditActions.contextLabel(action, l);
+                      return button(
+                        target: layout.targets[i],
+                        key: action == null
+                            ? ValueKey('architect-radial-empty-$i')
+                            : ValueKey('architect-radial-${action.name}'),
+                        label: item?.label ?? label,
+                        tooltip: widget.onSlotSelected != null
+                            ? l.contextMenuAssignHint
+                            : item?.tooltip ?? label,
+                        color: color,
+                        icon: action == null
+                            ? const AppIcon(
+                                AppIconId.add,
+                                size: 19,
+                                color: Colors.white70,
+                              )
+                            : BimEditingSymbol(
+                                action,
+                                fallback:
+                                    item?.icon ??
+                                    BimEditActions.contextIcon(action),
+                                size: 19,
+                                color: color,
+                              ),
+                        onTap: widget.onSlotSelected != null
+                            ? () => widget.onSlotSelected!(i)
+                            : item == null
+                            ? null
+                            : () => widget.onActionSelected(action!),
+                      );
+                    },
+                  ),
               ],
-              button(
-                target: layout.moreTarget,
-                key: const ValueKey('architect-radial-more'),
-                label: _page == 0
-                    ? l.contextMenuMore
-                    : '${_page + 1}/${pages.length}',
-                tooltip: l.contextMenuPage(_page + 1, pages.length),
-                icon: const AppIcon(
-                  AppIconId.moreHorizontal,
-                  size: 19,
-                  color: Colors.white,
+              if (!widget.availableOnly || pages.length > 1)
+                button(
+                  target: layout.moreTarget,
+                  key: const ValueKey('architect-radial-more'),
+                  label: _page == 0
+                      ? l.contextMenuMore
+                      : '${_page + 1}/${pages.length}',
+                  tooltip: l.contextMenuPage(_page + 1, pages.length),
+                  icon: const AppIcon(
+                    AppIconId.moreHorizontal,
+                    size: 19,
+                    color: Colors.white,
+                  ),
+                  onTap: widget.onSlotSelected != null
+                      ? null
+                      : () =>
+                            setState(() => _page = (_page + 1) % pages.length),
                 ),
-                onTap: widget.onSlotSelected != null
-                    ? null
-                    : () => setState(() => _page = (_page + 1) % pages.length),
-              ),
             ],
           );
           if (layout.contentHeight > constraints.maxHeight) {

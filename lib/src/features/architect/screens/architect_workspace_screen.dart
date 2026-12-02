@@ -19613,7 +19613,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         if ((snap.point - _draftStart!).distance >= .001) {
 
-          if (_touchInput && _wallPrecisionMode && !_viewMarkerTool) {
+          if ((_touchInput || _activeTool == ArchitectTool.wall) &&
+              _wallPrecisionMode &&
+              !_viewMarkerTool) {
 
             setState(() {
 
@@ -21400,6 +21402,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     HapticFeedback.lightImpact();
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_wallDirectionLocked && !_hasActiveNumericEditor) {
+        _focusWorkspace();
+      }
+    });
+
   }
 
 
@@ -21423,6 +21431,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
     });
     _repaintPreview();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_wallDirectionLocked && !_hasActiveNumericEditor) {
+        _focusWorkspace();
+      }
+    });
   }
 
   /// End/cancel always returns the still-active tool to an idle picking state.
@@ -25625,9 +25638,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     action: action,
 
-    icon: BimEditActions.icon(action),
+    icon: BimEditActions.contextIcon(action),
 
-    label: BimEditActions.label(action, context.l10n),
+    label: BimEditActions.contextLabel(action, context.l10n),
 
     color: color,
 
@@ -43122,9 +43135,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                                   height: 4,
 
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
 
-                                    color: Colors.cyanAccent,
+                                    color: _wallPrecisionMode
+                                        ? Colors.cyanAccent
+                                        : Colors.white54,
 
                                     shape: BoxShape.circle,
 
@@ -43625,9 +43640,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           );
                         },
 
-                        onUnlock: () =>
-
-                            setState(() => _wallDirectionLocked = false),
+                        onUnlock: () {
+                          setState(() => _wallDirectionLocked = false);
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted && !_wallDirectionLocked) {
+                              _focusWorkspace();
+                            }
+                          });
+                        },
 
                         onCancel: _finishChainedWall,
 
