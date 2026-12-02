@@ -8,6 +8,7 @@ import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_elevation_markers.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_view_placement.dart';
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -378,4 +379,38 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('Section, elevation, and north arrows draw with lines and no solid fill', () {
+    final project = ArchitectProject.starterWithCatalog(
+      name: 'Marker Lines',
+      storeyCount: 1,
+    ).copyWith(
+      sections: const [
+        ArchitectSection(id: 's1', start: Offset(0, 0), end: Offset(4, 0)),
+      ],
+      elevations: const [
+        ArchitectElevation(
+          id: 'e1',
+          start: Offset(0, 3),
+          end: Offset(4, 3),
+          viewDepth: 2,
+        ),
+      ],
+      northSymbol: const ArchitectNorthSymbol(position: Offset(6, 2), angle: 0),
+    );
+    final canvas = ArchitectVectorCanvas();
+    drawArchitectElevationMarkers(
+      canvas,
+      project,
+      100,
+      Colors.black,
+      lookupAppLocalizations(const Locale('en')),
+    );
+    final nonKnockoutFills = canvas.operations
+        .whereType<ArchitectVectorPath>()
+        .where((op) => op.fill && !op.knockout)
+        .toList();
+    expect(nonKnockoutFills, isEmpty);
+    expect(canvas.operations.whereType<ArchitectVectorPath>(), isNotEmpty);
+  });
 }

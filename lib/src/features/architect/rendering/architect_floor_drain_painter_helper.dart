@@ -65,15 +65,16 @@ class ArchitectFloorDrainPainterHelper {
     final rule = palette.foreground(_rule);
     final warning = field.issues.isNotEmpty;
 
-    // Very light tint marks the wet area without darkening a monochrome print.
-    canvas.drawPath(
-      floor,
-      Paint()
-        ..color = (palette.isDark ? Colors.white : _rule).withValues(
-          alpha: preview ? .12 : .06,
-        )
-        ..style = PaintingStyle.fill,
-    );
+    if (selected || preview) {
+      canvas.drawPath(
+        floor,
+        Paint()
+          ..color = (palette.isDark ? Colors.white : _rule).withValues(
+            alpha: preview ? .12 : .06,
+          )
+          ..style = PaintingStyle.fill,
+      );
+    }
     canvas.drawPath(
       floor,
       Paint()

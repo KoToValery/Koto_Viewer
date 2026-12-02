@@ -79,34 +79,26 @@ void drawArchitectElevationMarkers(
     final centre = middle.start + e.axis * (e.length / 2 - middle.station);
     final tip = centre + e.viewDirection * (20 / symbolScale);
     canvas.drawLine(centre, tip, paint);
-    canvas.drawPath(
-      Path()
-        ..moveTo(tip.dx, tip.dy)
-        ..lineTo(
-          (tip -
-                  e.viewDirection * (8 / symbolScale) +
-                  e.axis * (5 / symbolScale))
-              .dx,
-          (tip -
-                  e.viewDirection * (8 / symbolScale) +
-                  e.axis * (5 / symbolScale))
-              .dy,
-        )
-        ..lineTo(
-          (tip -
-                  e.viewDirection * (8 / symbolScale) -
-                  e.axis * (5 / symbolScale))
-              .dx,
-          (tip -
-                  e.viewDirection * (8 / symbolScale) -
-                  e.axis * (5 / symbolScale))
-              .dy,
-        )
-        ..close(),
-      Paint()..color = ink,
+    canvas.drawLine(
+      tip,
+      tip - e.viewDirection * (8 / symbolScale) + e.axis * (5 / symbolScale),
+      paint,
     );
-    canvas.drawCircle(e.segments.first.start, (isSelected ? 4.0 : 3.0) / symbolScale, paint..style = PaintingStyle.fill);
-    canvas.drawCircle(e.segments.last.end, (isSelected ? 4.0 : 3.0) / symbolScale, paint);
+    canvas.drawLine(
+      tip,
+      tip - e.viewDirection * (8 / symbolScale) - e.axis * (5 / symbolScale),
+      paint,
+    );
+    canvas.drawCircle(
+      e.segments.first.start,
+      (isSelected ? 4.0 : 3.0) / symbolScale,
+      paint,
+    );
+    canvas.drawCircle(
+      e.segments.last.end,
+      (isSelected ? 4.0 : 3.0) / symbolScale,
+      paint,
+    );
     label(
       architectElevationLabel(l, e, project.northSymbol?.angle ?? 0),
       centre - e.viewDirection * (22 / symbolScale),
@@ -142,40 +134,30 @@ void drawArchitectElevationMarkers(
     for (final p in [segments.first.start, segments.last.end]) {
       final tip = p + s.viewDirection * (18 / sectionScale);
       canvas.drawLine(p, tip, paint);
-      final headPath = Path()
-        ..moveTo(tip.dx, tip.dy)
-        ..lineTo(
-          (tip -
-                  s.viewDirection * (6 / sectionScale) +
-                  s.axis * (4 / sectionScale))
-              .dx,
-          (tip -
-                  s.viewDirection * (6 / sectionScale) +
-                  s.axis * (4 / sectionScale))
-              .dy,
-        )
-        ..lineTo(
-          (tip -
-                  s.viewDirection * (6 / sectionScale) -
-                  s.axis * (4 / sectionScale))
-              .dx,
-          (tip -
-                  s.viewDirection * (6 / sectionScale) -
-                  s.axis * (4 / sectionScale))
-              .dy,
-        )
-        ..close();
-      canvas.drawPath(headPath, Paint()..color = ink);
+      canvas.drawLine(
+        tip,
+        tip -
+            s.viewDirection * (6 / sectionScale) +
+            s.axis * (4 / sectionScale),
+        paint,
+      );
+      canvas.drawLine(
+        tip,
+        tip -
+            s.viewDirection * (6 / sectionScale) -
+            s.axis * (4 / sectionScale),
+        paint,
+      );
     }
     canvas.drawCircle(
       segments.first.start,
       (isSelected ? 4.0 : 3.0) / sectionScale,
-      Paint()..color = ink,
+      paint,
     );
     canvas.drawCircle(
       segments.last.end,
       (isSelected ? 4.0 : 3.0) / sectionScale,
-      Paint()..color = ink,
+      paint,
     );
     label(
       s.name.isEmpty ? l.architectSectionNumber(i + 1) : s.name,
@@ -196,14 +178,11 @@ void drawArchitectElevationMarkers(
   final p = north.position, d = north.direction;
   final side = Offset(-d.dy, d.dx);
   final tip = p + d * (23 / symbolScale);
-  canvas.drawCircle(
-    p,
-    15 / symbolScale,
-    Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1 / symbolScale,
-  );
+  final northPaint = Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2 / symbolScale;
+  canvas.drawCircle(p, 15 / symbolScale, northPaint);
   canvas.drawPath(
     Path()
       ..moveTo(tip.dx, tip.dy)
@@ -217,7 +196,8 @@ void drawArchitectElevationMarkers(
         (p - d * (12 / symbolScale) - side * (7 / symbolScale)).dy,
       )
       ..close(),
-    Paint()..color = color,
+    northPaint,
   );
+  canvas.drawLine(p, tip, northPaint);
   label(l.architectNorthSymbolLetter, p + d * (44 / symbolScale));
 }

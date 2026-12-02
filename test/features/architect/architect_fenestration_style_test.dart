@@ -1,6 +1,8 @@
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_fenestration_style.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_canvas_palette.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/rendering/fenestration_3d_builder.dart';
 
 void main() {
@@ -279,6 +281,49 @@ void main() {
       expect(triangles.isNotEmpty, isTrue);
       // Verify casing, frame, double glazing, and 3D muntin triangles were emitted
       expect(triangles.length, greaterThan(40));
+    });
+
+    test('paintPlan2D draws frames, mullions, and casings without solid fills', () {
+      var style = ArchitectFenestrationStyle(
+        id: 'plan_no_fill',
+        name: 'Plan No Fill',
+        kind: FenestrationKind.window,
+        defaultWidth: 1.60,
+        defaultHeight: 1.40,
+        defaultSillHeight: 0.90,
+        hasCasing: true,
+        casingWidth: 0.08,
+        casingProjection: 0.03,
+        rootSubdivision: const FenestrationSubdivision(
+          id: 'root',
+          pane: FenestrationPane(id: 'main_pane', paneType: PaneType.fixedGlazing),
+        ),
+      );
+      style = style.splitPane('main_pane', vertical: true, count: 2);
+      final canvas = ArchitectVectorCanvas();
+      style.paintPlan2D(
+        canvas: canvas,
+        wallStart: const Offset(-2, 0),
+        wallEnd: const Offset(2, 0),
+        wallThickness: 0.25,
+        coreThickness: 0.25,
+        insulationThickness: 0.0,
+        exteriorSign: 1.0,
+        offsetRatio: 0.5,
+        elementWidth: 1.60,
+        elementHeight: 1.40,
+        elementSillHeight: 0.90,
+        zoomScale: 100,
+        palette: const ArchitectCanvasPalette.light(),
+        wallGeometryProvided: true,
+        showDimensions: false,
+      );
+      final fills = canvas.operations
+          .whereType<ArchitectVectorPath>()
+          .where((op) => op.fill && !op.knockout)
+          .toList();
+      expect(fills, isEmpty);
+      expect(canvas.operations.whereType<ArchitectVectorPath>(), isNotEmpty);
     });
   });
 }

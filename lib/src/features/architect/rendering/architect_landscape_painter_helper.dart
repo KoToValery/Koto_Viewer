@@ -2797,25 +2797,12 @@ class ArchitectLandscapePainterHelper {
 
     // Architectural entrance pointer outside the door pointing toward the entrance
     final tip = outerFaceCenter + outwardNormal * 0.08;
-    final baseCenter = tip + outwardNormal * 0.44;
-    const halfBase = 0.20;
-    final arrowPath = Path()
-      ..moveTo(tip.dx, tip.dy)
-      ..lineTo(
-        baseCenter.dx + tangent.dx * halfBase,
-        baseCenter.dy + tangent.dy * halfBase,
-      )
-      ..lineTo(
-        baseCenter.dx - tangent.dx * halfBase,
-        baseCenter.dy - tangent.dy * halfBase,
-      )
-      ..close();
-    canvas.drawPath(
-      arrowPath,
-      Paint()
-        ..color = inkColor
-        ..style = PaintingStyle.fill,
-    );
+    final tail = outerFaceCenter + outwardNormal * 0.50;
+    final wingBase = tip + outwardNormal * 0.22;
+    const halfBase = 0.16;
+    canvas.drawLine(tail, tip, tickPaint);
+    canvas.drawLine(tip, wingBase + tangent * halfBase, tickPaint);
+    canvas.drawLine(tip, wingBase - tangent * halfBase, tickPaint);
   }
 
   static bool _isNearOuterLoops(

@@ -1025,20 +1025,12 @@ class ArchitectFenestrationStyle {
       ..strokeWidth = (isSelected ? 2.2 : 1.4) / zoomScale
       ..style = PaintingStyle.stroke;
 
-    final frameFillPaint = Paint()
-      ..color = const Color(0xFFECEFF1)
-      ..style = PaintingStyle.fill;
-
     final casingPaint = Paint()
       ..color = isSelected
           ? const Color(0xFF00E5FF)
           : palette.foreground(const Color(0xFF546E7A))
       ..strokeWidth = 1.5 / zoomScale
       ..style = PaintingStyle.stroke;
-
-    final casingFillPaint = Paint()
-      ..color = const Color(0xFFF4F5F6)
-      ..style = PaintingStyle.fill;
 
     // 1. Cut rough wall opening through wall body (Fill with white mask)
     final maskHalfThick = halfWallThick + 1.5 / zoomScale;
@@ -1103,7 +1095,6 @@ class ArchitectFenestrationStyle {
         ..lineTo(c4.dx, c4.dy)
         ..close();
 
-      canvas.drawPath(path, frameFillPaint);
       canvas.drawPath(path, framePaint);
     }
 
@@ -1148,7 +1139,6 @@ class ArchitectFenestrationStyle {
         ..lineTo((b + n * halfFrameDepth).dx, (b + n * halfFrameDepth).dy)
         ..lineTo((a + n * halfFrameDepth).dx, (a + n * halfFrameDepth).dy)
         ..close();
-      canvas.drawPath(path, frameFillPaint);
       canvas.drawPath(path, framePaint);
     }
     final doorLeaves = doorPlanLeaves(
@@ -1219,7 +1209,6 @@ class ArchitectFenestrationStyle {
           ..lineTo(lc3.dx, lc3.dy)
           ..lineTo(lc4.dx, lc4.dy)
           ..close();
-        canvas.drawPath(leftCasingPath, casingFillPaint);
         canvas.drawPath(leftCasingPath, casingPaint);
 
         // Right Casing Ear: from pRight to (pRight + u * casingWidth)
@@ -1234,7 +1223,6 @@ class ArchitectFenestrationStyle {
           ..lineTo(rc3.dx, rc3.dy)
           ..lineTo(rc4.dx, rc4.dy)
           ..close();
-        canvas.drawPath(rightCasingPath, casingFillPaint);
         canvas.drawPath(rightCasingPath, casingPaint);
       }
     }
