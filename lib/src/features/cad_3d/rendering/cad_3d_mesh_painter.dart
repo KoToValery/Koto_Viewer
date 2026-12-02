@@ -57,6 +57,7 @@ class _RenderTriangle {
   final List<Offset>? uvs;
   final List<Color>? vertexColors;
   final String alphaMode;
+  final bool selected;
 
   const _RenderTriangle({
     required this.p0,
@@ -69,6 +70,7 @@ class _RenderTriangle {
     this.uvs,
     this.vertexColors,
     this.alphaMode = 'OPAQUE',
+    this.selected = false,
   });
 }
 
@@ -84,6 +86,8 @@ class Cad3DMeshPainter extends CustomPainter {
   final ui.Image? gpuImage;
   final bool overlayOnly;
   final Map<MeshTexture, ui.Image> textureImages;
+  final Set<Triangle3D> selectedTriangles;
+  final Color selectionColor;
 
   const Cad3DMeshPainter({
     required this.mesh,
@@ -96,6 +100,8 @@ class Cad3DMeshPainter extends CustomPainter {
     this.gpuImage,
     this.overlayOnly = false,
     this.textureImages = const {},
+    this.selectedTriangles = const {},
+    this.selectionColor = const Color(0xFF007CC4),
   });
 
   @override
@@ -361,6 +367,7 @@ class Cad3DMeshPainter extends CustomPainter {
           p2: p2,
           depth: depth,
           color: shade(effectiveColor),
+          selected: selectedTriangles.contains(tri),
           alphaMode: tri.material?.alphaMode ?? 'OPAQUE',
           vertexColors: customModelColor == null
               ? tri.vertexColors?.map(shade).toList()
@@ -385,6 +392,11 @@ class Cad3DMeshPainter extends CustomPainter {
     final edgePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8
+      ..isAntiAlias = true;
+    final selectedEdgePaint = Paint()
+      ..color = selectionColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
       ..isAntiAlias = true;
 
     final bool drawEdges =
@@ -565,7 +577,7 @@ class Cad3DMeshPainter extends CustomPainter {
             edges.moveTo(tri.p2.dx, tri.p2.dy);
             edges.lineTo(tri.p0.dx, tri.p0.dy);
           }
-          canvas.drawPath(edges, edgePaint);
+          canvas.drawPath(edges, tri.selected ? selectedEdgePaint : edgePaint);
         }
       }
     }

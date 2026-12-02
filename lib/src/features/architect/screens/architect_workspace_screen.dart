@@ -449,6 +449,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ELLIPSE_DRAFT] Three-point axes, exact review and atomic placement
 //   ↳ [SUB]        [TAG:SHAPE_EXACT_INPUT] Shared bounded shape dimensions
 // [SEC-14-VIEW3D]  [TAG:VIEW_3D] 3D Solid Viewport & Publication Preview
+//   ↳ [SUB]        [TAG:VIEW_3D_SELECTION] Properties for the picked BIM element
 // ============================================================================
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATION & PUBLIC API ===
@@ -10400,9 +10401,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _showCeilingProperties([ArchitectSuspendedCeiling? ceiling]) {
+  void _showCeilingProperties([
+    ArchitectSuspendedCeiling? ceiling,
+    ArchitectProject? modelProject,
+  ]) {
     final document = _modelCommands.project;
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     final isDefaults = ceiling == null;
     final initial =
         ceiling ??
@@ -10455,12 +10459,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             return true;
           }
           try {
-            _commands.execute(
-              UpdateArchitectCeiling(
-                storeyId: original.activeStoreyId,
-                ceiling: next,
-              ),
+            final command = UpdateArchitectCeiling(
+              storeyId: original.activeStoreyId,
+              ceiling: next,
             );
+            if (modelProject == null) {
+              _commands.execute(command);
+            } else {
+              _commit3dProperties(command.apply(original));
+            }
             _saveBiMProjectIfAttached();
             return true;
           } on ArgumentError {
@@ -28841,8 +28848,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     });
   }
 
-  void _showSlabProperties(ArchitectSlab slab) {
-    final original = _commands.documentProject,
+  void _showSlabProperties(
+    ArchitectSlab slab, {
+    ArchitectProject? modelProject,
+  }) {
+    final original = modelProject ?? _commands.documentProject,
         document = _modelCommands.project;
     showArchitectProperties<void>(
       context: context,
@@ -28859,7 +28869,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         onApply: (next) {
           if (!identical(document, _modelCommands.project)) return false;
           _commands.editPreview = null;
-          _commands.commit(next);
+          if (modelProject == null) {
+            _commands.commit(next);
+          } else {
+            _commit3dProperties(next);
+          }
           _saveBiMProjectIfAttached();
           return true;
         },
@@ -28995,23 +29009,29 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         }));
   }
 
-  void _showStairProperties({ArchitectStair? stair, bool create = false}) {
+  void _showStairProperties({
+    ArchitectStair? stair,
+    bool create = false,
+    ArchitectProject? modelProject,
+  }) {
     final defaults = stair == null;
 
     final initial = stair ?? _stairAt(Offset.zero, const Offset(1, 0));
 
     final document = _modelCommands.project;
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     showArchitectProperties<void>(
       context: context,
       onInsets: _insetProperties,
 
       builder: (_) => ArchitectStairPropertiesDialog(
-        onEditLayout: (next) {
-          if (identical(document, _modelCommands.project)) {
-            _startFreeStair(stair: next, create: defaults || create);
-          }
-        },
+        onEditLayout: modelProject != null
+            ? null
+            : (next) {
+                if (identical(document, _modelCommands.project)) {
+                  _startFreeStair(stair: next, create: defaults || create);
+                }
+              },
         isCurrent: () => identical(document, _modelCommands.project),
         project: original,
         onPreview: defaults
@@ -29048,15 +29068,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 design: next.design,
               );
             } else {
-              _commands.execute(
-                PutArchitectStair(
-                  storeyId: _project.activeStoreyId,
-
-                  stair: next,
-
-                  create: create,
-                ),
+              final command = PutArchitectStair(
+                storeyId: original.activeStoreyId,
+                stair: next,
+                create: create,
               );
+              if (modelProject == null) {
+                _commands.execute(command);
+              } else {
+                _commit3dProperties(command.apply(original));
+              }
 
               if (create) {
                 setState(() {
@@ -29144,9 +29165,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   Future<void> _openRoofLayersDialog({
     ArchitectRoofPlane? roof,
     int initialTab = 0,
+    ArchitectProject? modelProject,
   }) async {
     var pickDownpipe = false;
-    final original = _project;
+    final original = modelProject ?? _project;
     final document = _modelCommands.project;
     final target =
         roof ??
@@ -29187,7 +29209,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         maxSupportDistance: target?.maxSlopeRun,
         project: original,
         roof: target,
-        canPickDownpipe: target != null,
+        canPickDownpipe: target != null && !_is3DView,
         onPreview: target == null
             ? null
             : (result) {
@@ -29848,13 +29870,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Future<void> _showComponentDimensions(
-    ArchitectComponentInstance component,
-  ) async {
+    ArchitectComponentInstance component, {
+    ArchitectProject? modelProject,
+  }) async {
     final definition = ComponentLibraryService.instance.findDefinition(
       component.definitionId,
     );
     if (definition == null || component.isLocked) return;
-    final original = _commands.documentProject,
+    final original = modelProject ?? _commands.documentProject,
         document = _modelCommands.project;
     ArchitectProject candidate(Map<String, dynamic> values) =>
         original.updateActiveStorey(
@@ -29885,14 +29908,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         !identical(document, _modelCommands.project)) {
       return;
     }
-    _commands.commit(candidate(values));
+    if (modelProject == null) {
+      _commands.commit(candidate(values));
+    } else {
+      _commit3dProperties(candidate(values));
+    }
     _saveBiMProjectIfAttached();
   }
 
-  Future<void> _showPathwayProperties(List<ArchitectPathway> pathways) async {
+  Future<void> _showPathwayProperties(
+    List<ArchitectPathway> pathways, {
+    ArchitectProject? modelProject,
+  }) async {
     if (pathways.isEmpty) return;
     _discardGeometryCommand();
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     final document = _modelCommands.project;
     final sampler = ArchitectTerrainComposite.createSampler(
       original,
@@ -29975,7 +30005,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           if (!identical(document, _modelCommands.project)) return false;
           _commands.editPreview = null;
           final nextProject = applyUpdatedList(original, updated);
-          _commands.commit(nextProject, applyDraftingDefaults: true);
+          if (modelProject == null) {
+            _commands.commit(nextProject, applyDraftingDefaults: true);
+          } else {
+            _commit3dProperties(nextProject);
+          }
           _saveBiMProjectIfAttached();
           setState(() {});
           _repaintPreview();
@@ -29992,24 +30026,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  void _showProperties() {
+  void _showProperties({
+    String? modelElementId,
+    ArchitectProject? modelProject,
+  }) {
     _discardGeometryCommand();
 
-    final ids = _effectiveSelection;
+    final ids = modelElementId == null ? _effectiveSelection : {modelElementId};
 
     if (ids.isEmpty) return;
 
-    final selectedPathways = _project.activeStorey.pathways
+    final source = modelProject ?? _project;
+    final selectedPathways = source.activeStorey.pathways
         .where((p) => ids.contains(p.id))
         .toList();
     if (selectedPathways.isNotEmpty &&
         selectedPathways.length == ids.length) {
-      _showPathwayProperties(selectedPathways);
+      _showPathwayProperties(selectedPathways, modelProject: modelProject);
       return;
     }
 
     if (ids.length == 1) {
-      if (_project.activeStorey.isSite) {
+      if (modelProject == null && source.activeStorey.isSite) {
         final singleId = ids.single;
         if (singleId == ArchitectSiteParcel.elementId &&
             _project.activeStorey.siteParcel != null) {
@@ -30053,54 +30091,54 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _showSectionElevationProperties(elv.id);
         return;
       }
-      final component = _project.activeStorey.components
+      final component = source.activeStorey.components
           .where((c) => ids.contains(c.id))
           .firstOrNull;
 
-      if (component != null) {
-        _showComponentDimensions(component);
+      if (component != null && (modelProject == null || !component.isLocked)) {
+        _showComponentDimensions(component, modelProject: modelProject);
 
         return;
       }
 
-      final stairs = _project.activeStorey.stairs.where(
+      final stairs = source.activeStorey.stairs.where(
         (s) => ids.contains(s.id),
       );
 
       if (stairs.isNotEmpty) {
-        _showStairProperties(stair: stairs.first);
+        _showStairProperties(stair: stairs.first, modelProject: modelProject);
 
         return;
       }
 
-      final roofs = _project.activeStorey.roofs.where(
+      final roofs = source.activeStorey.roofs.where(
         (r) => ids.contains(r.id),
       );
 
       if (roofs.isNotEmpty) {
-        _openRoofLayersDialog(roof: roofs.first);
+        _openRoofLayersDialog(roof: roofs.first, modelProject: modelProject);
 
         return;
       }
     }
 
     if (ids.length == 1) {
-      final slab = _project.activeStorey.slabs
+      final slab = source.activeStorey.slabs
           .where((s) => ids.contains(s.id))
           .firstOrNull;
       if (slab != null) {
-        _showSlabProperties(slab);
+        _showSlabProperties(slab, modelProject: modelProject);
         return;
       }
-      final ceiling = _project.activeStorey.ceilings
+      final ceiling = source.activeStorey.ceilings
           .where((c) => ids.contains(c.id))
           .firstOrNull;
       if (ceiling != null) {
-        _showCeilingProperties(ceiling);
+        _showCeilingProperties(ceiling, modelProject);
         return;
       }
     }
-    final original = _commands.documentProject;
+    final original = modelProject ?? _commands.documentProject;
     final document = _modelCommands.project;
     void preview(ArchitectProject? next) {
       _commands.editPreview = next;
@@ -30116,7 +30154,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       context: context,
       onInsets: _insetProperties,
       builder: (_) => ArchitectElementPropertiesDialog(
-        viewKey: _workspaceViewKey, drawingScale: _publicationScale,
+        viewKey: modelProject == null
+            ? _workspaceViewKey
+            : 'plan:${original.activeStoreyId}',
+        drawingScale: modelProject == null ? _publicationScale : null,
         project: original,
         elementIds: ids,
         isCurrent: () => identical(document, _modelCommands.project),
@@ -30126,7 +30167,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           if (!identical(document, _modelCommands.project)) return false;
           _commands.editPreview = null;
           try {
-            _commands.commit(next);
+            if (modelProject == null) {
+              _commands.commit(next);
+            } else {
+              _commit3dProperties(next);
+            }
             _saveBiMProjectIfAttached();
             return true;
           } on ArgumentError {
@@ -39351,8 +39396,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Future<void> _showTerrainProperties(
     String id,
-    ArchitectTerrainState initial,
-  ) async {
+    ArchitectTerrainState initial, {
+    bool from3d = false,
+  }) async {
     final document = _modelCommands.project;
     final l = context.l10n;
     final elevUnit = terrainElevationUnit(document.units, document.levelUnits);
@@ -39393,7 +39439,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final initialSlopeRatio = targetBoundary?.slopeRatio ?? 1.5;
     final initialEdgeOverrides = targetBoundary?.edgeOverrides ??
         const <int, ArchitectTerrainEdgeTransition>{};
-    final selectedEdge = _polygonEditId == id &&
+    final selectedEdge = !from3d && _polygonEditId == id &&
             (_polygonSelectedEdge ?? -1) >= 0 &&
             _polygonSelectedEdge! < (targetBoundary?.polygon.length ?? 0)
         ? _polygonSelectedEdge
@@ -39465,16 +39511,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   RadioGroup<ArchitectTerrainState>(
                     groupValue: selected,
                     onChanged: (value) {
-                      if (value != null) update(() => selected = value);
+                      if (value != null && (!from3d || targetBoundary != null)) {
+                        update(() => selected = value);
+                      }
                     },
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         RadioListTile(
+                          enabled: !from3d || targetBoundary != null,
                           value: ArchitectTerrainState.existing,
                           title: Text(l.architectTerrainStateExisting),
                         ),
                         RadioListTile(
+                          enabled: !from3d || targetBoundary != null,
                           value: ArchitectTerrainState.proposed,
                           title: Text(l.architectTerrainStateProposed),
                         ),
@@ -39681,10 +39731,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (!mounted ||
         result == null ||
         !identical(document, _modelCommands.project) ||
-        _effectiveSelection.singleOrNull != id)
+        (!from3d && _effectiveSelection.singleOrNull != id))
       return;
 
-    var updatedProject = _project;
+    var updatedProject = from3d ? document : _project;
     if (result.landscapeUnderlay != initialUnderlay) {
       updatedProject = updatedProject.copyWith(
         landscapeUnderlay: result.landscapeUnderlay,
@@ -39746,6 +39796,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       updatedProject = ArchitectLandscapeTool.setFlatPadElevation(
         updatedProject, finalId, result.padElevation,
       );
+    }
+    if (from3d) {
+      _commit3dProperties(updatedProject);
+      _saveBiMProjectIfAttached();
+      return;
     }
     setState(() {
       if (finalId != id) {
@@ -45221,13 +45276,43 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Widget _build3DViewport() => Architect3dViewport(
 
-    project: _modelCommands.project,
+    project: _commands.editPreview ?? _modelCommands.project,
 
     controller: _camera3D,
 
     onBackToPlan: _returnToPlan,
 
+    onProperties: _show3dProperties,
   );
+
+  // --- SUBSECTION: [TAG:VIEW_3D_SELECTION] Properties for the picked BIM element ---
+  void _show3dProperties(String id) {
+    final document = _modelCommands.project;
+    final terrainState = ArchitectTerrainComposite.selectionState(id) ??
+        ArchitectLandscapeTool.terrainStateOf(document, id);
+    if (terrainState != null) {
+      _showTerrainProperties(id, terrainState, from3d: true);
+      return;
+    }
+
+    final json = document.toJson();
+    for (final storey in document.storeys) {
+      if (ArchitectSelection.records(json, storey.id)
+          .any((record) => record['id'] == id)) {
+        _showProperties(
+          modelElementId: id,
+          modelProject: document.copyWith(activeStoreyId: storey.id),
+        );
+        return;
+      }
+    }
+  }
+
+  void _commit3dProperties(ArchitectProject next) {
+    _modelCommands.commit(
+      next.copyWith(activeStoreyId: _modelCommands.project.activeStoreyId),
+    );
+  }
 
 }
 

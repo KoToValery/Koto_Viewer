@@ -737,6 +737,8 @@ class ArchitectTerrainTin {
     required Color bottomColor,
     Color? retainingWallColor,
     double skirtDepth = 1.0,
+    String? Function(ArchitectTinTriangle)? sourceOf,
+    Map<Triangle3D, String>? sources,
   }) {
     if (triangles.isEmpty) return const [];
 
@@ -750,7 +752,13 @@ class ArchitectTerrainTin {
     final wallColor = retainingWallColor ?? sideColor;
 
     final out = <Triangle3D>[];
-    final directedEdges = <String, ({Offset a, double za, Offset b, double zb})>{};
+    final directedEdges =
+        <String, ({Offset a, double za, Offset b, double zb, String? source})>{};
+
+    void addFace(Triangle3D face, String? source) {
+      out.add(face);
+      if (source != null) sources?[face] = source;
+    }
 
     String ptKey(Offset p) =>
         '${(p.dx * 1000).round()},${(p.dy * 1000).round()}';
@@ -763,69 +771,73 @@ class ArchitectTerrainTin {
       double zTop1,
       double zBot1,
       Color color,
+      String? source,
     ) {
       final aTop = Vector3(p0.dx, p0.dy, zTop0);
       final bTop = Vector3(p1.dx, p1.dy, zTop1);
       final aBot = Vector3(p0.dx, p0.dy, zBot0);
       final bBot = Vector3(p1.dx, p1.dy, zBot1);
       if ((zTop0 - zBot0).abs() > 1e-4) {
-        out.add(Triangle3D(v0: aTop, v1: aBot, v2: bTop, color: color));
+        addFace(Triangle3D(v0: aTop, v1: aBot, v2: bTop, color: color), source);
       }
       if ((zTop1 - zBot1).abs() > 1e-4) {
-        out.add(Triangle3D(v0: bTop, v1: aBot, v2: bBot, color: color));
+        addFace(Triangle3D(v0: bTop, v1: aBot, v2: bBot, color: color), source);
       }
     }
 
-    void trackEdge(Offset a, double za, Offset b, double zb) {
+    void trackEdge(Offset a, double za, Offset b, double zb, String? source) {
       final ka = ptKey(a);
       final kb = ptKey(b);
       if (ka == kb) return;
       final reverseKey = '$kb->$ka';
       final rev = directedEdges.remove(reverseKey);
       if (rev == null) {
-        directedEdges['$ka->$kb'] = (a: a, za: za, b: b, zb: zb);
+        directedEdges['$ka->$kb'] = (a: a, za: za, b: b, zb: zb, source: source);
         return;
       }
       // Opposite edge rev ran (b -> a), so rev.zb is at `a` and rev.za is at `b`.
       final dA = za - rev.zb;
       final dB = zb - rev.za;
+      // The later surface owns the seam made by its grading or pad.
+      final seamSource = source ?? rev.source;
       if (dA.abs() <= 1e-3 && dB.abs() <= 1e-3) return;
 
       if (dA >= -1e-4 && dB >= -1e-4) {
         // Left side of (a -> b) is higher: wall faces right of (a -> b).
-        addVerticalFace(a, za, rev.zb, b, zb, rev.za, wallColor);
+        addVerticalFace(a, za, rev.zb, b, zb, rev.za, wallColor, seamSource);
       } else if (dA <= 1e-4 && dB <= 1e-4) {
         // Right side (rev: b -> a) is higher: wall faces right of (b -> a).
-        addVerticalFace(b, rev.za, zb, a, rev.zb, za, wallColor);
+        addVerticalFace(b, rev.za, zb, a, rev.zb, za, wallColor, seamSource);
       } else {
         // Cut-to-fill crossing along this single seam edge: split cleanly at d == 0.
         final t = (dA / (dA - dB)).clamp(0.0, 1.0);
         final m = Offset(a.dx + (b.dx - a.dx) * t, a.dy + (b.dy - a.dy) * t);
         final zm = za + (zb - za) * t;
         if (dA > 0) {
-          addVerticalFace(a, za, rev.zb, m, zm, zm, wallColor);
-          addVerticalFace(b, rev.za, zb, m, zm, zm, wallColor);
+          addVerticalFace(a, za, rev.zb, m, zm, zm, wallColor, seamSource);
+          addVerticalFace(b, rev.za, zb, m, zm, zm, wallColor, seamSource);
         } else {
-          addVerticalFace(m, zm, zm, b, zb, rev.za, wallColor);
-          addVerticalFace(m, zm, zm, a, rev.zb, za, wallColor);
+          addVerticalFace(m, zm, zm, b, zb, rev.za, wallColor, seamSource);
+          addVerticalFace(m, zm, zm, a, rev.zb, za, wallColor, seamSource);
         }
       }
     }
 
     for (final tri in triangles) {
+      final source = sourceOf?.call(tri);
       final vaTop = Vector3(tri.a.dx, tri.a.dy, tri.za);
       final vbTop = Vector3(tri.b.dx, tri.b.dy, tri.zb);
       final vcTop = Vector3(tri.c.dx, tri.c.dy, tri.zc);
-      out.add(Triangle3D(v0: vaTop, v1: vbTop, v2: vcTop, color: topColor));
+      addFace(Triangle3D(v0: vaTop, v1: vbTop, v2: vcTop, color: topColor), source);
 
       final vaBot = Vector3(tri.a.dx, tri.a.dy, bottomZ);
       final vbBot = Vector3(tri.b.dx, tri.b.dy, bottomZ);
       final vcBot = Vector3(tri.c.dx, tri.c.dy, bottomZ);
-      out.add(Triangle3D(v0: vaBot, v1: vcBot, v2: vbBot, color: bottomColor));
+      addFace(Triangle3D(v0: vaBot, v1: vcBot, v2: vbBot, color: bottomColor), source);
 
-      trackEdge(tri.a, tri.za, tri.b, tri.zb);
-      trackEdge(tri.b, tri.zb, tri.c, tri.zc);
-      trackEdge(tri.c, tri.zc, tri.a, tri.za);
+      trackEdge(tri.a, tri.za, tri.b, tri.zb, source);
+      trackEdge(tri.b, tri.zb, tri.c, tri.zc, source);
+      trackEdge(tri.c, tri.zc, tri.a, tri.za, source);
     }
 
     for (final edge in directedEdges.values) {
@@ -837,6 +849,7 @@ class ArchitectTerrainTin {
         edge.zb,
         bottomZ,
         sideColor,
+        edge.source,
       );
     }
 

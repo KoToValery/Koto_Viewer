@@ -7,6 +7,7 @@ import '../../cad_3d/models/mesh_3d.dart';
 import '../../cad_3d/rendering/cad_3d_backend.dart';
 import '../../cad_3d/rendering/cad_3d_labels.dart';
 import '../../cad_3d/rendering/cad_3d_mesh_painter.dart';
+import '../../cad_3d/rendering/cad_3d_picking.dart';
 import '../../cad_3d/rendering/cad_3d_gpu_platform.dart';
 import '../../cad_3d/widgets/cad_3d_viewport.dart';
 import '../models/architect_project.dart';
@@ -20,22 +21,31 @@ class Architect3dViewport extends StatefulWidget {
   final ArchitectProject project;
   final Cad3DController controller;
   final VoidCallback? onBackToPlan;
+  final ValueChanged<String>? onProperties;
   const Architect3dViewport({
     super.key,
     required this.project,
     required this.controller,
     this.onBackToPlan,
+    this.onProperties,
   });
 
   @override
   State<Architect3dViewport> createState() => _Architect3dViewportState();
 }
 
+typedef _Scene = ({Mesh3D mesh, Map<Triangle3D, String> sources});
+
 class _Architect3dViewportState extends State<Architect3dViewport> {
-  Mesh3D? _mesh;
-  late final ArchitectProjectionLoader<Mesh3D> _loader =
-      ArchitectProjectionLoader<Mesh3D>(() {
-        if (mounted) setState(() => _mesh = _loader.data);
+  static const _selectionColor = Color(0xFF007CC4);
+  _Scene? _scene;
+  Mesh3D? _highlightedMesh;
+  Set<Triangle3D> _highlightedTriangles = const {};
+  String? _selectedId;
+  Offset? _menuPosition;
+  late final ArchitectProjectionLoader<_Scene> _loader =
+      ArchitectProjectionLoader<_Scene>(() {
+        if (mounted) setState(() => _setScene(_loader.data));
       });
   Cad3DShadingMode _shading = Cad3DShadingMode.smoothShaded;
   bool _nativeDepth = true;
@@ -58,28 +68,99 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
 
   void _rebuild() {
     final project = widget.project;
+    final sources = <Triangle3D, String>{};
     final presets = _showTextures && _nativeDepth && cad3dTextureSupported
         ? Architect3dFinishes.usedBy(project)
         : null;
     if ((presets == null || presets.isEmpty) &&
         !project.storeys.any((s) => s.walls.any((w) => w.system.isSpecial))) {
       _loader.invalidate();
-      _mesh = Architect3dBuilder.buildProjectMesh(
+      final mesh = Architect3dBuilder.buildProjectMesh(
         project,
+        sources: sources,
+        detailedTerrainSources: true,
         finishes: const Architect3dFinishes(),
       );
+      _setScene((mesh: mesh, sources: sources));
       return;
     }
-    _loader.ensure(
-      project,
-      presets?.isNotEmpty == true,
-      () async => Architect3dBuilder.buildProjectMeshAsync(
+    _loader.ensure(project, presets?.isNotEmpty == true, () async {
+      final mesh = await Architect3dBuilder.buildProjectMeshAsync(
         project,
+        sources: sources,
+        detailedTerrainSources: true,
         finishes: presets == null || presets.isEmpty
             ? const Architect3dFinishes()
             : await Architect3dFinishes.load(presets),
-      ),
+      );
+      return (mesh: mesh, sources: sources);
+    });
+  }
+
+  void _setScene(_Scene? scene) {
+    _scene = scene;
+    _updateHighlight();
+  }
+
+  void _pick(Offset position, Cad3DPickRay ray) {
+    final scene = _scene;
+    if (scene == null) return;
+    final hit = ray.firstHit(
+      scene.mesh.triangles,
+      twoSided:
+          _shading == Cad3DShadingMode.wireframe ||
+          _shading == Cad3DShadingMode.xray,
     );
+    final id = scene.sources[hit?.triangle];
+    setState(() {
+      _menuPosition = id == null ? null : position;
+      if (_selectedId != id) {
+        _selectedId = id;
+        _updateHighlight();
+      }
+    });
+  }
+
+  void _updateHighlight() {
+    _highlightedMesh = null;
+    _highlightedTriangles = const {};
+    final scene = _scene;
+    final id = _selectedId;
+    if (scene == null || id == null) return;
+    if (!scene.sources.containsValue(id)) {
+      _selectedId = null;
+      _menuPosition = null;
+      return;
+    }
+
+    final highlighted = <Triangle3D>{};
+    final mesh = scene.mesh;
+    Triangle3D highlight(Triangle3D face) {
+      final selected = Triangle3D(
+        v0: face.v0,
+        v1: face.v1,
+        v2: face.v2,
+        normal: face.normal,
+        vertexNormals: face.vertexNormals,
+        isDoubleSided: face.isDoubleSided || face.material?.doubleSided == true,
+        color: _selectionColor.withValues(alpha: face.color?.a ?? 1),
+        depthBias: face.depthBias,
+      );
+      highlighted.add(selected);
+      return selected;
+    }
+
+    _highlightedMesh = Mesh3D(
+      name: mesh.name,
+      bounds: mesh.bounds,
+      surfaceArea: mesh.surfaceArea,
+      volume: mesh.volume,
+      triangles: [
+        for (final face in mesh.triangles)
+          scene.sources[face] == id ? highlight(face) : face,
+      ],
+    );
+    _highlightedTriangles = highlighted;
   }
 
   @override
@@ -92,6 +173,11 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
   void didUpdateWidget(Architect3dViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.project.storeys, widget.project.storeys) ||
+        !identical(oldWidget.project.layers, widget.project.layers) ||
+        !identical(
+          oldWidget.project.elementLayers,
+          widget.project.elementLayers,
+        ) ||
         !identical(
           oldWidget.project.slabAssemblies,
           widget.project.slabAssemblies,
@@ -111,19 +197,25 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final mesh = _highlightedMesh ?? _scene?.mesh;
+    final selectedId = _selectedId;
+    final menuPosition = _menuPosition;
     return Stack(
       children: [
-        if (_mesh != null)
+        if (mesh != null)
           Positioned.fill(
             child: IgnorePointer(
-              ignoring: _loader.loading,
+              ignoring: _loader.loading || _loader.failed,
               child: Cad3DViewport(
-                mesh: _mesh!,
+                mesh: mesh,
                 controller: widget.controller,
                 unitsPerMeter: 1,
                 theme: Cad3DTheme.lightStudio,
                 shadingMode: _shading,
                 preferNativeDepth: _nativeDepth,
+                onSceneTap: _pick,
+                selectedTriangles: _highlightedTriangles,
+                selectionColor: _selectionColor,
               ),
             ),
           ),
@@ -241,7 +333,58 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
               ),
             ),
           ),
+        if (!_loader.loading &&
+            !_loader.failed &&
+            selectedId != null &&
+            menuPosition != null &&
+            widget.onProperties != null)
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _SelectionMenuLayout(menuPosition),
+              child: Material(
+                elevation: 5,
+                borderRadius: BorderRadius.circular(8),
+                child: TextButton.icon(
+                  key: const ValueKey('architect-3d-selection-properties'),
+                  onPressed: () => widget.onProperties?.call(selectedId),
+                  icon: const AppIcon(AppIconId.properties, size: 18),
+                  label: Text(l10n.architectProperties),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
+}
+
+class _SelectionMenuLayout extends SingleChildLayoutDelegate {
+  final Offset anchor;
+
+  const _SelectionMenuLayout(this.anchor);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final maxX = size.width - childSize.width;
+    final maxY = size.height - childSize.height;
+    const gap = 10.0;
+    return Offset(
+      (anchor.dx + gap <= maxX
+              ? anchor.dx + gap
+              : anchor.dx - childSize.width - gap)
+          .clamp(0.0, maxX.clamp(0.0, double.infinity)),
+      (anchor.dy + gap <= maxY
+              ? anchor.dy + gap
+              : anchor.dy - childSize.height - gap)
+          .clamp(0.0, maxY.clamp(0.0, double.infinity)),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_SelectionMenuLayout oldDelegate) =>
+      anchor != oldDelegate.anchor;
 }
