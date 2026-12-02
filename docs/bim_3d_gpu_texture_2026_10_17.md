@@ -1,6 +1,6 @@
 # Общ GPU viewport — втори етап
 
-Архитектурата, конструкциите и IFC използват общ 3D прозорец. На Windows той предпочита постоянната Filament сцена през Thermion 0.5.0. На Android по подразбиране се използва native software depth renderer с резервен Canvas. Това избягва OpenGL заявките за недостъпни времена на кадри, които могат да повтарят `eglGetFrameTimestampsANDROIDImpl: EGL_BAD_ACCESS`. За диагностика на Android arm64 Filament може да се включи с `--dart-define=CAD_3D_GPU_ENABLED=true`. При грешка при инициализация или качване на Filament прозорецът преминава към същите резервни рендерери. [Доклад за Filament](https://github.com/google/filament/issues/10104)
+Архитектурата, конструкциите и IFC използват общ 3D прозорец. На Windows и Android arm64 той предпочита постоянната Filament сцена през Thermion. Filament 1.77.2 прекратява повтарящите се заявки за времена на кадри, когато Android повърхността не предоставя такива данни. Това може да остави начални EGL съобщения при отваряне на изгледа. При грешка при инициализация или качване на Filament прозорецът преминава към native software depth renderer с резервен Canvas. [Поправка във Filament](https://github.com/google/filament/pull/10117)
 
 ## Реализация
 
@@ -16,9 +16,9 @@
 
 ## Зависимости
 
-`thermion_flutter` и `thermion_dart` са фиксирани на 0.5.0. Native адаптерът изолира две implementation API зависимости: SH осветление и texture descriptor. Това трябва да се провери при бъдещ upgrade на Thermion.
+`thermion_flutter` и `thermion_dart` са фиксирани на 0.6.1 с Filament 1.77.2. Версията изисква Flutter 3.44 и Dart 3.12. Native адаптерът изолира две implementation API зависимости: SH осветление и texture descriptor.
 
-Thermion 0.5 използва `hooks` 1.x. Съществуващият `ffigen` 21 изисква `hooks` 2.x, затова C binding generator е преместен на съвместимия 20.1.1. Resolver-ът съответно избира съвместими `code_assets`, `native_toolchain_c`, `objective_c` и `path_provider_foundation`; няма произволен общ dependency upgrade. Съществуващият `archive` override е запазен; Windows и Android native build hooks се изпълняват успешно с него.
+Thermion използва `hooks` 1.x и проектът използва съвместимия генератор `ffigen` 20.1.1. Съществуващият `archive` override е запазен.
 
 ## Проверки и граници
 

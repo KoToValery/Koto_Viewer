@@ -6,7 +6,7 @@ import 'package:thermion_flutter/thermion_flutter.dart' as gpu;
 // Thermion exposes texture allocation but does not re-export its descriptor.
 // ignore: implementation_imports
 import 'package:thermion_flutter/src/platform/src/platform_texture_descriptor.dart';
-// Pinned Thermion 0.5 does not expose SH-only ambient lighting in its interface.
+// Thermion does not expose SH-only ambient lighting in its interface.
 // Keep these native integration details confined to this surface adapter.
 // ignore: implementation_imports
 import 'package:thermion_dart/src/filament/src/implementation/ffi_filament_app.dart';
@@ -70,7 +70,7 @@ class _Cad3DGpuSurfaceState extends State<Cad3DGpuSurface>
   }
 
   gpu.ThermionViewer? _viewer;
-  gpu.ToneMapper? _toneMapper;
+  gpu.ColorGrading? _colorGrading;
   final _assets = <gpu.ThermionAsset>[];
   final _materials = <gpu.MaterialInstance>[];
   Future<void> _work = Future.value();
@@ -100,8 +100,18 @@ class _Cad3DGpuSurfaceState extends State<Cad3DGpuSurface>
     // with the same target on Windows and Android and preserves sharp outlines.
     await viewer.view.setAntiAliasing(false, true, false);
     final app = viewer.app as FFIFilamentApp;
-    _toneMapper = await gpu.ToneMapper.aces(app);
-    await viewer.setToneMapper(_toneMapper!);
+    final toneMapper = await gpu.ToneMapper.aces(app);
+    try {
+      final builder = await viewer.view.createColorGradingBuilder();
+      try {
+        _colorGrading = await builder.toneMapper(toneMapper).build();
+      } finally {
+        await builder.dispose();
+      }
+    } finally {
+      await toneMapper.dispose();
+    }
+    await viewer.view.setColorGrading(_colorGrading);
     await viewer.view.setBloom(false, 0);
     await viewer.setShadowsEnabled(true);
     await viewer.view.setAmbientOcclusionOptions(
@@ -533,9 +543,15 @@ class _Cad3DGpuSurfaceState extends State<Cad3DGpuSurface>
                 try {
                   await _clear(viewer);
                 } finally {
-                  await viewer.dispose();
-                  await _toneMapper?.dispose();
-                  _toneMapper = null;
+                  try {
+                    if (_colorGrading != null) {
+                      await viewer.view.setColorGrading(null);
+                      await _colorGrading!.dispose();
+                      _colorGrading = null;
+                    }
+                  } finally {
+                    await viewer.dispose();
+                  }
                   final remaining = await viewer.app.getSwapChains();
                   for (final chain in chains) {
                     if (remaining.any(

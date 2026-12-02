@@ -1,3 +1,9 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+plugins {
+    id("org.jetbrains.kotlin.android") apply false
+}
+
 allprojects {
     repositories {
         google()
@@ -14,6 +20,15 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
+    if (project.name == "thermion_flutter") {
+        // Thermion uses built-in Kotlin on AGP 9. This project still uses AGP 8.
+        project.pluginManager.withPlugin("com.android.library") {
+            project.pluginManager.apply("org.jetbrains.kotlin.android")
+            project.tasks.withType<KotlinCompile>().configureEach {
+                source(project.fileTree("src/main/kotlin") { include("**/*.kt") })
+            }
+        }
+    }
 }
 subprojects {
     project.evaluationDependsOn(":app")
