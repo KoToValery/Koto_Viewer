@@ -183,7 +183,10 @@ class _Document {
         final insert = base('INSERT', model.record, prefix, false);
         insert.add(100, 'AcDbBlockReference');
         insert.add(2, b.name);
-        insert.point(10, const [0, 0], three: true);
+        final insertAt = source['insertAt'] != null
+            ? _point(source['insertAt'])
+            : const [0.0, 0.0];
+        insert.point(10, insertAt, three: true);
         modelEntities.append(insert);
       } else {
         for (final e
@@ -205,7 +208,8 @@ class _Document {
           'width': width,
           'height': height,
           'viewHeight': height,
-          'target': [width / 2, height / 2],
+          'viewCenter': [width / 2, height / 2],
+          'target': [0.0, 0.0],
           'rotation': 0.0,
         },
         1,
@@ -263,6 +267,21 @@ class _Document {
     header(r'$INSBASE', 10, 0.0);
     out.add(20, 0.0);
     out.add(30, 0.0);
+    if (isSheet) {
+      header(r'$PLIMMIN', 10, 0.0);
+      out.add(20, 0.0);
+      header(r'$PLIMMAX', 10, width);
+      out.add(20, height);
+      header(r'$PINSBASE', 10, 0.0);
+      out.add(20, 0.0);
+      out.add(30, 0.0);
+      header(r'$PEXTMIN', 10, 0.0);
+      out.add(20, 0.0);
+      out.add(30, 0.0);
+      header(r'$PEXTMAX', 10, width);
+      out.add(20, height);
+      out.add(30, 0.0);
+    }
     // All remaining sections are prepared before HANDSEED is emitted.
     final tableSection = tableData();
     final blockSection = blockData();
@@ -592,7 +611,7 @@ class _Document {
     t.add(41, v['height']!);
     t.add(68, id == 1 ? 1 : id);
     t.add(69, id);
-    t.point(12, const [0, 0]);
+    t.point(12, v['viewCenter'] != null ? _point(v['viewCenter']) : const [0, 0]);
     t.point(13, const [0, 0]);
     t.point(14, const [10, 10]);
     t.point(15, const [10, 10]);
@@ -608,7 +627,10 @@ class _Document {
     for (final layer in frozen) {
       t.add(331, layer);
     }
-    t.add(90, 32768 | 16384 | (boundary == null ? 0 : 65536));
+    t.add(
+      90,
+      id == 1 ? 32800 : (32768 | 16384 | (boundary == null ? 0 : 65536)),
+    );
     if (boundary != null) t.add(340, boundary);
     t.add(281, 0);
     t.add(71, 0);
@@ -782,28 +804,51 @@ class _Document {
     dict(root, '0', {'ACAD_GROUP': groups, 'ACAD_LAYOUT': layouts});
     dict(groups, root, {});
     dict(layouts, root, {'Model': modelLayout, sheetName: paperLayout});
+    String mediaName() {
+      String fmt(double v) => v.toStringAsFixed(2);
+      const iso = <(double, double, String)>[
+        (210, 297, 'A4'),
+        (297, 210, 'A4'),
+        (297, 420, 'A3'),
+        (420, 297, 'A3'),
+        (420, 594, 'A2'),
+        (594, 420, 'A2'),
+        (594, 841, 'A1'),
+        (841, 594, 'A1'),
+        (841, 1189, 'A0'),
+        (1189, 841, 'A0'),
+      ];
+      for (final (w, h, code) in iso) {
+        if ((width - w).abs() < 0.5 && (height - h).abs() < 0.5) {
+          return 'ISO_full_bleed_${code}_(${fmt(w)}_x_${fmt(h)}_MM)';
+        }
+      }
+      return 'UserDefinedMetric (${fmt(width)} x ${fmt(height)}MM)';
+    }
+
     void layout(String id, String name, int order, String record) {
       out.add(0, 'LAYOUT');
       out.add(5, id);
       out.add(330, layouts);
       out.add(100, 'AcDbPlotSettings');
       out.add(1, '');
-      out.add(4, 'KOTO_${width}x$height');
+      out.add(2, 'none_device');
+      out.add(4, order == 0 ? 'ISO_A4_(210.00_x_297.00_MM)' : mediaName());
       out.add(6, '');
       for (final code in [40, 41, 42, 43]) {
         out.add(code, 0.0);
       }
-      out.add(44, width);
-      out.add(45, height);
+      out.add(44, order == 0 ? 210.0 : width);
+      out.add(45, order == 0 ? 297.0 : height);
       for (final c in [46, 47, 48, 49, 140, 141]) {
         out.add(c, 0.0);
       }
       out.add(142, 1.0);
       out.add(143, 1.0);
-      out.add(70, 672);
+      out.add(70, order == 0 ? 1712 : 688);
       out.add(72, 1);
       out.add(73, 0);
-      out.add(74, 5);
+      out.add(74, order == 0 ? 0 : 5);
       out.add(7, '');
       out.add(75, 16);
       out.add(76, 0);
@@ -825,7 +870,7 @@ class _Document {
       out.point(13, const [0, 0, 0], three: true);
       out.point(16, const [1, 0, 0], three: true);
       out.point(17, const [0, 1, 0], three: true);
-      out.add(76, 1);
+      out.add(76, 0);
       out.add(330, record);
       if (order == 1 && mainViewport != null) out.add(331, mainViewport!);
     }

@@ -346,6 +346,31 @@ void main() {
       expect(_tag(boundary, 0), 'LWPOLYLINE');
       expect(_tag(boundary, 90), '6');
       expect(_entities(bytes, 'LAYOUT').length, 2);
+      final paperLayout = _entities(
+        bytes,
+        'LAYOUT',
+      ).singleWhere((r) => _tag(r, 71) == '1');
+      expect(_tag(paperLayout, 2), 'none_device');
+      expect(_tag(paperLayout, 4), 'ISO_full_bleed_A3_(420.00_x_297.00_MM)');
+      expect(_tag(paperLayout, 70), '688');
+      final mainVp = _entities(
+        bytes,
+        'VIEWPORT',
+      ).singleWhere((v) => _tag(v, 69) == '1');
+      expect(double.parse(_tag(mainVp, 12)!), closeTo(210.0, 1e-6));
+      expect(double.parse(_tag(mainVp, 22)!), closeTo(148.5, 1e-6));
+      expect(double.parse(_tag(mainVp, 17)!), closeTo(0.0, 1e-6));
+      expect(double.parse(_tag(mainVp, 27)!), closeTo(0.0, 1e-6));
+      final inserts = _entities(bytes, 'INSERT')
+          .where((e) => (_tag(e, 2) ?? '').startsWith('KOTO_DRAWING_'))
+          .toList();
+      expect(inserts, hasLength(2));
+      expect(double.parse(_tag(inserts[0], 10)!), closeTo(0.0, 1e-6));
+      expect(double.parse(_tag(inserts[1], 10)!), greaterThan(5.0));
+      expect(
+        double.parse(_tag(ports[1], 17)!),
+        greaterThan(double.parse(_tag(inserts[1], 10)!)),
+      );
       expect(
         _entities(
           bytes,
@@ -758,6 +783,76 @@ void main() {
       expect((targetX - 8500000).abs() < 50, isTrue);
       expect((targetY - 4720000).abs() < 50, isTrue);
       expect(double.parse(_tag(viewports.single, 51)!), closeTo(-30.0, 1e-6));
+    },
+  );
+
+  test(
+    'non-geodetic sheet export rotates site plan upright in model space with zero viewport twist',
+    () async {
+      const site = ArchitectStorey(
+        id: 'site',
+        name: 'Ситуация',
+        isSite: true,
+        walls: [
+          ArchitectWall(
+            id: 'w',
+            startPoint: Offset.zero,
+            endPoint: Offset(10, 0),
+          ),
+        ],
+      );
+      const siteDrawing = ArchitectSavedDrawing(
+        id: 'plan:site',
+        sourceId: 'site',
+        kind: ArchitectDrawingKind.plan,
+      );
+      final project = ArchitectProject(
+        id: 'site-rot',
+        name: 'SiteRot',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        activeStoreyId: 'site',
+        northSymbol: const ArchitectNorthSymbol(
+          position: Offset(2, 2),
+          angle: math.pi / 6, // +30 deg CW -> trueNorth sheet rotation = -30 deg
+        ),
+        storeys: const [site],
+        document: const ArchitectDocument(
+          drawings: [siteDrawing],
+          sheets: [
+            ArchitectSheet(
+              id: 'sheet',
+              placements: [
+                ArchitectDrawingPlacement(
+                  id: 'p1',
+                  drawingId: 'plan:site',
+                  frame: Rect.fromLTWH(20, 20, 150, 120),
+                  anchor: Offset(-2, -2),
+                  scale: 100,
+                  orientation: ArchitectPlacementOrientation.trueNorth,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      final files = await ArchitectDxfExport.exportSheets(
+        project,
+        project.document.sheets,
+        l,
+      );
+      final bytes = files.values.single;
+      final vp = _entities(
+        bytes,
+        'VIEWPORT',
+      ).singleWhere((v) => _tag(v, 69) != '1');
+      expect(double.parse(_tag(vp, 51)!), closeTo(0.0, 1e-6));
+      // An unrotated horizontal wall (0,0)->(10,0) becomes tilted by +30 deg in CAD Y-up
+      // when rotated by -30 deg in Y-down (sin(30°) = 0.5).
+      final wallYs = _entities(bytes, 'LWPOLYLINE')
+          .where((p) => _tag(p, 8)?.contains('WALL') == true)
+          .expand((p) => p.where((t) => t.$1 == 20).map((t) => double.parse(t.$2)));
+      expect(wallYs.any((y) => y > 4.0), isTrue);
     },
   );
 }

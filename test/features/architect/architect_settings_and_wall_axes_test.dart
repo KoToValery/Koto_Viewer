@@ -523,14 +523,24 @@ void main() {
         await tester.tap(find.text(l.architectSettingsTabFonts));
         await tester.pumpAndSettle();
 
-        final scale50 = find.byKey(const ValueKey('architect-font-scale-50'));
-        await tester.ensureVisible(scale50);
-        await tester.tap(scale50);
-        await tester.pumpAndSettle();
-        final scale100 = find.byKey(const ValueKey('architect-font-scale-100'));
-        await tester.ensureVisible(scale100);
-        await tester.tap(scale100);
-        await tester.pumpAndSettle();
+        final scaleDropdown = find.byKey(
+          const ValueKey('architect-font-scale-dropdown'),
+        );
+        Future<void> selectScale(int preset) async {
+          await tester.ensureVisible(scaleDropdown);
+          await tester.pumpAndSettle();
+          await tester.tap(scaleDropdown);
+          await tester.pumpAndSettle();
+          final item = find.text('1:$preset').last;
+          await tester.ensureVisible(item);
+          await tester.pumpAndSettle();
+          await tester.tap(item);
+          await tester.pumpAndSettle();
+        }
+
+        await selectScale(50);
+        await selectScale(500);
+        await selectScale(100);
         final incAxis = find.byKey(
           const ValueKey('architect-font-inc-100-axis'),
         );

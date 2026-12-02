@@ -150,6 +150,10 @@ abstract final class ArchitectDxfExport {
     for (final sheet in sheets) {
       final views = <Map<String, Object?>>[], ports = <Map<String, Object?>>[];
       BimCoordinateFrame? sheetGeodeticFrame;
+      var hasNonGeodetic = false;
+      var cursorX = 0.0;
+      var baselineY = 0.0;
+      var prevSpan = 0.0;
       for (final raw in sheet.placements) {
         await architectExportCheckpoint(
           finished++ / work,
@@ -178,6 +182,8 @@ abstract final class ArchitectDxfExport {
           place.visibilityOverrides,
         );
         final rotation = isSite ? place.rotation * math.pi / 180 : 0.0;
+        final bakeModelRotation =
+            isSite && geodeticFrame == null && rotation.abs() > 1e-9;
         final key = ArchitectDrawingPublisher.sceneKey(
           effective,
           place.scale,
@@ -196,24 +202,61 @@ abstract final class ArchitectDxfExport {
             viewRotationRad: rotation,
           ),
         );
+        final preparedEntities = await _prepare(
+          scene,
+          factor: place.scale / 1000 / project.units.scaleToMeters,
+          drawingScale: place.scale,
+          geodeticFrame: geodeticFrame,
+          rotateRad: bakeModelRotation ? rotation : 0.0,
+          hiddenRegions: place.hiddenRegions,
+          isCancelled: isCancelled,
+        );
+        var insertDx = 0.0;
+        var insertDy = 0.0;
+        if (geodeticFrame == null) {
+          final bounds = _entitiesBounds(preparedEntities);
+          final curSpan = bounds == null
+              ? 0.0
+              : math.max(bounds.width, bounds.height);
+          if (!hasNonGeodetic) {
+            hasNonGeodetic = true;
+            if (bounds != null) {
+              cursorX = bounds.right;
+              baselineY = bounds.top;
+              prevSpan = curSpan;
+            }
+          } else {
+            final gap = math.max(
+              math.max(prevSpan, curSpan) * 0.15,
+              project.units.toUnit(5.0),
+            );
+            if (bounds != null) {
+              insertDx = (cursorX + gap) - bounds.left;
+              insertDy = baselineY - bounds.top;
+              cursorX = cursorX + gap + bounds.width;
+              prevSpan = curSpan;
+            } else {
+              insertDx = cursorX + gap;
+              cursorX += gap;
+            }
+          }
+        }
         views.add({
-          'entities': await _prepare(
-            scene,
-            factor: place.scale / 1000 / project.units.scaleToMeters,
-            drawingScale: place.scale,
-            geodeticFrame: geodeticFrame,
-            hiddenRegions: place.hiddenRegions,
-            isCancelled: isCancelled,
-          ),
+          'entities': preparedEntities,
+          if (insertDx != 0.0 || insertDy != 0.0)
+            'insertAt': [insertDx, insertDy],
         });
-        final target = ArchitectSheetGeometry.paperToSource(
+        final rawTarget = ArchitectSheetGeometry.paperToSource(
           place,
           place.frame.center,
         );
+        final rotatedTarget = bakeModelRotation
+            ? _rotateYDown(rawTarget, rotation)
+            : rawTarget;
         final scale = geodeticFrame != null
             ? 1000 / (geodeticFrame.unitsPerMeter * place.scale)
             : 1000 * project.units.scaleToMeters / place.scale;
-        final cadTarget = geodeticFrame?.toCad(target);
+        final cadTarget = geodeticFrame?.toCad(rawTarget);
         final cadTwist = geodeticFrame == null
             ? 0.0
             : (geodeticFrame.invertY ? 1.0 : -1.0) *
@@ -229,12 +272,12 @@ abstract final class ArchitectDxfExport {
           'height': place.frame.height,
           'viewHeight': place.frame.height / scale,
           'target': cadTarget != null
-              ? [cadTarget.dx, cadTarget.dy]
+              ? [cadTarget.dx + insertDx, cadTarget.dy + insertDy]
               : [
-                  project.units.toUnit(target.dx),
-                  -project.units.toUnit(target.dy),
+                  project.units.toUnit(rotatedTarget.dx) + insertDx,
+                  -project.units.toUnit(rotatedTarget.dy) + insertDy,
                 ],
-          'rotation': -place.rotation - cadTwist,
+          'rotation': bakeModelRotation ? 0.0 : (-place.rotation - cadTwist),
           if (place.crop != null)
             'crop': [
               for (final p in ArchitectSheetGeometry.contour(place))
@@ -442,12 +485,63 @@ int? _color(Color c, {required bool fill}) {
   return (r << 16) | (g << 8) | b;
 }
 
+Offset _rotateYDown(Offset point, double radians) {
+  final c = math.cos(radians), s = math.sin(radians);
+  return Offset(point.dx * c - point.dy * s, point.dx * s + point.dy * c);
+}
+
+Rect? _entitiesBounds(List<Map<String, Object?>> entities) {
+  var minX = double.infinity,
+      minY = double.infinity,
+      maxX = double.negativeInfinity,
+      maxY = double.negativeInfinity;
+  void include(Object? pt) {
+    if (pt is! List || pt.length < 2) return;
+    final x = (pt[0] as num).toDouble(), y = (pt[1] as num).toDouble();
+    if (!x.isFinite || !y.isFinite) return;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+
+  for (final e in entities) {
+    switch (e['type']) {
+      case 'polyline':
+        for (final p in (e['points'] as List? ?? const [])) {
+          include(p);
+        }
+      case 'circle':
+        final at = e['at'] as List?;
+        final r = (e['radius'] as num?)?.toDouble() ?? 0.0;
+        if (at != null && at.length >= 2) {
+          final cx = (at[0] as num).toDouble(), cy = (at[1] as num).toDouble();
+          include([cx - r, cy - r]);
+          include([cx + r, cy + r]);
+        }
+      case 'hatch':
+        for (final loop in (e['loops'] as List? ?? const [])) {
+          for (final p in ((loop as Map)['points'] as List? ?? const [])) {
+            include(p);
+          }
+        }
+      case 'text':
+        include(e['at']);
+    }
+  }
+  if (!minX.isFinite || !minY.isFinite || !maxX.isFinite || !maxY.isFinite) {
+    return null;
+  }
+  return Rect.fromLTRB(minX, minY, maxX, maxY);
+}
+
 Future<List<Map<String, Object?>>> _prepare(
   ArchitectVectorScene scene, {
   double factor = 1,
   double yOrigin = 0,
   int? drawingScale,
   BimCoordinateFrame? geodeticFrame,
+  double rotateRad = 0.0,
   List<List<Offset>> hiddenRegions = const [],
   bool Function()? isCancelled,
 }) async {
@@ -522,19 +616,28 @@ Future<List<Map<String, Object?>>> _prepare(
   final spatialFactor = geodeticFrame != null && modelPerScene != null
       ? modelPerScene * geodeticFrame.unitsPerMeter
       : factor;
+  final hasRotate = geodeticFrame == null && rotateRad.abs() > 1e-9;
+  final cosR = hasRotate ? math.cos(rotateRad) : 1.0;
+  final sinR = hasRotate ? math.sin(rotateRad) : 0.0;
+  Offset rotScene(Offset p) => hasRotate
+      ? Offset(p.dx * cosR - p.dy * sinR, p.dx * sinR + p.dy * cosR)
+      : p;
+
   List<double> point(Offset p) {
     if (geodeticFrame != null && modelPerScene != null) {
       final cad = geodeticFrame.toCad(p * modelPerScene);
       return [cad.dx, cad.dy];
     }
-    return [p.dx * factor, yOrigin - p.dy * factor];
+    final rp = rotScene(p);
+    return [rp.dx * factor, yOrigin - rp.dy * factor];
   }
 
   Offset vectorDelta(Offset v) {
     if (geodeticFrame != null && modelPerScene != null) {
       return geodeticFrame.toCadDelta(v * modelPerScene);
     }
-    return Offset(v.dx * factor, -v.dy * factor);
+    final rv = rotScene(v);
+    return Offset(rv.dx * factor, -rv.dy * factor);
   }
   Map<String, Object?> style(
     ArchitectVectorOp op,
