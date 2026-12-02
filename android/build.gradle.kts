@@ -1,4 +1,4 @@
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 plugins {
     id("org.jetbrains.kotlin.android") apply false
@@ -21,11 +21,14 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
     if (project.name == "thermion_flutter") {
-        // Thermion uses built-in Kotlin on AGP 9. This project still uses AGP 8.
-        project.pluginManager.withPlugin("com.android.library") {
-            project.pluginManager.apply("org.jetbrains.kotlin.android")
-            project.tasks.withType<KotlinCompile>().configureEach {
-                source(project.fileTree("src/main/kotlin") { include("**/*.kt") })
+        // Register Thermion's Kotlin sources before AGP 8 creates its variants.
+        val kotlinSources = project.layout.projectDirectory.dir("src/main/kotlin")
+        project.pluginManager.apply("org.jetbrains.kotlin.android")
+        project.extensions.configure<KotlinAndroidProjectExtension> {
+            sourceSets.configureEach {
+                if (name == "main") {
+                    kotlin.srcDir(kotlinSources)
+                }
             }
         }
     }
