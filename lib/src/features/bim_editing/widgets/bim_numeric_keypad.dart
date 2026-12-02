@@ -51,6 +51,77 @@ class BimNumericKeypad extends StatelessWidget {
     ),
   );
 
+  static final Map<LogicalKeyboardKey, String> _digitKeys = {
+    LogicalKeyboardKey.digit0: '0',
+    LogicalKeyboardKey.digit1: '1',
+    LogicalKeyboardKey.digit2: '2',
+    LogicalKeyboardKey.digit3: '3',
+    LogicalKeyboardKey.digit4: '4',
+    LogicalKeyboardKey.digit5: '5',
+    LogicalKeyboardKey.digit6: '6',
+    LogicalKeyboardKey.digit7: '7',
+    LogicalKeyboardKey.digit8: '8',
+    LogicalKeyboardKey.digit9: '9',
+  };
+
+  static final Map<LogicalKeyboardKey, String> _numpadDigitKeys = {
+    LogicalKeyboardKey.numpad0: '0',
+    LogicalKeyboardKey.numpad1: '1',
+    LogicalKeyboardKey.numpad2: '2',
+    LogicalKeyboardKey.numpad3: '3',
+    LogicalKeyboardKey.numpad4: '4',
+    LogicalKeyboardKey.numpad5: '5',
+    LogicalKeyboardKey.numpad6: '6',
+    LogicalKeyboardKey.numpad7: '7',
+    LogicalKeyboardKey.numpad8: '8',
+    LogicalKeyboardKey.numpad9: '9',
+  };
+
+  static bool isConfirmKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
+
+  static bool isCancelKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.escape;
+
+  static bool isClearKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.delete;
+
+  static String? keyFromEvent(
+    KeyEvent event, {
+    bool allowNegative = false,
+    int decimals = 2,
+  }) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return null;
+    if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isAltPressed) {
+      return null;
+    }
+    final key = event.logicalKey;
+    final numpadDigit = _numpadDigitKeys[key];
+    if (numpadDigit != null) return numpadDigit;
+    if (!HardwareKeyboard.instance.isShiftPressed) {
+      final digit = _digitKeys[key];
+      if (digit != null) return digit;
+    }
+    if (key == LogicalKeyboardKey.period ||
+        key == LogicalKeyboardKey.comma ||
+        key == LogicalKeyboardKey.numpadDecimal) {
+      return decimals > 0 ? '.' : null;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      return allowNegative ? '±' : null;
+    }
+    if (key == LogicalKeyboardKey.backspace) return '⌫';
+    final ch = event.character;
+    if (ch == null) return null;
+    if (RegExp(r'^[0-9]$').hasMatch(ch)) return ch;
+    if ((ch == '.' || ch == ',') && decimals > 0) return '.';
+    if (allowNegative && ch == '-') return '±';
+    return null;
+  }
+
   static String edit(String? input, String key, {int decimals = 2}) {
     var value = input ?? '';
     if (key == '±') {
@@ -240,33 +311,33 @@ class _BimNumericInputDialogState extends State<_BimNumericInputDialog> {
         if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
           return KeyEventResult.ignored;
         }
-        final ch = event.character;
-        if (ch != null && RegExp(r'^[0-9.,]$').hasMatch(ch)) {
-          _press(ch == ',' ? '.' : ch);
-          return KeyEventResult.handled;
-        }
-        if (widget.allowNegative && ch == '-') {
-          _press('±');
-          return KeyEventResult.handled;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.backspace) {
-          if (_input == null) {
-            _input = _controller.text;
-          }
-          _press('⌫');
-          return KeyEventResult.handled;
-        }
-        if ((event.logicalKey == LogicalKeyboardKey.enter ||
-                event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-            parsed != null) {
-          Navigator.of(context).pop(parsed);
-          return KeyEventResult.handled;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.escape) {
+        if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
           Navigator.of(context).pop();
           return KeyEventResult.handled;
         }
-        return KeyEventResult.ignored;
+        if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
+          final currentParsed = _parsedValue();
+          if (currentParsed != null) Navigator.of(context).pop(currentParsed);
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+          setState(() {
+            _input = '';
+            _controller.clear();
+          });
+          return KeyEventResult.handled;
+        }
+        final mapped = BimNumericKeypad.keyFromEvent(
+          event,
+          allowNegative: widget.allowNegative,
+          decimals: widget.decimals,
+        );
+        if (mapped == null) return KeyEventResult.ignored;
+        if (mapped == '⌫' || mapped == '±') {
+          _input ??= _controller.text;
+        }
+        _press(mapped);
+        return KeyEventResult.handled;
       },
       child: AlertDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),

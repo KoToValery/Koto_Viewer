@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -19,6 +20,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_dynamic_dime
 import 'package:kotoview/src/features/architect/rendering/architect_line_pattern.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_grid_axis_painter_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_line_presentation.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_snap_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -27,7 +29,11 @@ import 'package:kotoview/src/features/architect/services/architect_selection_can
 import 'package:kotoview/src/features/architect/services/architect_wall_overshoot_detector.dart';
 import 'package:kotoview/src/features/architect/services/architect_wall_relations.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_dynamic_dimension_painter.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_rotation_overlay.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_wall_overshoot_banner.dart';
+import 'package:kotoview/src/features/bim_editing/widgets/bim_numeric_keypad.dart';
+import 'package:kotoview/src/features/bim_editing/widgets/bim_offset_dialog.dart';
 
 import 'architect_editing_test.dart' as editing;
 import 'architect_tool_test_helper.dart' as tool_ui;
@@ -1322,4 +1328,150 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Package 2: Desktop cursors and hardware keyboard input in numeric dialogs',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'architect_canvas_hint_seen': true});
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [editing.wall('w1', Offset.zero, const Offset(4, 0))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await tester.pumpAndSettle();
+
+      MouseRegion canvasRegion() => tester.widget<MouseRegion>(
+        find
+            .descendant(
+              of: find.byType(ArchitectViewport),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+
+      expect(canvasRegion().cursor, SystemMouseCursors.grab);
+      await tool_ui.choose(tester, Icons.line_weight_rounded);
+      await tester.pumpAndSettle();
+      expect(canvasRegion().cursor, SystemMouseCursors.precise);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(canvasRegion().cursor, SystemMouseCursors.grab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(canvasRegion().cursor, SystemMouseCursors.precise);
+
+      // Hardware Numpad + Enter + Delete + Escape in readOnly numeric dialogs.
+      BimElementOffsetOptions? offsetResult;
+      double? numericResult;
+      ({Offset pivot, double rad})? rotationResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  TextButton(
+                    key: const ValueKey('open-offset'),
+                    onPressed: () async {
+                      offsetResult = await showBimElementOffsetDialog(
+                        context,
+                        unitToMeters: 1.0,
+                        unitSymbol: 'm',
+                      );
+                    },
+                    child: const Text('Offset'),
+                  ),
+                  TextButton(
+                    key: const ValueKey('open-num'),
+                    onPressed: () async {
+                      numericResult = await BimNumericKeypad.showInputDialog(
+                        context,
+                        title: 'Value',
+                        initialText: '10',
+                      );
+                    },
+                    child: const Text('Numeric'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('open-offset')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadDecimal);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(offsetResult?.distance, closeTo(2.5, 1e-9));
+
+      await tester.tap(find.byKey(const ValueKey('open-offset')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(offsetResult, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('open-num')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+      await tester.pumpAndSettle();
+      expect(numericResult, closeTo(32, 1e-9));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: ArchitectRotationOverlay(
+              initialPivot: Offset.zero,
+              toModel: (p) => p,
+              toScreen: (p) => p,
+              snap: (p, touch, sel) => const _DummySnapResult(),
+              localizeSnap: (s) => s,
+              onPreview: (_, _) {},
+              onApply: (pivot, rad) => rotationResult = (pivot: pivot, rad: rad),
+              onNavigate: (_, _, _) {},
+              onCancel: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-rotation-exact')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpad5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(rotationResult?.rad, closeTo(math.pi / 4, 1e-9));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _DummySnapResult extends ArchitectSnapResult {
+  const _DummySnapResult() : super(point: Offset.zero);
 }

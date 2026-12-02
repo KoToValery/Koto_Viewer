@@ -73,22 +73,25 @@ class _DistanceDialogState extends State<ArchitectNewPointDistanceDialog> {
           if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
             return KeyEventResult.ignored;
           }
-          if (event.logicalKey == LogicalKeyboardKey.escape) {
+          if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
             Navigator.pop(context);
             return KeyEventResult.handled;
           }
-          if (event.logicalKey == LogicalKeyboardKey.enter ||
-              event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+          if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
             _apply();
             return KeyEventResult.handled;
           }
-          if (event.logicalKey == LogicalKeyboardKey.backspace) {
-            _key('⌫');
+          if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+            setState(() => _input = '');
             return KeyEventResult.handled;
           }
-          final character = event.character;
-          if (character != null && RegExp(r'^[0-9.,-]$').hasMatch(character)) {
-            _key(character);
+          final mapped = BimNumericKeypad.keyFromEvent(
+            event,
+            allowNegative: true,
+            decimals: _decimals,
+          );
+          if (mapped != null) {
+            _key(mapped);
             return KeyEventResult.handled;
           }
           return KeyEventResult.ignored;

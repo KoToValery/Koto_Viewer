@@ -420,4 +420,67 @@ void main() {
       expect(ups, 1);
     },
   );
+
+  testWidgets(
+    'Viewport exposes active cursor, switches to grabbing during pan, and notifies exit',
+    (tester) async {
+      final camera = BimViewportController();
+      addTearDown(camera.dispose);
+      var tempPan = false;
+      var exits = 0;
+      late StateSetter rebuild;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return ArchitectViewport(
+                controller: camera,
+                singlePointerPan: false,
+                cursor: SystemMouseCursors.precise,
+                isTemporaryPanActive: () => tempPan,
+                onPointerExit: () => exits++,
+                isDraggingHandle: () => false,
+                onToolDown: (_) {},
+                onToolMove: (_) {},
+                onToolHover: (_) {},
+                onToolUp: (_) {},
+                onToolCancel: () {},
+                child: const SizedBox.expand(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+
+      MouseRegion currentRegion() => tester.widget<MouseRegion>(
+        find
+            .descendant(
+              of: find.byType(ArchitectViewport),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+
+      expect(currentRegion().cursor, SystemMouseCursors.precise);
+
+      rebuild(() => tempPan = true);
+      await tester.pump();
+      expect(currentRegion().cursor, SystemMouseCursors.grab);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(100, 100));
+      await tester.pump();
+      await mouse.down(const Offset(100, 100));
+      await tester.pump();
+      expect(currentRegion().cursor, SystemMouseCursors.grabbing);
+
+      await mouse.up();
+      await mouse.removePointer();
+      await tester.pump();
+      expect(exits, greaterThanOrEqualTo(1));
+      expect(currentRegion().cursor, SystemMouseCursors.grab);
+    },
+  );
 }

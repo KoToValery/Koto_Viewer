@@ -1084,6 +1084,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         singlePointerPan: true,
 
+        cursor: SystemMouseCursors.grab,
+
         isDraggingHandle: () => false,
 
         onToolDown: (_) {},
@@ -8618,10 +8620,30 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _radialMenuScreenPosition == null &&
       _touchCandidates == null;
 
+  bool _spacePanHeld = false;
+
   bool _isSpacePanActive() =>
       !_isTextInputFocused &&
       !_hasActiveStandaloneOverlay &&
       HardwareKeyboard.instance.isLogicalKeyPressed(LogicalKeyboardKey.space);
+
+  MouseCursor get _canvasMouseCursor {
+    if (_isSpacePanActive()) return SystemMouseCursors.grab;
+    if (_isDraggingVertexOrHandle ||
+        _draggingTerrainId != null ||
+        _draggingCadUnderlay ||
+        _draggingRasterId != null) {
+      return SystemMouseCursors.move;
+    }
+    if (_hasActiveCanvasEditSession || _mirrorActive || _stairDraft != null) {
+      return SystemMouseCursors.precise;
+    }
+    return switch (_activeTool) {
+      ArchitectTool.pan => SystemMouseCursors.grab,
+      ArchitectTool.select => SystemMouseCursors.basic,
+      _ => SystemMouseCursors.precise,
+    };
+  }
 
   void _showShortcutToast(String message) {
     if (!mounted) return;
@@ -9114,6 +9136,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         !alt &&
         !shift &&
         _workspaceFocusNode.hasPrimaryFocus) {
+      if (event is KeyDownEvent && !_spacePanHeld) {
+        setState(() => _spacePanHeld = true);
+      } else if (event is KeyUpEvent && _spacePanHeld) {
+        setState(() => _spacePanHeld = false);
+      }
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -18677,7 +18704,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     // column, and an existing column always takes priority over placement.
 
     if ((_activeTool == ArchitectTool.column || _activeTool.usesComponent) &&
-        (!_placingWithHold ||
+        ((!_placingWithHold && _touchInput) ||
             (_activeTool == ArchitectTool.column && _hitSelection(rawModel) != null))) {
 
       if (!_selectAt(rawModel)) _clearSelection();
@@ -19494,8 +19521,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_placingComponent) {
       if (!_placingWithHold) {
-        if (!_selectAt(rawModel)) _clearSelection();
-        return;
+        if (_touchInput) {
+          if (!_selectAt(rawModel)) _clearSelection();
+          return;
+        }
+        if (_selectAt(rawModel)) return;
+        if (_effectiveSelection.isNotEmpty) {
+          _clearSelection();
+          return;
+        }
       }
       _updateComponentPlacement(rawModel);
       setState(() {
@@ -19506,12 +19540,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_activeTool == ArchitectTool.column) {
-      if (!_placingWithHold ||
-          _project.activeStorey.columns.any(
-            (column) => column.containsPoint(rawModel, tolerance: 10 / _currentScale),
-          )) {
+      final hitExistingColumn = _project.activeStorey.columns.any(
+        (column) => column.containsPoint(rawModel, tolerance: 10 / _currentScale),
+      );
+      if (hitExistingColumn) {
         if (!_selectAt(rawModel)) _clearSelection();
         return;
+      }
+      if (!_placingWithHold) {
+        if (_touchInput) {
+          if (!_selectAt(rawModel)) _clearSelection();
+          return;
+        }
+        if (_selectAt(rawModel)) return;
+        if (_effectiveSelection.isNotEmpty) {
+          _clearSelection();
+          return;
+        }
       }
 
       final snap = _snapColumn(rawModel);
@@ -41261,6 +41306,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         singlePointerPan: _dragController.isActive || !_multiSelect,
 
         isTemporaryPanActive: _isSpacePanActive,
+
+        cursor: _canvasMouseCursor,
 
         holdToEdit:
 

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -205,76 +206,110 @@ class _ParcelOverlayState extends State<ArchitectSiteParcelOverlay> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           final distance = starting ? current : rule.parse(input);
-          return AlertDialog(
-            alignment: Alignment.bottomCenter,
-            constraints: const BoxConstraints(maxWidth: 320),
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-            title: Text(l.architectSiteSetback),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: l.bimOffsetDistance,
-                      suffixText: unit.symbol,
-                      errorText: input.isNotEmpty && !valid
-                          ? l.architectSiteInvalidSetback
-                          : null,
-                    ),
-                    child: Text(
-                      input.isEmpty ? ' ' : input,
-                      key: const ValueKey('architect-site-setback-distance'),
-                    ),
-                  ),
-                  BimNumericKeypad(
-                    keyPrefix: 'architect-site-setback-key',
-                    decimals: 4,
-                    onKey: (key) {
-                      refresh(() {
-                        input = BimNumericKeypad.edit(
-                          starting && key != '⌫' ? '' : input,
-                          key,
-                          decimals: 4,
-                        );
-                        starting = false;
-                        final value = rule.parse(input);
-                        final candidate = parcel.withBoundarySetback(
-                          index,
-                          value,
-                        );
-                        valid =
-                            value != null &&
-                            candidate.hasTrimmedBoundarySetback(index);
-                        widget.onSetbackPreview(
-                          valid ? candidate.trimmedSetbacks : null,
-                        );
-                      });
-                    },
-                  ),
-                ],
+          void handleKey(String key) {
+            refresh(() {
+              input = BimNumericKeypad.edit(
+                starting && key != '⌫' ? '' : input,
+                key,
+                decimals: 4,
+              );
+              starting = false;
+              final value = rule.parse(input);
+              final candidate = parcel.withBoundarySetback(
+                index,
+                value,
+              );
+              valid =
+                  value != null &&
+                  candidate.hasTrimmedBoundarySetback(index);
+              widget.onSetbackPreview(
+                valid ? candidate.trimmedSetbacks : null,
+              );
+            });
+          }
+
+          return Focus(
+            autofocus: true,
+            onKeyEvent: (_, event) {
+              if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+                return KeyEventResult.ignored;
+              }
+              if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+                Navigator.pop(dialogContext);
+                return KeyEventResult.handled;
+              }
+              if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
+                final currentDistance = starting ? current : rule.parse(input);
+                if (valid && currentDistance != null) {
+                  Navigator.pop(dialogContext, currentDistance);
+                }
+                return KeyEventResult.handled;
+              }
+              if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+                refresh(() {
+                  input = '';
+                  starting = false;
+                  valid = false;
+                  widget.onSetbackPreview(null);
+                });
+                return KeyEventResult.handled;
+              }
+              final mapped = BimNumericKeypad.keyFromEvent(event, decimals: 4);
+              if (mapped == null) return KeyEventResult.ignored;
+              handleKey(mapped);
+              return KeyEventResult.handled;
+            },
+            child: AlertDialog(
+              alignment: Alignment.bottomCenter,
+              constraints: const BoxConstraints(maxWidth: 320),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
               ),
-            ),
-            actions: [
-              if (hasSetback)
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, 0.0),
-                  child: Text(l.delete),
+              title: Text(l.architectSiteSetback),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: l.bimOffsetDistance,
+                        suffixText: unit.symbol,
+                        errorText: input.isNotEmpty && !valid
+                            ? l.architectSiteInvalidSetback
+                            : null,
+                      ),
+                      child: Text(
+                        input.isEmpty ? ' ' : input,
+                        key: const ValueKey('architect-site-setback-distance'),
+                      ),
+                    ),
+                    BimNumericKeypad(
+                      keyPrefix: 'architect-site-setback-key',
+                      decimals: 4,
+                      onKey: handleKey,
+                    ),
+                  ],
                 ),
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(l.cancel),
               ),
-              FilledButton(
-                onPressed: valid
-                    ? () => Navigator.pop(dialogContext, distance)
-                    : null,
-                child: Text(l.applyAction),
-              ),
-            ],
+              actions: [
+                if (hasSetback)
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, 0.0),
+                    child: Text(l.delete),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(l.cancel),
+                ),
+                FilledButton(
+                  onPressed: valid
+                      ? () => Navigator.pop(dialogContext, distance)
+                      : null,
+                  child: Text(l.applyAction),
+                ),
+              ],
+            ),
           );
         },
       ),

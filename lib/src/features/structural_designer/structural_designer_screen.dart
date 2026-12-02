@@ -493,6 +493,8 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   );
   Size _viewportSize = Size.zero;
   bool _toolPointerActive = false;
+  bool _mouseHoverActive = false;
+  bool _spacePanHeld = false;
   PointerDeviceKind? _activePointerKind;
   double _renderScale = 1.0;
   Timer? _scaleSettleTimer;
@@ -702,6 +704,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   void _undo() {
     if (_history.canUndo) {
       setState(() {
+        _mouseHoverActive = false;
         _selectedColumn = null;
         _isMovingColumn = false;
         _selectedShearWall = null;
@@ -722,6 +725,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   void _redo() {
     if (_history.canRedo) {
       setState(() {
+        _mouseHoverActive = false;
         _selectedColumn = null;
         _isMovingColumn = false;
         _selectedShearWall = null;
@@ -757,6 +761,82 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
       !_isTextInputFocused &&
       HardwareKeyboard.instance.isLogicalKeyPressed(LogicalKeyboardKey.space);
 
+  MouseCursor get _canvasMouseCursor {
+    if (_isSpacePanActive()) return SystemMouseCursors.grab;
+    if (_isMovingColumn ||
+        _isMovingShearWall ||
+        _isMovingOpening ||
+        _beamMove != null ||
+        _duplicateDraft != null ||
+        _draggingSlabVertexIndex != null ||
+        _draggingOpeningVertexIndex != null ||
+        _isExtrudingEdge ||
+        _isDraggingAxisHandle) {
+      return SystemMouseCursors.move;
+    }
+    return switch (_activeTool) {
+      StructuralDrawTool.select => SystemMouseCursors.basic,
+      _ => SystemMouseCursors.precise,
+    };
+  }
+
+  void _clearMouseHover() {
+    if (!_mouseHoverActive) return;
+    setState(() {
+      _mouseHoverActive = false;
+      if (!_isPlacingWithHold &&
+          !_isMovingColumn &&
+          !_isMovingShearWall &&
+          !_isMovingOpening &&
+          !(_activeTool == StructuralDrawTool.measure &&
+              _measurementStartCad != null)) {
+        _touchScreenPos = null;
+        _targetScreenPos = null;
+        _snappedScreenPos = null;
+        _snappedScreenPositions = [];
+        _activeSnap = null;
+        _activeMagneticGuides = null;
+        _activeDynamicDimensionLine = null;
+        _liveDimensionText = null;
+        _currentCadCoord = null;
+      }
+    });
+  }
+
+  void _handlePointerHover(PointerHoverEvent event) {
+    if (_viewportSize == Size.zero ||
+        _toolPointerActive ||
+        _isEditingSlab ||
+        _duplicateDraft != null ||
+        _beamMove != null ||
+        _isMovingColumn ||
+        _isMovingShearWall ||
+        _isMovingOpening ||
+        _isExtrudingEdge ||
+        _draggingSlabVertexIndex != null ||
+        _draggingOpeningVertexIndex != null ||
+        _isDraggingAxisHandle ||
+        _isOffsettingAxisWithDrag ||
+        _isOffsettingColumnWithDrag ||
+        _isSpacePanActive()) {
+      return;
+    }
+    if (_activeTool == StructuralDrawTool.select ||
+        _activeTool == StructuralDrawTool.layers) {
+      _clearMouseHover();
+      return;
+    }
+    if ((_activeTool == StructuralDrawTool.column ||
+            _activeTool == StructuralDrawTool.shearWall) &&
+        _hasSelectedElement) {
+      _clearMouseHover();
+      return;
+    }
+    _activePointerKind = PointerDeviceKind.mouse;
+    _mouseHoverActive = true;
+    _updatePointer(event.localPosition, isMouse: true);
+  }
+
   void _showShortcutToast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
@@ -791,6 +871,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
   }
 
   bool _cancelWithEscape() {
+    _mouseHoverActive = false;
     if (_duplicateSession != null) {
       _cancelDuplicateDrag();
       return true;
@@ -923,6 +1004,14 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
         !alt &&
         !shift &&
         _workspaceFocusNode.hasPrimaryFocus) {
+      if (event is KeyDownEvent && !_spacePanHeld) {
+        setState(() {
+          _spacePanHeld = true;
+          _mouseHoverActive = false;
+        });
+      } else if (event is KeyUpEvent && _spacePanHeld) {
+        setState(() => _spacePanHeld = false);
+      }
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -3668,6 +3757,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
 
   void _handlePointerDown(PointerDownEvent event) {
     _focusWorkspace();
+    _mouseHoverActive = false;
     _slabBadgeSelectionHandled = false;
     _toolPointerActive = true;
     _activePointerKind = event.kind;
@@ -4879,7 +4969,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
         _activeDynamicDimensionLine = null;
       }
       if (snap != null) {
-        if (_activeSnap == null || _activeSnap!.point != snap.point) {
+        if (!isMouse && (_activeSnap == null || _activeSnap!.point != snap.point)) {
           HapticFeedback.selectionClick();
         }
       }
@@ -5082,6 +5172,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
 
   void _handlePointerUp(PointerUpEvent event) {
     _toolPointerActive = false;
+    _mouseHoverActive = false;
     _activePointerKind = null;
 
     if (_activeTool == StructuralDrawTool.measure && _isPlacingWithHold) {
@@ -5492,6 +5583,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
     _cancelAxisGesture();
     if (_duplicateDraft != null) _cancelDuplicateDrag();
     _toolPointerActive = false;
+    _mouseHoverActive = false;
     _activePointerKind = null;
     _isDraggingAxisHandle = false;
     setState(() {
@@ -7366,6 +7458,16 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
     if (_isEditingSlab) _cancelSlabCorrection();
     setState(() {
       _activeTool = tool;
+      _mouseHoverActive = false;
+      _touchScreenPos = null;
+      _targetScreenPos = null;
+      _snappedScreenPos = null;
+      _snappedScreenPositions = [];
+      _activeSnap = null;
+      _activeMagneticGuides = null;
+      _activeDynamicDimensionLine = null;
+      _liveDimensionText = null;
+      _currentCadCoord = null;
 
       _selectedColumn = null;
       _selectedShearWall = null;
@@ -8163,10 +8265,12 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
                   touchHoldToPlace: true,
                   holdExistingHandles: true,
                   isTemporaryPanActive: _isSpacePanActive,
+                  cursor: _canvasMouseCursor,
+                  onPointerExit: _clearMouseHover,
                   isDraggingHandle: () => _viewportDragging,
                   onToolDown: _handlePointerDown,
                   onToolMove: _moveViewportTool,
-                  onToolHover: (_) {},
+                  onToolHover: _handlePointerHover,
                   onToolUp: _releaseViewportTool,
                   onToolHoldStart: _beginViewportHold,
                   onToolCancel: _cancelViewportTool,
@@ -8255,8 +8359,8 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
                                     width: _currentColumnPreset.width * _cadUnitsPerMeter,
                                     height: _currentColumnPreset.height * _cadUnitsPerMeter,
                                   ),
-                                  previewColumnPos: (_isPlacingWithHold && _activeTool == StructuralDrawTool.column) ? _currentCadCoord : null,
-                                  previewShearWallPos: (_isPlacingWithHold && _activeTool == StructuralDrawTool.shearWall) ? _currentCadCoord : null,
+                                  previewColumnPos: ((_isPlacingWithHold || (_mouseHoverActive && !_hasSelectedElement)) && _activeTool == StructuralDrawTool.column) ? _currentCadCoord : null,
+                                  previewShearWallPos: ((_isPlacingWithHold || (_mouseHoverActive && !_hasSelectedElement)) && _activeTool == StructuralDrawTool.shearWall) ? _currentCadCoord : null,
                                   previewWallLength: _currentWallLength * _cadUnitsPerMeter,
                                   previewWallThickness: _currentWallThickness * _cadUnitsPerMeter,
                                   previewWallRotationRad: _currentWallRotationRad,
@@ -8363,6 +8467,7 @@ class _StructuralDesignerScreenState extends State<StructuralDesignerScreen> {
 
               // 2. Screen-Space Offset Target Pointer with Stem Guideline & Live Dimensioning
               if ((_isPlacingWithHold ||
+                      _mouseHoverActive ||
                       _isMovingColumn ||
                       _isMovingShearWall ||
                       _isMovingOpening ||

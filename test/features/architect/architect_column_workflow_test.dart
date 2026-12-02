@@ -2,6 +2,7 @@ import '../../support/command_icon_finders.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_column.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
@@ -13,10 +14,10 @@ import 'architect_workspace_interaction_test.dart' as workspace;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
-    testWidgets('$kind: taps select/deselect, holds place, X exits', (
-      tester,
-    ) async {
+  testWidgets(
+    '${PointerDeviceKind.touch}: taps select/deselect, holds place, X exits',
+    (tester) async {
+      const kind = PointerDeviceKind.touch;
       final model = editing.seeded(
         const ArchitectStorey(
           id: 's',
@@ -110,8 +111,83 @@ void main() {
       expect(workspace.overlay(tester).columnPreview, isNull);
       expect(model.project.activeStorey.columns, hasLength(2));
       expect(tester.takeException(), isNull);
-    });
-  }
+    },
+  );
+
+  testWidgets(
+    '${PointerDeviceKind.mouse}: clicks select/deselect, empty click stages without hold, Enter/check commits, X exits',
+    (tester) async {
+      const kind = PointerDeviceKind.mouse;
+      final model = editing.seeded(
+        const ArchitectStorey(
+          id: 's',
+          name: 's',
+          columns: [ArchitectColumn(id: 'c', position: Offset.zero)],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTRB(-5, -5, 5, 5));
+      await tester.pumpAndSettle();
+      await editing.selectTool(tester, 'column');
+
+      await tester.tapAt(workspace.screen(tester, Offset.zero), kind: kind);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, 'c');
+      expect(model.project.activeStorey.columns, hasLength(1));
+
+      // First click on empty clears selection without staging.
+      final empty =
+          workspace.screen(tester, Offset.zero) + const Offset(150, 120);
+      await tester.tapAt(empty, kind: kind);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, isNull);
+      expect(model.project.activeStorey.columns, hasLength(1));
+      final commandOverlay = find.byKey(
+        const ValueKey('architect-placement-command-overlay'),
+      );
+      expect(commandOverlay, findsNothing);
+
+      // Next click on empty with no selection stages immediately without 280ms hold.
+      await tester.tapAt(empty, kind: kind);
+      await tester.pumpAndSettle();
+      expect(commandOverlay, findsOneWidget);
+      expect(workspace.overlay(tester).columnPreview, isNotNull);
+      expect(model.project.activeStorey.columns, hasLength(1));
+
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.columns, hasLength(2));
+      expect(model.undoCount, 1);
+
+      // Selecting placed column -> deselecting -> empty click stages, Enter commits.
+      final placed = model.project.activeStorey.columns.last;
+      await tester.tapAt(workspace.screen(tester, placed.position), kind: kind);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, placed.id);
+      await tester.tapAt(empty + const Offset(150, 0), kind: kind);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, isNull);
+      await tester.tapAt(empty + const Offset(150, 0), kind: kind);
+      await tester.pumpAndSettle();
+      expect(commandOverlay, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.columns, hasLength(3));
+
+      // Staging another column and clicking X cancels and exits to pan.
+      await tester.tapAt(empty + const Offset(0, -150), kind: kind);
+      await tester.pumpAndSettle();
+      expect(commandOverlay, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('architect-command-cancel')));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).activeTool, ArchitectTool.pan);
+      expect(commandOverlay, findsNothing);
+      expect(workspace.overlay(tester).columnPreview, isNull);
+      expect(model.project.activeStorey.columns, hasLength(3));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final shape in ColumnShape.values) {
     test('$shape: designation fits inside without dimension text', () {

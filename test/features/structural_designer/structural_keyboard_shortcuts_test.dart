@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
+import 'package:kotoview/src/features/bim_editing/widgets/bim_editing_viewport.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_transform_renderer.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 import 'package:kotoview/src/features/structural_designer/models/structural_bim_context.dart';
 import 'package:kotoview/src/features/structural_designer/models/structural_element.dart';
+import 'package:kotoview/src/features/structural_designer/rendering/structural_2d_painter.dart';
+import 'package:kotoview/src/features/structural_designer/rendering/structural_pointer_painter.dart';
 import 'package:kotoview/src/features/structural_designer/structural_designer_screen.dart';
 
 Future<void> _openStructuralScreen(
@@ -179,4 +182,60 @@ void main() {
     expect(find.byTooltip(l10n.slabEdgeOffset), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Structural mouse hover previews Column, updates cursor, and clears on exit',
+    (tester) async {
+      await _openStructuralScreen(
+        tester,
+        const StoreyLevel(id: 's1', name: 'Ground'),
+        (_) {},
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      final columnTool = find.text(l10n.toolColumn);
+      await tester.ensureVisible(columnTool);
+      await tester.tap(columnTool);
+      await tester.pumpAndSettle();
+
+      MouseRegion viewportRegion() => tester.widget<MouseRegion>(
+        find
+            .descendant(
+              of: find.byType(BimEditingViewport),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+
+      Structural2dPainter currentPainter() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((e) => e.painter)
+          .whereType<Structural2dPainter>()
+          .single;
+
+      expect(viewportRegion().cursor, SystemMouseCursors.precise);
+      expect(currentPainter().previewColumnPos, isNull);
+      expect(find.byType(StructuralPointerOverlay), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(400, 400));
+      await mouse.moveTo(const Offset(420, 410));
+      await tester.pump();
+
+      expect(currentPainter().previewColumnPos, isNotNull);
+      expect(find.byType(StructuralPointerOverlay), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(viewportRegion().cursor, SystemMouseCursors.grab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+
+      await mouse.removePointer();
+      await tester.pump();
+      expect(currentPainter().previewColumnPos, isNull);
+      expect(find.byType(StructuralPointerOverlay), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

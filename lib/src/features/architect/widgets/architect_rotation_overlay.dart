@@ -2,6 +2,7 @@ import 'architect_dialog.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../services/architect_rotation.dart';
 import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
@@ -540,63 +541,101 @@ class _RotationAngleDialogState extends State<_RotationAngleDialog> {
     super.dispose();
   }
 
+  double? _validAngle() {
+    final value = double.tryParse(controller.text);
+    return value != null && value.isFinite && value.abs() <= 360 && value != 0
+        ? value
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final value = double.tryParse(controller.text);
-    return architectAlertDialog(
-      constraints: const BoxConstraints(maxWidth: 300),
-      title: Text(context.l10n.architectPropertyAngle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const ValueKey('architect-rotation-angle'),
-              controller: controller,
-              readOnly: true,
-              keyboardType: TextInputType.none,
-              decoration: const InputDecoration(suffixText: '°'),
-              onChanged: (text) => setState(() => _input = text),
-            ),
-            BimNumericKeypad(
-              keyPrefix: 'architect-rotation-key',
-              decimals: 3,
-              onKey: (key) => setState(() {
-                _input = BimNumericKeypad.edit(
-                  _input,
-                  key,
-                  decimals: 3,
-                );
-                controller.text = _input!;
-              }),
-            ),
-            TextButton(
-              onPressed: () => setState(() {
-                _input = BimNumericKeypad.edit(_input ?? controller.text, '±');
-                controller.text = _input!;
-              }),
-              child: const Text('±'),
-            ),
-          ],
+    final validAngle = _validAngle();
+    final valid = validAngle != null;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+          return KeyEventResult.ignored;
+        }
+        if (BimNumericKeypad.isCancelKey(event.logicalKey)) {
+          Navigator.pop(context);
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isConfirmKey(event.logicalKey)) {
+          final currentAngle = _validAngle();
+          if (currentAngle != null) Navigator.pop(context, currentAngle);
+          return KeyEventResult.handled;
+        }
+        if (BimNumericKeypad.isClearKey(event.logicalKey)) {
+          setState(() {
+            _input = '';
+            controller.clear();
+          });
+          return KeyEventResult.handled;
+        }
+        final mapped = BimNumericKeypad.keyFromEvent(
+          event,
+          allowNegative: true,
+          decimals: 3,
+        );
+        if (mapped == null) return KeyEventResult.ignored;
+        setState(() {
+          if (mapped == '⌫' || mapped == '±') _input ??= controller.text;
+          _input = BimNumericKeypad.edit(_input, mapped, decimals: 3);
+          controller.text = _input!;
+        });
+        return KeyEventResult.handled;
+      },
+      child: architectAlertDialog(
+        constraints: const BoxConstraints(maxWidth: 300),
+        title: Text(context.l10n.architectPropertyAngle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('architect-rotation-angle'),
+                controller: controller,
+                readOnly: true,
+                keyboardType: TextInputType.none,
+                decoration: const InputDecoration(suffixText: '°'),
+                onChanged: (text) => setState(() => _input = text),
+              ),
+              BimNumericKeypad(
+                keyPrefix: 'architect-rotation-key',
+                decimals: 3,
+                onKey: (key) => setState(() {
+                  _input = BimNumericKeypad.edit(
+                    _input,
+                    key,
+                    decimals: 3,
+                  );
+                  controller.text = _input!;
+                }),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  _input = BimNumericKeypad.edit(_input ?? controller.text, '±');
+                  controller.text = _input!;
+                }),
+                child: const Text('±'),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n.cancel),
+          ),
+          TextButton(
+            key: const ValueKey('architect-rotation-angle-apply'),
+            onPressed: valid ? () => Navigator.pop(context, validAngle) : null,
+            child: Text(context.l10n.applyAction),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
-        TextButton(
-          key: const ValueKey('architect-rotation-angle-apply'),
-          onPressed:
-              value != null &&
-                  value.isFinite &&
-                  value.abs() <= 360 &&
-                  value != 0
-              ? () => Navigator.pop(context, value)
-              : null,
-          child: Text(context.l10n.applyAction),
-        ),
-      ],
     );
   }
 }
