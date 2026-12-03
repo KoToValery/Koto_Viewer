@@ -15479,6 +15479,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_draftStart != null) {
 
         _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
         _smartDimensionHover = null;
 
@@ -16815,6 +16816,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (!_viewMarkerTool) _orientWallReference(snap.point);
 
       _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
       _activeSnapLabel = snap.snapLabel;
 
@@ -16856,6 +16858,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           : _snapElement(rawModel, anchor: _draftStart);
 
       _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
       if (_activeTool == ArchitectTool.cadEllipse) _ellipseDraft.aim(snap.point);
 
@@ -19980,6 +19983,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _draftStart = snap.point;
 
           _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
           _activeSnapLabel = snap.snapLabel;
 
@@ -20004,6 +20008,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             setState(() {
 
               _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
               _activeSnapLabel = snap.snapLabel;
 
@@ -20018,6 +20023,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             setState(() {
 
               _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
               _activeSnapLabel = snap.snapLabel;
 
@@ -20126,6 +20132,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _draftStart = snap.point;
 
           _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
         });
 
@@ -20682,6 +20689,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _draftStart = snap.point;
 
           _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
         });
 
@@ -20860,6 +20868,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         final snap = _snapElement(rawModel, anchor: _draftStart);
 
         _draftEnd = snap.point;
+      _cursorModel = snap.point;
 
         final type = _activeTool == ArchitectTool.cadRect
 
@@ -42635,7 +42644,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                           activeTool: StructuralDrawTool.beam,
 
+                          measureStartPos: _activeTool == ArchitectTool.measure && lastAnchor != null
+                              ? _viewport.toScreen(lastAnchor)
+                              : null,
+
                           liveDimensionText: liveDim,
+
+                          alignDimensionParallel: _activeTool == ArchitectTool.measure,
 
                           l10n: context.l10n,
 
@@ -42656,7 +42671,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 child: AnimatedBuilder(
                   animation: Listenable.merge([_viewport, _previewRevision]),
                   builder: (context, _) {
-                    final target = _cursorModel;
+                    final target = _activeTool == ArchitectTool.measure &&
+                            _draftStart != null
+                        ? (_draftEnd ?? _cursorModel)
+                        : _cursorModel;
                     final showSnapOverlay =
                         !_touchInput &&
                         target != null &&
@@ -42665,18 +42683,35 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                             _spotDragOriginal != null ||
                             _activeTool == ArchitectTool.level ||
                             _activeTool == ArchitectTool.dimension ||
+                            (_activeTool == ArchitectTool.measure &&
+                                _draftStart != null) ||
                             (_activeTool == ArchitectTool.terrain &&
                                 _landscapeTool.terrainMode ==
                                     ArchitectTerrainDraftMode.spot));
                     if (!showSnapOverlay) return const SizedBox.shrink();
                     final snapType = _snapTypeForLabel(_activeSnapLabel);
                     final snapText = _localizedSnapLabel(_activeSnapLabel);
+                    final measureStartScreen =
+                        _activeTool == ArchitectTool.measure &&
+                            _draftStart != null
+                        ? _viewport.toScreen(_draftStart!)
+                        : null;
+                    final measureText =
+                        _activeTool == ArchitectTool.measure &&
+                            _draftStart != null &&
+                            (target - _draftStart!).distance > 0.01
+                        ? _project.formatLength(
+                            (target - _draftStart!).distance,
+                          )
+                        : null;
                     return CustomPaint(
                       key: const ValueKey('architect-desktop-snap-pointer'),
                       painter: _DesktopSnapPointerPainter(
                         cursorScreen: _viewport.toScreen(target),
                         snapType: snapType,
                         snapLabel: snapText,
+                        measureStartScreen: measureStartScreen,
+                        measureText: measureText,
                       ),
                     );
                   },
@@ -46544,11 +46579,15 @@ class _DesktopSnapPointerPainter extends CustomPainter {
   final Offset cursorScreen;
   final DxfSnapType? snapType;
   final String? snapLabel;
+  final Offset? measureStartScreen;
+  final String? measureText;
 
   const _DesktopSnapPointerPainter({
     required this.cursorScreen,
     this.snapType,
     this.snapLabel,
+    this.measureStartScreen,
+    this.measureText,
   });
 
   @override
@@ -46563,56 +46602,83 @@ class _DesktopSnapPointerPainter extends CustomPainter {
         cyan,
         strokeWidth: 2.0,
       );
-      if (snapLabel != null && snapLabel!.isNotEmpty) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: snapLabel,
-            style: const TextStyle(
-              color: cyan,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final x = (pos.dx + 14)
-            .clamp(6.0, math.max(6.0, size.width - tp.width - 18))
-            .toDouble();
-        final y = (pos.dy - tp.height - 16)
-            .clamp(6.0, math.max(6.0, size.height - tp.height - 12))
-            .toDouble();
-        final rect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, y, tp.width + 12, tp.height + 6),
-          const Radius.circular(6),
-        );
-        canvas.drawRRect(rect, Paint()..color = const Color(0xE61A1C23));
-        canvas.drawRRect(
-          rect,
-          Paint()
-            ..color = cyan
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.0,
-        );
-        tp.paint(canvas, Offset(x + 6, y + 3));
-      }
+    } else {
+      const amber = Color(0xFFFFB300);
+      final aimPaint = Paint()
+        ..color = amber.withValues(alpha: 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3;
+      canvas.drawCircle(pos, 5.5, aimPaint);
+      canvas.drawLine(pos - const Offset(9, 0), pos - const Offset(3, 0), aimPaint);
+      canvas.drawLine(pos + const Offset(3, 0), pos + const Offset(9, 0), aimPaint);
+      canvas.drawLine(pos - const Offset(0, 9), pos - const Offset(0, 3), aimPaint);
+      canvas.drawLine(pos + const Offset(0, 3), pos + const Offset(0, 9), aimPaint);
+    }
+
+    if (measureStartScreen != null &&
+        measureText != null &&
+        measureText!.isNotEmpty) {
+      final text = [
+        measureText!,
+        if (snapLabel != null && snapLabel!.isNotEmpty) snapLabel!,
+      ].join(' • ');
+      final placement = BimPointerMarks.parallelBadgePlacement(
+        measureStartScreen!,
+        pos,
+        pos,
+      );
+      BimPointerMarks.dimension(
+        canvas,
+        measureStartScreen!,
+        pos,
+        text,
+        badgeCenter: placement.center,
+        viewport: size,
+        angleRad: placement.angleRad,
+      );
       return;
     }
 
-    const amber = Color(0xFFFFB300);
-    final aimPaint = Paint()
-      ..color = amber.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3;
-    canvas.drawCircle(pos, 5.5, aimPaint);
-    canvas.drawLine(pos - const Offset(9, 0), pos - const Offset(3, 0), aimPaint);
-    canvas.drawLine(pos + const Offset(3, 0), pos + const Offset(9, 0), aimPaint);
-    canvas.drawLine(pos - const Offset(0, 9), pos - const Offset(0, 3), aimPaint);
-    canvas.drawLine(pos + const Offset(0, 3), pos + const Offset(0, 9), aimPaint);
+    if (snapType != null && snapLabel != null && snapLabel!.isNotEmpty) {
+      const cyan = Color(0xFF00E5FF);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: snapLabel,
+          style: const TextStyle(
+            color: cyan,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final x = (pos.dx + 14)
+          .clamp(6.0, math.max(6.0, size.width - tp.width - 18))
+          .toDouble();
+      final y = (pos.dy - tp.height - 16)
+          .clamp(6.0, math.max(6.0, size.height - tp.height - 12))
+          .toDouble();
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, tp.width + 12, tp.height + 6),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(rect, Paint()..color = const Color(0xE61A1C23));
+      canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = cyan
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0,
+      );
+      tp.paint(canvas, Offset(x + 6, y + 3));
+    }
   }
 
   @override
   bool shouldRepaint(covariant _DesktopSnapPointerPainter oldDelegate) =>
       oldDelegate.cursorScreen != cursorScreen ||
       oldDelegate.snapType != snapType ||
-      oldDelegate.snapLabel != snapLabel;
+      oldDelegate.snapLabel != snapLabel ||
+      oldDelegate.measureStartScreen != measureStartScreen ||
+      oldDelegate.measureText != measureText;
 }

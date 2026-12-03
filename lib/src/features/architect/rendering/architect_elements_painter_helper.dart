@@ -1848,37 +1848,15 @@ class ArchitectElementsPainterHelper {
       }
     } else if (activeTool == ArchitectTool.measure) {
       canvas.drawLine(p1, p2, previewPaint);
-      final dist = (p2 - p1).distance;
-      final mid = (p1 + p2) / 2.0;
-      canvas.save();
-      canvas.translate(mid.dx, mid.dy);
-      canvas.scale(1.0 / zoomScale);
-      final tp = ArchitectTextPainter(
-        text: TextSpan(
-          text: unit.format(dist, decimals: decimals),
-          style: const TextStyle(
-            color: Colors.white,
-            fontFamily: 'ArchitectNoto',
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            -tp.width / 2 - 4,
-            -tp.height / 2 - 2,
-            tp.width + 8,
-            tp.height + 4,
-          ),
-          const Radius.circular(4),
-        ),
-        Paint()..color = const Color(0xDD000000),
-      );
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
-      canvas.restore();
+      // Endpoint markers only; the single live dimension renders parallel at the leading pointer.
+      final delta = p2 - p1;
+      if (delta.distance > 1e-4) {
+        final dotPaint = Paint()
+          ..color = const Color(0xFF00E5FF)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(p1, 3.0 / zoomScale, dotPaint);
+        canvas.drawCircle(p2, 3.0 / zoomScale, dotPaint);
+      }
     }
   }
 
