@@ -343,15 +343,24 @@ class ArchitectDimensionEditingAdapter
     ArchitectDimension source,
     List<Offset> points,
   ) {
-    // Dimension dragging changes only its perpendicular line offset. Witness
-    // points remain attached to the measured geometry, even for legacy lines.
+    // Dimension dragging changes only its perpendicular or radial line offset.
+    // Witness points remain attached to the measured geometry.
     final delta = points[0] - source.startPoint;
-    return source.copyWith(
-      offsetDistance:
-          source.offsetDistance +
-          delta.dx * source.normal.dx +
-          delta.dy * source.normal.dy,
-    );
+    final n = source.isCurved && source.arc != null
+        ? () {
+            final uMid = source.arc!.tangentAt(0.5);
+            return Offset(-uMid.dy, uMid.dx);
+          }()
+        : source.normal;
+    var nextOffset = source.offsetDistance + delta.dx * n.dx + delta.dy * n.dy;
+    if (source.isCurved && source.arc != null) {
+      final a = source.arc!;
+      final r = a.radius - a.bulge.sign * nextOffset;
+      if (r < 0.05) {
+        nextOffset = (a.radius - 0.05) * a.bulge.sign;
+      }
+    }
+    return source.copyWith(offsetDistance: nextOffset);
   }
 }
 

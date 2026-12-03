@@ -323,7 +323,21 @@ class ArchitectMarqueeTool {
       if (contour(opening.boundary)) selected.add(opening.id);
     }
     for (final dimension in storey.dimensions) {
-      final hit = relation == ArchitectSelectionRelation.contained
+      final hit = dimension.isCurved && dimension.arc != null
+          ? () {
+              final samples = [
+                for (var i = 0; i <= 12; i++) dimension.arcPointAt(i / 12),
+              ];
+              return relation == ArchitectSelectionRelation.contained
+                  ? dimension.anchors.every((a) => inside(a.point)) &&
+                        samples.every(inside)
+                  : dimension.anchors.any((a) => inside(a.point)) ||
+                        List.generate(
+                          samples.length - 1,
+                          (i) => segment(samples[i], samples[i + 1]),
+                        ).any((v) => v);
+            }()
+          : relation == ArchitectSelectionRelation.contained
           ? dimension.anchors.every((a) => inside(a.point)) &&
                 segment(dimension.lineStart, dimension.lineEnd)
           : dimension.anchors.any((a) => inside(a.point)) ||

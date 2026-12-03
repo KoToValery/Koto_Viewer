@@ -125,6 +125,7 @@ class ArchitectMirrorGeometry {
             final before = sourceDimensions[reflected ? originalId : dim.id];
             if (before == null ||
                 !before.isChain ||
+                before.isCurved ||
                 (duplicate && !reflected)) {
               return dim;
             }

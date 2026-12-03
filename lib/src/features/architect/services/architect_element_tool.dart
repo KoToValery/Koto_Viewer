@@ -848,6 +848,16 @@ class ArchitectElementTool extends ChangeNotifier {
 
     // Check Dimensions
     for (final dim in storey.dimensions) {
+      if (dim.isCurved && dim.arc != null) {
+        final arc = dim.arc!;
+        final r = dim.arcRadius;
+        final d = (point - arc.center).distance;
+        final param = arc.parameter(point);
+        if ((d - r).abs() <= tolerance && param >= -0.05 && param <= 1.05) {
+          yield dim.id;
+        }
+        continue;
+      }
       final tiers = ArchitectDimensionLayout.layoutTiers(
         dimension: dim,
         scale: scale,
@@ -2010,6 +2020,7 @@ class ArchitectElementTool extends ChangeNotifier {
         startPoint: BimTransform2D.mirror(dim.startPoint, origin, direction),
         endPoint: BimTransform2D.mirror(dim.endPoint, origin, direction),
         offsetDistance: -dim.offsetDistance,
+        arcBulge: -dim.arcBulge,
         direction: dim.direction == null
             ? null
             : BimTransform2D.mirror(dim.direction!, Offset.zero, direction),

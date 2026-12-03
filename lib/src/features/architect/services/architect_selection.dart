@@ -213,6 +213,11 @@ class ArchitectSelection {
     }
     for (final d in s.dimensions) {
       if (d.id == id) {
+        if (d.isCurved && d.arc != null) {
+          return ArchitectSceneGeometry.boundsOf([
+            for (var i = 0; i <= 16; i++) d.arcPointAt(i / 16),
+          ]).inflate(.02);
+        }
         return Rect.fromPoints(d.lineStart, d.lineEnd).inflate(.02);
       }
     }
@@ -289,6 +294,14 @@ class ArchitectSelection {
     }
     for (final d in s.dimensions) {
       if (d.id == id) {
+        if (d.isCurved && d.arc != null) {
+          final arc = d.arc!;
+          return path..addArc(
+            Rect.fromCircle(center: arc.center, radius: d.arcRadius),
+            arc.startAngle,
+            arc.sweep,
+          );
+        }
         return path
           ..moveTo(d.lineStart.dx, d.lineStart.dy)
           ..lineTo(d.lineEnd.dx, d.lineEnd.dy);

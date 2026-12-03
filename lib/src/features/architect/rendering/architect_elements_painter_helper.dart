@@ -484,10 +484,6 @@ class ArchitectElementsPainterHelper {
       architectDrawingSources(canvas, {dim.id}, 'dimensions');
       final isSelected = dim.id == selectedElementId;
       if (dim.length < 1e-4) continue;
-      final u = dim.unitVector;
-      final n = dim.normal;
-      final points = dim.dimensionPoints;
-      if (points.length < 2) continue;
       final scope = ArchitectTextScope.current;
       final paperScale = ArchitectDrawingScale(
         scope?.denominator ?? dimensionScale.denominator,
@@ -495,6 +491,46 @@ class ArchitectElementsPainterHelper {
       final annotationScale = ArchitectDimensionScale.forDenominator(
         paperScale.denominator,
       );
+      final dimPaint = Paint()
+        ..color = isSelected
+            ? const Color(0xFF00E5FF)
+            : palette.foreground(const Color(0xFF37474F))
+        ..strokeWidth = isSelected
+            ? 2 / zoomScale
+            : paperScale.paperToModel(.125)
+        ..style = PaintingStyle.stroke;
+      final witnessPaint = Paint()
+        ..color = palette.foreground(const Color(0xFF78909C))
+        ..strokeWidth = paperScale.paperToModel(.1)
+        ..style = PaintingStyle.stroke;
+      final modelTextHeight =
+          scope?.height(dim.id, ArchitectAnnotationRole.dimension) ??
+          annotationScale.textHeight;
+      final textScale =
+          modelTextHeight / ArchitectDrawingScale.fontCapRatio / 11.0;
+
+      if (dim.isCurved && dim.arc != null) {
+        _drawArcDimension(
+          canvas: canvas,
+          dim: dim,
+          zoomScale: zoomScale,
+          isSelected: isSelected,
+          palette: palette,
+          paperScale: paperScale,
+          dimPaint: dimPaint,
+          witnessPaint: witnessPaint,
+          modelTextHeight: modelTextHeight,
+          textScale: textScale,
+          unit: unit,
+          decimals: decimals,
+        );
+        continue;
+      }
+
+      final u = dim.unitVector;
+      final n = dim.normal;
+      final points = dim.dimensionPoints;
+      if (points.length < 2) continue;
 
       final tiers = ArchitectDimensionLayout.layoutTiers(
         dimension: dim,
@@ -504,20 +540,6 @@ class ArchitectElementsPainterHelper {
         dimensionScale: annotationScale,
       );
       if (tiers.isEmpty) continue;
-
-      final dimPaint = Paint()
-        ..color = isSelected
-            ? const Color(0xFF00E5FF)
-            : palette.foreground(const Color(0xFF37474F))
-        ..strokeWidth = isSelected
-            ? 2 / zoomScale
-            : paperScale.paperToModel(.125)
-        ..style = PaintingStyle.stroke;
-
-      final witnessPaint = Paint()
-        ..color = palette.foreground(const Color(0xFF78909C))
-        ..strokeWidth = paperScale.paperToModel(.1)
-        ..style = PaintingStyle.stroke;
 
       for (final segment in ArchitectDimensionLayout.witnessSegments(
         dim,
@@ -536,13 +558,6 @@ class ArchitectElementsPainterHelper {
       final tickSize = paperScale.paperToModel(.8);
       final tickVec = (u + n) * (tickSize / 1.414);
       final outward = n * (dim.offsetDistance < 0 ? -1 : 1);
-
-      // Paper-space size converted to model metres, independent of camera zoom.
-      final modelTextHeight =
-          scope?.height(dim.id, ArchitectAnnotationRole.dimension) ??
-          annotationScale.textHeight;
-      final textScale =
-          modelTextHeight / ArchitectDrawingScale.fontCapRatio / 11.0;
 
       for (final tier in tiers) {
         // Dimension line
@@ -639,6 +654,98 @@ class ArchitectElementsPainterHelper {
         }
       }
     }
+  }
+
+  static void _drawArcDimension({
+    required Canvas canvas,
+    required ArchitectDimension dim,
+    required double zoomScale,
+    required bool isSelected,
+    required ArchitectCanvasPalette palette,
+    required ArchitectDrawingScale paperScale,
+    required Paint dimPaint,
+    required Paint witnessPaint,
+    required double modelTextHeight,
+    required double textScale,
+    required ArchitectUnit unit,
+    required int? decimals,
+  }) {
+    final arc = dim.arc!;
+    final r = dim.arcRadius;
+    final arcRect = Rect.fromCircle(center: arc.center, radius: r);
+    canvas.drawArc(arcRect, arc.startAngle, arc.sweep, false, dimPaint);
+
+    final extensionLen = paperScale.paperToModel(1);
+    final tickSize = paperScale.paperToModel(.8);
+    for (final ratio in const [0.0, 1.0]) {
+      final pt = dim.arcPointAt(ratio);
+      final radial = (pt - arc.center) / r;
+      final ext = radial * extensionLen;
+      canvas.drawLine(pt - ext, pt + ext, witnessPaint);
+
+      final uLocal = arc.tangentAt(ratio);
+      final nLocal = Offset(-uLocal.dy, uLocal.dx);
+      final tickVec = (uLocal + nLocal) * (tickSize / 1.414);
+      canvas.drawLine(pt - tickVec, pt + tickVec, dimPaint);
+    }
+
+    if (isSelected) {
+      final draftingScale = math.max(zoomScale, 80.0);
+      for (final witness in [arc.start, arc.end]) {
+        canvas.drawCircle(witness, 3 / draftingScale, dimPaint);
+      }
+    }
+
+    final text = dim.customText?.trim().isNotEmpty == true
+        ? dim.customText!
+        : BimDistanceUnit.trimZeros(
+            unit
+                .toUnit(arc.length)
+                .toStringAsFixed(
+                  decimals ??
+                      (unit == ArchitectUnit.centimeters ||
+                              unit == ArchitectUnit.millimeters
+                          ? 0
+                          : 2),
+                ),
+          );
+    final tp = ArchitectTextPainter(
+      elementId: dim.id,
+      role: ArchitectAnnotationRole.dimension,
+      modelScale: textScale,
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: isSelected
+              ? const Color(0xFF00E5FF)
+              : palette.foreground(const Color(0xFF263238)),
+          fontFamily: 'ArchitectNoto',
+          fontSize: 11.0,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final midPt = dim.arcPointAt(0.5);
+    final uMid = arc.tangentAt(0.5);
+    final radialOut = (midPt - arc.center) / r;
+    final sideNormal = r >= arc.radius - 1e-6 ? radialOut : -radialOut;
+    final lines = tp.computeLineMetrics();
+    final multiline = lines.length > 1;
+    final halfHeight = multiline
+        ? tp.height * textScale / 2
+        : modelTextHeight / 2;
+    final mid = midPt + sideNormal * (halfHeight + paperScale.paperToModel(.4));
+    canvas.save();
+    canvas.translate(mid.dx, mid.dy);
+    canvas.rotate(ArchitectDimensionLayout.textAngle(uMid));
+    canvas.scale(textScale);
+    final top = multiline || lines.isEmpty
+        ? -tp.height / 2
+        : -lines.first.baseline + modelTextHeight / textScale / 2;
+    tp.paint(canvas, Offset(-tp.width / 2, top));
+    canvas.restore();
   }
 
   // ===========================================================================

@@ -319,6 +319,8 @@ import '../services/architect_selection.dart';
 
 import '../services/architect_dimension_chain.dart';
 
+import '../services/architect_smart_dimension.dart';
+
 import '../rendering/architect_dimension_chain_preview.dart';
 
 import '../widgets/architect_dimension_edit_overlay.dart';
@@ -1938,9 +1940,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   double _dimensionOffset = .5;
 
+  double _dimensionArcBulge = 0.0;
+
   bool _dimensionShowOverall = true;
 
   ArchitectDimensionAnchor? _singleDimensionStartAnchor;
+
+  ArchitectDimension? _smartDimensionHover;
 
   Offset? _selectionCyclePoint;
 
@@ -1956,6 +1962,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _singleDimensionStartAnchor = null;
 
+    _smartDimensionHover = null;
+
     _dimensionAnchors.clear();
 
     _dimensionDirection = null;
@@ -1965,6 +1973,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _dimensionChoosingDirection = false;
 
     _dimensionAllowPoint = false;
+
+    _dimensionArcBulge = 0.0;
 
     _activeMagneticGuides = [];
 
@@ -1982,6 +1992,34 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_dimensionAnchors.length < 2 || _dimensionDirection == null) {
 
       return null;
+
+    }
+
+    if (_dimensionArcBulge.abs() > 1e-6) {
+
+      return ArchitectDimension(
+
+        id: _dimensionEditing?.id ?? 'dimension-preview',
+
+        startPoint: _dimensionAnchors.first.point,
+
+        endPoint: _dimensionAnchors.last.point,
+
+        offsetDistance: _dimensionOffset,
+
+        direction: _dimensionDirection,
+
+        anchors: List.unmodifiable(_dimensionAnchors),
+
+        style: _dimensionStyle,
+
+        showOverall: _dimensionShowOverall,
+
+        customText: _dimensionEditing?.customText,
+
+        arcBulge: _dimensionArcBulge,
+
+      );
 
     }
 
@@ -2011,15 +2049,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectDimension? get _singleDimensionPreview {
 
-    if (_activeTool != ArchitectTool.dimension ||
+    if (_activeTool != ArchitectTool.dimension || _dimensionChainMode) {
 
-        _dimensionChainMode ||
+      return null;
 
-        _draftStart == null ||
+    }
 
-        _draftEnd == null ||
+    if (_draftStart == null) {
 
-        (_draftEnd! - _draftStart!).distance < .001) {
+      return _smartDimensionHover;
+
+    }
+
+    if (_draftEnd == null || (_draftEnd! - _draftStart!).distance < .001) {
 
       return null;
 
@@ -2047,6 +2089,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     );
 
+  }
+
+  ArchitectSmartDimensionResult _resolveSmartSingleDimension(
+    Offset rawModel,
+    ArchitectSnapResult snap,
+  ) {
+    final snapTol = (_touchInput ? 14 : 10) / _currentScale;
+    return ArchitectSmartDimension.resolve(
+      project: _project,
+      pick: rawModel,
+      hitTolerance: math.max(14 / _currentScale, 0.08),
+      snapTolerance: snapTol,
+      snapLabel: snap.isSnapped ? snap.snapLabel : null,
+    );
   }
 
 
@@ -2965,13 +3021,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (draft == null) return;
 
-      final rawOffset = ArchitectDimensionChain.dot(
-
-        raw - draft.startPoint,
-
-        draft.normal,
-
-      );
+      final rawOffset = draft.rawOffsetForPoint(raw);
 
       final snap = _snapDimensionOffset(draft, rawOffset);
 
@@ -14613,6 +14663,41 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final tolerance = (14 / scale).clamp(0.04, 0.12);
 
+    if (dimension.isCurved && dimension.arc != null) {
+      final a = dimension.arc!;
+      double clampOffset(double offset) {
+        final r = a.radius - a.bulge.sign * offset;
+        return r < 0.05 ? (a.radius - 0.05) * a.bulge.sign : offset;
+      }
+
+      final clampedRaw = clampOffset(rawOffset);
+      double? bestOffset;
+      var bestDiff = tolerance;
+      String? bestLabel;
+      var bestGuides = <(Offset, Offset)>[];
+      for (final dist in const [0.30, 0.40]) {
+        for (final sign in const [1.0, -1.0]) {
+          final candidate = sign * dist;
+          if (a.radius - a.bulge.sign * candidate < 0.05) continue;
+          final diff = (clampedRaw - candidate).abs();
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestOffset = candidate;
+            bestLabel = '${(dist * 100).round()} cm';
+            final midArc = a.pointAt(0.5);
+            final midDim = dimension
+                .copyWith(offsetDistance: candidate)
+                .arcPointAt(0.5);
+            bestGuides = [(midArc, midDim)];
+          }
+        }
+      }
+      if (bestOffset != null) {
+        return (offset: bestOffset, label: bestLabel, guides: bestGuides);
+      }
+      return (offset: clampedRaw, label: null, guides: <(Offset, Offset)>[]);
+    }
+
 
 
     final targets = <({double pos, String name})>[];
@@ -15222,13 +15307,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_dimensionPlacing && draft != null) {
 
-        final rawOffset = ArchitectDimensionChain.dot(
-
-          rawModel - draft.startPoint,
-
-          draft.normal,
-
-        );
+        final rawOffset = draft.rawOffsetForPoint(rawModel);
 
         final snap = _snapDimensionOffset(draft, rawOffset);
 
@@ -15273,6 +15352,26 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_draftStart != null) {
 
         _draftEnd = snap.point;
+
+        _smartDimensionHover = null;
+
+      } else if (!_dimensionChainMode && !_touchInput) {
+
+        final smart = _resolveSmartSingleDimension(rawModel, snap);
+
+        _smartDimensionHover = smart.dimension;
+
+        if (smart.intersectionSnap != null) {
+
+          _cursorModel = smart.intersectionSnap!;
+
+          _activeSnapLabel = 'Intersection';
+
+        }
+
+      } else {
+
+        _smartDimensionHover = null;
 
       }
 
@@ -16247,9 +16346,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         if (dimension != null) {
 
+          final n = dimension.isCurved && dimension.arc != null
+              ? () {
+                  final uMid = dimension.arc!.tangentAt(0.5);
+                  return Offset(-uMid.dy, uMid.dx);
+                }()
+              : dimension.normal;
+
           final dotDeltaNormal =
 
-              delta.dx * dimension.normal.dx + delta.dy * dimension.normal.dy;
+              delta.dx * n.dx + delta.dy * n.dy;
 
           final rawOffset = dimension.offsetDistance + dotDeltaNormal;
 
@@ -16265,7 +16371,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           final snappedDelta =
 
-              dimension.normal * (snap.offset - dimension.offsetDistance);
+              n * (snap.offset - dimension.offsetDistance);
 
           delta = snappedDelta;
 
@@ -20316,7 +20422,69 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         final snap = _snapDimensionPoint(rawModel);
 
+        if (!_dimensionChainMode) {
+
+          final smart = _resolveSmartSingleDimension(rawModel, snap);
+
+          if (smart.dimension != null) {
+
+            final dim = smart.dimension!;
+
+            setState(() {
+
+              _smartDimensionHover = null;
+
+              _dimensionAnchors
+
+                ..clear()
+
+                ..addAll(dim.anchors);
+
+              _dimensionDirection = dim.unitVector;
+
+              _dimensionArcBulge = dim.arcBulge;
+
+              _dimensionOffset = dim.offsetDistance;
+
+              _dimensionPlacing = true;
+
+              _singleDimensionStartAnchor = null;
+
+              _draftStart = null;
+
+              _wallArcEnd = null;
+
+              _draftEnd = null;
+
+            });
+
+            HapticFeedback.selectionClick();
+
+            return;
+
+          }
+
+          final point = smart.intersectionSnap ?? snap.point;
+
+          setState(() {
+
+            _smartDimensionHover = null;
+
+            _singleDimensionStartAnchor = _dimensionPointAnchor(point);
+
+            _draftStart = point;
+
+            _draftEnd = point;
+
+          });
+
+          return;
+
+        }
+
         setState(() {
+
+          _smartDimensionHover = null;
 
           _singleDimensionStartAnchor = _dimensionPointAnchor(snap.point);
 
@@ -26602,17 +26770,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     } else if (isDimension) {
 
-      items.add(
+      final dim = storey.dimensions.where((d) => d.id == elementId).firstOrNull;
+      if (dim == null || !dim.isCurved) {
+        items.add(
 
-        _radialItem(
+          _radialItem(
 
-          action: ArchitectRadialAction.newPoint,
+            action: ArchitectRadialAction.newPoint,
 
-          color: const Color(0xFF80CBC4),
+            color: const Color(0xFF80CBC4),
 
-        ),
+          ),
 
-      );
+        );
+      }
 
       items.add(
 
@@ -33735,39 +33906,40 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                   ),
 
-                IconButton(
+                if (_dimensionArcBulge.abs() <= 1e-6)
+                  IconButton(
 
-                  key: const ValueKey('architect-dimension-new-point'),
+                    key: const ValueKey('architect-dimension-new-point'),
 
-                  tooltip: l.architectDimensionNewPoint,
+                    tooltip: l.architectDimensionNewPoint,
 
-                  icon: BimEditingSymbol(
+                    icon: BimEditingSymbol(
 
-                    BimEditAction.newPoint,
+                      BimEditAction.newPoint,
 
-                    color: _dimensionAllowPoint
+                      color: _dimensionAllowPoint
 
-                        ? Colors.cyanAccent
+                          ? Colors.cyanAccent
 
-                        : Colors.white70,
+                          : Colors.white70,
+
+                    ),
+
+                    onPressed: () => setState(() {
+
+                      _dimensionAllowPoint = !_dimensionAllowPoint;
+
+                      if (_dimensionAllowPoint) {
+
+                        _dimensionPlacing = false;
+
+                        _dimensionChoosingDirection = false;
+
+                      }
+
+                    }),
 
                   ),
-
-                  onPressed: () => setState(() {
-
-                    _dimensionAllowPoint = !_dimensionAllowPoint;
-
-                    if (_dimensionAllowPoint) {
-
-                      _dimensionPlacing = false;
-
-                      _dimensionChoosingDirection = false;
-
-                    }
-
-                  }),
-
-                ),
 
                 IconButton(
 
@@ -35009,7 +35181,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ),
         ]);
       }
-      if (dimension != null) {
+      if (dimension != null && !dimension.isCurved) {
         actions.addAll([
           action(
             'architect-dimension-new-point',

@@ -452,7 +452,7 @@ class ArchitectDimensionChain {
       var floorChanged = false;
       final dimensions = <ArchitectDimension>[];
       for (final dim in storey.dimensions) {
-        if (!dim.isChain) {
+        if (!dim.isChain || dim.isCurved) {
           dimensions.add(dim);
           continue;
         }

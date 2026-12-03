@@ -54,8 +54,12 @@ class ArchitectSceneGeometry {
       ],
       for (final dim in s.dimensions) ...[
         ...dim.witnessPoints,
-        dim.lineStart,
-        dim.lineEnd,
+        if (dim.isCurved && dim.arc != null)
+          for (var i = 0; i <= 8; i++) dim.arcPointAt(i / 8)
+        else ...[
+          dim.lineStart,
+          dim.lineEnd,
+        ],
       ],
       for (final e in s.elevationMarkers) e.position,
       for (final e in s.annotations) e.position,

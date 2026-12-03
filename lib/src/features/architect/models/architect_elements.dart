@@ -644,12 +644,13 @@ class ArchitectDimension {
   final String id;
   final Offset startPoint;
   final Offset endPoint;
-  final double offsetDistance; // perpendicular offset in meters
+  final double offsetDistance; // perpendicular or radial offset in meters
   final String? customText;
   final List<ArchitectDimensionAnchor> anchors;
   final Offset? direction;
   final bool showOverall;
   final ArchitectDimensionStyle style;
+  final double arcBulge;
 
   const ArchitectDimension({
     required this.id,
@@ -661,15 +662,44 @@ class ArchitectDimension {
     this.direction,
     this.showOverall = true,
     this.style = ArchitectDimensionStyle.exterior,
+    this.arcBulge = 0.0,
   });
 
   bool get isChain => anchors.isNotEmpty;
+  double get chordLength => (endPoint - startPoint).distance;
+  bool get isCurved => arcBulge.abs() > 1e-6 && chordLength > 1e-6;
+  ArchitectWallArc? get arc =>
+      isCurved ? ArchitectWallArc(startPoint, endPoint, arcBulge) : null;
+  double get arcRadius =>
+      math.max(0.02, arc!.radius - arc!.bulge.sign * offsetDistance);
+  Offset arcPointAt(double ratio) {
+    final a = arc!;
+    final angle = a.startAngle + a.sweep * ratio;
+    return a.center + Offset(math.cos(angle), math.sin(angle)) * arcRadius;
+  }
+
   Offset get unitVector =>
       direction ??
-      (length > 1e-8 ? (endPoint - startPoint) / length : const Offset(1, 0));
+      (chordLength > 1e-8
+          ? (endPoint - startPoint) / chordLength
+          : const Offset(1, 0));
   Offset get normal => Offset(-unitVector.dy, unitVector.dx);
-  Offset get lineStart => startPoint + normal * offsetDistance;
-  Offset get lineEnd => endPoint + normal * offsetDistance;
+  Offset get lineStart =>
+      isCurved ? arcPointAt(0) : startPoint + normal * offsetDistance;
+  Offset get lineEnd =>
+      isCurved ? arcPointAt(1) : endPoint + normal * offsetDistance;
+
+  /// Computes the signed perpendicular (or radial for curved arcs) offset
+  /// corresponding to [point] in model coordinates.
+  double rawOffsetForPoint(Offset point) {
+    final a = arc;
+    if (a != null) {
+      final dist = math.max(0.02, (point - a.center).distance);
+      return (a.radius - dist) * a.bulge.sign;
+    }
+    final delta = point - startPoint;
+    return delta.dx * normal.dx + delta.dy * normal.dy;
+  }
 
   /// Keep all associations, but measure only the inward faces of end walls.
   /// Both faces of intermediate partitions remain on the interior row.
@@ -716,7 +746,7 @@ class ArchitectDimension {
     return unique.map((t) => lineStart + u * t).toList();
   }
 
-  double get length => (endPoint - startPoint).distance;
+  double get length => arc?.length ?? chordLength;
 
   String get displayText {
     if (customText != null && customText!.trim().isNotEmpty) {
@@ -735,6 +765,7 @@ class ArchitectDimension {
     Offset? direction,
     bool? showOverall,
     ArchitectDimensionStyle? style,
+    double? arcBulge,
   }) => ArchitectDimension(
     id: id ?? this.id,
     startPoint: startPoint ?? this.startPoint,
@@ -745,6 +776,7 @@ class ArchitectDimension {
     direction: direction ?? this.direction,
     showOverall: showOverall ?? this.showOverall,
     style: style ?? this.style,
+    arcBulge: arcBulge ?? this.arcBulge,
   );
 
   Map<String, dynamic> toJson() => {
@@ -758,6 +790,7 @@ class ArchitectDimension {
     if (direction != null)
       'direction': {'x': direction!.dx, 'y': direction!.dy},
     if (anchors.isNotEmpty) 'showOverall': showOverall,
+    if (isCurved) 'arcBulge': arcBulge,
   };
 
   factory ArchitectDimension.fromJson(Map<String, dynamic> json) =>
@@ -791,6 +824,7 @@ class ArchitectDimension {
                 (json['direction']['x'] as num).toDouble(),
                 (json['direction']['y'] as num).toDouble(),
               ),
+        arcBulge: (json['arcBulge'] as num?)?.toDouble() ?? 0.0,
       );
 }
 
