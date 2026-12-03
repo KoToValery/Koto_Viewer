@@ -120,6 +120,9 @@ class _ArchitectElementPropertiesDialogState
       (p) => p.id == id && p.type == CadPrimitiveType.hatch,
     ),
   );
+  bool get _areWalls => widget.elementIds.every(
+    (id) => widget.project.activeStorey.walls.any((w) => w.id == id),
+  );
   bool get _supportsLineStyle => widget.elementIds.every(
     (id) => widget.project.activeStorey.cadPrimitives.any(
       (p) => p.id == id && p.type != CadPrimitiveType.circle,
@@ -159,7 +162,7 @@ class _ArchitectElementPropertiesDialogState
           .toSet();
       if (styles.length == 1) _lineStyle = styles.single;
     }
-    if (records.every((e) => e.containsKey('referenceLine')) &&
+    if (_areWalls &&
         records.map(reference).toSet().length == 1 &&
         records.any(
           (e) => e['referenceLine'] == 'left' || e['referenceLine'] == 'right',
@@ -283,7 +286,7 @@ class _ArchitectElementPropertiesDialogState
             : l.architectPropertyWidth,
       'depth' => l.architectPropertyDepth,
       'thickness' =>
-        records.every((e) => e.containsKey('referenceLine'))
+        _areWalls
             ? l.architectPropertyTotal
             : l.architectPropertyThickness,
       'strokeWidth' => l.architectStrokeWeight,
@@ -317,14 +320,14 @@ class _ArchitectElementPropertiesDialogState
   bool get isSlopedWall =>
       (values.containsKey('endHeight') ||
           (_common('endHeight') != null && !_cleared.contains('endHeight'))) &&
-      records.every((e) => e.containsKey('referenceLine'));
+      _areWalls;
 
   // === SECTION: [SEC-04-ZONES] ZONES, ROOMS & AREA SCHEDULES ===
   // --- SUBSECTION: [TAG:ARCH_PROPS_ZONE_ROOMS] Zones, Rooms & Area Schedules: `_zoneNumberAndNameFields`, `_zoneMetricsBanner`, `_zoneCategoryField`, `fieldValue` (4 methods) ---
   double? fieldValue(String key) {
     if (_cleared.contains(key)) return null;
     if (key == 'height' &&
-        records.every((e) => e.containsKey('referenceLine')) &&
+        _areWalls &&
         followsHeight &&
         normalWalls &&
         !isSlopedWall) {
@@ -348,7 +351,7 @@ class _ArchitectElementPropertiesDialogState
       (!texts.containsKey('followStoreyHeight') &&
           records.every((e) => e['followStoreyHeight'] == true));
   bool get normalWalls =>
-      records.every((e) => !ArchitectWall.fromJson(e).isParapet);
+      _areWalls && records.every((e) => !ArchitectWall.fromJson(e).isParapet);
   Widget _zoneMetricsBanner(
     ArchitectZone zone,
     AppLocalizations l,
@@ -1211,9 +1214,7 @@ class _ArchitectElementPropertiesDialogState
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final walls = widget.elementIds.every(
-      (id) => widget.project.activeStorey.walls.any((w) => w.id == id),
-    );
+    final walls = _areWalls;
     final isDoor = records.every(
       (e) => e.containsKey('offsetRatio') && e.containsKey('isHingeLeft'),
     );
@@ -1985,8 +1986,7 @@ class _ArchitectElementPropertiesDialogState
             }(),
           ],
           numberField('baseOffset', false),
-          if (records.every((e) => e.containsKey('referenceLine')))
-            numberField('tiltAngle', false),
+          if (_areWalls) numberField('tiltAngle', false),
           if (fields.containsKey('arcRadius')) numberField('arcRadius', false),
           if (normalWalls)
             Padding(

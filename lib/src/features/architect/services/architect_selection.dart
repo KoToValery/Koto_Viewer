@@ -138,7 +138,8 @@ class ArchitectSelection {
       fields['clearHeight'] = (e['clearHeight'] as num?)?.toDouble() ?? 2.60;
       fields['targetArea'] = (e['targetArea'] as num?)?.toDouble() ?? 0;
     }
-    if (e.containsKey('referenceLine') ||
+    final isWall = project.activeStorey.walls.any((w) => w.id == id);
+    if (isWall ||
         project.activeStorey.columns.any((c) => c.id == id) ||
         project.activeStorey.beams.any((b) => b.id == id)) {
       fields['baseOffset'] = (e['baseOffset'] as num?)?.toDouble() ?? 0.0;
@@ -146,7 +147,7 @@ class ArchitectSelection {
     if (project.activeStorey.beams.any((b) => b.id == id)) {
       fields['slopeDegrees'] = (e['slopeDegrees'] as num?)?.toDouble() ?? 0.0;
     }
-    if (e.containsKey('referenceLine')) {
+    if (isWall) {
       final wall = ArchitectWall.fromJson(e);
       if (wall.isCurved) fields['arcRadius'] = wall.arc!.radius;
       fields['coreThickness'] = wall.coreThickness;
@@ -609,6 +610,10 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
       }
     }
     final json = project.toJson();
+    final targetStorey = project.storeys.firstWhere(
+      (s) => s.id == storeyId,
+      orElse: () => project.activeStorey,
+    );
     final entries = ArchitectSelection.records(
       json,
       storeyId,
@@ -741,6 +746,9 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         }
 
         if (value.key == 'wallPanelPlacement') {
+          if (!targetStorey.walls.any((w) => w.id == e['id'])) {
+            throw ArgumentError('Panel supports require a panel wall');
+          }
           final wall = ArchitectWall.fromJson(e);
           if (!wall.system.isPanel) {
             throw ArgumentError('Panel supports require a panel wall');
@@ -927,12 +935,17 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
                 )) {
           throw ArgumentError('Invalid wall material');
         }
+        final isWall = targetStorey.walls.any((w) => w.id == e['id']);
         if (value.key == 'referenceLine' &&
-                !WallReferenceLine.values.any((r) => r.name == value.value) ||
+                (!isWall ||
+                    !WallReferenceLine.values.any(
+                      (r) => r.name == value.value,
+                    )) ||
             value.key == 'exteriorSide' &&
-                !WallExteriorSide.values.any(
-                  (side) => side.name == value.value,
-                )) {
+                (!isWall ||
+                    !WallExteriorSide.values.any(
+                      (side) => side.name == value.value,
+                    ))) {
           throw ArgumentError('Invalid side or reference');
         }
       }
@@ -948,7 +961,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           e['specId'] = updatedSpec;
         }
       }
-      if (e.containsKey('referenceLine')) {
+      if (targetStorey.walls.any((w) => w.id == e['id'])) {
         if (textValues.containsKey('location') &&
             !textValues.containsKey('locationMode')) {
           e['locationMode'] = 'manual';
@@ -957,7 +970,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
             !textValues.containsKey('exteriorSideMode')) {
           e['exteriorSideMode'] = 'manual';
         }
-        final old = project.activeStorey.walls.firstWhere(
+        final old = targetStorey.walls.firstWhere(
           (w) => w.id == e['id'],
         );
         if (values.containsKey('height') &&
@@ -965,7 +978,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           e['followStoreyHeight'] = false;
         }
         if (e['followStoreyHeight'] == true && !old.isParapet) {
-          e['height'] = project.activeStorey.height;
+          e['height'] = targetStorey.height;
         }
         final insulation =
             values['insulationThicknessOverride'] ?? old.insulationThickness;

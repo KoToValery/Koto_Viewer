@@ -1214,18 +1214,18 @@ packages:
     dependency: "direct main"
     description:
       name: thermion_dart
-      sha256: d724d64073482c4a5637167582e9c1c6340916eeac7a939aae806dd4394478e5
+      sha256: "5940f6209895faaf995522fb2ed065c0ff43f3c76f8ca0eb3c31b9cd116c3afe"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.1"
+    version: "0.8.0"
   thermion_flutter:
     dependency: "direct main"
     description:
       name: thermion_flutter
-      sha256: "45f70a45271ce0d7cf8afb480c1d436c187d2345543338e2dcefc223b04f3ddf"
+      sha256: "89357afdbebd7fe3a788250ad39d2e5b72d9ceaf8a58906e400e3ac35b2643e0"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.1"
+    version: "0.8.0"
   typed_data:
     dependency: transitive
     description:
