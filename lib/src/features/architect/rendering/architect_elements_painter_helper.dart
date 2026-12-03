@@ -1703,17 +1703,14 @@ class ArchitectElementsPainterHelper {
     Paint paint,
     double scale,
   ) {
-    final diff = p2 - p1;
-    final totalLen = diff.distance;
-    if (totalLen <= 1e-4) return;
-    final dir = diff / totalLen;
-    final dashLen = 6.0 / scale;
-    final gapLen = 4.0 / scale;
-    double current = 0.0;
-    while (current < totalLen) {
-      final next = math.min(current + dashLen, totalLen);
-      canvas.drawLine(p1 + dir * current, p1 + dir * next, paint);
-      current += dashLen + gapLen;
-    }
+    final safeScale = scale.isFinite && scale > 0 ? scale : 1.0;
+    ArchitectLinePattern.drawLine(
+      canvas,
+      p1,
+      p2,
+      paint,
+      [6.0 / safeScale, 4.0 / safeScale],
+      clip: canvas is! ArchitectVectorCanvas,
+    );
   }
 }

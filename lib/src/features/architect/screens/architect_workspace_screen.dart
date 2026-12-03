@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show mapEquals;
 import '../services/architect_underlay_service.dart';
+import '../rendering/architect_cad_underlay_renderer.dart';
 import '../services/architect_site_landscape.dart';
 import '../services/architect_drag_controller.dart';
 import '../services/architect_ceiling_geometry.dart';
@@ -1896,6 +1897,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   final ValueNotifier<int> _previewRevision = ValueNotifier(0);
 
   final ValueNotifier<int> _underlayPreviewRevision = ValueNotifier(0);
+
+  final ArchitectCadUnderlayCache _cadUnderlayCache = ArchitectCadUnderlayCache();
 
   final ValueNotifier<int> _modelPreviewRevision = ValueNotifier(0);
 
@@ -12112,6 +12115,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _camera3D.dispose();
 
     _previewRevision.dispose();
+    _cadUnderlayCache.dispose();
 
     _underlayPreviewRevision.dispose();
 
@@ -41751,6 +41755,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                             _effectiveUnderlayFrame,
                     viewport: _viewport,
                     visibility: Map.of(_effectiveUnderlayLayerVisibility),
+                    cadCache: _cadUnderlayCache,
                     extraCadUnderlays: _extraCadRenderLayers,
                     rasterUnderlays: _paintRasterUnderlays,
                     rasterImages: _rasterImages,

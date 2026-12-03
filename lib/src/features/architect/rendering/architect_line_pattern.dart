@@ -6,34 +6,7 @@ import '../models/architect_line_symbol.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 
 class ArchitectLinePattern {
-  /// Clip work, not dash phase. An offscreen kilometre must cost no more than
-  /// the few visible strokes; subdivision also handles closed contours.
-  static List<(double, double)> _ranges(PathMetric metric, Rect? visible) {
-    if (visible == null) return [(0, metric.length)];
-    final result = <(double, double)>[];
-    final extent = math.max(visible.width, visible.height);
-    void visit(double from, double to, int depth) {
-      final bounds = metric.extractPath(from, to).getBounds().inflate(1e-9);
-      if (!bounds.overlaps(visible)) return;
-      if (depth >= 32 ||
-          to - from <= extent ||
-          (visible.contains(bounds.topLeft) &&
-              visible.contains(bounds.bottomRight))) {
-        if (result.isNotEmpty && (result.last.$2 - from).abs() < 1e-8) {
-          result[result.length - 1] = (result.last.$1, to);
-        } else {
-          result.add((from, to));
-        }
-        return;
-      }
-      final mid = (from + to) / 2;
-      visit(from, mid, depth + 1);
-      visit(mid, to, depth + 1);
-    }
-
-    visit(0, metric.length, 0);
-    return result;
-  }
+  static const int _maxScreenDashCycles = 8192;
 
   static void drawLine(
     Canvas canvas,
@@ -44,7 +17,7 @@ class ArchitectLinePattern {
     bool clip = true,
   }) {
     final delta = end - start;
-    if (delta.distance < 1e-9) return;
+    if (delta.distance < 1e-9 || lengths.isEmpty) return;
     final visible = !clip
         ? (start, end)
         : BimLineGeometry.visibleSegment(
@@ -57,20 +30,21 @@ class ArchitectLinePattern {
     final from = (visible.$1 - start).distance;
     final to = (visible.$2 - start).distance;
     final period = lengths.reduce((a, b) => a + b);
-    var phase = from % period;
-    var index = 0;
-    while (phase >= lengths[index]) {
-      phase -= lengths[index];
-      index = (index + 1) % lengths.length;
+    if (!period.isFinite || period <= 1e-12) return;
+    if (clip && (to - from) / period > _maxScreenDashCycles) {
+      canvas.drawLine(visible.$1, visible.$2, paint);
+      return;
     }
+    var (:index, :remaining) = BimLineGeometry.dashPhaseAt(from, lengths);
     var at = from;
     while (at < to) {
-      final next = math.min(to, at + lengths[index] - phase);
-      if (index.isEven) {
+      final step = remaining > 0 ? remaining : lengths[index];
+      final next = math.min(to, at + step);
+      if (index.isEven && next > at) {
         canvas.drawLine(start + unit * at, start + unit * next, paint);
       }
       at = next;
-      phase = 0;
+      remaining = 0;
       index = (index + 1) % lengths.length;
     }
   }
@@ -94,7 +68,7 @@ class ArchitectLinePattern {
     final symbol = style.symbol;
     final glyph = symbol == null ? null : symbolPath(symbol);
     for (final contour in source.computeMetrics()) {
-      final ranges = _ranges(contour, visibleBounds);
+      final ranges = BimLineGeometry.visibleMetricRanges(contour, visibleBounds);
       if (ranges.isEmpty) continue;
       final cuts = <(double, double)>[];
       if (symbol != null && glyph != null && contour.length > 1e-9) {

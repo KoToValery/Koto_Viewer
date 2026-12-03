@@ -28,6 +28,7 @@ import 'architect_elements_painter_helper.dart';
 import 'architect_polygon_painter.dart';
 import '../models/architect_elements.dart';
 import 'architect_grid_axis_painter_helper.dart';
+import 'architect_line_pattern.dart';
 import 'architect_zone_painter_helper.dart';
 import 'architect_scene_geometry.dart';
 import 'architect_wall_network.dart';
@@ -2853,19 +2854,15 @@ class Architect2dPainter extends CustomPainter {
     Paint paint,
     double zoomScale,
   ) {
-    final diff = p2 - p1;
-    final totalLen = diff.distance;
-    if (totalLen <= 0.0001) return;
-    final dir = diff / totalLen;
     final effectiveScale = math.max(zoomScale, minDraftingScale);
-    final dashLen = 8.0 / effectiveScale;
-    final gapLen = 5.0 / effectiveScale;
-    double current = 0.0;
-    while (current < totalLen) {
-      final next = math.min(current + dashLen, totalLen);
-      canvas.drawLine(p1 + dir * current, p1 + dir * next, paint);
-      current += dashLen + gapLen;
-    }
+    ArchitectLinePattern.drawLine(
+      canvas,
+      p1,
+      p2,
+      paint,
+      [8.0 / effectiveScale, 5.0 / effectiveScale],
+      clip: canvas is! ArchitectVectorCanvas,
+    );
   }
 
 // === SECTION: [SEC-10-CORE] CORE OPERATIONS & HELPERS ===

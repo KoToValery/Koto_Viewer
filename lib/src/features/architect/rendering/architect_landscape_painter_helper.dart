@@ -406,6 +406,7 @@ class ArchitectLandscapePainterHelper {
     // 2. Contour Iso-lines
     final elevUnit = terrainElevationUnit(project.units, project.levelUnits);
     final isScreenCanvas = paper == null;
+    final screenClip = isScreenCanvas ? _screenClipBounds(canvas) : null;
     final labelPaths = <(ArchitectTerrainContour, Path, Color)>[];
     final bounds = contourMask == null ? null : surface.bounds;
     final clipContours =
@@ -424,6 +425,10 @@ class ArchitectLandscapePainterHelper {
     }
     for (final contour in surface.contours) {
       if (contour.points.length < 2) continue;
+      if (screenClip != null &&
+          !_pointsBounds(contour.points).inflate(0.5).overlaps(screenClip)) {
+        continue;
+      }
       final isSelected = highlightedIds.contains(contour.id);
       final isSpline = contour.isSpline && contour.points.length >= 3;
       final path = isSpline
@@ -503,6 +508,10 @@ class ArchitectLandscapePainterHelper {
           final position = frac + delta;
           if (position <= 0 || position >= 1) continue;
           final anchor = metric.getTangentForOffset(totalLen * position)!;
+          if (screenClip != null &&
+              !screenClip.inflate(2.0).contains(anchor.position)) {
+            continue;
+          }
           if (contourMask?.contains(anchor.position) == true) continue;
           final placed = _drawSmallLabel(
             canvas: canvas,
@@ -525,10 +534,11 @@ class ArchitectLandscapePainterHelper {
     // 3. Spot Elevations
     final crossRadius = (4.5 / zoomScale).clamp(0.08, 0.28);
     for (final spot in surface.spots) {
+      final p = spot.position;
+      if (screenClip != null && !screenClip.inflate(1.5).contains(p)) continue;
       architectDrawingSources(canvas, {spot.id}, 'terrain');
       final isSelected = highlightedIds.contains(spot.id);
       final color = isSelected ? const Color(0xFF2563EB) : primaryColor;
-      final p = spot.position;
       final spotPaint = Paint()
         ..color = color
         ..strokeWidth = (isSelected ? 1.8 : 1.2) / zoomScale
@@ -642,6 +652,7 @@ class ArchitectLandscapePainterHelper {
     }
 
     // 1. Draw Paving Fill & Material Hatch
+    final hatchVisible = _screenClipBounds(canvas);
     final unitsPerMm = project.dimensionScale.paperToModel(1.0);
     for (final pathway in visiblePathways) {
       final polyPath = pathwayPolys[pathway.id];
@@ -668,6 +679,7 @@ class ArchitectLandscapePainterHelper {
           scale: pathway.material == ArchitectPavingMaterial.stoneSlabs
               ? 1.8
               : 1.1,
+          visibleBounds: hatchVisible,
         );
         canvas.save();
         canvas.clipPath(polyPath);
@@ -1153,6 +1165,7 @@ class ArchitectLandscapePainterHelper {
     if (visibleStreets.isEmpty) return;
 
     final unitsPerMm = project.dimensionScale.paperToModel(1.0);
+    final hatchVisible = _screenClipBounds(canvas);
 
     for (final street in visibleStreets) {
       architectDrawingSources(canvas, {street.id}, 'siteStreet');
@@ -1181,6 +1194,7 @@ class ArchitectLandscapePainterHelper {
           pattern: roadHatch,
           unitsPerMm: unitsPerMm,
           scale: 1.5,
+          visibleBounds: hatchVisible,
         );
         canvas.save();
         canvas.clipPath(roadPath);
@@ -1231,6 +1245,7 @@ class ArchitectLandscapePainterHelper {
             pattern: swHatch,
             unitsPerMm: unitsPerMm,
             scale: 1.0,
+            visibleBounds: hatchVisible,
           );
           canvas.save();
           canvas.clipPath(swPath);
@@ -2518,6 +2533,30 @@ class ArchitectLandscapePainterHelper {
     }
     path.close();
     return path;
+  }
+
+  static Rect? _screenClipBounds(Canvas canvas) {
+    if (canvas is ArchitectVectorCanvas ||
+        ArchitectTextScope.current?.publication == true) {
+      return null;
+    }
+    final clip = canvas.getLocalClipBounds();
+    return clip.isFinite && !clip.isEmpty ? clip : null;
+  }
+
+  static Rect _pointsBounds(List<Offset> points) {
+    var minX = points.first.dx;
+    var maxX = points.first.dx;
+    var minY = points.first.dy;
+    var maxY = points.first.dy;
+    for (var i = 1; i < points.length; i++) {
+      final p = points[i];
+      if (p.dx < minX) minX = p.dx;
+      if (p.dx > maxX) maxX = p.dx;
+      if (p.dy < minY) minY = p.dy;
+      if (p.dy > maxY) maxY = p.dy;
+    }
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
   }
 
   static void _drawDashedPath(

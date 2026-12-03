@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../bim_editing/geometry/bim_line_geometry.dart';
+
 /// Helper for resolving, normalizing, and generating dashed, dotted, and dash-dot CAD linetypes.
 class DxfLinetypeHelper {
   /// Standard CAD and ArchiCAD Linetype pattern definitions in drawing units/points:
@@ -263,46 +265,71 @@ class DxfLinetypeHelper {
     return dashedPattern; // Default fallback for any non-continuous broken line
   }
 
+  static const int _maxVisibleDashCycles = 8192;
+
   /// Converts a continuous [Path] into a dashed/dotted [Path] based on [pattern].
+  /// When [visibleBounds] is provided, only visible path sub-ranges are
+  /// expanded while keeping the contour's dash phase intact.
   static Path createDashedPath(
     Path sourcePath,
     List<double> pattern, {
     double scale = 1.0,
+    Rect? visibleBounds,
   }) {
     if (pattern.isEmpty) return sourcePath;
-    final effectiveScale = scale > 0 ? scale : 1.0;
+    final effectiveScale = scale.isFinite && scale > 0 ? scale : 1.0;
+    final scaled = [
+      for (final p in pattern)
+        p.isFinite && p > 0 ? p * effectiveScale : 0.0,
+    ];
+    final period = scaled.fold<double>(0.0, (a, b) => a + b);
+    if (period <= 1e-12) return sourcePath;
 
     final dashedPath = Path();
     for (final metric in sourcePath.computeMetrics()) {
-      double distance = 0.0;
-      int patternIndex = 0;
-      bool draw = true;
-
-      while (distance < metric.length) {
-        final length = pattern[patternIndex % pattern.length] * effectiveScale;
-        final nextDistance = math.min(distance + length, metric.length);
-
-        if (draw && nextDistance > distance) {
-          dashedPath.addPath(
-            metric.extractPath(distance, nextDistance),
-            Offset.zero,
-          );
+      final ranges = BimLineGeometry.visibleMetricRanges(metric, visibleBounds);
+      for (final (from, to) in ranges) {
+        if (to <= from) continue;
+        if (visibleBounds != null &&
+            (to - from) / period > _maxVisibleDashCycles) {
+          dashedPath.addPath(metric.extractPath(from, to), Offset.zero);
+          continue;
         }
-
-        distance = nextDistance;
-        draw = !draw;
-        patternIndex++;
+        var (:index, :remaining) = BimLineGeometry.dashPhaseAt(from, scaled);
+        double distance = from;
+        while (distance < to) {
+          var step = remaining > 0 ? remaining : scaled[index];
+          var zeroGuard = 0;
+          while (step <= 0 && zeroGuard++ < scaled.length) {
+            index = (index + 1) % scaled.length;
+            step = scaled[index];
+          }
+          if (step <= 0) break;
+          final nextDistance = math.min(distance + step, to);
+          if (index.isEven && nextDistance > distance) {
+            dashedPath.addPath(
+              metric.extractPath(distance, nextDistance),
+              Offset.zero,
+            );
+          }
+          distance = nextDistance;
+          remaining = 0;
+          index = (index + 1) % scaled.length;
+        }
       }
     }
     return dashedPath;
   }
 
   /// Creates a dashed [Path] directly from a 2D line segment [p1] -> [p2].
+  /// When [visibleBounds] is provided, only segments overlapping [visibleBounds]
+  /// are generated while preserving the dash phase from [p1].
   static Path createDashedLine(
     Offset p1,
     Offset p2,
     List<double> pattern, {
     double scale = 1.0,
+    Rect? visibleBounds,
   }) {
     final path = Path();
     if (pattern.isEmpty || pattern.any((part) => part <= 0 || !part.isFinite)) {
@@ -313,21 +340,42 @@ class DxfLinetypeHelper {
     if (length == 0 || !length.isFinite) return path;
     final direction = delta / length;
     final effectiveScale = scale.isFinite && scale > 0 ? scale : 1.0;
-    var distance = 0.0;
-    var index = 0;
-    var draw = true;
-    while (distance < length) {
-      final end = math.min(distance + pattern[index] * effectiveScale, length);
+    final scaled = [for (final p in pattern) p * effectiveScale];
+    final period = scaled.fold<double>(0.0, (a, b) => a + b);
+    if (period <= 1e-12) return path..moveTo(p1.dx, p1.dy)..lineTo(p2.dx, p2.dy);
+
+    final double from;
+    final double to;
+    if (visibleBounds != null) {
+      final visible = BimLineGeometry.visibleSegment(p1, p2, visibleBounds);
+      if (visible == null) return path;
+      from = (visible.$1 - p1).distance;
+      to = (visible.$2 - p1).distance;
+      if ((to - from) / period > _maxVisibleDashCycles) {
+        return path
+          ..moveTo(visible.$1.dx, visible.$1.dy)
+          ..lineTo(visible.$2.dx, visible.$2.dy);
+      }
+    } else {
+      from = 0.0;
+      to = length;
+    }
+
+    var (:index, :remaining) = BimLineGeometry.dashPhaseAt(from, scaled);
+    var distance = from;
+    while (distance < to) {
+      final step = remaining > 0 ? remaining : scaled[index];
+      final end = math.min(distance + step, to);
       if (end <= distance) break;
-      if (draw) {
+      if (index.isEven) {
         final startPoint = p1 + direction * distance;
         final endPoint = p1 + direction * end;
         path.moveTo(startPoint.dx, startPoint.dy);
         path.lineTo(endPoint.dx, endPoint.dy);
       }
       distance = end;
-      index = (index + 1) % pattern.length;
-      draw = !draw;
+      remaining = 0;
+      index = (index + 1) % scaled.length;
     }
     return path;
   }

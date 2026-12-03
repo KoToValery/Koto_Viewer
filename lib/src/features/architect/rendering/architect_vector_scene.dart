@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../models/architect_document.dart';
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/properties/bim_distance_unit.dart';
 
 bool architectUsesChineseFont(String value) => value.runes.any(
@@ -309,25 +310,50 @@ class ArchitectVectorPath extends ArchitectVectorOp {
   }
 }
 
+const int _maxScreenDashCycles = 8192;
+
+Rect? _visibleClipBounds(Canvas canvas, double strokeWidth) {
+  final clip = canvas.getLocalClipBounds();
+  if (!clip.isFinite || clip.isEmpty) return null;
+  final pad = strokeWidth.isFinite && strokeWidth > 0 ? strokeWidth : 0.0;
+  return pad > 0 ? clip.inflate(pad) : clip;
+}
+
 /// Expands a continuous [path] according to alternating dash/gap [pattern]
 /// lengths for screen and PDF rendering while keeping the underlying geometry
-/// unsplit for CAD export.
-Path architectDashPath(Path path, List<double> pattern) {
+/// unsplit for CAD export. When [visibleBounds] is given, only visible segments
+/// are expanded while preserving the contour dash phase.
+Path architectDashPath(
+  Path path,
+  List<double> pattern, {
+  Rect? visibleBounds,
+}) {
   final valid = [for (final v in pattern) if (v.isFinite && v > 1e-6) v];
   if (valid.length < 2) return path;
+  final period = valid.fold<double>(0.0, (a, b) => a + b);
+  if (period <= 1e-12) return path;
   final out = Path();
   for (final metric in path.computeMetrics()) {
     if (metric.length <= 1e-9) continue;
-    var cursor = 0.0;
-    var index = 0;
-    while (cursor < metric.length) {
-      final span = valid[index % valid.length];
-      final next = math.min(cursor + span, metric.length);
-      if (index.isEven) {
-        out.addPath(metric.extractPath(cursor, next), Offset.zero);
+    final ranges = BimLineGeometry.visibleMetricRanges(metric, visibleBounds);
+    for (final (from, to) in ranges) {
+      if (to <= from) continue;
+      if (visibleBounds != null && (to - from) / period > _maxScreenDashCycles) {
+        out.addPath(metric.extractPath(from, to), Offset.zero);
+        continue;
       }
-      cursor = next;
-      index++;
+      var (:index, :remaining) = BimLineGeometry.dashPhaseAt(from, valid);
+      var cursor = from;
+      while (cursor < to) {
+        final span = remaining > 0 ? remaining : valid[index];
+        final next = math.min(cursor + span, to);
+        if (index.isEven && next > cursor) {
+          out.addPath(metric.extractPath(cursor, next), Offset.zero);
+        }
+        cursor = next;
+        remaining = 0;
+        index = (index + 1) % valid.length;
+      }
     }
   }
   return out;
@@ -839,7 +865,14 @@ void architectDrawStyledPath(
       dashPattern: dashPattern,
     );
   } else {
-    canvas.drawPath(architectDashPath(path, dashPattern), paint);
+    canvas.drawPath(
+      architectDashPath(
+        path,
+        dashPattern,
+        visibleBounds: _visibleClipBounds(canvas, paint.strokeWidth),
+      ),
+      paint,
+    );
   }
 }
 
@@ -864,7 +897,15 @@ void architectDrawStyledArc(
       dashPattern: dashPattern,
     );
   } else {
+    final visibleBounds = _visibleClipBounds(canvas, paint.strokeWidth);
+    if (visibleBounds != null &&
+        !rect.inflate(paint.strokeWidth).overlaps(visibleBounds)) {
+      return;
+    }
     final path = Path()..addArc(rect, startAngle, sweepAngle);
-    canvas.drawPath(architectDashPath(path, dashPattern), paint);
+    canvas.drawPath(
+      architectDashPath(path, dashPattern, visibleBounds: visibleBounds),
+      paint,
+    );
   }
 }
