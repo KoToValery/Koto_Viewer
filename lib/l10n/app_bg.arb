@@ -5039,5 +5039,7 @@
   "desktopInspectorDimensions": "Размери",
   "desktopInspectorActions": "Действия",
   "desktopStatusSnapShort": "Прилепване",
-  "desktopStatusSelectedCount": "{count} избр."
+  "desktopStatusSelectedCount": "{count} избр.",
+  "architect3dSpotZHint": "Докоснете Кота Z за редакция или терена за нова",
+  "architect3dSpotZMoveHint": "Докоснете терена за преместване на Кота Z"
 }

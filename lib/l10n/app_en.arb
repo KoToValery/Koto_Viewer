@@ -8198,5 +8198,13 @@
     "placeholders": {
       "count": { "type": "int" }
     }
+  },
+  "architect3dSpotZHint": "Tap Spot Z to edit, or tap terrain to add",
+  "@architect3dSpotZHint": {
+    "description": "Status hint in 3D view when Spot Z editing mode is active"
+  },
+  "architect3dSpotZMoveHint": "Tap terrain to move Spot Z",
+  "@architect3dSpotZMoveHint": {
+    "description": "Status hint in 3D view while picking a new terrain position for a Spot Z point"
   }
 }

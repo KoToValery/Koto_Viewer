@@ -2395,7 +2395,9 @@ class Architect2dPainter extends CustomPainter {
         (activeTool == ArchitectTool.wall ||
             activeTool == ArchitectTool.cadLine ||
             activeTool == ArchitectTool.select ||
-            activeTool == ArchitectTool.dimension)) {
+            activeTool == ArchitectTool.dimension ||
+            activeTool == ArchitectTool.level ||
+            activeTool == ArchitectTool.terrain)) {
       // Exact aim point sits at the tip, ahead of the offset pointer/ruler.
       final aim = activeDraftEnd ?? cursorPosition!;
       canvas.drawCircle(

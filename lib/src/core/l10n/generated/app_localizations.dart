@@ -26915,6 +26915,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} selected'**
   String desktopStatusSelectedCount(int count);
+
+  /// Status hint in 3D view when Spot Z editing mode is active
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Spot Z to edit, or tap terrain to add'**
+  String get architect3dSpotZHint;
+
+  /// Status hint in 3D view while picking a new terrain position for a Spot Z point
+  ///
+  /// In en, this message translates to:
+  /// **'Tap terrain to move Spot Z'**
+  String get architect3dSpotZMoveHint;
 }
 
 class _AppLocalizationsDelegate

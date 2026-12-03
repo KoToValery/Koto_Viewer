@@ -394,6 +394,7 @@ class ArchitectTerrainSpot {
   final double elevation;
   final double? rawAbsoluteElevation;
   final String? hostBoundaryId;
+  final bool? manual;
 
   const ArchitectTerrainSpot({
     required this.id,
@@ -401,7 +402,16 @@ class ArchitectTerrainSpot {
     required this.elevation,
     this.rawAbsoluteElevation,
     this.hostBoundaryId,
+    this.manual,
   });
+
+  /// True for user-placed SpotZ points (excluding hole vertices, crest auto-spots,
+  /// and geodetic survey points).
+  bool get isManualSpot =>
+      manual ??
+      (!id.contains('_pt_') &&
+          !id.contains('__crest_') &&
+          (id.startsWith('terr_spot_') || id.startsWith('prop_spot_')));
 
   double effectiveAbsolute(double datum) =>
       rawAbsoluteElevation ?? (elevation + datum);
@@ -416,6 +426,7 @@ class ArchitectTerrainSpot {
     double? rawAbsoluteElevation,
     String? hostBoundaryId,
     bool clearHostBoundaryId = false,
+    bool? manual,
   }) => ArchitectTerrainSpot(
     id: id ?? this.id,
     position: position ?? this.position,
@@ -424,6 +435,7 @@ class ArchitectTerrainSpot {
     hostBoundaryId: clearHostBoundaryId
         ? null
         : (hostBoundaryId ?? this.hostBoundaryId),
+    manual: manual ?? this.manual,
   );
 
   Map<String, dynamic> toJson() => {
@@ -433,6 +445,7 @@ class ArchitectTerrainSpot {
     if (rawAbsoluteElevation != null)
       'rawAbsoluteElevation': rawAbsoluteElevation,
     if (hostBoundaryId != null) 'hostBoundaryId': hostBoundaryId,
+    if (manual != null) 'manual': manual,
   };
 
   factory ArchitectTerrainSpot.fromJson(Map<String, dynamic> json) {
@@ -449,6 +462,7 @@ class ArchitectTerrainSpot {
       rawAbsoluteElevation:
           (json['rawAbsoluteElevation'] as num?)?.toDouble(),
       hostBoundaryId: json['hostBoundaryId'] as String?,
+      manual: json['manual'] as bool?,
     );
   }
 }
@@ -738,6 +752,7 @@ class ArchitectTerrainSurface {
                 ? null
                 : (bndRemap[spots[i].hostBoundaryId] ??
                       spots[i].hostBoundaryId),
+            manual: spots[i].isManualSpot,
           ),
       ],
     );
@@ -913,6 +928,7 @@ class ArchitectTerrainSurface {
             position: p.position,
             elevation: double.parse((p.elevation - datumZ).toStringAsFixed(3)),
             rawAbsoluteElevation: p.elevation,
+            manual: false,
           ),
       ],
     );

@@ -117,6 +117,7 @@ import '../widgets/architect_offset_direction.dart';
 import '../../bim_editing/widgets/bim_offset_dialog.dart';
 import '../../bim_editing/geometry/bim_offset_geometry.dart';
 import '../../bim_editing/geometry/bim_transform_2d.dart';
+import '../../bim_editing/rendering/bim_pointer_marks.dart';
 
 import '../services/architect_apartment_zones.dart';
 
@@ -8733,6 +8734,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _draggingRasterId != null) {
       return SystemMouseCursors.move;
     }
+    if (_hoveringSpotHandle) return SystemMouseCursors.click;
+    final showSnapCursor =
+        !_touchInput &&
+        _activeSnapLabel != null &&
+        (_activeTool == ArchitectTool.level ||
+            _activeTool == ArchitectTool.dimension ||
+            (_activeTool == ArchitectTool.terrain &&
+                _landscapeTool.terrainMode == ArchitectTerrainDraftMode.spot));
+    if (showSnapCursor) return SystemMouseCursors.cell;
     if (_hasActiveCanvasEditSession || _mirrorActive || _stairDraft != null) {
       return SystemMouseCursors.precise;
     }
@@ -8742,6 +8752,52 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _ => SystemMouseCursors.precise,
     };
   }
+
+  bool _isHoveringSpotZHandle(Offset rawModel) {
+    if (_spotDragOriginal != null || !_project.activeStorey.isSite) return false;
+    final selectedSpot = _selectedTerrainSpot;
+    if (selectedSpot != null &&
+        !_moveSelection &&
+        !_mirrorActive &&
+        _offsetOptions == null &&
+        _chamferFilletSourceId == null &&
+        !_splitActive &&
+        _newPointTargetId == null) {
+      final clearance = _handleOffsetLength / _currentScale;
+      final handlePt = ArchitectLandscapePainterHelper.spotOffsetHandle(
+        selectedSpot.position,
+        clearance,
+      );
+      final offsetTol = math.max(28.0 / _currentScale, 0.35);
+      final directTol = math.max(18.0 / _currentScale, 0.40);
+      if ((_handleOffsetLength > 0 &&
+              (rawModel - handlePt).distance <= offsetTol) ||
+          (rawModel - selectedSpot.position).distance <= directTol) {
+        return true;
+      }
+    }
+    if ((_activeTool == ArchitectTool.select ||
+            (_activeTool == ArchitectTool.terrain &&
+                _landscapeTool.terrainMode == ArchitectTerrainDraftMode.spot)) &&
+        _hitVisibleTerrainSpot(rawModel) != null) {
+      return true;
+    }
+    return false;
+  }
+
+  DxfSnapType? _snapTypeForLabel(String? label) => label == null
+      ? null
+      : switch (label) {
+          'Endpoint' || 'Vertex' => DxfSnapType.endpoint,
+          'Intersection' || 'Axis intersection' => DxfSnapType.intersection,
+          'Apparent intersection' => DxfSnapType.apparentIntersection,
+          'Midpoint' => DxfSnapType.midpoint,
+          'Center' => DxfSnapType.center,
+          'Quadrant' => DxfSnapType.quadrant,
+          'Perpendicular' => DxfSnapType.perpendicular,
+          _ when label.endsWith('°') => DxfSnapType.point,
+          _ => DxfSnapType.nearest,
+        };
 
   void _showShortcutToast(String message) {
     if (!mounted) return;
@@ -9894,6 +9950,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _spotDragIsOffset = false;
 
   Offset _spotDragGrabOffset = Offset.zero;
+
+  bool _hoveringSpotHandle = false;
 
   ArchitectStair? _stairHandleOriginal;
 
@@ -15186,6 +15244,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _cursorModel = snap.point;
 
+        _activeSnapLabel = snap.snapLabel;
+
+        _activeMagneticGuides = snap.magneticGuides;
+
       }
 
       _repaintPreview();
@@ -15868,6 +15930,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         source: snapProject,
       );
       final nextPos = snap.point;
+      _cursorModel = nextPos;
       _wallEndpointLeaderLine = _spotDragIsOffset
           ? (nextPos, rawModel + _spotDragGrabOffset)
           : null;
@@ -16689,6 +16752,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _activeSnapLabel = snap.snapLabel;
 
+      _activeMagneticGuides = snap.magneticGuides;
+
     }
 
     if (_wallJoinSourceId != null) {
@@ -17083,9 +17148,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _clearStatusPointer() {
     _updateStatusPointer(null);
+    final hadHoverSpot = _hoveringSpotHandle;
+    _hoveringSpotHandle = false;
+    if (!_touchInput &&
+        (_cursorModel != null ||
+            _activeSnapLabel != null ||
+            _activeMagneticGuides.isNotEmpty)) {
+      _cursorModel = null;
+      _activeSnapLabel = null;
+      _activeMagneticGuides = const [];
+      _repaintPreview();
+    }
+    if (hadHoverSpot && mounted) setState(() {});
   }
 
   void _onPointerHover(PointerHoverEvent event) {
+    final prevCursor = _canvasMouseCursor;
     final hoverModel = _screenToModel(event.localPosition);
     _updateStatusPointer(hoverModel);
     if (_stairDraft != null) {
@@ -17108,10 +17186,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _touchInput = false;
     _newPointDragOffset = Offset.zero;
     _updatePointerPreview(event.localPosition);
+    _hoveringSpotHandle = _isHoveringSpotZHandle(hoverModel);
     _updateStatusPointer(
       _cursorModel ?? hoverModel,
       snapLabel: _localizedSnapLabel(_activeSnapLabel),
     );
+    if (_canvasMouseCursor != prevCursor && mounted) {
+      setState(() {});
+    }
 
   }
 
@@ -38972,6 +39054,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       elevation: rel,
       rawAbsoluteElevation: pickedAbs,
       hostBoundaryId: surface.resolveHostBoundaryIdForPoint(point),
+      manual: true,
     );
     final nextSurface = surface.copyWith(
       datumElevation: datum,
@@ -39207,11 +39290,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     String id,
     ArchitectTerrainState initialState,
     ArchitectTerrainSpot spot,
-    double datum,
-  ) async {
+    double datum, {
+    bool from3d = false,
+  }) async {
     final document = _modelCommands.project;
     final l = context.l10n;
-    final elevUnit = terrainElevationUnit(_project.units, _project.levelUnits);
+    final elevUnit = terrainElevationUnit(document.units, document.levelUnits);
     final initialAbs = spot.effectiveAbsolute(datum);
     var absElev = initialAbs;
     var selectedState = initialState;
@@ -39311,13 +39395,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (!mounted ||
         result == null ||
         !identical(document, _modelCommands.project) ||
-        _effectiveSelection.singleOrNull != id) {
+        (!from3d && _effectiveSelection.singleOrNull != id)) {
       return;
     }
 
+    final baseProject = from3d ? document : _project;
     final currentSurface = initialState == ArchitectTerrainState.existing
-        ? _project.existingTerrain
-        : _project.proposedTerrain;
+        ? baseProject.existingTerrain
+        : baseProject.proposedTerrain;
     final rel = double.parse(
       (result.elevation - currentSurface.datumElevation).toStringAsFixed(4),
     );
@@ -39333,11 +39418,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ],
     );
     var updatedProject = initialState == ArchitectTerrainState.existing
-        ? _project.copyWith(
+        ? baseProject.copyWith(
             existingTerrain: updatedSurface,
             updatedAt: DateTime.now(),
           )
-        : _project.copyWith(
+        : baseProject.copyWith(
             proposedTerrain: updatedSurface,
             updatedAt: DateTime.now(),
           );
@@ -39352,6 +39437,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         updatedProject = moved.project;
         finalId = moved.elementId;
       }
+    }
+    if (from3d) {
+      _commit3dProperties(updatedProject);
+      _saveBiMProjectIfAttached();
+      return;
     }
     setState(() {
       if (finalId != id) {
@@ -41937,34 +42027,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                       final tip = _viewport.toScreen(target);
 
-                      final label = _activeSnapLabel;
-
-                      final type = label == null
-
-                          ? null
-
-                          : switch (label) {
-
-                              'Endpoint' || 'Vertex' => DxfSnapType.endpoint,
-
-                              'Intersection' ||
-
-                              'Axis intersection' => DxfSnapType.intersection,
-
-                              'Apparent intersection' => DxfSnapType.apparentIntersection,
-
-                              'Midpoint' => DxfSnapType.midpoint,
-
-                              'Center' => DxfSnapType.center,
-                              'Quadrant' => DxfSnapType.quadrant,
-
-                              'Perpendicular' => DxfSnapType.perpendicular,
-
-                              _ when label.endsWith('°') => DxfSnapType.point,
-
-                              _ => DxfSnapType.nearest,
-
-                            };
+                      final type = _snapTypeForLabel(_activeSnapLabel);
 
                       final lastAnchor =
                           (_stairDraft is ArchitectStairPerimeterDraft ?
@@ -42058,6 +42121,39 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ),
 
               ),
+
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_viewport, _previewRevision]),
+                  builder: (context, _) {
+                    final target = _cursorModel;
+                    final showSnapOverlay =
+                        !_touchInput &&
+                        target != null &&
+                        !_placingWithHold &&
+                        (_activeSnapLabel != null ||
+                            _spotDragOriginal != null ||
+                            _activeTool == ArchitectTool.level ||
+                            _activeTool == ArchitectTool.dimension ||
+                            (_activeTool == ArchitectTool.terrain &&
+                                _landscapeTool.terrainMode ==
+                                    ArchitectTerrainDraftMode.spot));
+                    if (!showSnapOverlay) return const SizedBox.shrink();
+                    final snapType = _snapTypeForLabel(_activeSnapLabel);
+                    final snapText = _localizedSnapLabel(_activeSnapLabel);
+                    return CustomPaint(
+                      key: const ValueKey('architect-desktop-snap-pointer'),
+                      painter: _DesktopSnapPointerPainter(
+                        cursorScreen: _viewport.toScreen(target),
+                        snapType: snapType,
+                        snapLabel: snapText,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
 
             RepaintBoundary(
 
@@ -45353,6 +45449,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     onProperties: _show3dProperties,
     selectionSettingsBuilder: selectionSettingsBuilder,
     onPlaceLevel: _place3dLevel,
+    onEditSpotElevation: _edit3dSpotElevation,
+    onDeleteSpot: _delete3dSpot,
+    onMoveSpot: _move3dSpot,
+    onAddSpot: _add3dSpot,
   );
 
   // --- SUBSECTION: [TAG:VIEW_3D_LEVELS] Place persistent level marks in 3D ---
@@ -45374,9 +45474,194 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     HapticFeedback.lightImpact();
   }
 
+  // --- SUBSECTION: [TAG:VIEW_3D_SPOTZ] Edit, move, add & delete SpotZ in 3D ---
+  ({
+    ArchitectTerrainState state,
+    ArchitectTerrainSurface surface,
+    ArchitectTerrainSpot spot,
+  })? _findTerrainSpotIn(ArchitectProject document, String spotId) {
+    for (final (state, surface) in [
+      (ArchitectTerrainState.existing, document.existingTerrain),
+      (ArchitectTerrainState.proposed, document.proposedTerrain),
+    ]) {
+      final spot = surface.spots.where((s) => s.id == spotId).firstOrNull;
+      if (spot != null) {
+        return (state: state, surface: surface, spot: spot);
+      }
+    }
+    return null;
+  }
+
+  ArchitectProject _replaceTerrainSurface(
+    ArchitectProject document,
+    ArchitectTerrainState state,
+    ArchitectTerrainSurface surface,
+  ) => state == ArchitectTerrainState.existing
+      ? document.copyWith(existingTerrain: surface, updatedAt: DateTime.now())
+      : document.copyWith(proposedTerrain: surface, updatedAt: DateTime.now());
+
+  Future<void> _edit3dSpotElevation(String spotId) async {
+    final document = _modelCommands.project;
+    final found = _findTerrainSpotIn(document, spotId);
+    if (found == null) return;
+    final l = context.l10n;
+    final datum = found.surface.datumElevation;
+    final elevUnit = terrainElevationUnit(document.units, document.levelUnits);
+    final currentAbs = found.spot.effectiveAbsolute(datum);
+    final pickedInUnit = await BimNumericKeypad.showInputDialog(
+      context,
+      title: l.architectTerrainSpotElevationTitle,
+      initialText: formatArchitectNumericValue(
+        elevUnit.toUnit(currentAbs),
+        decimals: 3,
+      ),
+      unitLabel: elevUnit.symbol,
+      decimals: 3,
+      allowNegative: true,
+    );
+    if (!mounted || pickedInUnit == null) return;
+    final picked = elevUnit.fromUnit(pickedInUnit);
+    final latestDoc = _modelCommands.project;
+    final latestFound = _findTerrainSpotIn(latestDoc, spotId);
+    if (latestFound == null) return;
+    final latestDatum = latestFound.surface.datumElevation;
+    final rel = double.parse((picked - latestDatum).toStringAsFixed(4));
+    final nextSurface = latestFound.surface.copyWith(
+      spots: [
+        for (final s in latestFound.surface.spots)
+          s.id == spotId
+              ? s.copyWith(elevation: rel, rawAbsoluteElevation: picked)
+              : s,
+      ],
+    );
+    setState(() {
+      _landscapeTool.contourAbsoluteElevation = picked;
+      _landscapeTool.terrainElevation = rel;
+      _landscapeTool.terrainDatumElevation = latestDatum;
+      _commit3dProperties(
+        _replaceTerrainSurface(latestDoc, latestFound.state, nextSurface),
+      );
+    });
+    _saveBiMProjectIfAttached();
+    HapticFeedback.lightImpact();
+  }
+
+  Future<void> _delete3dSpot(String spotId) async {
+    final document = _modelCommands.project;
+    final found = _findTerrainSpotIn(document, spotId);
+    if (found == null) return;
+    final nextSurface = found.surface.copyWith(
+      spots: [
+        for (final s in found.surface.spots)
+          if (s.id != spotId) s,
+      ],
+    );
+    setState(() {
+      _commit3dProperties(
+        _replaceTerrainSurface(document, found.state, nextSurface),
+      );
+    });
+    _saveBiMProjectIfAttached();
+    HapticFeedback.lightImpact();
+  }
+
+  Future<void> _move3dSpot(String spotId, Offset position) async {
+    final document = _modelCommands.project;
+    final found = _findTerrainSpotIn(document, spotId);
+    if (found == null) return;
+    final nextSurface = found.surface.copyWith(
+      spots: [
+        for (final s in found.surface.spots)
+          s.id == spotId
+              ? s.copyWith(
+                  position: position,
+                  hostBoundaryId: found.surface.resolveHostBoundaryIdForPoint(
+                    position,
+                  ),
+                )
+              : s,
+      ],
+    );
+    setState(() {
+      _commit3dProperties(
+        _replaceTerrainSurface(document, found.state, nextSurface),
+      );
+    });
+    _saveBiMProjectIfAttached();
+    HapticFeedback.selectionClick();
+  }
+
+  Future<void> _add3dSpot(
+    Offset position,
+    ArchitectTerrainState state,
+  ) async {
+    final document = _modelCommands.project;
+    final surface = state == ArchitectTerrainState.existing
+        ? document.existingTerrain
+        : document.proposedTerrain;
+    final datum = surface.datumElevation;
+    final elevUnit = terrainElevationUnit(document.units, document.levelUnits);
+    final initialAbs = _landscapeTool.contourAbsoluteElevation;
+    final l = context.l10n;
+    final pickedInUnit = await BimNumericKeypad.showInputDialog(
+      context,
+      title: l.architectTerrainSpotElevationTitle,
+      initialText: formatArchitectNumericValue(
+        elevUnit.toUnit(initialAbs),
+        decimals: 3,
+      ),
+      unitLabel: elevUnit.symbol,
+      decimals: 3,
+      allowNegative: true,
+    );
+    if (!mounted || pickedInUnit == null) return;
+    final pickedAbs = elevUnit.fromUnit(pickedInUnit);
+    final latestDoc = _modelCommands.project;
+    final latestSurface = state == ArchitectTerrainState.existing
+        ? latestDoc.existingTerrain
+        : latestDoc.proposedTerrain;
+    final latestDatum = latestSurface.datumElevation;
+    final rel = double.parse((pickedAbs - latestDatum).toStringAsFixed(4));
+    final idPrefix = state == ArchitectTerrainState.existing
+        ? 'terr_spot_'
+        : 'prop_spot_';
+    final spot = ArchitectTerrainSpot(
+      id: '$idPrefix${DateTime.now().microsecondsSinceEpoch}',
+      position: position,
+      elevation: rel,
+      rawAbsoluteElevation: pickedAbs,
+      hostBoundaryId: latestSurface.resolveHostBoundaryIdForPoint(position),
+      manual: true,
+    );
+    final nextSurface = latestSurface.copyWith(
+      spots: [...latestSurface.spots, spot],
+    );
+    setState(() {
+      _landscapeTool.contourAbsoluteElevation = pickedAbs;
+      _landscapeTool.terrainElevation = rel;
+      _landscapeTool.terrainDatumElevation = latestDatum;
+      _commit3dProperties(
+        _replaceTerrainSurface(latestDoc, state, nextSurface),
+      );
+    });
+    _saveBiMProjectIfAttached();
+    HapticFeedback.mediumImpact();
+  }
+
   // --- SUBSECTION: [TAG:VIEW_3D_SELECTION] Info and opening settings for picked BIM elements ---
   void _show3dProperties(String id) {
     final document = _modelCommands.project;
+    final foundSpot = _findTerrainSpotIn(document, id);
+    if (foundSpot != null) {
+      _showSpotProperties(
+        id,
+        foundSpot.state,
+        foundSpot.spot,
+        foundSpot.surface.datumElevation,
+        from3d: true,
+      );
+      return;
+    }
     final terrainState = ArchitectTerrainComposite.selectionState(id) ??
         ArchitectLandscapeTool.terrainStateOf(document, id);
     if (terrainState != null) {
@@ -45482,4 +45767,81 @@ class _WallMoveRefinement {
     required this.anchorModel,
     required this.undoSteps,
   });
+}
+
+class _DesktopSnapPointerPainter extends CustomPainter {
+  final Offset cursorScreen;
+  final DxfSnapType? snapType;
+  final String? snapLabel;
+
+  const _DesktopSnapPointerPainter({
+    required this.cursorScreen,
+    this.snapType,
+    this.snapLabel,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pos = cursorScreen;
+    if (snapType != null) {
+      const cyan = Color(0xFF00E5FF);
+      BimPointerMarks.snap(
+        canvas,
+        pos,
+        BimSnapGlyph.values.byName(snapType!.name),
+        cyan,
+        strokeWidth: 2.0,
+      );
+      if (snapLabel != null && snapLabel!.isNotEmpty) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: snapLabel,
+            style: const TextStyle(
+              color: cyan,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final x = (pos.dx + 14)
+            .clamp(6.0, math.max(6.0, size.width - tp.width - 18))
+            .toDouble();
+        final y = (pos.dy - tp.height - 16)
+            .clamp(6.0, math.max(6.0, size.height - tp.height - 12))
+            .toDouble();
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, tp.width + 12, tp.height + 6),
+          const Radius.circular(6),
+        );
+        canvas.drawRRect(rect, Paint()..color = const Color(0xE61A1C23));
+        canvas.drawRRect(
+          rect,
+          Paint()
+            ..color = cyan
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+        tp.paint(canvas, Offset(x + 6, y + 3));
+      }
+      return;
+    }
+
+    const amber = Color(0xFFFFB300);
+    final aimPaint = Paint()
+      ..color = amber.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+    canvas.drawCircle(pos, 5.5, aimPaint);
+    canvas.drawLine(pos - const Offset(9, 0), pos - const Offset(3, 0), aimPaint);
+    canvas.drawLine(pos + const Offset(3, 0), pos + const Offset(9, 0), aimPaint);
+    canvas.drawLine(pos - const Offset(0, 9), pos - const Offset(0, 3), aimPaint);
+    canvas.drawLine(pos + const Offset(0, 3), pos + const Offset(0, 9), aimPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DesktopSnapPointerPainter oldDelegate) =>
+      oldDelegate.cursorScreen != cursorScreen ||
+      oldDelegate.snapType != snapType ||
+      oldDelegate.snapLabel != snapLabel;
 }

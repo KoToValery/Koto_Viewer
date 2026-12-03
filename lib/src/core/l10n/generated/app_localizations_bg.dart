@@ -14869,4 +14869,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String desktopStatusSelectedCount(int count) {
     return '$count избр.';
   }
+
+  @override
+  String get architect3dSpotZHint =>
+      'Докоснете Кота Z за редакция или терена за нова';
+
+  @override
+  String get architect3dSpotZMoveHint =>
+      'Докоснете терена за преместване на Кота Z';
 }

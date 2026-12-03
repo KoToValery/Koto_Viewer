@@ -1082,4 +1082,120 @@ END-ISO-10303-21;
       expect(opened, ['w']);
     });
   }
+
+  testWidgets('phone 3D SpotZ command shows manual spots with offset leader tap selection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var siteProject = ArchitectProject.starterWithCatalog(
+      name: '3D SpotZ Test',
+      storeyCount: 1,
+    );
+    siteProject = siteProject.copyWith(
+      activeStoreyId: siteProject.siteStorey!.id,
+      existingTerrain: const ArchitectTerrainSurface(
+        state: ArchitectTerrainState.existing,
+        datumElevation: 100.0,
+        boundaries: [
+          ArchitectTerrainBoundary(
+            id: 'bnd_outer',
+            polygon: [
+              Offset(0, 0),
+              Offset(20, 0),
+              Offset(20, 20),
+              Offset(0, 20),
+            ],
+          ),
+        ],
+        spots: [
+          ArchitectTerrainSpot(
+            id: 'terr_spot_manual',
+            position: Offset(10, 10),
+            elevation: 2.5,
+            rawAbsoluteElevation: 102.5,
+            manual: true,
+          ),
+          ArchitectTerrainSpot(
+            id: 'terr_topo_pt_1',
+            position: Offset(4, 4),
+            elevation: 1.0,
+            manual: false,
+          ),
+        ],
+      ),
+    );
+
+    final controller = Cad3DController()..setPreset(Cad3DViewPreset.isometric);
+    addTearDown(controller.dispose);
+    final edited = <String>[];
+    final deleted = <String>[];
+    final props = <String>[];
+
+    await tester.pumpWidget(
+      host(
+        Architect3dViewport(
+          project: siteProject,
+          controller: controller,
+          onProperties: props.add,
+          onEditSpotElevation: (id) async => edited.add(id),
+          onDeleteSpot: (id) async => deleted.add(id),
+          onMoveSpot: (_, _) async {},
+          onAddSpot: (_, _) async {},
+        ),
+        language: 'en',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final spotZBtn = find.byKey(const ValueKey('architect-3d-spot-z'));
+    expect(spotZBtn, findsOneWidget);
+    await tester.tap(spotZBtn);
+    await tester.pumpAndSettle();
+
+    final input = find.byKey(const ValueKey('cad-3d-input'));
+    final size = tester.getSize(input);
+    final mesh = painter(tester).mesh;
+    final projection = Cad3DProjection(
+      camera: controller.camera,
+      bounds: mesh.bounds,
+      viewport: size,
+    );
+    final markers = Architect3dAnnotationPainter.layoutSpotMarkers(
+      projection: projection,
+      project: siteProject,
+      size: size,
+      compactTouch: true,
+      stateFilter: null,
+    );
+    expect(markers.map((m) => m.spot.id), ['terr_spot_manual']);
+    final leaderHandleScreen = tester.getTopLeft(input) + markers.single.handle;
+
+    // Quick touch tap directly on the offset leader handle dot selects SpotZ on phone.
+    await tester.tapAt(leaderHandleScreen, kind: PointerDeviceKind.touch);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+    final editZMenu = find.byKey(const ValueKey('architect-radial-edit'));
+    final deleteMenu = find.byKey(const ValueKey('architect-radial-delete'));
+    expect(editZMenu, findsOneWidget);
+    expect(deleteMenu, findsOneWidget);
+
+    await tester.tap(editZMenu);
+    await tester.pumpAndSettle();
+    expect(edited, ['terr_spot_manual']);
+
+    // Re-tap leader handle and verify Delete triggers onDeleteSpot.
+    await tester.tapAt(leaderHandleScreen, kind: PointerDeviceKind.touch);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteMenu);
+    await tester.pumpAndSettle();
+    expect(deleted, ['terr_spot_manual']);
+    expect(tester.takeException(), isNull);
+  });
 }

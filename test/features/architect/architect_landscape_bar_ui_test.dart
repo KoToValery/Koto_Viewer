@@ -3,14 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_3d_annotations.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_landscape_painter_helper.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_candidate_picker.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_landscape_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_pathway_properties_dialog.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_viewport.dart';
 import 'package:kotoview/src/features/bim_projects/models/bim_work_project.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_picking.dart';
+import 'package:kotoview/src/features/cad_3d/widgets/cad_3d_viewport.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'architect_elevation_ui_test.dart' as qa;
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -725,6 +731,255 @@ void main() {
       await tester.pumpAndSettle();
       expect(ctrl.project.existingTerrain.spots, hasLength(1));
 
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Windows mouse hover shows visible snap and cursor changes for SpotZ, level and dimension',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var initial = ArchitectProject.starterWithCatalog(
+        name: 'Desktop Snap Test',
+        storeyCount: 1,
+      );
+      final siteId = initial.siteStorey!.id;
+      initial = initial
+          .updateActiveStorey(
+            initial.activeStorey.copyWith(
+              walls: const [
+                ArchitectWall(
+                  id: 'w1',
+                  startPoint: Offset(0, 0),
+                  endPoint: Offset(10, 0),
+                ),
+              ],
+            ),
+          )
+          .copyWith(activeStoreyId: siteId)
+          .copyWith(
+            existingTerrain: const ArchitectTerrainSurface(
+              state: ArchitectTerrainState.existing,
+              datumElevation: 100.0,
+              boundaries: [
+                ArchitectTerrainBoundary(
+                  id: 'bnd_1',
+                  polygon: [
+                    Offset(0, 0),
+                    Offset(12, 0),
+                    Offset(12, 12),
+                    Offset(0, 12),
+                  ],
+                ),
+              ],
+              spots: [
+                ArchitectTerrainSpot(
+                  id: 'terr_spot_hover',
+                  position: Offset(5, 5),
+                  elevation: 1.5,
+                  rawAbsoluteElevation: 101.5,
+                  hostBoundaryId: 'bnd_1',
+                  manual: true,
+                ),
+              ],
+            ),
+          );
+      final ctrl = ArchitectCommandController(initial);
+      addTearDown(ctrl.dispose);
+
+      await workspace.open(tester, ctrl);
+
+      final snapOverlay = find.byKey(
+        const ValueKey('architect-desktop-snap-pointer'),
+      );
+      MouseCursor viewportCursor() =>
+          tester.widget<ArchitectViewport>(find.byType(ArchitectViewport)).cursor;
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(3, 3)),
+      );
+      await tester.pump();
+
+      Future<void> selectCategoryTool(String category, ArchitectTool tool) async {
+        await tester.tap(find.byKey(const ValueKey('architect-tool-category')));
+        await tester.pumpAndSettle();
+        final cat = find.byKey(ValueKey('architect-category-$category'));
+        await tester.ensureVisible(cat);
+        await tester.tap(cat);
+        await tester.pumpAndSettle();
+        final toolBtn = find.byKey(ValueKey('architect-tool-${tool.name}'));
+        await tester.ensureVisible(toolBtn);
+        await tester.tap(toolBtn);
+        await tester.pumpAndSettle();
+      }
+
+      // 1. Dimension tool: unsnapped -> precise, near boundary corner (0,0) -> cell + snap overlay.
+      await selectCategoryTool('annotations', ArchitectTool.dimension);
+      await mouse.moveTo(workspace.screen(tester, const Offset(3, 3)));
+      await tester.pump();
+      expect(snapOverlay, findsOneWidget);
+      expect(viewportCursor(), SystemMouseCursors.precise);
+
+      await mouse.moveTo(workspace.screen(tester, const Offset(0.05, 0.05)));
+      await tester.pump();
+      expect(snapOverlay, findsOneWidget);
+      expect(viewportCursor(), SystemMouseCursors.cell);
+      expect(workspace.overlay(tester).activeSnapLabel, isNotNull);
+
+      // 2. Level (elevation mark) tool: near corner (12,0) -> cell + visible snap.
+      await selectCategoryTool('annotations', ArchitectTool.level);
+      await mouse.moveTo(workspace.screen(tester, const Offset(11.95, 0.05)));
+      await tester.pump();
+      expect(snapOverlay, findsOneWidget);
+      expect(viewportCursor(), SystemMouseCursors.cell);
+      expect(workspace.overlay(tester).activeSnapLabel, isNotNull);
+
+      // 3. Switch back to Select: hovering SpotZ gives click cursor; selecting it reveals Spot Z chip.
+      await selectCategoryTool('selection', ArchitectTool.select);
+      await mouse.moveTo(workspace.screen(tester, const Offset(5, 5)));
+      await tester.pump();
+      expect(viewportCursor(), SystemMouseCursors.click);
+      await tester.tapAt(
+        workspace.screen(tester, const Offset(5, 5)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+
+      await _tapChip(tester, ArchitectTerrainDraftMode.spot.label(_l10n(tester)));
+      await tester.pumpAndSettle();
+
+      await mouse.moveTo(workspace.screen(tester, const Offset(11.95, 0.05)));
+      await tester.pump();
+      expect(snapOverlay, findsOneWidget);
+      expect(viewportCursor(), SystemMouseCursors.cell);
+
+      await mouse.moveTo(workspace.screen(tester, const Offset(5, 5)));
+      await tester.pump();
+      expect(viewportCursor(), SystemMouseCursors.click);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Workspace 3D SpotZ command edits elevation and deletes SpotZ with undo',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var initial = ArchitectProject.starterWithCatalog(
+        name: 'Workspace 3D SpotZ',
+        storeyCount: 1,
+      );
+      initial = initial.copyWith(
+        activeStoreyId: initial.siteStorey!.id,
+        existingTerrain: const ArchitectTerrainSurface(
+          state: ArchitectTerrainState.existing,
+          datumElevation: 100.0,
+          boundaries: [
+            ArchitectTerrainBoundary(
+              id: 'bnd_1',
+              polygon: [
+                Offset(0, 0),
+                Offset(20, 0),
+                Offset(20, 20),
+                Offset(0, 20),
+              ],
+            ),
+          ],
+          spots: [
+            ArchitectTerrainSpot(
+              id: 'terr_spot_3d',
+              position: Offset(10, 10),
+              elevation: 2.5,
+              rawAbsoluteElevation: 102.5,
+              hostBoundaryId: 'bnd_1',
+              manual: true,
+            ),
+          ],
+        ),
+      );
+      final ctrl = ArchitectCommandController(initial);
+      addTearDown(ctrl.dispose);
+
+      await workspace.open(tester, ctrl);
+      await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('architect-3d-spot-z')));
+      await tester.pumpAndSettle();
+
+      final input = find.byKey(const ValueKey('cad-3d-input'));
+      final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
+      final size = tester.getSize(input);
+      final projection = Cad3DProjection(
+        camera: view.controller.camera,
+        bounds: view.mesh.bounds,
+        viewport: size,
+      );
+      final markers = Architect3dAnnotationPainter.layoutSpotMarkers(
+        projection: projection,
+        project: ctrl.project,
+        size: size,
+        compactTouch: true,
+        stateFilter: null,
+      );
+      expect(markers.map((m) => m.spot.id), ['terr_spot_3d']);
+      final handleScreen = tester.getTopLeft(input) + markers.single.handle;
+
+      await tester.tapAt(handleScreen, kind: PointerDeviceKind.touch);
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('architect-radial-edit')));
+      await tester.pumpAndSettle();
+      for (final key in ['1', '0', '6', '.', '7', '5']) {
+        await tester.tap(find.byKey(ValueKey('bim-number-key-$key')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+      await tester.pumpAndSettle();
+
+      expect(
+        ctrl.project.existingTerrain.spots.single.rawAbsoluteElevation,
+        closeTo(106.75, 1e-4),
+      );
+
+      // Re-select updated 3D handle position and delete from 3D, then undo restores.
+      final updatedView = tester.widget<Cad3DViewport>(
+        find.byType(Cad3DViewport),
+      );
+      final updatedMarkers = Architect3dAnnotationPainter.layoutSpotMarkers(
+        projection: Cad3DProjection(
+          camera: updatedView.controller.camera,
+          bounds: updatedView.mesh.bounds,
+          viewport: tester.getSize(input),
+        ),
+        project: ctrl.project,
+        size: tester.getSize(input),
+        compactTouch: true,
+        stateFilter: null,
+      );
+      final updatedHandleScreen =
+          tester.getTopLeft(input) + updatedMarkers.single.handle;
+      await tester.tapAt(updatedHandleScreen, kind: PointerDeviceKind.touch);
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-radial-delete')));
+      await tester.pumpAndSettle();
+      expect(ctrl.project.existingTerrain.spots, isEmpty);
+
+      ctrl.undo();
+      await tester.pumpAndSettle();
+      expect(ctrl.project.existingTerrain.spots, hasLength(1));
       expect(tester.takeException(), isNull);
     },
   );

@@ -14820,4 +14820,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String desktopStatusSelectedCount(int count) {
     return '$count selected';
   }
+
+  @override
+  String get architect3dSpotZHint =>
+      'Tap Spot Z to edit, or tap terrain to add';
+
+  @override
+  String get architect3dSpotZMoveHint => 'Tap terrain to move Spot Z';
 }
