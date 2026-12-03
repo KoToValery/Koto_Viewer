@@ -47,7 +47,7 @@ class ArchitectWallArcDimensionOverlay extends StatelessWidget {
       final a = toScreen(start), b = toScreen(arc.midpoint);
       final preferred = radius
           ? b + const Offset(24, -28)
-          : (a + b) / 2 + const Offset(42, 0);
+          : (a + b) / 2 + const Offset(68, 0);
       final available = Rect.fromLTRB(
         8,
         104,
