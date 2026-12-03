@@ -5041,5 +5041,6 @@
   "desktopStatusSnapShort": "Прилепване",
   "desktopStatusSelectedCount": "{count} избр.",
   "architect3dSpotZHint": "Докоснете Кота Z за редакция или терена за нова",
-  "architect3dSpotZMoveHint": "Докоснете терена за преместване на Кота Z"
+  "architect3dSpotZMoveHint": "Докоснете терена за преместване на Кота Z",
+  "architect3dLevelMoveHint": "Докоснете 3D повърхност за преместване на котата"
 }

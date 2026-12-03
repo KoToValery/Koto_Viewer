@@ -26927,6 +26927,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap terrain to move Spot Z'**
   String get architect3dSpotZMoveHint;
+
+  /// Status hint in 3D view while picking a new 3D surface point for an elevation mark
+  ///
+  /// In en, this message translates to:
+  /// **'Tap 3D surface to move level mark'**
+  String get architect3dLevelMoveHint;
 }
 
 class _AppLocalizationsDelegate

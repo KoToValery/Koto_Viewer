@@ -45449,13 +45449,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     onProperties: _show3dProperties,
     selectionSettingsBuilder: selectionSettingsBuilder,
     onPlaceLevel: _place3dLevel,
+    onEditLevelElevation: _edit3dLevelElevation,
+    onMoveLevel: _move3dLevel,
+    onDeleteLevel: _delete3dLevel,
     onEditSpotElevation: _edit3dSpotElevation,
     onDeleteSpot: _delete3dSpot,
     onMoveSpot: _move3dSpot,
     onAddSpot: _add3dSpot,
   );
 
-  // --- SUBSECTION: [TAG:VIEW_3D_LEVELS] Place persistent level marks in 3D ---
+  // --- SUBSECTION: [TAG:VIEW_3D_LEVELS] Place, edit, move & delete persistent level marks in 3D ---
   void _place3dLevel(Offset position, double elevation) {
     final document = _modelCommands.project;
     _modelCommands.commit(
@@ -45467,6 +45470,77 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             position: position,
             elevation: elevation,
           ),
+        ],
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    HapticFeedback.lightImpact();
+  }
+
+  Future<void> _edit3dLevelElevation(String levelId) async {
+    final document = _modelCommands.project;
+    final marker =
+        document.elevationMarkers3d.where((m) => m.id == levelId).firstOrNull;
+    if (marker == null) return;
+    final l = context.l10n;
+    final unit = document.levelUnits;
+    final decimals = document.levelDecimals;
+    final pickedInUnit = await BimNumericKeypad.showInputDialog(
+      context,
+      title: l.architectToolLevel,
+      initialText: formatArchitectNumericValue(
+        unit.toUnit(marker.elevation),
+        decimals: decimals,
+      ),
+      unitLabel: unit.symbol,
+      decimals: decimals,
+      allowNegative: true,
+    );
+    if (!mounted || pickedInUnit == null) return;
+    final latest = _modelCommands.project;
+    if (!latest.elevationMarkers3d.any((m) => m.id == levelId)) return;
+    final elevation = unit.fromUnit(pickedInUnit);
+    _commit3dProperties(
+      latest.copyWith(
+        elevationMarkers3d: [
+          for (final m in latest.elevationMarkers3d)
+            m.id == levelId ? m.copyWith(elevation: elevation) : m,
+        ],
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    HapticFeedback.lightImpact();
+  }
+
+  Future<void> _move3dLevel(
+    String levelId,
+    Offset position,
+    double elevation,
+  ) async {
+    final document = _modelCommands.project;
+    if (!document.elevationMarkers3d.any((m) => m.id == levelId)) return;
+    _commit3dProperties(
+      document.copyWith(
+        elevationMarkers3d: [
+          for (final m in document.elevationMarkers3d)
+            m.id == levelId
+                ? m.copyWith(position: position, elevation: elevation)
+                : m,
+        ],
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    HapticFeedback.selectionClick();
+  }
+
+  Future<void> _delete3dLevel(String levelId) async {
+    final document = _modelCommands.project;
+    if (!document.elevationMarkers3d.any((m) => m.id == levelId)) return;
+    _commit3dProperties(
+      document.copyWith(
+        elevationMarkers3d: [
+          for (final m in document.elevationMarkers3d)
+            if (m.id != levelId) m,
         ],
       ),
     );

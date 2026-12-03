@@ -33,6 +33,10 @@ class Architect3dViewport extends StatefulWidget {
   final ValueChanged<String>? onProperties;
   final Widget? Function(String elementId)? selectionSettingsBuilder;
   final void Function(Offset position, double elevation)? onPlaceLevel;
+  final Future<void> Function(String levelId)? onEditLevelElevation;
+  final Future<void> Function(String levelId)? onDeleteLevel;
+  final Future<void> Function(String levelId, Offset position, double elevation)?
+      onMoveLevel;
   final Future<void> Function(String spotId)? onEditSpotElevation;
   final Future<void> Function(String spotId)? onDeleteSpot;
   final Future<void> Function(String spotId, Offset position)? onMoveSpot;
@@ -46,6 +50,9 @@ class Architect3dViewport extends StatefulWidget {
     this.onProperties,
     this.selectionSettingsBuilder,
     this.onPlaceLevel,
+    this.onEditLevelElevation,
+    this.onDeleteLevel,
+    this.onMoveLevel,
     this.onEditSpotElevation,
     this.onDeleteSpot,
     this.onMoveSpot,
@@ -69,15 +76,22 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
   String? _selectedSpotZId;
   String? _movingSpotZId;
   String? _hoveredSpotZId;
+  String? _selectedLevelId;
+  String? _movingLevelId;
+  String? _hoveredLevelId;
+  String? _selectedMeasureId;
+  String? _hoveredMeasureId;
   Offset? _menuPosition;
   _PlacementTool? _placementTool;
   Vector3? _measureStart;
   Vector3? _measureEnd;
+  final List<Architect3dMeasureEntry> _measurements = [];
+  int _nextMeasureId = 0;
   Cad3DProjection? _lastProjection;
   Size _viewportSize = Size.zero;
   int? _spotTapPointer;
   Offset? _spotTapDownPos;
-  DateTime? _spotTapDownAt;
+  Duration? _spotTapDownTime;
   late final ArchitectProjectionLoader<_Scene> _loader =
       ArchitectProjectionLoader<_Scene>(() {
         if (mounted) setState(() => _setScene(_loader.data));
@@ -167,6 +181,11 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
       _movingSpotZId != null ||
       _isTerrainSelected;
 
+  bool get _hasSelectableAnnotations =>
+      _showSpotZMarkers ||
+      widget.project.elevationMarkers3d.isNotEmpty ||
+      _measurements.isNotEmpty;
+
   Cad3DProjection? _activeProjection() {
     if (_lastProjection != null) return _lastProjection;
     final scene = _scene;
@@ -179,30 +198,108 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     );
   }
 
-  Architect3dSpotMarker? _hitSpotZMarker(
+  static double _distToSegment(Offset p, Offset a, Offset b) {
+    final ab = b - a;
+    final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (lenSq <= 1e-6) return (p - a).distance;
+    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq)
+        .clamp(0.0, 1.0);
+    return (p - (a + ab * t)).distance;
+  }
+
+  ({String kind, String id, Offset handle})? _hitAnnotation(
     Offset position, {
     required bool compactTouch,
   }) {
-    if (!_showSpotZMarkers) return null;
+    if (!_hasSelectableAnnotations) return null;
     final projection = _activeProjection();
     if (projection == null || _viewportSize.isEmpty) return null;
-    final markers = Architect3dAnnotationPainter.layoutSpotMarkers(
+
+    final sharedHandles = <Offset>[];
+    final measureMarkers = Architect3dAnnotationPainter.layoutMeasureMarkers(
       projection: projection,
       project: widget.project,
       size: _viewportSize,
       compactTouch: compactTouch,
-      stateFilter: _spotStateFilter,
+      measurements: _measurements,
+      placedHandles: sharedHandles,
     );
+    final levelMarkers = Architect3dAnnotationPainter.layoutLevelMarkers(
+      projection: projection,
+      project: widget.project,
+      size: _viewportSize,
+      compactTouch: compactTouch,
+      placedHandles: sharedHandles,
+    );
+    final spotMarkers = _showSpotZMarkers
+        ? Architect3dAnnotationPainter.layoutSpotMarkers(
+            projection: projection,
+            project: widget.project,
+            size: _viewportSize,
+            compactTouch: compactTouch,
+            stateFilter: _spotStateFilter,
+            placedHandles: sharedHandles,
+          )
+        : const <Architect3dSpotMarker>[];
+
     final tol = compactTouch ? 24.0 : 15.0;
+    final segTol = compactTouch ? 16.0 : 9.0;
     final badgeInflate = compactTouch ? 6.0 : 3.0;
-    for (final marker in markers.reversed) {
-      if ((marker.handle - position).distance <= tol ||
-          (marker.anchor - position).distance <= tol ||
-          marker.badgeRect.inflate(badgeInflate).contains(position)) {
-        return marker;
+
+    // 1. Prioritize direct taps/hovers on the leader handle dots first so overlapping badges don't steal them.
+    for (final m in spotMarkers.reversed) {
+      if ((m.handle - position).distance <= tol) {
+        return (kind: 'spot', id: m.spot.id, handle: m.handle);
+      }
+    }
+    for (final m in levelMarkers.reversed) {
+      if ((m.handle - position).distance <= tol) {
+        return (kind: 'level', id: m.marker.id, handle: m.handle);
+      }
+    }
+    for (final m in measureMarkers.reversed) {
+      if ((m.handle - position).distance <= tol) {
+        return (kind: 'measure', id: m.id, handle: m.handle);
+      }
+    }
+
+    // 2. Fallback to anchors, badges, and line/stem segments.
+    for (final m in spotMarkers.reversed) {
+      if ((m.anchor - position).distance <= tol ||
+          m.badgeRect.inflate(badgeInflate).contains(position)) {
+        return (kind: 'spot', id: m.spot.id, handle: m.handle);
+      }
+    }
+    for (final m in levelMarkers.reversed) {
+      if ((m.anchor - position).distance <= tol ||
+          (m.elbow - position).distance <= tol ||
+          m.badgeRect.inflate(badgeInflate).contains(position) ||
+          _distToSegment(position, m.anchor, m.elbow) <= segTol ||
+          _distToSegment(position, m.elbow, m.handle) <= segTol) {
+        return (kind: 'level', id: m.marker.id, handle: m.handle);
+      }
+    }
+    for (final m in measureMarkers.reversed) {
+      if (m.badgeRect.inflate(badgeInflate).contains(position) ||
+          (m.p1 - position).distance <= tol ||
+          (m.p2 - position).distance <= tol ||
+          _distToSegment(position, m.anchor, m.handle) <= segTol ||
+          _distToSegment(position, m.p1, m.p2) <= segTol) {
+        return (kind: 'measure', id: m.id, handle: m.handle);
       }
     }
     return null;
+  }
+
+  void _selectAnnotation(({String kind, String id, Offset handle}) hit) {
+    setState(() {
+      _selectedId = null;
+      _selectedSpotZId = hit.kind == 'spot' ? hit.id : null;
+      _selectedLevelId = hit.kind == 'level' ? hit.id : null;
+      _selectedMeasureId = hit.kind == 'measure' ? hit.id : null;
+      _menuPosition = hit.handle;
+      _updateHighlight();
+    });
   }
 
   void _togglePlacement(_PlacementTool tool) {
@@ -212,6 +309,11 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
       _selectedSpotZId = null;
       _movingSpotZId = null;
       _hoveredSpotZId = null;
+      _selectedLevelId = null;
+      _movingLevelId = null;
+      _hoveredLevelId = null;
+      _selectedMeasureId = null;
+      _hoveredMeasureId = null;
       _menuPosition = null;
       _updateHighlight();
       _measureStart = null;
@@ -226,6 +328,11 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
         _measureEnd = null;
       } else if (_measureStart!.distanceTo(point) > 1e-6) {
         _measureEnd = point;
+        _measurements.add((
+          id: 'meas-3d-${_nextMeasureId++}',
+          start: _measureStart!,
+          end: point,
+        ));
       }
     });
   }
@@ -260,14 +367,27 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
       setState(() => _movingSpotZId = null);
     }
 
-    final spotHit = _hitSpotZMarker(position, compactTouch: compactTouch);
-    if (spotHit != null) {
-      setState(() {
-        _selectedSpotZId = spotHit.spot.id;
-        _selectedId = null;
-        _menuPosition = spotHit.handle;
-        _updateHighlight();
-      });
+    if (_movingLevelId case final movingLevelId?) {
+      final hit = ray?.firstHit(scene.mesh.triangles, twoSided: twoSided);
+      if (hit != null) {
+        setState(() {
+          _movingLevelId = null;
+          _menuPosition = null;
+        });
+        widget.onMoveLevel?.call(
+          movingLevelId,
+          Offset(hit.point.x, hit.point.y),
+          hit.point.z,
+        );
+        return;
+      }
+      if (ray == null) return;
+      setState(() => _movingLevelId = null);
+    }
+
+    final annHit = _hitAnnotation(position, compactTouch: compactTouch);
+    if (annHit != null) {
+      _selectAnnotation(annHit);
       return;
     }
 
@@ -280,6 +400,8 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
       if (terrainState != null && widget.onAddSpot != null) {
         setState(() {
           _selectedSpotZId = null;
+          _selectedLevelId = null;
+          _selectedMeasureId = null;
           _menuPosition = null;
         });
         widget.onAddSpot!(Offset(hit.point.x, hit.point.y), terrainState);
@@ -289,6 +411,8 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
 
     setState(() {
       _selectedSpotZId = null;
+      _selectedLevelId = null;
+      _selectedMeasureId = null;
       _menuPosition = id == null ? null : position;
       if (_selectedId != id) {
         _selectedId = id;
@@ -356,6 +480,15 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
             null) {
       _selectedSpotZId = null;
       _movingSpotZId = null;
+      _menuPosition = null;
+    }
+    if (_selectedLevelId != null &&
+        !widget.project.elevationMarkers3d.any(
+          (m) => m.id == _selectedLevelId,
+        )) {
+      _selectedLevelId = null;
+      _movingLevelId = null;
+      _hoveredLevelId = null;
       _menuPosition = null;
     }
     if (!identical(oldWidget.project.storeys, widget.project.storeys) ||
@@ -462,6 +595,8 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     final mesh = _highlightedMesh ?? _scene?.mesh;
     final selectedId = _selectedId;
     final selectedSpotZId = _selectedSpotZId;
+    final selectedLevelId = _selectedLevelId;
+    final selectedMeasureId = _selectedMeasureId;
     final menuPosition = _menuPosition;
     final settings = selectedId == null
         ? null
@@ -473,6 +608,8 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     final showSpotZ = _showSpotZMarkers;
     final String? statusMessage = _movingSpotZId != null
         ? l10n.architect3dSpotZMoveHint
+        : _movingLevelId != null
+        ? l10n.architect3dLevelMoveHint
         : spotZActive
         ? l10n.architect3dSpotZHint
         : !measuring
@@ -482,9 +619,13 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
         : measureEnd == null
         ? l10n.cad3dSecondPoint
         : widget.project.formatLength(measureStart.distanceTo(measureEnd));
-    final MouseCursor cursor = _movingSpotZId != null
+    final hasHoverAnnotation =
+        _hoveredSpotZId != null ||
+        _hoveredLevelId != null ||
+        _hoveredMeasureId != null;
+    final MouseCursor cursor = (_movingSpotZId != null || _movingLevelId != null)
         ? SystemMouseCursors.precise
-        : _hoveredSpotZId != null
+        : hasHoverAnnotation
         ? SystemMouseCursors.click
         : spotZActive || _placementTool == _PlacementTool.level || measuring
         ? SystemMouseCursors.precise
@@ -497,20 +638,34 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
           onHover: compactTouch
               ? null
               : (event) {
-                  final hit = _hitSpotZMarker(
+                  final hit = _hitAnnotation(
                     event.localPosition,
                     compactTouch: false,
                   );
-                  final nextId = hit?.spot.id;
-                  if (nextId != _hoveredSpotZId) {
-                    setState(() => _hoveredSpotZId = nextId);
+                  final nextSpot = hit?.kind == 'spot' ? hit!.id : null;
+                  final nextLevel = hit?.kind == 'level' ? hit!.id : null;
+                  final nextMeasure = hit?.kind == 'measure' ? hit!.id : null;
+                  if (nextSpot != _hoveredSpotZId ||
+                      nextLevel != _hoveredLevelId ||
+                      nextMeasure != _hoveredMeasureId) {
+                    setState(() {
+                      _hoveredSpotZId = nextSpot;
+                      _hoveredLevelId = nextLevel;
+                      _hoveredMeasureId = nextMeasure;
+                    });
                   }
                 },
           onExit: compactTouch
               ? null
               : (_) {
-                  if (_hoveredSpotZId != null) {
-                    setState(() => _hoveredSpotZId = null);
+                  if (_hoveredSpotZId != null ||
+                      _hoveredLevelId != null ||
+                      _hoveredMeasureId != null) {
+                    setState(() {
+                      _hoveredSpotZId = null;
+                      _hoveredLevelId = null;
+                      _hoveredMeasureId = null;
+                    });
                   }
                 },
           child: Stack(
@@ -524,43 +679,39 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                       onPointerDown: (event) {
                         if (!compactTouch ||
                             event.kind != PointerDeviceKind.touch ||
-                            !_showSpotZMarkers) {
+                            !_hasSelectableAnnotations) {
                           _spotTapPointer = null;
                           return;
                         }
                         _spotTapPointer = event.pointer;
                         _spotTapDownPos = event.localPosition;
-                        _spotTapDownAt = DateTime.now();
+                        _spotTapDownTime = event.timeStamp;
                       },
                       onPointerUp: (event) {
                         final pointer = _spotTapPointer;
                         final downPos = _spotTapDownPos;
-                        final downAt = _spotTapDownAt;
+                        final downTime = _spotTapDownTime;
                         _spotTapPointer = null;
                         if (pointer != event.pointer ||
                             downPos == null ||
-                            downAt == null ||
+                            downTime == null ||
                             !compactTouch ||
-                            !_showSpotZMarkers ||
-                            _movingSpotZId != null) {
+                            !_hasSelectableAnnotations ||
+                            _movingSpotZId != null ||
+                            _movingLevelId != null) {
                           return;
                         }
                         if ((event.localPosition - downPos).distance > 12.0 ||
-                            DateTime.now().difference(downAt) >=
+                            event.timeStamp - downTime >=
                                 BimPointerInteraction.placementHoldDuration) {
                           return;
                         }
-                        final spotHit = _hitSpotZMarker(
+                        final annHit = _hitAnnotation(
                           event.localPosition,
                           compactTouch: true,
                         );
-                        if (spotHit != null) {
-                          setState(() {
-                            _selectedSpotZId = spotHit.spot.id;
-                            _selectedId = null;
-                            _menuPosition = spotHit.handle;
-                            _updateHighlight();
-                          });
+                        if (annHit != null) {
+                          _selectAnnotation(annHit);
                         }
                       },
                       onPointerCancel: (_) => _spotTapPointer = null,
@@ -579,6 +730,7 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                       },
                       annotationPainter:
                           measureStart == null &&
+                              _measurements.isEmpty &&
                               widget.project.elevationMarkers3d.isEmpty &&
                               !showSpotZ
                           ? null
@@ -587,12 +739,16 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                               return Architect3dAnnotationPainter(
                                 projection: projection,
                                 project: widget.project,
-                                start: measureStart,
-                                end: measureEnd,
+                                start: measureEnd == null ? measureStart : null,
+                                measurements: _measurements,
                                 showSpotZ: showSpotZ,
                                 spotStateFilter: _spotStateFilter,
                                 selectedSpotId: selectedSpotZId,
                                 hoveredSpotId: _hoveredSpotZId,
+                                selectedMeasureId: selectedMeasureId,
+                                hoveredMeasureId: _hoveredMeasureId,
+                                selectedLevelId: selectedLevelId,
+                                hoveredLevelId: _hoveredLevelId,
                                 compactTouch: compactTouch,
                               );
                             },
@@ -806,6 +962,99 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                         default:
                           break;
                       }
+                    },
+                    onDismiss: () => setState(() => _menuPosition = null),
+                  ),
+                )
+              else if (!_loader.loading &&
+                  !_loader.failed &&
+                  selectedLevelId != null &&
+                  menuPosition != null)
+                Positioned.fill(
+                  child: ArchitectRadialMenu(
+                    center: menuPosition,
+                    availableOnly: true,
+                    settings: _spotRadialMenuSettings(l10n),
+                    items: [
+                      if (widget.onEditLevelElevation != null)
+                        ArchitectRadialMenuItem(
+                          action: BimEditAction.edit,
+                          icon: AppIconId.elevation,
+                          label: l10n.architectTerrainEditElevation,
+                          color: const Color(0xFF00E5FF),
+                        ),
+                      if (widget.onMoveLevel != null)
+                        ArchitectRadialMenuItem(
+                          action: BimEditAction.move,
+                          icon: BimEditActions.icon(BimEditAction.move),
+                          label: BimEditActions.contextLabel(
+                            BimEditAction.move,
+                            l10n,
+                          ),
+                          color: const Color(0xFFFFB300),
+                        ),
+                      if (widget.onDeleteLevel != null)
+                        ArchitectRadialMenuItem(
+                          action: BimEditAction.delete,
+                          icon: BimEditActions.icon(BimEditAction.delete),
+                          label: BimEditActions.contextLabel(
+                            BimEditAction.delete,
+                            l10n,
+                          ),
+                          color: Colors.redAccent,
+                        ),
+                    ],
+                    onActionSelected: (action) {
+                      setState(() => _menuPosition = null);
+                      switch (action) {
+                        case BimEditAction.edit:
+                          widget.onEditLevelElevation?.call(selectedLevelId);
+                        case BimEditAction.move:
+                          setState(() => _movingLevelId = selectedLevelId);
+                        case BimEditAction.delete:
+                          setState(() => _selectedLevelId = null);
+                          widget.onDeleteLevel?.call(selectedLevelId);
+                        default:
+                          break;
+                      }
+                    },
+                    onDismiss: () => setState(() => _menuPosition = null),
+                  ),
+                )
+              else if (!_loader.loading &&
+                  !_loader.failed &&
+                  selectedMeasureId != null &&
+                  menuPosition != null)
+                Positioned.fill(
+                  child: ArchitectRadialMenu(
+                    center: menuPosition,
+                    availableOnly: true,
+                    settings: _spotRadialMenuSettings(l10n),
+                    items: [
+                      ArchitectRadialMenuItem(
+                        action: BimEditAction.delete,
+                        icon: BimEditActions.icon(BimEditAction.delete),
+                        label: BimEditActions.contextLabel(
+                          BimEditAction.delete,
+                          l10n,
+                        ),
+                        color: Colors.redAccent,
+                      ),
+                    ],
+                    onActionSelected: (action) {
+                      setState(() {
+                        _menuPosition = null;
+                        if (action == BimEditAction.delete) {
+                          _measurements.removeWhere(
+                            (m) => m.id == selectedMeasureId,
+                          );
+                          _selectedMeasureId = null;
+                          if (_measurements.isEmpty) {
+                            _measureStart = null;
+                            _measureEnd = null;
+                          }
+                        }
+                      });
                     },
                     onDismiss: () => setState(() => _menuPosition = null),
                   ),

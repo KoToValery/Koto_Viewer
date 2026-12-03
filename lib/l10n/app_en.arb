@@ -8206,5 +8206,9 @@
   "architect3dSpotZMoveHint": "Tap terrain to move Spot Z",
   "@architect3dSpotZMoveHint": {
     "description": "Status hint in 3D view while picking a new terrain position for a Spot Z point"
+  },
+  "architect3dLevelMoveHint": "Tap 3D surface to move level mark",
+  "@architect3dLevelMoveHint": {
+    "description": "Status hint in 3D view while picking a new 3D surface point for an elevation mark"
   }
 }

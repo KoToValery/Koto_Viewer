@@ -14827,4 +14827,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architect3dSpotZMoveHint => 'Tap terrain to move Spot Z';
+
+  @override
+  String get architect3dLevelMoveHint => 'Tap 3D surface to move level mark';
 }

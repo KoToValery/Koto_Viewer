@@ -14877,4 +14877,8 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get architect3dSpotZMoveHint =>
       'Докоснете терена за преместване на Кота Z';
+
+  @override
+  String get architect3dLevelMoveHint =>
+      'Докоснете 3D повърхност за преместване на котата';
 }
