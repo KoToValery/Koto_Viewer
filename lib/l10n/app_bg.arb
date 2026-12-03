@@ -5051,5 +5051,15 @@
   "desktopStatusSelectedCount": "{count} избр.",
   "architect3dSpotZHint": "Докоснете Кота Z за редакция или терена за нова",
   "architect3dSpotZMoveHint": "Докоснете терена за преместване на Кота Z",
-  "architect3dLevelMoveHint": "Докоснете 3D повърхност за преместване на котата"
+  "architect3dLevelMoveHint": "Докоснете 3D повърхност за преместване на котата",
+  "architectAxisAutoAlignExtents": "Подравняване на краищата",
+  "architectAxisAutoAlignExtentsHelp": "Автоматично подравняване на краищата на успоредните оси",
+  "architectAxisAlignPromptTitle": "Подравняване на оста?",
+  "architectAxisAlignPromptMessage": "Да се подравнят ли краищата на новата ос по успоредните оси?",
+  "architectAxisAlignConfirm": "Подравни",
+  "architectAxisKeepDrawn": "Запази",
+  "architectAxisDistance": "Разстояние между оси",
+  "architectAxisBubbleStart": "Балон в началото",
+  "architectAxisBubbleEnd": "Балон в края",
+  "architectAxesFromWalls": "От стени"
 }

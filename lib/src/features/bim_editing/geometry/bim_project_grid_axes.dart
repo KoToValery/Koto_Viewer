@@ -72,13 +72,17 @@ class BimProjectGridAxes {
   static List<StructuralGridAxis> alignExtents(
     List<StructuralGridAxis> axes, {
     Set<String> preserveExtents = const {},
+    bool automaticOnly = true,
   }) {
     final result = axes.toList(), used = <int>{};
     bool automatic(StructuralGridAxis a) =>
-        a.id.startsWith('bim_axis_') || a.id.startsWith('axis_auto_');
+        !automaticOnly ||
+        a.id.startsWith('bim_axis_') ||
+        a.id.startsWith('axis_auto_');
     double dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
     for (var i = 0; i < axes.length; i++) {
       if (used.contains(i) ||
+          !axes[i].alignExtents ||
           !automatic(axes[i]) ||
           preserveExtents.contains(axes[i].id)) {
         continue;
@@ -86,7 +90,8 @@ class BimProjectGridAxes {
       final u = axes[i].direction;
       final group = [
         for (var j = i; j < axes.length; j++)
-          if (automatic(axes[j]) &&
+          if (axes[j].alignExtents &&
+              automatic(axes[j]) &&
               !preserveExtents.contains(axes[j].id) &&
               axes[i].isParallelTo(axes[j], toleranceRad: .001))
             j,

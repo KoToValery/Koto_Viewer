@@ -14,6 +14,7 @@ class BimGridAxis {
   /// Empty means a legacy/project-wide axis. Otherwise these floors supplied
   /// this shared alignment; the axis is a reference on every other floor.
   final List<String> sourceStoreyIds;
+  final bool alignExtents;
 
   const BimGridAxis({
     required this.id,
@@ -23,6 +24,7 @@ class BimGridAxis {
     this.bubbleAtStart = true,
     this.bubbleAtEnd = true,
     this.sourceStoreyIds = const [],
+    this.alignExtents = true,
   });
 
   double get length {
@@ -186,6 +188,7 @@ class BimGridAxis {
     bool? bubbleAtStart,
     bool? bubbleAtEnd,
     List<String>? sourceStoreyIds,
+    bool? alignExtents,
   }) {
     return BimGridAxis(
       id: id ?? this.id,
@@ -195,6 +198,7 @@ class BimGridAxis {
       bubbleAtStart: bubbleAtStart ?? this.bubbleAtStart,
       bubbleAtEnd: bubbleAtEnd ?? this.bubbleAtEnd,
       sourceStoreyIds: sourceStoreyIds ?? this.sourceStoreyIds,
+      alignExtents: alignExtents ?? this.alignExtents,
     );
   }
 
@@ -206,6 +210,7 @@ class BimGridAxis {
     'bubbleAtStart': bubbleAtStart,
     'bubbleAtEnd': bubbleAtEnd,
     if (sourceStoreyIds.isNotEmpty) 'sourceStoreyIds': sourceStoreyIds,
+    if (!alignExtents) 'alignExtents': alignExtents,
   };
 
   factory BimGridAxis.fromJson(Map<String, dynamic> json) {
@@ -225,6 +230,7 @@ class BimGridAxis {
       sourceStoreyIds: (json['sourceStoreyIds'] as List? ?? [])
           .whereType<String>()
           .toList(),
+      alignExtents: json['alignExtents'] as bool? ?? true,
     );
   }
 }

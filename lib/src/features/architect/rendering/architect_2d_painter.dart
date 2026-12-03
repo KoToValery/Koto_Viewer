@@ -252,6 +252,7 @@ class Architect2dPainter extends CustomPainter {
   final Offset? axisDraftStart;
   final Offset? axisDraftEnd;
   final String? axisDraftSnapLabel;
+  final bool drawAxisNeighborLabels;
 
   // Point-by-point zone drafting
   final List<Offset> zoneDraftingPoints;
@@ -406,6 +407,7 @@ class Architect2dPainter extends CustomPainter {
     this.axisDraftStart,
     this.axisDraftEnd,
     this.axisDraftSnapLabel,
+    this.drawAxisNeighborLabels = true,
     this.zoneDraftingPoints = const [],
     this.zoneDraftingCandidate,
     this.zoneOrthoGuide,
@@ -841,6 +843,7 @@ class Architect2dPainter extends CustomPainter {
         zoomScale: zoomScale,
         palette: palette,
         visibleRect: viewport?.visibleRect,
+        drawLabels: drawAxisNeighborLabels,
       );
       if (activeTool == ArchitectTool.hatch && slabDraftPoints.length >= 2 &&
           (slabCandidatePoint != null || slabDraftPoints.length >= 3)) {

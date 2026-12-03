@@ -135,6 +135,7 @@ class ArchitectGridAxisPainterHelper {
     if (draftStart != null && draftEnd != null) {
       _drawDraftingLine(
         canvas: canvas,
+        project: project,
         start: draftStart,
         end: draftEnd,
         snapLabel: draftSnapLabel,
@@ -151,6 +152,7 @@ class ArchitectGridAxisPainterHelper {
     required double zoomScale,
     required ArchitectCanvasPalette palette,
     Rect? visibleRect,
+    bool drawLabels = true,
   }) {
     final axis = project.gridAxes
         .where((a) => a.id == selectedAxisId)
@@ -178,6 +180,7 @@ class ArchitectGridAxisPainterHelper {
       for (final p in [origin, end]) {
         canvas.drawLine(p - tick, p + tick, paint);
       }
+      if (!drawLabels) continue;
       final tp = ArchitectTextPainter(
         text: TextSpan(
           text: project.formatLength(neighbor.distance.abs()),
@@ -275,8 +278,27 @@ class ArchitectGridAxisPainterHelper {
     }
   }
 
+  /// Formats a drafting direction vector's angle starting from 0° in both
+  /// directions (`+` clockwise / downward, `-` counter-clockwise / upward),
+  /// matching the signed wall angle convention (-180°..+180°).
+  static String formatSignedDegrees(Offset delta) {
+    if (delta.distanceSquared < 1e-12) return '0°';
+    var deg = math.atan2(delta.dy, delta.dx) * 180.0 / math.pi;
+    if (deg > 180.0) deg -= 360.0;
+    if (deg <= -180.0) deg += 360.0;
+    if (deg.abs() < 0.05) return '0°';
+    if ((deg.abs() - 180.0).abs() < 0.05) return '180°';
+    final absDeg = deg.abs();
+    final roundedInt = absDeg.roundToDouble();
+    final magText = (absDeg - roundedInt).abs() < 0.05
+        ? roundedInt.toStringAsFixed(0)
+        : absDeg.toStringAsFixed(1);
+    return deg > 0 ? '+$magText°' : '-$magText°';
+  }
+
   static void _drawDraftingLine({
     required Canvas canvas,
+    ArchitectProject? project,
     required Offset start,
     required Offset end,
     required double zoomScale,
@@ -297,14 +319,21 @@ class ArchitectGridAxisPainterHelper {
     canvas.drawCircle(start, 4.0 / pointDraftingScale, pointPaint);
     canvas.drawCircle(end, 4.0 / pointDraftingScale, pointPaint);
 
-    // Dimension length badge at midpoint
+    // Dimension length and signed angle badge at midpoint
     final mid = (start + end) / 2.0;
-    final dist = (end - start).distance;
+    final delta = end - start;
+    final dist = delta.distance;
     if (dist > 0.4) {
+      final lengthText = project != null
+          ? project.formatLength(dist)
+          : '${dist.toStringAsFixed(2)} m';
+      final angleText = formatSignedDegrees(delta);
+      final extraLabel =
+          snapLabel != null && snapLabel.isNotEmpty && !snapLabel.endsWith('°')
+              ? ' ($snapLabel)'
+              : '';
       final textSpan = TextSpan(
-        text: snapLabel != null
-            ? '${dist.toStringAsFixed(2)} m ($snapLabel)'
-            : '${dist.toStringAsFixed(2)} m',
+        text: '$lengthText • $angleText$extraLabel',
         style: TextStyle(
           color: Colors.white,
           fontFamily: 'ArchitectNoto',

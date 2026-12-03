@@ -14858,4 +14858,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architect3dLevelMoveHint => 'Tap 3D surface to move level mark';
+
+  @override
+  String get architectAxisAutoAlignExtents => 'Align Extents';
+
+  @override
+  String get architectAxisAutoAlignExtentsHelp =>
+      'Automatically align parallel axis extents';
+
+  @override
+  String get architectAxisAlignPromptTitle => 'Align Axis?';
+
+  @override
+  String get architectAxisAlignPromptMessage =>
+      'Align the new axis extents with parallel axes?';
+
+  @override
+  String get architectAxisAlignConfirm => 'Align';
+
+  @override
+  String get architectAxisKeepDrawn => 'Keep';
+
+  @override
+  String get architectAxisDistance => 'Axis Distance';
+
+  @override
+  String get architectAxisBubbleStart => 'Start Bubble';
+
+  @override
+  String get architectAxisBubbleEnd => 'End Bubble';
+
+  @override
+  String get architectAxesFromWalls => 'From Walls';
 }

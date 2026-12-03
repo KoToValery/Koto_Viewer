@@ -14909,4 +14909,36 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get architect3dLevelMoveHint =>
       'Докоснете 3D повърхност за преместване на котата';
+
+  @override
+  String get architectAxisAutoAlignExtents => 'Подравняване на краищата';
+
+  @override
+  String get architectAxisAutoAlignExtentsHelp =>
+      'Автоматично подравняване на краищата на успоредните оси';
+
+  @override
+  String get architectAxisAlignPromptTitle => 'Подравняване на оста?';
+
+  @override
+  String get architectAxisAlignPromptMessage =>
+      'Да се подравнят ли краищата на новата ос по успоредните оси?';
+
+  @override
+  String get architectAxisAlignConfirm => 'Подравни';
+
+  @override
+  String get architectAxisKeepDrawn => 'Запази';
+
+  @override
+  String get architectAxisDistance => 'Разстояние между оси';
+
+  @override
+  String get architectAxisBubbleStart => 'Балон в началото';
+
+  @override
+  String get architectAxisBubbleEnd => 'Балон в края';
+
+  @override
+  String get architectAxesFromWalls => 'От стени';
 }

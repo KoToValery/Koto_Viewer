@@ -356,11 +356,7 @@ import '../services/architect_zone_tool.dart';
 
 import '../models/architect_wall_type.dart';
 
-import '../widgets/architect_grid_axis_bar.dart';
-
 import '../widgets/architect_grid_axis_offset_dialog.dart';
-
-import '../widgets/architect_grid_axis_properties_card.dart';
 
 import '../widgets/architect_project_wizard_dialog.dart';
 
@@ -11210,6 +11206,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   String? _wallEndpointClearanceId;
   String? _activeWallClearanceKey;
+  String? _activeAxisDistanceKey;
 
   void _setSelectionMove(ArchitectSelectionMoveAction action) {
     if (action == ArchitectSelectionMoveAction.free) {
@@ -11536,6 +11533,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Offset _constrainMoveDelta(Offset delta, Set<String> ids) {
+
+    if (ids.length == 1) {
+      final axis = (_elementMoveOriginal ?? _project).gridAxes
+          .where((a) => ids.contains(a.id))
+          .firstOrNull;
+      if (axis != null) {
+        final normal = axis.normal;
+        return normal * (delta.dx * normal.dx + delta.dy * normal.dy);
+      }
+    }
 
     if (!_transverseMove || ids.length != 1) return delta;
 
@@ -19463,6 +19470,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       // If axis drafting is in progress, commit it
 
       if (_axisTool.isDrafting) {
+        final previousAxes = _project.gridAxes;
 
         _axisTool.updateDrafting(
 
@@ -19492,8 +19500,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           setState(() => _commands.commit(updatedProj, applyDraftingDefaults: true),
           );
+          _saveBiMProjectIfAttached();
 
           HapticFeedback.mediumImpact();
+
+          final alignedCandidate = ArchitectGridAxisTool.alignNewAxis(
+            newAxis,
+            previousAxes,
+          );
+          if ((alignedCandidate.start - newAxis.start).distance > 1e-4 ||
+              (alignedCandidate.end - newAxis.end).distance > 1e-4) {
+            unawaited(_promptAlignNewAxisExtents(newAxis));
+          }
 
         }
 
@@ -24508,6 +24526,234 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (mounted) setState(() => _activeWallClearanceKey = null);
   }
 
+  Widget _buildAxisDistanceOverlay() => Positioned.fill(
+    child: AnimatedBuilder(
+      animation: Listenable.merge([
+        _viewport,
+        _previewRevision,
+        UiSettingsService.contextMenu,
+      ]),
+      builder: (context, _) {
+        final selectedId = _axisTool.selectedAxisId;
+        if (!_commands.isPlan ||
+            _is3DView ||
+            _printPreview ||
+            selectedId == null ||
+            _effectiveSelection.length != 1 ||
+            !_effectiveSelection.contains(selectedId) ||
+            _axisTool.isMovingAxis ||
+            _axisTool.isDraggingHandle ||
+            _axisTool.isOffsettingWithDrag ||
+            _dragController.isActive ||
+            _rotationSource != null ||
+            _mirrorActive ||
+            _splitActive ||
+            _commandPreview != null ||
+            _multiSelect ||
+            _newPointTargetId != null ||
+            _viewport.size.width < 104 ||
+            _viewport.size.height < 180) {
+          return const SizedBox.shrink();
+        }
+        final axis = _project.gridAxes
+            .where((a) => a.id == selectedId)
+            .firstOrNull;
+        if (axis == null) return const SizedBox.shrink();
+        final neighbors = ArchitectAxisGeometry.neighbors(
+          axis,
+          _project.gridAxes,
+        );
+        if (neighbors.isEmpty) return const SizedBox.shrink();
+        final visible = _viewport.visibleRect;
+        final along = ArchitectAxisGeometry.dot(
+          visible.center - axis.start,
+          axis.direction,
+        ).clamp(0.0, axis.length);
+        final origin = axis.start + axis.direction * along;
+        final available = Rect.fromLTRB(
+          8,
+          64,
+          _viewport.size.width - 8,
+          _viewport.size.height - 80,
+        );
+        final ignore =
+            _radialMenuScreenPosition != null ||
+            _multiSelect ||
+            _marqueeTool.isDrafting;
+        return Stack(
+          children: [
+            for (final neighbor in neighbors)
+              () {
+                final originScreen = _viewport.toScreen(origin);
+                final end = origin + axis.normal * neighbor.distance;
+                final endScreen = _viewport.toScreen(end);
+                final mid = (originScreen + endScreen) / 2;
+                final text = _project.formatLength(neighbor.distance.abs());
+                final tp = TextPainter(
+                  text: TextSpan(
+                    text: text,
+                    style: const TextStyle(
+                      color: Color(0xff20252a),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  textDirection: TextDirection.ltr,
+                )..layout();
+                final width = math.max(32.0, tp.width + 10.0);
+                final height = math.max(22.0, tp.height + 6.0);
+                final dimVec = endScreen - originScreen;
+                final dimLen = dimVec.distance;
+                final Offset badgeCenter;
+                if (dimLen >= width + 14) {
+                  badgeCenter = mid;
+                } else if (dimLen > 1e-4) {
+                  badgeCenter = endScreen + (dimVec / dimLen) * (width / 2 + 6);
+                } else {
+                  badgeCenter = endScreen + Offset(0, -height / 2 - 12);
+                }
+                final left = (badgeCenter.dx - width / 2)
+                    .clamp(
+                      available.left,
+                      math.max(available.left, available.right - width),
+                    )
+                    .toDouble();
+                final top = (badgeCenter.dy - height / 2)
+                    .clamp(
+                      available.top,
+                      math.max(available.top, available.bottom - height),
+                    )
+                    .toDouble();
+                final keyId = neighbor.axis.id;
+                final active = _activeAxisDistanceKey == keyId;
+                return Positioned(
+                  left: left,
+                  top: top,
+                  width: width,
+                  height: height,
+                  child: IgnorePointer(
+                    ignoring: ignore,
+                    child: Tooltip(
+                      message: context.l10n.architectAxisDistance,
+                      child: Material(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                          side: BorderSide(
+                            color: active
+                                ? const Color(0xff006e91)
+                                : const Color(0xff78818a),
+                            width: .7,
+                          ),
+                        ),
+                        child: InkWell(
+                          key: ValueKey('axis-distance-$keyId'),
+                          onTapDown: (_) =>
+                              setState(() => _activeAxisDistanceKey = keyId),
+                          onTapCancel: () =>
+                              setState(() => _activeAxisDistanceKey = null),
+                          onTap: () {
+                            setState(() => _radialMenuScreenPosition = null);
+                            _editAxisNeighborDistance(axis, neighbor);
+                          },
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  text,
+                                  style: const TextStyle(
+                                    color: Color(0xff20252a),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }(),
+          ],
+        );
+      },
+    ),
+  );
+
+  void _editAxisNeighborDistance(
+    StructuralGridAxis axis,
+    ({StructuralGridAxis axis, double distance}) neighbor,
+  ) {
+    var distance = neighbor.distance.abs();
+    final source = _project;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: SizedBox(
+          width: 220,
+          child: ArchitectWallDraftingPanel(
+            title: context.l10n.architectAxisDistance,
+            endLabel: context.l10n.save,
+            length: _project.units.toUnit(distance),
+            unit: _project.units.symbol,
+            decimals: _project.distanceDecimals,
+            minimumLength: _project.units.toUnit(0.01),
+            keypadInitiallyOpen: true,
+            showContinue: false,
+            showDirection: false,
+            onLength: (value) => distance = _project.units.fromUnit(value),
+            onEnd: () {
+              Navigator.of(dialogContext).pop();
+              if (!mounted || !identical(source, _project)) return;
+              final current = _project.gridAxes
+                  .where((a) => a.id == axis.id)
+                  .firstOrNull;
+              if (current == null || distance < 0.01) return;
+              final sign = neighbor.distance >= 0 ? 1.0 : -1.0;
+              final delta =
+                  current.normal * (neighbor.distance - sign * distance);
+              if (delta.distance < 1e-9) return;
+              final moved = current.copyWith(
+                start: current.start + delta,
+                end: current.end + delta,
+              );
+              final updatedAxes = _axisTool.autoAlignExtents
+                  ? ArchitectGridAxisTool.alignParallelAxes(
+                      _project.gridAxes,
+                      moved,
+                    )
+                  : [
+                      for (final a in _project.gridAxes)
+                        a.id == moved.id ? moved : a,
+                    ];
+              final isBg = Localizations.localeOf(context).languageCode == 'bg';
+              final resequenced = ArchitectGridAxisTool.resequenceAxes(
+                updatedAxes,
+                isBg,
+              );
+              setState(() {
+                _commands.commit(_project.copyWithGridAxes(resequenced));
+              });
+              _saveBiMProjectIfAttached();
+              HapticFeedback.mediumImpact();
+            },
+            onCancel: () => Navigator.of(dialogContext).pop(),
+            onUnlock: () {},
+            onContinue: () {},
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      if (mounted) setState(() => _activeAxisDistanceKey = null);
+    });
+  }
+
   void _editWallClearance(ArchitectWallClearance gap) {
     if (gap.key.startsWith('column:')) {
       _editColumnClearance(gap);
@@ -28289,7 +28535,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (action == ArchitectRadialAction.rotate && _commands.isPlan &&
-        ArchitectRotation.supports(_project.activeStorey, _effectiveSelection,
+        ArchitectRotation.supportsProject(_project, _effectiveSelection,
         )) {
       _startRotation();
       return;
@@ -33347,7 +33593,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _startRotation() {
     _beginGeometryCommand(ArchitectRadialAction.rotate);
     final ids = Set<String>.of(_effectiveSelection);
-    if (!ArchitectRotation.supports(_project.activeStorey, ids)) return;
+    if (!ArchitectRotation.supportsProject(_project, ids)) return;
     final bounds = [for (final id in ids)
       if (ArchitectSelection.bounds(_project, id) case final Rect r) r,
     ];
@@ -33436,8 +33682,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ? null
           : _rotateUnderlay(source, underlay, pivot, angle);
     } else {
-      _elementMovePreview = source.updateActiveStorey(
-        ArchitectRotation.apply(source.activeStorey, _rotationIds, pivot, angle),
+      _elementMovePreview = ArchitectRotation.applyProject(
+        source,
+        _rotationIds,
+        pivot,
+        angle,
       );
     }
     _repaintPreview();
@@ -35399,6 +35648,88 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
       ]);
     } else {
+      final selectedAxes = _project.gridAxes
+          .where((a) => ids.contains(a.id))
+          .toList();
+      final onlyAxes =
+          selectedAxes.isNotEmpty && selectedAxes.length == ids.length;
+      if (onlyAxes) {
+        if (selectedAxes.length == 1) {
+          final axis = selectedAxes.single;
+          actions.add(
+            action(
+              'architect-selection-axis-offset',
+              l.offsetAction,
+              Icons.straighten_rounded,
+              () => _handleAxisOffset(axis),
+              primary: true,
+              color: accent,
+            ),
+          );
+        }
+        actions.add(
+          action(
+            'architect-selection-axis-rotate',
+            l.architectRadialRotate,
+            Icons.rotate_right,
+            _startRotation,
+            primary: true,
+            color: accent,
+            commandId: 'rotate',
+          ),
+        );
+        actions.add(
+          action(
+            'architect-selection-axis-auto-align',
+            l.architectAxisAutoAlignExtents,
+            Icons.vertical_align_center_rounded,
+            () => setState(_axisTool.toggleAutoAlignExtents),
+            primary: true,
+            color: _axisTool.autoAlignExtents ? accent : foreground,
+            tooltip: l.architectAxisAutoAlignExtentsHelp,
+          ),
+        );
+        if (selectedAxes.length == 1) {
+          final axis = selectedAxes.single;
+          actions.add(
+            action(
+              'architect-selection-axis-rename',
+              l.renameGridAxis,
+              Icons.edit_outlined,
+              () => _handleAxisRename(axis),
+            ),
+          );
+          actions.add(
+            action(
+              'architect-selection-axis-align',
+              l.alignGridAxisAction,
+              Icons.vertical_align_center_rounded,
+              () => _handleAxisAlign(axis),
+            ),
+          );
+        }
+        actions.addAll([
+          action(
+            'architect-selection-axis-align-all',
+            l.alignGridAxesAction,
+            Icons.align_horizontal_left_rounded,
+            _handleAlignAllAxes,
+          ),
+          action(
+            'architect-selection-axis-resequence',
+            l.resequenceGridAxesAction,
+            Icons.format_list_numbered_rounded,
+            _handleResequenceAxes,
+          ),
+          action(
+            'architect-selection-axis-from-walls',
+            l.architectAxesFromWalls,
+            Icons.auto_awesome_rounded,
+            _generateAxesFromWalls,
+            tooltip: l.architectAxesFromWallsHelp,
+          ),
+        ]);
+      }
       if (section != null) {
         actions.addAll([
           action(
@@ -35622,7 +35953,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ),
     );
     if (!ids.every(
-      (id) => ArchitectLandscapeTool.terrainStateOf(_project, id) != null,
+      (id) =>
+          _project.gridAxes.any((a) => a.id == id) ||
+          ArchitectLandscapeTool.terrainStateOf(_project, id) != null,
     )) {
       actions.add(
         action(
@@ -36350,6 +36683,37 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  Future<void> _promptAlignNewAxisExtents(StructuralGridAxis newAxis) async {
+    final l10n = context.l10n;
+    final align = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => architectAlertDialog(
+        title: Text(l10n.architectAxisAlignPromptTitle),
+        content: Text(l10n.architectAxisAlignPromptMessage),
+        actions: [
+          TextButton(
+            key: const ValueKey('architect-axis-align-keep'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.architectAxisKeepDrawn),
+          ),
+          FilledButton(
+            key: const ValueKey('architect-axis-align-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.architectAxisAlignConfirm),
+          ),
+        ],
+      ),
+    );
+    if (align == true && mounted) {
+      final isBg = Localizations.localeOf(context).languageCode == 'bg';
+      _axisTool.selectAxis(newAxis.id);
+      final updatedProj = _axisTool.alignSelectedAxis(_project, isBg);
+      setState(() => _commands.commit(updatedProj));
+      _saveBiMProjectIfAttached();
+      HapticFeedback.lightImpact();
+    }
+  }
+
   void _handleAxisAlign(StructuralGridAxis axis) {
     _beginGeometryCommand(ArchitectRadialAction.straighten);
 
@@ -36483,44 +36847,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   Future<void> _handleAxisRotate(StructuralGridAxis axis) async {
-
-    final value = await showArchitectAxisValueDialog(
-
-      context: context,
-
-      title: context.l10n.architectRadialRotate,
-
-      label: '${context.l10n.architectPropertyAngle} (°)',
-
-      value: (axis.angleRad * 180 / math.pi).toStringAsFixed(2),
-
-      numeric: true,
-
-    );
-
-    if (!mounted || value == null) return;
-
-    final current = _project.gridAxes.where((a) => a.id == axis.id).firstOrNull;
-
-    if (current == null) return;
-
-    final radians =
-
-        double.parse(value.replaceAll(',', '.')) % 360 * math.pi / 180;
-
-    final midpoint = (current.start + current.end) / 2;
-
-    final half =
-
-        Offset(math.cos(radians), math.sin(radians)) * current.length / 2;
-
-    _beginGeometryCommand(ArchitectRadialAction.rotate);
-    _replaceAxis(
-
-      current.copyWith(start: midpoint - half, end: midpoint + half),
-
-    );
-
+    _axisTool.selectAxis(axis.id);
+    _startRotation();
   }
 
 
@@ -37856,6 +38184,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             )
           : null,
 
+      axisAutoAlignExtents: _axisTool.autoAlignExtents,
+      onToggleAxisAutoAlignExtents: () =>
+          setState(_axisTool.toggleAutoAlignExtents),
+      onAxisGenerateFromWalls: _generateAxesFromWalls,
+      onAxisResequence: _handleResequenceAxes,
+      onAxisAlignAll: _handleAlignAllAxes,
+
       componentRotation: _componentRotation,
 
       onRotateComponent: () {
@@ -38151,32 +38486,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         }(),
                       ],
                     ],
-
-                    if (!_dragController.isActive && _activeTool == ArchitectTool.axis && !_is3DView)
-
-                      Positioned(
-
-                        top: 10,
-
-                        left: 0,
-
-                        right: 0,
-
-                        child: ArchitectGridAxisBar(
-
-                          tool: _axisTool,
-
-                          axisCount: _project.gridAxes.length,
-
-                          onResequence: _handleResequenceAxes,
-
-                          onAlignAll: _handleAlignAllAxes,
-
-                          onGenerateFromWalls: _generateAxesFromWalls,
-
-                        ),
-
-                      ),
 
                     if (!_dragController.isActive && (_activeTool == ArchitectTool.roof ||
 
@@ -38657,21 +38966,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       Positioned(bottom: 0, left: 0, right: 0, child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Keep the canvas stable when a hold selects an axis.
-                          if (_showSelectionActions && !_multiSelect &&
-                              _effectiveSelection.length == 1 &&
-                              _axisTool.selectedAxisId != null && !_is3DView)
-                            Builder(builder: (_) {
-                              final axis = _axisTool.getSelectedAxis(_project);
-                              if (axis == null) return const SizedBox.shrink();
-                              return ArchitectGridAxisPropertiesCard(
-                                axis: axis,
-                                onOffset: () => _handleAxisOffset(axis),
-                                onAlign: () => _handleAxisAlign(axis),
-                                onDelete: () => _handleAxisDelete(axis),
-                                onClose: () => _axisTool.deselect(),
-                              );
-                            }),
                           if (_touchCandidates != null && !_is3DView && !_printPreview)
                             Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                               child: _buildTouchCandidatePicker(),
@@ -43151,6 +43445,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (!_dragController.isActive) ...[
         _buildWallClearanceOverlay(),
+        _buildAxisDistanceOverlay(),
         _buildWallArcDimensionOverlay(),
         _buildWallAngleOverlay(),
         _buildPolygonAngleOverlay(),
@@ -45579,7 +45874,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final l10n = context.l10n;
 
     if (label == 'Origin (0,0)') return l10n.architectUnderlayPresetOrigin;
-    if (label == 'Center') return l10n.architectUnderlayPresetCenter;
 
     if (label == 'Merge' || label == 'Обединяване (Merge)') {
 
@@ -46071,6 +46365,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     axisDraftEnd: _axisTool.draftEnd,
 
     axisDraftSnapLabel: _axisTool.draftSnapLabel,
+    drawAxisNeighborLabels: _axisTool.isMovingAxis ||
+        _axisTool.isDraggingHandle ||
+        _axisTool.isOffsettingWithDrag ||
+        _dragController.isActive ||
+        _rotationSource != null ||
+        _mirrorActive ||
+        _splitActive ||
+        _commandPreview != null ||
+        _multiSelect ||
+        _newPointTargetId != null ||
+        _printPreview ||
+        _is3DView,
 
     magneticGuides: _zoneTool.isDrafting
 

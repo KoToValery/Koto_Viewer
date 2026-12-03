@@ -123,6 +123,11 @@ class _ArchitectElementPropertiesDialogState
   bool get _areWalls => widget.elementIds.every(
     (id) => widget.project.activeStorey.walls.any((w) => w.id == id),
   );
+  bool get _areGridAxes =>
+      widget.elementIds.isNotEmpty &&
+      widget.elementIds.every(
+        (id) => widget.project.gridAxes.any((a) => a.id == id),
+      );
   bool get _supportsLineStyle => widget.elementIds.every(
     (id) => widget.project.activeStorey.cadPrimitives.any(
       (p) => p.id == id && p.type != CadPrimitiveType.circle,
@@ -1285,6 +1290,51 @@ class _ArchitectElementPropertiesDialogState
           if (_isText) ..._textFields(l),
           if (_isLevel) ..._levelFields(l),
           if (_isSlopeArrow) ..._slopeArrowFields(l),
+          if (_areGridAxes) ...() {
+            final axes = widget.project.gridAxes
+                .where((a) => widget.elementIds.contains(a.id))
+                .toList();
+            bool? triState(String key, bool Function(dynamic) get) {
+              if (texts.containsKey(key)) return texts[key] == 'true';
+              final vals = axes.map(get).toSet();
+              return vals.length == 1 ? vals.single : null;
+            }
+            return [
+              CheckboxListTile(
+                key: const ValueKey('architect-property-axis-align-extents'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                tristate: true,
+                title: Text(l.architectAxisAutoAlignExtents),
+                value: triState('alignExtents', (a) => a.alignExtents),
+                onChanged: (v) => setState(() {
+                  texts['alignExtents'] = '${v ?? false}';
+                }),
+              ),
+              CheckboxListTile(
+                key: const ValueKey('architect-property-axis-bubble-start'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                tristate: true,
+                title: Text(l.architectAxisBubbleStart),
+                value: triState('bubbleAtStart', (a) => a.bubbleAtStart),
+                onChanged: (v) => setState(() {
+                  texts['bubbleAtStart'] = '${v ?? false}';
+                }),
+              ),
+              CheckboxListTile(
+                key: const ValueKey('architect-property-axis-bubble-end'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                tristate: true,
+                title: Text(l.architectAxisBubbleEnd),
+                value: triState('bubbleAtEnd', (a) => a.bubbleAtEnd),
+                onChanged: (v) => setState(() {
+                  texts['bubbleAtEnd'] = '${v ?? false}';
+                }),
+              ),
+            ];
+          }(),
           if (widget.elementIds.every(
             (id) => widget.project.activeStorey.cadPrimitives.any(
               (p) => p.id == id && p.type == CadPrimitiveType.polyline,

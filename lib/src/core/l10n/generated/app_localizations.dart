@@ -26987,6 +26987,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap 3D surface to move level mark'**
   String get architect3dLevelMoveHint;
+
+  /// Toggle for aligning parallel grid axis extents
+  ///
+  /// In en, this message translates to:
+  /// **'Align Extents'**
+  String get architectAxisAutoAlignExtents;
+
+  /// Tooltip for toggling automatic extent alignment of parallel axes
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically align parallel axis extents'**
+  String get architectAxisAutoAlignExtentsHelp;
+
+  /// Title of confirmation prompt after drawing a new grid axis
+  ///
+  /// In en, this message translates to:
+  /// **'Align Axis?'**
+  String get architectAxisAlignPromptTitle;
+
+  /// Message asking whether to align a newly drawn axis to parallel axes
+  ///
+  /// In en, this message translates to:
+  /// **'Align the new axis extents with parallel axes?'**
+  String get architectAxisAlignPromptMessage;
+
+  /// Confirm button to align newly drawn axis extents
+  ///
+  /// In en, this message translates to:
+  /// **'Align'**
+  String get architectAxisAlignConfirm;
+
+  /// Button to keep newly drawn axis extents as drawn
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get architectAxisKeepDrawn;
+
+  /// Title for editing dynamic distance between parallel axes
+  ///
+  /// In en, this message translates to:
+  /// **'Axis Distance'**
+  String get architectAxisDistance;
+
+  /// Toggle for showing bubble at axis start
+  ///
+  /// In en, this message translates to:
+  /// **'Start Bubble'**
+  String get architectAxisBubbleStart;
+
+  /// Toggle for showing bubble at axis end
+  ///
+  /// In en, this message translates to:
+  /// **'End Bubble'**
+  String get architectAxisBubbleEnd;
+
+  /// Short label for generating axes from wall cores
+  ///
+  /// In en, this message translates to:
+  /// **'From Walls'**
+  String get architectAxesFromWalls;
 }
 
 class _AppLocalizationsDelegate

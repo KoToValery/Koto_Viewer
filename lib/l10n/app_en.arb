@@ -8223,5 +8223,45 @@
   "architect3dLevelMoveHint": "Tap 3D surface to move level mark",
   "@architect3dLevelMoveHint": {
     "description": "Status hint in 3D view while picking a new 3D surface point for an elevation mark"
+  },
+  "architectAxisAutoAlignExtents": "Align Extents",
+  "@architectAxisAutoAlignExtents": {
+    "description": "Toggle for aligning parallel grid axis extents"
+  },
+  "architectAxisAutoAlignExtentsHelp": "Automatically align parallel axis extents",
+  "@architectAxisAutoAlignExtentsHelp": {
+    "description": "Tooltip for toggling automatic extent alignment of parallel axes"
+  },
+  "architectAxisAlignPromptTitle": "Align Axis?",
+  "@architectAxisAlignPromptTitle": {
+    "description": "Title of confirmation prompt after drawing a new grid axis"
+  },
+  "architectAxisAlignPromptMessage": "Align the new axis extents with parallel axes?",
+  "@architectAxisAlignPromptMessage": {
+    "description": "Message asking whether to align a newly drawn axis to parallel axes"
+  },
+  "architectAxisAlignConfirm": "Align",
+  "@architectAxisAlignConfirm": {
+    "description": "Confirm button to align newly drawn axis extents"
+  },
+  "architectAxisKeepDrawn": "Keep",
+  "@architectAxisKeepDrawn": {
+    "description": "Button to keep newly drawn axis extents as drawn"
+  },
+  "architectAxisDistance": "Axis Distance",
+  "@architectAxisDistance": {
+    "description": "Title for editing dynamic distance between parallel axes"
+  },
+  "architectAxisBubbleStart": "Start Bubble",
+  "@architectAxisBubbleStart": {
+    "description": "Toggle for showing bubble at axis start"
+  },
+  "architectAxisBubbleEnd": "End Bubble",
+  "@architectAxisBubbleEnd": {
+    "description": "Toggle for showing bubble at axis end"
+  },
+  "architectAxesFromWalls": "From Walls",
+  "@architectAxesFromWalls": {
+    "description": "Short label for generating axes from wall cores"
   }
 }

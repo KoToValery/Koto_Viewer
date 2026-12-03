@@ -935,6 +935,16 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           }
           continue;
         }
+        if (project.gridAxes.any((a) => a.id == e['id']) &&
+            {'alignExtents', 'bubbleAtStart', 'bubbleAtEnd'}.contains(
+              value.key,
+            )) {
+          if (value.value != 'true' && value.value != 'false') {
+            throw ArgumentError('Invalid boolean');
+          }
+          e[value.key] = value.value == 'true';
+          continue;
+        }
         if ((!e.containsKey(value.key) &&
                 value.key != 'styleId' &&
                 value.key != 'cutDisplayMode' &&
