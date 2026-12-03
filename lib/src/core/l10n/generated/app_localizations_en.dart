@@ -11662,6 +11662,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLevelPlan => 'Plan';
 
   @override
+  String get architectLevelElevationFilled => 'Filled triangle';
+
+  @override
+  String get architectLevelHalfFilled => 'Half-filled triangle';
+
+  @override
+  String get architectLevelTarget => 'Target quadrants';
+
+  @override
+  String get architectLevelDiamond => 'Benchmark diamond';
+
+  @override
   String get architectInheritProject => 'Use project setting';
 
   @override

@@ -1,6 +1,7 @@
 import 'architect_ellipse_geometry.dart';
 import 'architect_spline_geometry.dart';
 import '../rendering/architect_annotation_layout.dart';
+import '../rendering/architect_elements_painter_helper.dart';
 import '../rendering/architect_roof_painter_helper.dart';
 import '../widgets/architect_elevation_labels.dart';
 import '../models/architect_contour.dart';
@@ -238,6 +239,15 @@ class ArchitectSelection {
           ]).inflate(.02);
         }
         return Rect.fromPoints(d.lineStart, d.lineEnd).inflate(.02);
+      }
+    }
+    for (final m in s.elevationMarkers) {
+      if (m.id == id) {
+        return ArchitectElementsPainterHelper.elevationMarkerBounds(
+          m,
+          storey: s,
+          project: project,
+        );
       }
     }
     for (final sec in project.sections) {
@@ -502,6 +512,16 @@ class ArchitectSelection {
       }
       if (p.id == id && p.isPolygon) {
         return ArchitectContour.path(p.polygonCorners, p.holes);
+      }
+    }
+    for (final m in s.elevationMarkers) {
+      if (m.id == id) {
+        return ArchitectElementsPainterHelper.elevationMarkerOutline(
+          m,
+          storey: s,
+          project: project,
+          renderScale: renderScale,
+        );
       }
     }
     for (final segments in [
@@ -812,8 +832,12 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           continue;
         }
         if (isLevel &&
-            {'symbol', 'levelUnits', 'levelDecimals'}.contains(value.key)) {
-          if (value.key == 'symbol') {
+            {'symbol', 'levelUnits', 'levelDecimals', 'label'}.contains(
+              value.key,
+            )) {
+          if (value.key == 'label') {
+            e['label'] = value.value.trim().isEmpty ? null : value.value;
+          } else if (value.key == 'symbol') {
             if (!ArchitectLevelSymbol.values.any((s) => s.name == value.value))
               throw ArgumentError('Invalid level symbol');
             e['symbol'] = value.value;

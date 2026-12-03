@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import '../services/architect_underlay_service.dart';
 import '../rendering/architect_annotation_layout.dart';
 import '../rendering/architect_cad_underlay_renderer.dart';
+import '../widgets/architect_level_symbol_bar.dart';
 import '../services/architect_site_landscape.dart';
 import '../services/architect_drag_controller.dart';
 import '../services/architect_ceiling_geometry.dart';
@@ -9984,6 +9985,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   RoofSlopeDirection _activeRoofSlopeDirection = RoofSlopeDirection.downslope;
   ArchitectLineEndCap _activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled;
   double _activeLeaderArrowSize = 2.5;
+  ArchitectLevelSymbol _activeLevelSymbol = ArchitectLevelSymbol.automatic;
 
   ArchitectDrainShape _drainShape = ArchitectDrainShape.round;
 
@@ -13796,6 +13798,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               (c) => _effectiveSelection.contains(c.id) && !c.isLocked)) ||
             (_effectiveSelection.length == 1 && _project.activeStorey.annotations.any(
               (a) => _effectiveSelection.contains(a.id))) ||
+            (_effectiveSelection.length == 1 && _project.activeStorey.elevationMarkers.any(
+              (m) => _effectiveSelection.contains(m.id))) ||
             (_effectiveSelection.length == 1 && _project.activeStorey.roofs.any(
               (r) => r.slopeArrows.any((a) => _effectiveSelection.contains(a.id)))) ||
             (_effectiveSelection.length == 1 && _project.activeStorey.pathways.any(
@@ -20613,6 +20617,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             : -point.dy,
 
+        symbol: _activeLevelSymbol,
+
       );
 
       setState(() {
@@ -26906,6 +26912,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ),
         );
       }
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.move,
+          color: const Color(0xFFFFB300),
+        ),
+      );
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.duplicate,
+          color: const Color(0xFF64FFDA),
+        ),
+      );
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.properties,
+          color: const Color(0xFFB388FF),
+        ),
+      );
+    } else if (storey.elevationMarkers.any((m) => m.id == elementId)) {
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.edit,
+          color: const Color(0xFF00E5FF),
+        ),
+      );
       items.add(
         _radialItem(
           action: ArchitectRadialAction.move,
@@ -43448,6 +43479,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 ],
               ),
             ),
+          ),
+        ),
+
+      if (_activeTool == ArchitectTool.level && _effectiveSelection.isEmpty)
+        Positioned(
+          top: 8,
+          left: 8,
+          child: ArchitectLevelSymbolBar(
+            activeSymbol: _activeLevelSymbol,
+            onSelected: (symbol) => setState(() => _activeLevelSymbol = symbol),
           ),
         ),
 

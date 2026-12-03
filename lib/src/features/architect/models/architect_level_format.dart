@@ -18,4 +18,12 @@ String formatArchitectLevel(
       : '+'}$absolute';
 }
 
-enum ArchitectLevelSymbol { automatic, plan, elevation }
+enum ArchitectLevelSymbol {
+  automatic,
+  plan,
+  elevation,
+  elevationFilled,
+  halfFilledTriangle,
+  quadrantTarget,
+  diamond,
+}

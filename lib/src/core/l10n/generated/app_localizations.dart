@@ -62,8 +62,7 @@ import 'app_localizations_en.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,8 +70,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,18 +82,17 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('bg'),
-    Locale('en'),
+    Locale('en')
   ];
 
   /// No description provided for @stairLandingPart.
@@ -2070,12 +2067,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Z: +{elevation} m • H: {height} m • {columns} cols, {walls} walls'**
-  String storeyElevationSub(
-    String elevation,
-    String height,
-    int columns,
-    int walls,
-  );
+  String storeyElevationSub(String elevation, String height, int columns, int walls);
 
   /// Tooltip to edit storey clear height
   ///
@@ -3659,12 +3651,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Torsionally stiff layout (rx={rx} m, ry={ry} m ≥ ls={ls} m), but structural eccentricity ({ecc} m) exceeds 0.30·r. Requires 3D spatial dynamic modal response spectrum analysis per Eurocode 8. '**
-  String seismicRecTorsionStiffEccentric(
-    String rx,
-    String ry,
-    String ls,
-    String ecc,
-  );
+  String seismicRecTorsionStiffEccentric(String rx, String ry, String ls, String ecc);
 
   /// Recommendation text when building satisfies EC8 plan regularity
   ///
@@ -3688,12 +3675,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'For span L = {span} m, depth {depth} cm is insufficient. Recommended beam {recW}x{recH} cm.'**
-  String seismicRecBeamDepthInsufficient(
-    String span,
-    int depth,
-    int recW,
-    int recH,
-  );
+  String seismicRecBeamDepthInsufficient(String span, int depth, int recW, int recH);
 
   /// Beam width insufficient recommendation
   ///
@@ -3813,51 +3795,25 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Column {name} in {storey} cannot be {curW}x{curH} cm; must be at least {minSec} to support {storeys} storeys (Ned = {ned} kN, capacity Nrd = {nrd} kN).'**
-  String verticalRecColOverloaded(
-    String name,
-    String storey,
-    int curW,
-    int curH,
-    String minSec,
-    int storeys,
-    String ned,
-    String nrd,
-  );
+  String verticalRecColOverloaded(String name, String storey, int curW, int curH, String minSec, int storeys, String ned, String nrd);
 
   /// Column near capacity warning
   ///
   /// In en, this message translates to:
   /// **'Column {name} in {storey} is near capacity ({util}%). Upgrading to {minSec} is recommended.'**
-  String verticalRecColWarning(
-    String name,
-    String storey,
-    int util,
-    String minSec,
-  );
+  String verticalRecColWarning(String name, String storey, int util, String minSec);
 
   /// Column safe recommendation
   ///
   /// In en, this message translates to:
   /// **'Column {name} ({curW}x{curH} cm) in {storey} safely carries {storeys} storeys ({util}%).'**
-  String verticalRecColSafe(
-    String name,
-    int curW,
-    int curH,
-    String storey,
-    int storeys,
-    int util,
-  );
+  String verticalRecColSafe(String name, int curW, int curH, String storey, int storeys, int util);
 
   /// Punching shear risk recommendation
   ///
   /// In en, this message translates to:
   /// **'Risk of slab punching at {name} (v_Ed = {ved} MPa > v_Rd,c = {vrdc} MPa). Recommended: drop panel, slab {slabH} cm or larger column.'**
-  String verticalRecPunchingRisk(
-    String name,
-    String ved,
-    String vrdc,
-    int slabH,
-  );
+  String verticalRecPunchingRisk(String name, String ved, String vrdc, int slabH);
 
   /// Column protected from punching due to connected beams
   ///
@@ -3887,12 +3843,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{storey} • Carries {storeys} {storeysLabel} • Atrib = {area} m²'**
-  String verticalStoreysCarried(
-    String storey,
-    int storeys,
-    String storeysLabel,
-    String area,
-  );
+  String verticalStoreysCarried(String storey, int storeys, String storeysLabel, String area);
 
   /// Singular storey word
   ///
@@ -4168,11 +4119,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Generated {axesCount} axes and isolated {wallsCount} wall contours ({unit})'**
-  String wallsAndAxesGeneratedSuccess(
-    int axesCount,
-    int wallsCount,
-    String unit,
-  );
+  String wallsAndAxesGeneratedSuccess(int axesCount, int wallsCount, String unit);
 
   /// Message when no wall pairs are detected
   ///
@@ -5198,14 +5145,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{storey}, region {region} → {lower}, regions {matches}: {coverage}; {status}. Geometric link, not a verified load path.'**
-  String seismicRegionTrackingItem(
-    String storey,
-    int region,
-    String lower,
-    String matches,
-    String coverage,
-    String status,
-  );
+  String seismicRegionTrackingItem(String storey, int region, String lower, String matches, String coverage, String status);
 
   /// No description provided for @ceilingSlabTitle.
   ///
@@ -19731,8 +19671,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Automatically suspend page turns while inspecting panels zoomed in'**
-  String
-  get commandUiAutomaticallySuspendPageTurnsWhileInspectingPanelsZoomedIn;
+  String get commandUiAutomaticallySuspendPageTurnsWhileInspectingPanelsZoomedIn;
 
   /// No description provided for @commandUiErrorLoadingPageValue.
   ///
@@ -21227,6 +21166,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan'**
   String get architectLevelPlan;
+
+  /// No description provided for @architectLevelElevationFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled triangle'**
+  String get architectLevelElevationFilled;
+
+  /// No description provided for @architectLevelHalfFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-filled triangle'**
+  String get architectLevelHalfFilled;
+
+  /// No description provided for @architectLevelTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target quadrants'**
+  String get architectLevelTarget;
+
+  /// No description provided for @architectLevelDiamond.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark diamond'**
+  String get architectLevelDiamond;
 
   /// No description provided for @architectInheritProject.
   ///
@@ -26953,8 +26916,7 @@ abstract class AppLocalizations {
   String get architect3dLevelMoveHint;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -26963,26 +26925,25 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['bg', 'en'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['bg', 'en'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'bg':
-      return AppLocalizationsBg();
-    case 'en':
-      return AppLocalizationsEn();
+    case 'bg': return AppLocalizationsBg();
+    case 'en': return AppLocalizationsEn();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

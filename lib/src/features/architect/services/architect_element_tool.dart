@@ -1,5 +1,6 @@
 import 'architect_ellipse_geometry.dart';
 import '../rendering/architect_annotation_layout.dart';
+import '../rendering/architect_elements_painter_helper.dart';
 import '../rendering/architect_roof_painter_helper.dart';
 import '../models/architect_contour.dart';
 import '../rendering/architect_special_wall_geometry.dart';
@@ -536,12 +537,14 @@ class ArchitectElementTool extends ChangeNotifier {
     required ArchitectStorey storey,
     required Offset point,
     required double elevation,
+    ArchitectLevelSymbol symbol = ArchitectLevelSymbol.automatic,
   }) {
     final now = ArchitectElementId.next('element');
     final newMarker = ArchitectElevationMarker(
       id: 'elev_$now',
       position: point,
       elevation: elevation,
+      symbol: symbol,
     );
 
     return (
@@ -896,7 +899,14 @@ class ArchitectElementTool extends ChangeNotifier {
 
     // Check Elevation Markers
     for (final el in storey.elevationMarkers) {
-      if ((point - el.position).distance <= 0.40 + tolerance) {
+      if (ArchitectElementsPainterHelper.hitTestElevationMarker(
+        el,
+        point,
+        storey: storey,
+        project: annotationProject,
+        tolerance: tolerance,
+        renderScale: scale,
+      )) {
         yield el.id;
       }
     }

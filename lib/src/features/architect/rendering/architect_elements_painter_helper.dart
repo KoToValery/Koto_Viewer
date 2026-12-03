@@ -753,6 +753,214 @@ class ArchitectElementsPainterHelper {
   // --- SUBSECTION: [TAG:ARCH_ELEMENT_LABELS] Level markers and drafted text ---
   // ===========================================================================
 
+  static T _withLevelScope<T>(
+    ArchitectProject? project,
+    double renderScale,
+    T Function() body,
+  ) {
+    if (ArchitectTextScope.current != null || project == null) return body();
+    final id = project.activeStoreyId;
+    final key = id.startsWith('view:')
+        ? project.document.viewScales.keys
+                  .where((k) => k.endsWith(':${id.substring(5)}'))
+                  .firstOrNull ??
+              'elevation:${id.substring(5)}'
+        : 'plan:$id';
+    return ArchitectTextScope(
+      project.document,
+      key,
+      project.document.viewScales[key] ?? project.dimensionScale.denominator,
+      renderScale <= 0 ? 1.0 : renderScale,
+    ).run(body);
+  }
+
+  static ArchitectLevelSymbol _resolvedLevelSymbol(
+    ArchitectElevationMarker marker,
+    ArchitectStorey storey,
+    ArchitectTextScope? scope,
+  ) {
+    if (marker.symbol != ArchitectLevelSymbol.automatic) {
+      return marker.symbol;
+    }
+    final isSectionOrElevation =
+        scope?.view.startsWith('section:') == true ||
+        scope?.view.startsWith('elevation:') == true ||
+        storey.id.startsWith('view:');
+    return isSectionOrElevation
+        ? ArchitectLevelSymbol.elevation
+        : ArchitectLevelSymbol.plan;
+  }
+
+  static ({
+    ArchitectLevelSymbol symbol,
+    double s,
+    double viewRot,
+    Offset textOffset,
+    ArchitectTextPainter textPainter,
+    double textModelW,
+    double textModelH,
+    Rect symbolLocalRect,
+    Rect textLocalRect,
+  }) _levelMarkerLayout({
+    required ArchitectElevationMarker marker,
+    required ArchitectStorey storey,
+    required double zoomScale,
+    Color color = const Color(0xFF212121),
+  }) {
+    final safeZoom = zoomScale <= 0 ? 1.0 : zoomScale;
+    final scope = ArchitectTextScope.current;
+    final paper = ArchitectDrawingScale(scope?.denominator ?? 100);
+    final compact = scope?.publication == true && storey.isSite;
+    final s = paper.paperToModel(compact ? .85 : 1.5);
+    final symbol = _resolvedLevelSymbol(marker, storey, scope);
+    final viewRot = scope?.viewRotationRad ?? 0.0;
+    final formatted =
+        scope?.level(
+          marker.elevation,
+          units: marker.units,
+          decimals: marker.decimals,
+        ) ??
+        marker.formattedElevation;
+    final suffix = marker.label?.trim();
+    final displayText = suffix != null && suffix.isNotEmpty
+        ? '$formatted ($suffix)'
+        : formatted;
+    final tp = ArchitectTextPainter(
+      elementId: marker.id,
+      role: ArchitectAnnotationRole.projectLevel,
+      modelScale: 1 / safeZoom,
+      text: TextSpan(
+        text: displayText,
+        style: TextStyle(
+          color: color,
+          fontFamily: 'ArchitectNoto',
+          fontSize: 12.0,
+          fontWeight: compact ? FontWeight.normal : FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final textModelW = tp.width / safeZoom;
+    final textModelH = tp.height / safeZoom;
+    final isPointSymbol =
+        symbol == ArchitectLevelSymbol.plan ||
+        symbol == ArchitectLevelSymbol.quadrantTarget ||
+        symbol == ArchitectLevelSymbol.diamond;
+    // Place the elevation text close to the symbol body while clearing strokes.
+    final textOffset = isPointSymbol
+        ? Offset(s * 1.32, -s * 0.15)
+        : Offset(s * 1.05, -s * 0.20);
+    final textLocalRect = Rect.fromLTWH(
+      textOffset.dx,
+      textOffset.dy - textModelH,
+      textModelW,
+      textModelH,
+    );
+    final symbolLocalRect = isPointSymbol
+        ? Rect.fromLTRB(-s * 1.30, -s * 1.30, s * 1.30, s * 1.30)
+        : Rect.fromLTRB(
+            -s,
+            -s * 1.5,
+            math.max(s * 3.6, textOffset.dx + textModelW + s * 0.25),
+            0,
+          );
+    return (
+      symbol: symbol,
+      s: s,
+      viewRot: viewRot,
+      textOffset: textOffset,
+      textPainter: tp,
+      textModelW: textModelW,
+      textModelH: textModelH,
+      symbolLocalRect: symbolLocalRect,
+      textLocalRect: textLocalRect,
+    );
+  }
+
+  static Offset _levelLocalToWorld(Offset origin, Offset local, double viewRot) {
+    if (viewRot.abs() <= 1e-6) return origin + local;
+    final c = math.cos(-viewRot);
+    final sn = math.sin(-viewRot);
+    return origin + Offset(local.dx * c - local.dy * sn, local.dx * sn + local.dy * c);
+  }
+
+  static Offset _levelWorldToLocal(Offset origin, Offset world, double viewRot) {
+    final d = world - origin;
+    if (viewRot.abs() <= 1e-6) return d;
+    final c = math.cos(viewRot);
+    final sn = math.sin(viewRot);
+    return Offset(d.dx * c - d.dy * sn, d.dx * sn + d.dy * c);
+  }
+
+  /// World-space bounding box of [marker], covering both its symbol and label.
+  static Rect elevationMarkerBounds(
+    ArchitectElevationMarker marker, {
+    required ArchitectStorey storey,
+    ArchitectProject? project,
+    double zoomScale = 1.0,
+  }) => _withLevelScope(project, zoomScale, () {
+    final layout = _levelMarkerLayout(
+      marker: marker,
+      storey: storey,
+      zoomScale: zoomScale,
+    );
+    final local = layout.symbolLocalRect.expandToInclude(layout.textLocalRect);
+    final pts = [
+      _levelLocalToWorld(marker.position, local.topLeft, layout.viewRot),
+      _levelLocalToWorld(marker.position, local.topRight, layout.viewRot),
+      _levelLocalToWorld(marker.position, local.bottomRight, layout.viewRot),
+      _levelLocalToWorld(marker.position, local.bottomLeft, layout.viewRot),
+    ];
+    return Rect.fromLTRB(
+      pts.map((p) => p.dx).reduce(math.min),
+      pts.map((p) => p.dy).reduce(math.min),
+      pts.map((p) => p.dx).reduce(math.max),
+      pts.map((p) => p.dy).reduce(math.max),
+    );
+  });
+
+  /// Pickable/selection outline of [marker] covering its symbol and text label.
+  static Path elevationMarkerOutline(
+    ArchitectElevationMarker marker, {
+    required ArchitectStorey storey,
+    ArchitectProject? project,
+    double renderScale = 1.0,
+  }) => _withLevelScope(project, renderScale, () {
+    final layout = _levelMarkerLayout(
+      marker: marker,
+      storey: storey,
+      zoomScale: renderScale,
+    );
+    final local = layout.symbolLocalRect
+        .expandToInclude(layout.textLocalRect)
+        .inflate(0.015);
+    return Path()..addPolygon([
+      _levelLocalToWorld(marker.position, local.topLeft, layout.viewRot),
+      _levelLocalToWorld(marker.position, local.topRight, layout.viewRot),
+      _levelLocalToWorld(marker.position, local.bottomRight, layout.viewRot),
+      _levelLocalToWorld(marker.position, local.bottomLeft, layout.viewRot),
+    ], true);
+  });
+
+  /// Returns whether [point] hits either the symbol geometry or text label of [marker].
+  static bool hitTestElevationMarker(
+    ArchitectElevationMarker marker,
+    Offset point, {
+    required ArchitectStorey storey,
+    ArchitectProject? project,
+    double tolerance = 0.0,
+    double renderScale = 1.0,
+  }) => _withLevelScope(project, renderScale, () {
+    final layout = _levelMarkerLayout(
+      marker: marker,
+      storey: storey,
+      zoomScale: renderScale,
+    );
+    final local = _levelWorldToLocal(marker.position, point, layout.viewRot);
+    return layout.symbolLocalRect.inflate(tolerance).contains(local) ||
+        layout.textLocalRect.inflate(tolerance).contains(local);
+  });
+
   static void drawElevationMarkers({
     ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
     required Canvas canvas,
@@ -760,6 +968,7 @@ class ArchitectElementsPainterHelper {
     required double zoomScale,
     String? selectedElementId,
   }) {
+    final safeZoom = zoomScale <= 0 ? 1.0 : zoomScale;
     for (final marker in storey.elevationMarkers) {
       architectDrawingSources(canvas, {marker.id}, 'elevationMarkers');
       final isSelected = marker.id == selectedElementId;
@@ -769,72 +978,106 @@ class ArchitectElementsPainterHelper {
           : palette.foreground(const Color(0xFF212121));
       final markerPaint = Paint()
         ..color = color
-        ..strokeWidth = 1.0 / zoomScale
+        ..strokeWidth = 1.0 / safeZoom
         ..style = PaintingStyle.stroke;
-      final scope = ArchitectTextScope.current;
-      final paper = ArchitectDrawingScale(scope?.denominator ?? 100);
-      final compact = scope?.publication == true && storey.isSite;
-      final s = paper.paperToModel(compact ? .85 : 1.5);
-      final plan =
-          marker.symbol == ArchitectLevelSymbol.plan ||
-          marker.symbol == ArchitectLevelSymbol.automatic &&
-              !(scope?.view.startsWith('section:') == true ||
-                  scope?.view.startsWith('elevation:') == true ||
-                  storey.id.startsWith('view:'));
-      final viewRot = scope?.viewRotationRad ?? 0.0;
+      final fillPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.fill;
+      final layout = _levelMarkerLayout(
+        marker: marker,
+        storey: storey,
+        zoomScale: safeZoom,
+        color: color,
+      );
+      final s = layout.s;
       canvas.save();
       canvas.translate(p.dx, p.dy);
-      if (viewRot.abs() > 1e-6) canvas.rotate(-viewRot);
-      if (plan) {
-        canvas.drawCircle(Offset.zero, s, markerPaint);
-        canvas.drawLine(
-          Offset(-s * 1.4, 0),
-          Offset(s * 1.4, 0),
-          markerPaint,
-        );
-        canvas.drawLine(
-          Offset(0, -s * 1.4),
-          Offset(0, s * 1.4),
-          markerPaint,
-        );
-      } else {
-        canvas.drawPath(
-          Path()
+      if (layout.viewRot.abs() > 1e-6) canvas.rotate(-layout.viewRot);
+      switch (layout.symbol) {
+        case ArchitectLevelSymbol.automatic:
+        case ArchitectLevelSymbol.plan:
+          canvas.drawCircle(Offset.zero, s, markerPaint);
+          canvas.drawLine(
+            Offset(-s * 1.30, 0),
+            Offset(s * 1.30, 0),
+            markerPaint,
+          );
+          canvas.drawLine(
+            Offset(0, -s * 1.30),
+            Offset(0, s * 1.30),
+            markerPaint,
+          );
+        case ArchitectLevelSymbol.quadrantTarget:
+          canvas.drawCircle(Offset.zero, s, markerPaint);
+          final circleRect = Rect.fromCircle(center: Offset.zero, radius: s);
+          canvas.drawArc(circleRect, 0, math.pi / 2, true, fillPaint);
+          canvas.drawArc(circleRect, math.pi, math.pi / 2, true, fillPaint);
+          canvas.drawLine(
+            Offset(-s * 1.30, 0),
+            Offset(s * 1.30, 0),
+            markerPaint,
+          );
+          canvas.drawLine(
+            Offset(0, -s * 1.30),
+            Offset(0, s * 1.30),
+            markerPaint,
+          );
+        case ArchitectLevelSymbol.diamond:
+          final diamondPath = Path()
+            ..moveTo(0, -s)
+            ..lineTo(s, 0)
+            ..lineTo(0, s)
+            ..lineTo(-s, 0)
+            ..close();
+          final halfDiamond = Path()
+            ..moveTo(-s, 0)
+            ..lineTo(s, 0)
+            ..lineTo(0, s)
+            ..close();
+          canvas.drawPath(halfDiamond, fillPaint);
+          canvas.drawPath(diamondPath, markerPaint);
+          canvas.drawLine(
+            Offset(-s * 1.30, 0),
+            Offset(s * 1.30, 0),
+            markerPaint,
+          );
+          canvas.drawLine(
+            Offset(0, -s * 1.30),
+            Offset(0, s * 1.30),
+            markerPaint,
+          );
+        case ArchitectLevelSymbol.elevation:
+        case ArchitectLevelSymbol.elevationFilled:
+        case ArchitectLevelSymbol.halfFilledTriangle:
+          final tri = Path()
             ..moveTo(0, 0)
             ..lineTo(-s, -s * 1.5)
             ..lineTo(s, -s * 1.5)
-            ..close(),
-          markerPaint,
-        );
-        canvas.drawLine(Offset.zero, Offset(s * 5, 0), markerPaint);
+            ..close();
+          if (layout.symbol == ArchitectLevelSymbol.elevationFilled) {
+            canvas.drawPath(tri, fillPaint);
+          } else if (layout.symbol == ArchitectLevelSymbol.halfFilledTriangle) {
+            canvas.drawPath(
+              Path()
+                ..moveTo(0, 0)
+                ..lineTo(0, -s * 1.5)
+                ..lineTo(s, -s * 1.5)
+                ..close(),
+              fillPaint,
+            );
+          }
+          canvas.drawPath(tri, markerPaint);
+          final shelfEnd = math.max(
+            s * 3.6,
+            layout.textOffset.dx + layout.textModelW + s * 0.25,
+          );
+          canvas.drawLine(Offset.zero, Offset(shelfEnd, 0), markerPaint);
       }
 
-      final label =
-          scope?.level(
-            marker.elevation,
-            units: marker.units,
-            decimals: marker.decimals,
-          ) ??
-          marker.formattedElevation;
       canvas.save();
-      canvas.translate(s * (plan ? 2 : 1.4), -s * .35);
-      canvas.scale(1.0 / zoomScale);
-      final tp = ArchitectTextPainter(
-        elementId: marker.id,
-        role: ArchitectAnnotationRole.projectLevel,
-        modelScale: 1 / zoomScale,
-        text: TextSpan(
-          text: marker.label != null ? '$label (${marker.label})' : label,
-          style: TextStyle(
-            color: color,
-            fontFamily: 'ArchitectNoto',
-            fontSize: 12.0,
-            fontWeight: compact ? FontWeight.normal : FontWeight.bold,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(0, -tp.height));
+      canvas.translate(layout.textOffset.dx, layout.textOffset.dy);
+      canvas.scale(1.0 / safeZoom);
+      layout.textPainter.paint(canvas, Offset(0, -layout.textPainter.height));
       canvas.restore();
       canvas.restore();
     }

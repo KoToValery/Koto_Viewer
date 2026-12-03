@@ -11701,6 +11701,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLevelPlan => 'План';
 
   @override
+  String get architectLevelElevationFilled => 'Плътен триъгълник';
+
+  @override
+  String get architectLevelHalfFilled => 'Полуплътен триъгълник';
+
+  @override
+  String get architectLevelTarget => 'Кръг с квадранти';
+
+  @override
+  String get architectLevelDiamond => 'Реперен ромб';
+
+  @override
   String get architectInheritProject => 'От проекта';
 
   @override

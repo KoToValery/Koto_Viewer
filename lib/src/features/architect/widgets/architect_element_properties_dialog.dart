@@ -1178,6 +1178,10 @@ class _ArchitectElementPropertiesDialogState
       'automatic': l.wallAutomatic,
       'plan': l.architectLevelPlan,
       'elevation': l.architectLevelElevation,
+      'elevationFilled': l.architectLevelElevationFilled,
+      'halfFilledTriangle': l.architectLevelHalfFilled,
+      'quadrantTarget': l.architectLevelTarget,
+      'diamond': l.architectLevelDiamond,
     }),
     _choice('levelUnits', l.architectLevelFormat, {
       'inherit': l.architectInheritProject,
