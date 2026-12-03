@@ -304,6 +304,7 @@ class _ArchitectElementPropertiesDialogState
       'clearHeight' => l.architectZoneClearHeight,
       'targetArea' => l.architectZoneTargetArea,
       'fontSize' => l.propertiesTextHeight,
+      'arrowLength' => l.architectWallLength,
       _ => l.architectPropertySize,
     };
   }
@@ -1008,6 +1009,15 @@ class _ArchitectElementPropertiesDialogState
   bool get _isLevel => widget.elementIds.every(
     (id) => widget.project.activeStorey.elevationMarkers.any((a) => a.id == id),
   );
+  bool get _isSlopeArrow => widget.elementIds.every(
+    (id) =>
+        widget.project.activeStorey.roofs.any(
+          (r) => r.slopeArrows.any((a) => a.id == id),
+        ) ||
+        widget.project.activeStorey.pathways.any(
+          (p) => p.slopeArrows.any((a) => a.id == id),
+        ),
+  );
   double? _paperTextMm;
   bool _resetTextSize = false;
   ArchitectUnit? _projectLevelUnits;
@@ -1147,6 +1157,22 @@ class _ArchitectElementPropertiesDialogState
     ];
   }
 
+  List<Widget> _slopeArrowFields(AppLocalizations l) => [
+    _choice('direction', l.architectRoofDirection, {
+      RoofSlopeDirection.downslope.name: l.architectRoofSlopeDownslope,
+      RoofSlopeDirection.upslope.name: l.architectRoofSlopeUpslope,
+    }),
+    ArchitectDrawingColorPicker(
+      key: const ValueKey('architect-property-slope-color'),
+      value: ArchitectDrawingColor(
+        int.tryParse(texts['textColor'] ?? '') ??
+            (_common('colorValue') as num?)?.toInt() ??
+            0xFF212121,
+      ),
+      onChanged: (v) => setState(() => texts['textColor'] = '${v.argb}'),
+    ),
+  ];
+
   List<Widget> _levelFields(AppLocalizations l) => [
     _choice('symbol', l.architectLevelSymbol, {
       'automatic': l.wallAutomatic,
@@ -1217,6 +1243,12 @@ class _ArchitectElementPropertiesDialogState
         ? l.architectToolDimension
         : ids.every((id) => s.elevationMarkers.any((e) => e.id == id))
         ? l.architectToolLevel
+        : ids.every(
+            (id) =>
+                s.roofs.any((r) => r.slopeArrows.any((a) => a.id == id)) ||
+                s.pathways.any((p) => p.slopeArrows.any((a) => a.id == id)),
+          )
+        ? l.architectToolRoofSlope
         : ids.every((id) => widget.project.gridAxes.any((e) => e.id == id))
         ? l.architectToolAxis
         : ids.every(
@@ -1248,6 +1280,7 @@ class _ArchitectElementPropertiesDialogState
         _scroll([
           if (_isText) ..._textFields(l),
           if (_isLevel) ..._levelFields(l),
+          if (_isSlopeArrow) ..._slopeArrowFields(l),
           if (widget.elementIds.every(
             (id) => widget.project.activeStorey.cadPrimitives.any(
               (p) => p.id == id && p.type == CadPrimitiveType.polyline,
@@ -1861,6 +1894,7 @@ class _ArchitectElementPropertiesDialogState
               'hatchScale',
               'hatchAngle',
               'fontSize',
+              'arrowLength',
               'elevation',
               'offsetDistance',
               'stepCount',

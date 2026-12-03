@@ -7571,10 +7571,22 @@ abstract class AppLocalizations {
   /// **'Reverse Direction'**
   String get architectRoofSlopeReverse;
 
-  /// Hint to place roof slope arrow
+  /// Slope arrow pointing downslope along fall
   ///
   /// In en, this message translates to:
-  /// **'Tap on a roof plane to place a slope arrow'**
+  /// **'Downslope'**
+  String get architectRoofSlopeDownslope;
+
+  /// Slope arrow pointing upslope towards ridge
+  ///
+  /// In en, this message translates to:
+  /// **'Upslope'**
+  String get architectRoofSlopeUpslope;
+
+  /// Hint to place roof/pathway slope arrow
+  ///
+  /// In en, this message translates to:
+  /// **'Tap on a roof plane or pathway to place a slope arrow'**
   String get architectRoofSlopeHint;
 
   /// Ellipse major radius

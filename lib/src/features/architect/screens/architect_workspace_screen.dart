@@ -2236,6 +2236,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       ArchitectTool.text || ArchitectTool.leader => storey.annotations.any((a) => a.id == id),
 
+      ArchitectTool.roofSlope => storey.roofs.any(
+        (r) => r.slopeArrows.any((a) => a.id == id),
+      ) || storey.pathways.any(
+        (p) => p.slopeArrows.any((a) => a.id == id),
+      ),
+
       ArchitectTool.cadLine => storey.cadPrimitives
 
           .any((p) => p.id == id && (p.type == CadPrimitiveType.line ||
@@ -9975,7 +9981,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _polylineArcSegmentMode = false;
   bool _splineTraceMode = false;
   ArchitectSplineTraceCandidate? _splineTracePreview;
-  RoofSlopeFormat _activeRoofSlopeFormat = RoofSlopeFormat.percent;
   RoofSlopeDirection _activeRoofSlopeDirection = RoofSlopeDirection.downslope;
   ArchitectLineEndCap _activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled;
   double _activeLeaderArrowSize = 2.5;
@@ -13791,6 +13796,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               (c) => _effectiveSelection.contains(c.id) && !c.isLocked)) ||
             (_effectiveSelection.length == 1 && _project.activeStorey.annotations.any(
               (a) => _effectiveSelection.contains(a.id))) ||
+            (_effectiveSelection.length == 1 && _project.activeStorey.roofs.any(
+              (r) => r.slopeArrows.any((a) => _effectiveSelection.contains(a.id)))) ||
+            (_effectiveSelection.length == 1 && _project.activeStorey.pathways.any(
+              (p) => p.slopeArrows.any((a) => _effectiveSelection.contains(a.id)))) ||
             _activeTool != ArchitectTool.select ||
 
             _project.activeStorey.dimensions.any(
@@ -26357,6 +26366,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final isRoof = storey.roofs.any((r) => r.id == elementId);
 
+    final isSlopeArrow =
+        storey.roofs.any((r) => r.slopeArrows.any((a) => a.id == elementId)) ||
+        storey.pathways.any((p) => p.slopeArrows.any((a) => a.id == elementId));
+
     final isCadPrim = storey.cadPrimitives.any((c) => c.id == elementId);
 
     final isLine = storey.cadPrimitives.any(
@@ -26380,6 +26393,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       items.add(_radialItem(action: ArchitectRadialAction.move, color: const Color(0xFFFFB300)));
       items.add(_radialItem(action: ArchitectRadialAction.rotate, color: const Color(0xFF40C4FF)));
       items.add(_radialItem(action: ArchitectRadialAction.properties, color: const Color(0xFFB388FF)));
+    } else if (isSlopeArrow) {
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.flip,
+          color: const Color(0xFF80D8FF),
+        ),
+      );
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.move,
+          color: const Color(0xFFFFB300),
+        ),
+      );
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.duplicate,
+          color: const Color(0xFF64FFDA),
+        ),
+      );
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.properties,
+          color: const Color(0xFFB388FF),
+        ),
+      );
     } else if (storey.annotations.any((a) => a.id == elementId)) {
       for (final action in [ArchitectRadialAction.edit,ArchitectRadialAction.move,
         ArchitectRadialAction.rotate,ArchitectRadialAction.duplicate,
@@ -28432,6 +28470,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         }
         if (_project.elevations.any((e) => e.id == id)) {
           _flipElevation(id);
+          break;
+        }
+        if (_project.activeStorey.roofs.any(
+              (r) => r.slopeArrows.any((a) => a.id == id),
+            ) ||
+            _project.activeStorey.pathways.any(
+              (p) => p.slopeArrows.any((a) => a.id == id),
+            )) {
+          _flipSlopeArrows({id});
           break;
         }
 
@@ -35722,6 +35769,33 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         commandId: 'replace',
       ));
     }
+    if (ids.isNotEmpty &&
+        ids.every(
+          (id) =>
+              storey.roofs.any((r) => r.slopeArrows.any((a) => a.id == id)) ||
+              storey.pathways.any((p) => p.slopeArrows.any((a) => a.id == id)),
+        )) {
+      actions.add(
+        action(
+          'architect-slope-reverse',
+          l.architectRoofSlopeReverse,
+          Icons.swap_horiz,
+          () => _flipSlopeArrows(ids),
+          color: accent,
+        ),
+      );
+      if (ids.length == 1) {
+        actions.add(
+          action(
+            'architect-slope-duplicate',
+            l.dragDuplicateAction,
+            Icons.copy,
+            () => _beginDuplicateMove(ids.single),
+            commandId: 'duplicate',
+          ),
+        );
+      }
+    }
     if (ids.isNotEmpty) {
       actions.add(
         action(
@@ -35801,6 +35875,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ...storey.beams.map((e) => e.id),
 
       ...storey.roofs.map((e) => e.id),
+
+      ...storey.roofs.expand((r) => r.slopeArrows.map((a) => a.id)),
+
+      ...storey.pathways.expand((p) => p.slopeArrows.map((a) => a.id)),
 
       ...storey.openings.map((e) => e.id),
 
@@ -43270,26 +43348,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   const AppIcon(AppIconId.roofSlope, size: 20, color: Colors.cyanAccent),
                   const SizedBox(width: 8),
                   Text(context.l10n.architectToolRoofSlope, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(context.l10n.architectRoofSlopePercent),
-                    selected: _activeRoofSlopeFormat == RoofSlopeFormat.percent,
-                    onSelected: (_) => setState(() => _activeRoofSlopeFormat = RoofSlopeFormat.percent),
-                  ),
                   const SizedBox(width: 4),
-                  ChoiceChip(
-                    label: Text(context.l10n.architectRoofSlopeDegree),
-                    selected: _activeRoofSlopeFormat == RoofSlopeFormat.degree,
-                    onSelected: (_) => setState(() => _activeRoofSlopeFormat = RoofSlopeFormat.degree),
-                  ),
-                  const SizedBox(width: 4),
-                  ChoiceChip(
-                    label: Text(context.l10n.architectRoofSlopeBoth),
-                    selected: _activeRoofSlopeFormat == RoofSlopeFormat.both,
-                    onSelected: (_) => setState(() => _activeRoofSlopeFormat = RoofSlopeFormat.both),
-                  ),
-                  const SizedBox(width: 8),
                   IconButton(
+                    key: const ValueKey('architect-roof-slope-reverse-btn'),
                     tooltip: context.l10n.architectRoofSlopeReverse,
                     icon: AppIcon(
                       AppIconId.flipHorizontal,
@@ -44902,7 +44963,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _commitRoofSlopeArrow(Offset point) {
     ArchitectRoofPlane? targetPlane;
-
     for (final plane in _project.activeStorey.roofs) {
       if (plane.containsPoint(point)) {
         targetPlane = plane;
@@ -44910,7 +44970,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
     }
 
+    ArchitectPathway? targetPathway;
     if (targetPlane == null) {
+      for (final pathway in _project.activeStorey.pathways) {
+        if (pathway.containsPoint(point)) {
+          targetPathway = pathway;
+          break;
+        }
+      }
+    }
+
+    if (targetPlane == null && targetPathway == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.l10n.architectRoofSlopeHint),
@@ -44923,25 +44993,89 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final arrowId = ArchitectElementId.next('slope');
     final arrow = ArchitectRoofSlopeArrow(
       id: arrowId,
-      roofPlaneId: targetPlane.id,
+      roofPlaneId: targetPlane?.id ?? targetPathway!.id,
       position: point,
-      format: _activeRoofSlopeFormat,
+      format: RoofSlopeFormat.both,
       direction: _activeRoofSlopeDirection,
     );
 
-    final updatedPlane = targetPlane.copyWith(
-      slopeArrows: [...targetPlane.slopeArrows, arrow],
-    );
+    if (targetPlane != null) {
+      final updatedPlane = targetPlane.copyWith(
+        slopeArrows: [...targetPlane.slopeArrows, arrow],
+      );
+      final updatedRoofs = _project.activeStorey.roofs
+          .map((r) => r.id == updatedPlane.id ? updatedPlane : r)
+          .toList();
+      _commands.commit(
+        _project.updateActiveStorey(
+          _project.activeStorey.copyWith(roofs: updatedRoofs),
+        ),
+        applyDraftingDefaults: true,
+      );
+    } else if (targetPathway != null) {
+      final updatedPathway = targetPathway.copyWith(
+        slopeArrows: [...targetPathway.slopeArrows, arrow],
+      );
+      final updatedPathways = _project.activeStorey.pathways
+          .map((p) => p.id == updatedPathway.id ? updatedPathway : p)
+          .toList();
+      _commands.commit(
+        _project.updateActiveStorey(
+          _project.activeStorey.copyWith(pathways: updatedPathways),
+        ),
+        applyDraftingDefaults: true,
+      );
+    }
+    _saveBiMProjectIfAttached();
+    HapticFeedback.lightImpact();
+  }
 
-    final updatedRoofs = _project.activeStorey.roofs
-        .map((r) => r.id == updatedPlane.id ? updatedPlane : r)
-        .toList();
-
+  void _flipSlopeArrows(Set<String> arrowIds) {
+    final updatedRoofs = [
+      for (final roof in _project.activeStorey.roofs)
+        if (roof.slopeArrows.any((a) => arrowIds.contains(a.id)))
+          roof.copyWith(
+            slopeArrows: [
+              for (final arrow in roof.slopeArrows)
+                arrowIds.contains(arrow.id)
+                    ? arrow.copyWith(
+                        direction:
+                            arrow.direction == RoofSlopeDirection.downslope
+                            ? RoofSlopeDirection.upslope
+                            : RoofSlopeDirection.downslope,
+                      )
+                    : arrow,
+            ],
+          )
+        else
+          roof,
+    ];
+    final updatedPathways = [
+      for (final pathway in _project.activeStorey.pathways)
+        if (pathway.slopeArrows.any((a) => arrowIds.contains(a.id)))
+          pathway.copyWith(
+            slopeArrows: [
+              for (final arrow in pathway.slopeArrows)
+                arrowIds.contains(arrow.id)
+                    ? arrow.copyWith(
+                        direction:
+                            arrow.direction == RoofSlopeDirection.downslope
+                            ? RoofSlopeDirection.upslope
+                            : RoofSlopeDirection.downslope,
+                      )
+                    : arrow,
+            ],
+          )
+        else
+          pathway,
+    ];
     _commands.commit(
       _project.updateActiveStorey(
-        _project.activeStorey.copyWith(roofs: updatedRoofs),
+        _project.activeStorey.copyWith(
+          roofs: updatedRoofs,
+          pathways: updatedPathways,
+        ),
       ),
-      applyDraftingDefaults: true,
     );
     _saveBiMProjectIfAttached();
     HapticFeedback.lightImpact();
@@ -45470,6 +45604,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     activeLeaderArrowStyle: _activeLeaderArrowStyle,
 
     activeLeaderArrowSize: _activeLeaderArrowSize,
+
+    activeRoofSlopeDirection: _activeRoofSlopeDirection,
 
     stairPreview: _activeTool == ArchitectTool.stair && _draftStart != null
 

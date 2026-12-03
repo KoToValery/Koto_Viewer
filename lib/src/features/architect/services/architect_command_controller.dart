@@ -92,6 +92,7 @@ abstract class ArchitectModelCommand {
             ...s.beams.map((e) => e.id),
             ...s.slabs.map((e) => e.id),
             ...s.roofs.map((e) => e.id),
+            ...s.roofs.expand((r) => r.slopeArrows.map((a) => a.id)),
             ...s.openings.map((e) => e.id),
             ...s.stairs.map((e) => e.id),
             ...s.dimensions.map((e) => e.id),
@@ -100,6 +101,7 @@ abstract class ArchitectModelCommand {
             ...s.cadPrimitives.map((e) => e.id),
             ...s.components.map((e) => e.id),
             ...s.pathways.map((e) => e.id),
+            ...s.pathways.expand((p) => p.slopeArrows.map((a) => a.id)),
             ...s.vegetation.map((e) => e.id),
             ...s.siteFences.map((e) => e.id),
             ...s.streets.map((e) => e.id),
@@ -1271,9 +1273,17 @@ class MoveArchitectElement extends ArchitectModelCommand {
       ],
       roofs: [
         for (final e in s.roofs)
-          matches(e.id)
-              ? const ArchitectRoofEditingAdapter().translate(e, delta)
-              : e,
+          if (matches(e.id))
+            const ArchitectRoofEditingAdapter().translate(e, delta)
+          else if (e.slopeArrows.any((a) => a.id == elementId))
+            e.copyWith(
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  matches(a.id) ? a.copyWith(position: a.position + delta) : a,
+              ],
+            )
+          else
+            e,
       ],
       openings: [
         for (final e in s.openings)
@@ -1320,9 +1330,23 @@ class MoveArchitectElement extends ArchitectModelCommand {
       ],
       pathways: [
         for (final e in s.pathways)
-          matches(e.id)
-              ? e.copyWith(points: [for (final p in e.points) p + delta])
-              : e,
+          if (matches(e.id))
+            e.copyWith(
+              points: [for (final p in e.points) p + delta],
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  a.copyWith(position: a.position + delta),
+              ],
+            )
+          else if (e.slopeArrows.any((a) => a.id == elementId))
+            e.copyWith(
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  matches(a.id) ? a.copyWith(position: a.position + delta) : a,
+              ],
+            )
+          else
+            e,
       ],
       vegetation: [
         for (final e in s.vegetation)
@@ -1803,6 +1827,10 @@ class MoveArchitectElements extends ArchitectModelCommand {
     for (final seg in movedSegs) {
       var moved = seg.copyWith(
         points: [seg.startPoint + delta, seg.endPoint + delta],
+        slopeArrows: [
+          for (final a in seg.slopeArrows)
+            a.copyWith(position: a.position + delta),
+        ],
       );
       Offset supported(Offset oldPt, Offset translated, bool connected) {
         if (!connected || seg.isDetached) return translated;

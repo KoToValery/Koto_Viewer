@@ -118,11 +118,23 @@ class ArchitectSceneGeometry {
           .toList(),
       beams: s.beams.where((e) => intersects(e.polygonCorners)).toList(),
       slabs: s.slabs.where((e) => intersects(e.polygon)).toList(),
-      roofs: s.roofs.where((e) => intersects(e.points)).toList(),
+      roofs: s.roofs
+          .where(
+            (e) => intersects(
+              [...e.points, for (final a in e.slopeArrows) a.position],
+              1.0,
+            ),
+          )
+          .toList(),
       floorDrains: s.floorDrains.where((e) => intersects(e.polygon)).toList(),
       openings: s.openings.where((e) => intersects(e.boundary)).toList(),
       pathways: s.pathways
-          .where((e) => intersects(e.points, e.totalWidth))
+          .where(
+            (e) => intersects(
+              [...e.points, for (final a in e.slopeArrows) a.position],
+              math.max(e.totalWidth, 1.0),
+            ),
+          )
           .toList(),
       vegetation: s.vegetation
           .where(

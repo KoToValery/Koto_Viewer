@@ -931,14 +931,20 @@ class ArchitectRoofSlopeArrow {
   final RoofSlopeFormat format;
   final RoofSlopeDirection direction;
   final double arrowLength;
+  final double strokeWidth;
+  final double fontSize;
+  final int colorValue;
 
   const ArchitectRoofSlopeArrow({
     required this.id,
     required this.roofPlaneId,
     required this.position,
-    this.format = RoofSlopeFormat.percent,
+    this.format = RoofSlopeFormat.both,
     this.direction = RoofSlopeDirection.downslope,
     this.arrowLength = 1.2,
+    this.strokeWidth = 1.6,
+    this.fontSize = 0.22,
+    this.colorValue = 0xFF212121,
   });
 
   ArchitectRoofSlopeArrow copyWith({
@@ -948,6 +954,9 @@ class ArchitectRoofSlopeArrow {
     RoofSlopeFormat? format,
     RoofSlopeDirection? direction,
     double? arrowLength,
+    double? strokeWidth,
+    double? fontSize,
+    int? colorValue,
   }) => ArchitectRoofSlopeArrow(
     id: id ?? this.id,
     roofPlaneId: roofPlaneId ?? this.roofPlaneId,
@@ -955,6 +964,9 @@ class ArchitectRoofSlopeArrow {
     format: format ?? this.format,
     direction: direction ?? this.direction,
     arrowLength: arrowLength ?? this.arrowLength,
+    strokeWidth: strokeWidth ?? this.strokeWidth,
+    fontSize: fontSize ?? this.fontSize,
+    colorValue: colorValue ?? this.colorValue,
   );
 
   Map<String, dynamic> toJson() => {
@@ -964,6 +976,9 @@ class ArchitectRoofSlopeArrow {
     'format': format.name,
     'direction': direction.name,
     'arrowLength': arrowLength,
+    'strokeWidth': strokeWidth,
+    'fontSize': fontSize,
+    'colorValue': colorValue,
   };
 
   factory ArchitectRoofSlopeArrow.fromJson(Map<String, dynamic> json) =>
@@ -974,9 +989,12 @@ class ArchitectRoofSlopeArrow {
           (json['position']['x'] as num).toDouble(),
           (json['position']['y'] as num).toDouble(),
         ),
-        format: RoofSlopeFormat.values.where((f) => f.name == json['format']).firstOrNull ?? RoofSlopeFormat.percent,
+        format: RoofSlopeFormat.values.where((f) => f.name == json['format']).firstOrNull ?? RoofSlopeFormat.both,
         direction: RoofSlopeDirection.values.where((d) => d.name == json['direction']).firstOrNull ?? RoofSlopeDirection.downslope,
         arrowLength: (json['arrowLength'] as num?)?.toDouble() ?? 1.2,
+        strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 1.6,
+        fontSize: (json['fontSize'] as num?)?.toDouble() ?? 0.22,
+        colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFF212121,
       );
 }
 

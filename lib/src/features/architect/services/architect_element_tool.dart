@@ -1,5 +1,6 @@
 import 'architect_ellipse_geometry.dart';
 import '../rendering/architect_annotation_layout.dart';
+import '../rendering/architect_roof_painter_helper.dart';
 import '../models/architect_contour.dart';
 import '../rendering/architect_special_wall_geometry.dart';
 import 'architect_roof_drainage_geometry.dart';
@@ -685,7 +686,13 @@ class ArchitectElementTool extends ChangeNotifier {
       beams: tool == ArchitectTool.beam ? storey.beams : [],
       slabs: tool == ArchitectTool.slab ? storey.slabs : [],
       ceilings: tool == ArchitectTool.ceiling ? storey.ceilings : [],
-      roofs: tool == ArchitectTool.roof ? storey.roofs : [],
+      roofs: (tool == ArchitectTool.roof || tool == ArchitectTool.roofSlope)
+          ? storey.roofs
+          : [],
+      pathways:
+          (tool == ArchitectTool.pathway || tool == ArchitectTool.roofSlope)
+          ? storey.pathways
+          : [],
       openings: tool == ArchitectTool.opening ? storey.openings : [],
       stairs: tool == ArchitectTool.stair ? storey.stairs : [],
       dimensions: tool == ArchitectTool.dimension ? storey.dimensions : [],
@@ -730,7 +737,12 @@ class ArchitectElementTool extends ChangeNotifier {
       drawingViewKey: drawingViewKey,
     ).where(
       (id) =>
-          tool == ArchitectTool.wall || !scoped.walls.any((w) => w.id == id),
+          (tool == ArchitectTool.wall ||
+              !scoped.walls.any((w) => w.id == id)) &&
+          (tool == ArchitectTool.roof ||
+              !scoped.roofs.any((r) => r.id == id)) &&
+          (tool == ArchitectTool.pathway ||
+              !scoped.pathways.any((p) => p.id == id)),
     );
   }
 
@@ -983,7 +995,20 @@ class ArchitectElementTool extends ChangeNotifier {
       }
     }
 
-    // Check Roofs
+    // Check Roofs & Slope Arrows (slope arrows sit above roof planes)
+    for (final roof in storey.roofs.reversed) {
+      for (final arrow in roof.slopeArrows.reversed) {
+        if (ArchitectRoofPainterHelper.hitTestSlopeArrow(
+          roof,
+          arrow,
+          point,
+          tolerance: tolerance,
+          scale: scale,
+        )) {
+          yield arrow.id;
+        }
+      }
+    }
     final roofJunctions = ArchitectRoofJunctions.of(
       storey,
       project: annotationProject,
@@ -1052,7 +1077,19 @@ class ArchitectElementTool extends ChangeNotifier {
         yield fence.id;
       }
     }
-    for (final path in storey.pathways) {
+    for (final path in storey.pathways.reversed) {
+      for (final arrow in path.slopeArrows.reversed) {
+        if (ArchitectRoofPainterHelper.hitTestPathwaySlopeArrow(
+          path,
+          arrow,
+          point,
+          tolerance: tolerance,
+          project: annotationProject,
+          scale: scale,
+        )) {
+          yield arrow.id;
+        }
+      }
       if (path.containsPoint(point, tolerance: tolerance)) {
         yield path.id;
       }
@@ -1319,7 +1356,7 @@ class ArchitectElementTool extends ChangeNotifier {
       );
     }
 
-    // 3b. Roof
+    // 3b. Roof & Slope Arrow
     final roofIndex = storey.roofs.indexWhere((r) => r.id == elementId);
     if (roofIndex != -1) {
       final roof = storey.roofs[roofIndex];
@@ -1328,6 +1365,30 @@ class ArchitectElementTool extends ChangeNotifier {
         offset,
       );
       return (storey.copyWith(roofs: [...storey.roofs, newRoof]), newId);
+    }
+    for (var i = 0; i < storey.roofs.length; i++) {
+      final roof = storey.roofs[i];
+      final arrow = roof.slopeArrows
+          .where((a) => a.id == elementId)
+          .firstOrNull;
+      if (arrow != null) {
+        final copy = arrow.copyWith(id: newId, position: arrow.position + offset);
+        final roofs = List<ArchitectRoofPlane>.from(storey.roofs);
+        roofs[i] = roof.copyWith(slopeArrows: [...roof.slopeArrows, copy]);
+        return (storey.copyWith(roofs: roofs), newId);
+      }
+    }
+    for (var i = 0; i < storey.pathways.length; i++) {
+      final path = storey.pathways[i];
+      final arrow = path.slopeArrows
+          .where((a) => a.id == elementId)
+          .firstOrNull;
+      if (arrow != null) {
+        final copy = arrow.copyWith(id: newId, position: arrow.position + offset);
+        final pathways = List<ArchitectPathway>.from(storey.pathways);
+        pathways[i] = path.copyWith(slopeArrows: [...path.slopeArrows, copy]);
+        return (storey.copyWith(pathways: pathways), newId);
+      }
     }
 
     // 4. CAD Primitive
@@ -1391,6 +1452,44 @@ class ArchitectElementTool extends ChangeNotifier {
   }
 
   ArchitectStorey rotateElementById(ArchitectStorey storey, String elementId) {
+    for (var i = 0; i < storey.roofs.length; i++) {
+      final roof = storey.roofs[i];
+      if (roof.slopeArrows.any((a) => a.id == elementId)) {
+        final roofs = List<ArchitectRoofPlane>.from(storey.roofs);
+        roofs[i] = roof.copyWith(
+          slopeArrows: [
+            for (final arrow in roof.slopeArrows)
+              arrow.id == elementId
+                  ? arrow.copyWith(
+                      direction: arrow.direction == RoofSlopeDirection.downslope
+                          ? RoofSlopeDirection.upslope
+                          : RoofSlopeDirection.downslope,
+                    )
+                  : arrow,
+          ],
+        );
+        return storey.copyWith(roofs: roofs);
+      }
+    }
+    for (var i = 0; i < storey.pathways.length; i++) {
+      final path = storey.pathways[i];
+      if (path.slopeArrows.any((a) => a.id == elementId)) {
+        final pathways = List<ArchitectPathway>.from(storey.pathways);
+        pathways[i] = path.copyWith(
+          slopeArrows: [
+            for (final arrow in path.slopeArrows)
+              arrow.id == elementId
+                  ? arrow.copyWith(
+                      direction: arrow.direction == RoofSlopeDirection.downslope
+                          ? RoofSlopeDirection.upslope
+                          : RoofSlopeDirection.downslope,
+                    )
+                  : arrow,
+          ],
+        );
+        return storey.copyWith(pathways: pathways);
+      }
+    }
     if (storey.stairs.any((s) => s.id == elementId)) {
       return storey.copyWith(stairs: [for (final s in storey.stairs)
         s.id == elementId ? const ArchitectStairEditingAdapter().rotate(s, math.pi / 2) : s]);
@@ -1561,6 +1660,44 @@ class ArchitectElementTool extends ChangeNotifier {
   }
 
   ArchitectStorey flipElementById(ArchitectStorey storey, String elementId) {
+    for (var i = 0; i < storey.roofs.length; i++) {
+      final roof = storey.roofs[i];
+      if (roof.slopeArrows.any((a) => a.id == elementId)) {
+        final roofs = List<ArchitectRoofPlane>.from(storey.roofs);
+        roofs[i] = roof.copyWith(
+          slopeArrows: [
+            for (final arrow in roof.slopeArrows)
+              arrow.id == elementId
+                  ? arrow.copyWith(
+                      direction: arrow.direction == RoofSlopeDirection.downslope
+                          ? RoofSlopeDirection.upslope
+                          : RoofSlopeDirection.downslope,
+                    )
+                  : arrow,
+          ],
+        );
+        return storey.copyWith(roofs: roofs);
+      }
+    }
+    for (var i = 0; i < storey.pathways.length; i++) {
+      final path = storey.pathways[i];
+      if (path.slopeArrows.any((a) => a.id == elementId)) {
+        final pathways = List<ArchitectPathway>.from(storey.pathways);
+        pathways[i] = path.copyWith(
+          slopeArrows: [
+            for (final arrow in path.slopeArrows)
+              arrow.id == elementId
+                  ? arrow.copyWith(
+                      direction: arrow.direction == RoofSlopeDirection.downslope
+                          ? RoofSlopeDirection.upslope
+                          : RoofSlopeDirection.downslope,
+                    )
+                  : arrow,
+          ],
+        );
+        return storey.copyWith(pathways: pathways);
+      }
+    }
     // 1. Door
     for (var w = 0; w < storey.walls.length; w++) {
       final wall = storey.walls[w];
@@ -2106,6 +2243,48 @@ class ArchitectElementTool extends ChangeNotifier {
       }
     }
 
+    // 11b. Roof Slope Arrow
+    for (var i = 0; i < storey.roofs.length; i++) {
+      final roof = storey.roofs[i];
+      final aIdx = roof.slopeArrows.indexWhere((a) => a.id == elementId);
+      if (aIdx != -1) {
+        final arrow = roof.slopeArrows[aIdx];
+        final mirrored = arrow.copyWith(
+          id: targetId,
+          position: BimTransform2D.mirror(arrow.position, origin, direction),
+        );
+        final roofs = List<ArchitectRoofPlane>.from(storey.roofs);
+        final nextArrows = isDuplicate
+            ? [...roof.slopeArrows, mirrored]
+            : [
+                for (var j = 0; j < roof.slopeArrows.length; j++)
+                  if (j == aIdx) mirrored else roof.slopeArrows[j],
+              ];
+        roofs[i] = roof.copyWith(slopeArrows: nextArrows);
+        return (storey.copyWith(roofs: roofs), targetId);
+      }
+    }
+    for (var i = 0; i < storey.pathways.length; i++) {
+      final path = storey.pathways[i];
+      final aIdx = path.slopeArrows.indexWhere((a) => a.id == elementId);
+      if (aIdx != -1) {
+        final arrow = path.slopeArrows[aIdx];
+        final mirrored = arrow.copyWith(
+          id: targetId,
+          position: BimTransform2D.mirror(arrow.position, origin, direction),
+        );
+        final pathways = List<ArchitectPathway>.from(storey.pathways);
+        final nextArrows = isDuplicate
+            ? [...path.slopeArrows, mirrored]
+            : [
+                for (var j = 0; j < path.slopeArrows.length; j++)
+                  if (j == aIdx) mirrored else path.slopeArrows[j],
+              ];
+        pathways[i] = path.copyWith(slopeArrows: nextArrows);
+        return (storey.copyWith(pathways: pathways), targetId);
+      }
+    }
+
     // 12. CAD Primitive
     final cadIndex = storey.cadPrimitives.indexWhere((c) => c.id == elementId);
     if (cadIndex != -1) {
@@ -2245,7 +2424,18 @@ class ArchitectElementTool extends ChangeNotifier {
       beams: storey.beams.where((b) => !elementIds.contains(b.id)).toList(),
       slabs: storey.slabs.where((s) => !elementIds.contains(s.id)).toList(),
       ceilings: storey.ceilings.where((c) => !elementIds.contains(c.id)).toList(),
-      roofs: storey.roofs.where((r) => !elementIds.contains(r.id)).toList(),
+      roofs: storey.roofs
+          .where((r) => !elementIds.contains(r.id))
+          .map(
+            (r) => r.slopeArrows.any((a) => elementIds.contains(a.id))
+                ? r.copyWith(
+                    slopeArrows: r.slopeArrows
+                        .where((a) => !elementIds.contains(a.id))
+                        .toList(),
+                  )
+                : r,
+          )
+          .toList(),
       openings: storey.openings.where((o) => !elementIds.contains(o.id)).toList(),
       stairs: storey.stairs.where((s) => !elementIds.contains(s.id)).toList(),
       dimensions: storey.dimensions.where((d) => !elementIds.contains(d.id)).toList(),
@@ -2262,7 +2452,18 @@ class ArchitectElementTool extends ChangeNotifier {
           .toList(),
       components: storey.components.where((c) => !elementIds.contains(c.id)).toList(),
       zones: storey.zones.where((z) => !elementIds.contains(z.id)).toList(),
-      pathways: storey.pathways.where((p) => !elementIds.contains(p.id)).toList(),
+      pathways: storey.pathways
+          .where((p) => !elementIds.contains(p.id))
+          .map(
+            (p) => p.slopeArrows.any((a) => elementIds.contains(a.id))
+                ? p.copyWith(
+                    slopeArrows: p.slopeArrows
+                        .where((a) => !elementIds.contains(a.id))
+                        .toList(),
+                  )
+                : p,
+          )
+          .toList(),
       streets: storey.streets.where((s) => !elementIds.contains(s.id)).toList(),
       vegetation: storey.vegetation.where((v) => !elementIds.contains(v.id)).toList(),
       siteFences: storey.siteFences.where((f) => !elementIds.contains(f.id)).toList(),

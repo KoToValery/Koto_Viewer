@@ -4352,8 +4352,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSlopeReverse => 'Обръщане на посоката';
 
   @override
+  String get architectRoofSlopeDownslope => 'По наклона (надолу)';
+
+  @override
+  String get architectRoofSlopeUpslope => 'Срещу наклона (нагоре)';
+
+  @override
   String get architectRoofSlopeHint =>
-      'Щракнете върху покривен скат, за да поставите стрелка за наклон';
+      'Щракнете върху покривен скат или алея, за да поставите стрелка за наклон';
 
   @override
   String get architectEllipseMajorRadius => 'Голям радиус';

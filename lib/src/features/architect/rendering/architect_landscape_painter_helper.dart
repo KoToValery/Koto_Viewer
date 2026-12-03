@@ -805,9 +805,11 @@ class ArchitectLandscapePainterHelper {
         ..style = PaintingStyle.stroke,
     );
 
-    // 4. Draw Pathway Stair Groups (treads & uphill arrow) and Selected Leading Lines
-    final hasStairs = visiblePathways.any((p) => p.stairGroups.isNotEmpty);
-    final terrainSampler = hasStairs
+    // 4. Draw Pathway Stair Groups (treads & uphill arrow), Slope Arrows, and Selected Leading Lines
+    final needsTerrain = visiblePathways.any(
+      (p) => p.stairGroups.isNotEmpty || p.slopeArrows.isNotEmpty,
+    );
+    final terrainSampler = needsTerrain
         ? ArchitectTerrainComposite.createSampler(
             project,
             respectLayerVisibility: true,
@@ -846,6 +848,25 @@ class ArchitectLandscapePainterHelper {
             gapLength: 0.14,
           );
         }
+      }
+      for (final arrow in pathway.slopeArrows) {
+        architectDrawingSources(canvas, {arrow.id}, 'sitePathway');
+        final arrowSelected = selectedIds.contains(arrow.id);
+        ArchitectRoofPainterHelper.drawPathwaySlopeArrow(
+          canvas: canvas,
+          pathway: pathway,
+          arrow: arrow,
+          project: project,
+          terrainSampler: terrainSampler,
+          scale: zoomScale,
+          color: arrowSelected
+              ? const Color(0xFF00E5FF)
+              : isSelected
+              ? const Color(0xFF2563EB)
+              : palette.foreground(Color(arrow.colorValue)),
+          isSelected: arrowSelected,
+          palette: palette,
+        );
       }
     }
   }

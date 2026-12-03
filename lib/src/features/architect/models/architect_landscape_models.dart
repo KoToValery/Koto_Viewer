@@ -10,6 +10,7 @@ import '../services/architect_spline_geometry.dart';
 import '../services/architect_terrain_tin.dart';
 import 'architect_underlay_models.dart';
 import 'architect_wall_arc.dart';
+import 'architect_elements.dart';
 
 // ============================================================================
 // MASTER ARCHITECT LANDSCAPE MODELS LLM SEARCH INDEX & TABLE OF CONTENTS
@@ -1412,6 +1413,7 @@ class ArchitectPathway {
   final double arcBulge;
   final PathwayReferenceLine referenceLine;
   final List<ArchitectPathwayStairGroup> stairGroups;
+  final List<ArchitectRoofSlopeArrow> slopeArrows;
   final bool autoStairs;
   final bool connectStart;
   final bool connectEnd;
@@ -1431,6 +1433,7 @@ class ArchitectPathway {
     this.arcBulge = 0.0,
     this.referenceLine = PathwayReferenceLine.center,
     this.stairGroups = const [],
+    this.slopeArrows = const [],
     this.autoStairs = true,
     this.connectStart = true,
     this.connectEnd = true,
@@ -1759,6 +1762,7 @@ class ArchitectPathway {
     double? arcBulge,
     PathwayReferenceLine? referenceLine,
     List<ArchitectPathwayStairGroup>? stairGroups,
+    List<ArchitectRoofSlopeArrow>? slopeArrows,
     bool? autoStairs,
     bool? connectStart,
     bool? connectEnd,
@@ -1777,6 +1781,7 @@ class ArchitectPathway {
     arcBulge: arcBulge ?? this.arcBulge,
     referenceLine: referenceLine ?? this.referenceLine,
     stairGroups: stairGroups ?? this.stairGroups,
+    slopeArrows: slopeArrows ?? this.slopeArrows,
     autoStairs: autoStairs ?? this.autoStairs,
     connectStart: connectStart ?? this.connectStart,
     connectEnd: connectEnd ?? this.connectEnd,
@@ -1801,6 +1806,8 @@ class ArchitectPathway {
       'referenceLine': referenceLine.name,
     if (stairGroups.isNotEmpty)
       'stairGroups': stairGroups.map((g) => g.toJson()).toList(),
+    if (slopeArrows.isNotEmpty)
+      'slopeArrows': slopeArrows.map((a) => a.toJson()).toList(),
     if (!autoStairs) 'autoStairs': false,
     if (!connectStart) 'connectStart': false,
     if (!connectEnd) 'connectEnd': false,
@@ -1841,6 +1848,11 @@ class ArchitectPathway {
           for (final g in json['stairGroups'] as List? ?? const [])
             if (g is Map)
               ArchitectPathwayStairGroup.fromJson(Map<String, dynamic>.from(g)),
+        ],
+        slopeArrows: [
+          for (final a in json['slopeArrows'] as List? ?? const [])
+            if (a is Map)
+              ArchitectRoofSlopeArrow.fromJson(Map<String, dynamic>.from(a)),
         ],
         autoStairs: json['autoStairs'] as bool? ?? true,
         connectStart: json['connectStart'] as bool? ?? true,

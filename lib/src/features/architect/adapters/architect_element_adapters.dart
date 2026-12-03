@@ -196,6 +196,10 @@ class ArchitectRoofEditingAdapter
             source.holes,
             (p) => p + deltaMetres,
           ),
+          slopeArrows: [
+            for (final arrow in source.slopeArrows)
+              arrow.copyWith(position: arrow.position + deltaMetres),
+          ],
         );
   @override
   BimElementSnapshot describe(

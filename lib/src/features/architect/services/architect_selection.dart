@@ -1,6 +1,7 @@
 import 'architect_ellipse_geometry.dart';
 import 'architect_spline_geometry.dart';
 import '../rendering/architect_annotation_layout.dart';
+import '../rendering/architect_roof_painter_helper.dart';
 import '../widgets/architect_elevation_labels.dart';
 import '../models/architect_contour.dart';
 import 'architect_roof_drainage_geometry.dart';
@@ -77,7 +78,7 @@ class ArchitectSelection {
       final list = entry.value as List;
       for (final e in list.cast<Map<String, dynamic>>()) {
         yield e;
-        for (final key in ['doors', 'windows']) {
+        for (final key in ['doors', 'windows', 'slopeArrows']) {
           for (final opening in (e[key] as List? ?? [])) {
             yield opening as Map<String, dynamic>;
           }
@@ -166,6 +167,24 @@ class ArchitectSelection {
           a,
           project: project,
         ).getBounds();
+    }
+    for (final r in s.roofs) {
+      for (final arrow in r.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.slopeArrowBounds(r, arrow);
+        }
+      }
+    }
+    for (final p in s.pathways) {
+      for (final arrow in p.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.pathwaySlopeArrowBounds(
+            p,
+            arrow,
+            project: project,
+          );
+        }
+      }
     }
     for (final axis in project.gridAxes) {
       if (axis.id == id) {
@@ -349,6 +368,15 @@ class ArchitectSelection {
       if (slab.id == id) return ArchitectContour.path(slab.polygon, slab.holes);
     }
     for (final roof in s.roofs) {
+      for (final arrow in roof.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.slopeArrowOutline(
+            roof,
+            arrow,
+            scale: renderScale,
+          );
+        }
+      }
       if (roof.id == id) {
         return Path.combine(
           PathOperation.union,
@@ -371,6 +399,16 @@ class ArchitectSelection {
       if (stair.id == id) return stair.plan.path;
     }
     for (final pathway in s.pathways) {
+      for (final arrow in pathway.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.pathwaySlopeArrowOutline(
+            pathway,
+            arrow,
+            project: project,
+            scale: renderScale,
+          );
+        }
+      }
       if (pathway.id == id && pathway.pavingPolygon.length >= 3) {
         return path..addPolygon(pathway.pavingPolygon, true);
       }
@@ -672,6 +710,13 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         final isText = project.activeStorey.annotations.any(
           (a) => a.id == e['id'],
         );
+        final isSlopeArrow =
+            project.activeStorey.roofs.any(
+              (r) => r.slopeArrows.any((a) => a.id == e['id']),
+            ) ||
+            project.activeStorey.pathways.any(
+              (p) => p.slopeArrows.any((a) => a.id == e['id']),
+            );
         final isLevel = project.activeStorey.elevationMarkers.any(
           (a) => a.id == e['id'],
         );
@@ -744,6 +789,25 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
               if (!{'true', 'false'}.contains(value.value))
                 throw ArgumentError('Invalid boolean');
               e[value.key] = value.value == 'true';
+          }
+          continue;
+        }
+        if (isSlopeArrow &&
+            {'direction', 'format', 'textColor'}.contains(value.key)) {
+          switch (value.key) {
+            case 'direction':
+              if (!RoofSlopeDirection.values.any((d) => d.name == value.value))
+                throw ArgumentError('Invalid slope direction');
+              e['direction'] = value.value;
+            case 'format':
+              if (!RoofSlopeFormat.values.any((f) => f.name == value.value))
+                throw ArgumentError('Invalid slope format');
+              e['format'] = value.value;
+            case 'textColor':
+              final n = int.tryParse(value.value);
+              if (n == null || n < 0 || n > 0xFFFFFFFF)
+                throw ArgumentError('Invalid color');
+              e['colorValue'] = n;
           }
           continue;
         }

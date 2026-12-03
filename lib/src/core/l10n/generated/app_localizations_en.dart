@@ -4335,8 +4335,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSlopeReverse => 'Reverse Direction';
 
   @override
+  String get architectRoofSlopeDownslope => 'Downslope';
+
+  @override
+  String get architectRoofSlopeUpslope => 'Upslope';
+
+  @override
   String get architectRoofSlopeHint =>
-      'Tap on a roof plane to place a slope arrow';
+      'Tap on a roof plane or pathway to place a slope arrow';
 
   @override
   String get architectEllipseMajorRadius => 'Major Radius';

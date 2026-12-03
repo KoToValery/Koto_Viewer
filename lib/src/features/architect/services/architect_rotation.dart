@@ -80,7 +80,24 @@ class ArchitectRotation {
       roofs: [
         for (final e in s.roofs)
           if (ids.contains(e.id))
-            e.copyWith(points: ring(e.points), holes: holes(e.holes))
+            e.copyWith(
+              points: ring(e.points),
+              holes: holes(e.holes),
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  a.copyWith(position: turn(a.position)),
+              ],
+            )
+          else if (e.slopeArrows.any((a) => ids.contains(a.id)))
+            e.copyWith(
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  if (ids.contains(a.id))
+                    a.copyWith(position: turn(a.position))
+                  else
+                    a,
+              ],
+            )
           else
             e,
       ],
@@ -181,6 +198,29 @@ class ArchitectRotation {
               ids.contains(ArchitectSiteParcel.elementId)
           ? s.siteParcel!.transformed(turn)
           : s.siteParcel,
+      pathways: [
+        for (final p in s.pathways)
+          if (ids.contains(p.id))
+            p.copyWith(
+              points: [for (final pt in p.points) turn(pt)],
+              slopeArrows: [
+                for (final a in p.slopeArrows)
+                  a.copyWith(position: turn(a.position)),
+              ],
+            )
+          else if (p.slopeArrows.any((a) => ids.contains(a.id)))
+            p.copyWith(
+              slopeArrows: [
+                for (final a in p.slopeArrows)
+                  if (ids.contains(a.id))
+                    a.copyWith(position: turn(a.position))
+                  else
+                    a,
+              ],
+            )
+          else
+            p,
+      ],
     );
   }
 }

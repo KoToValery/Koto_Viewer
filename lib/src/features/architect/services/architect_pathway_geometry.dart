@@ -162,6 +162,21 @@ class ArchitectPathwayProfile {
     }
     return stations.last.zLowTerrain;
   }
+
+  /// Evaluates longitudinal deck grade (dz / ds) along the profile at station [s].
+  double stationSlopeAt(double s) {
+    if (stations.length < 2) return 0.0;
+    for (var i = 0; i + 1 < stations.length; i++) {
+      final a = stations[i];
+      final b = stations[i + 1];
+      if (s <= b.s + 1e-6 || i + 2 == stations.length) {
+        final span = b.s - a.s;
+        if (span < 1e-6) return 0.0;
+        return (b.zDeck - a.zDeck) / span;
+      }
+    }
+    return 0.0;
+  }
 }
 
 /// Leader handle descriptor for moving a stair group along a pathway segment.
@@ -200,6 +215,90 @@ class ArchitectPathwayGeometry {
     final normal = Offset(-tangent.dy, tangent.dx);
     final center = pathway.centerPointAt(r);
     return (center: center, tangent: tangent, normal: normal);
+  }
+
+  /// Resolves the longitudinal gradient (percent & degrees) and downslope unit
+  /// vector along [pathway] at world [point].
+  static ({
+    Offset tangent,
+    double slopeRatio,
+    double percent,
+    double degrees,
+    Offset downslopeDirection,
+  })
+  slopeAtPoint(
+    ArchitectPathway pathway,
+    Offset point, {
+    required double Function(Offset p) groundZAt,
+    double? Function(Offset p)? tryGroundZAt,
+  }) {
+    if (pathway.closed || pathway.points.length < 2) {
+      final pct = (pathway.slopePercent ?? 0.0).abs();
+      final ratio = (pathway.slopePercent ?? 0.0) / 100.0;
+      final deg = math.atan(ratio.abs()) * 180.0 / math.pi;
+      const tangent = Offset(1, 0);
+      return (
+        tangent: tangent,
+        slopeRatio: ratio,
+        percent: pct,
+        degrees: deg,
+        downslopeDirection: ratio > 1e-6 ? -tangent : tangent,
+      );
+    }
+
+    var tangent = pathway.unitVector;
+    var station = 0.0;
+    if (pathway.isSegment) {
+      final ratio = pathway.projectPoint(point).$1.clamp(0.0, 1.0);
+      tangent = pathway.tangentAt(ratio);
+      station = ratio * math.max(pathway.centerlineLength, 1e-4);
+    } else {
+      final pts = pathway.centerlinePoints;
+      var bestDistSq = double.infinity;
+      var accum = 0.0;
+      for (var i = 0; i + 1 < pts.length; i++) {
+        final a = pts[i];
+        final b = pts[i + 1];
+        final ab = b - a;
+        final segLen = ab.distance;
+        if (segLen < 1e-6) continue;
+        final u = ab / segLen;
+        final t = (((point - a).dx * ab.dx + (point - a).dy * ab.dy) /
+                ab.distanceSquared)
+            .clamp(0.0, 1.0);
+        final closest = a + ab * t;
+        final dSq = (point - closest).distanceSquared;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          tangent = u;
+          station = accum + segLen * t;
+        }
+        accum += segLen;
+      }
+    }
+
+    final double slopeRatio;
+    if (pathway.slopePercent != null) {
+      slopeRatio = pathway.slopePercent! / 100.0;
+    } else {
+      final profile = resolveProfile(
+        pathway,
+        groundZAt: groundZAt,
+        tryGroundZAt: tryGroundZAt,
+        stepMeters: 0.35,
+      );
+      slopeRatio = profile.stationSlopeAt(station);
+    }
+    final pct = slopeRatio.abs() * 100.0;
+    final deg = math.atan(slopeRatio.abs()) * 180.0 / math.pi;
+    final downDir = slopeRatio > 1e-6 ? -tangent : tangent;
+    return (
+      tangent: tangent,
+      slopeRatio: slopeRatio,
+      percent: pct,
+      degrees: deg,
+      downslopeDirection: downDir,
+    );
   }
 
   // --- SUBSECTION: [TAG:PATHWAY_PROFILE] Approach elevations and stair risers ---

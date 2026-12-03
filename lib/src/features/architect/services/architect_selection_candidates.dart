@@ -50,6 +50,8 @@ class ArchitectSelectionCandidates {
           _ => ArchitectTool.cadLine,
         },
       for (final e in s.walls) e.id: ArchitectTool.wall,
+      for (final r in s.roofs)
+        for (final a in r.slopeArrows) a.id: ArchitectTool.roofSlope,
       for (final e in s.roofs) e.id: ArchitectTool.roof,
       for (final e in s.floorDrains) e.id: ArchitectTool.floorDrain,
       for (final e in s.ceilings) e.id: ArchitectTool.ceiling,
@@ -60,6 +62,8 @@ class ArchitectSelectionCandidates {
       for (final e in s.zones) e.id: ArchitectTool.zone,
       if (s.isSite) ...{
         if (s.siteParcel != null) ArchitectSiteParcel.elementId: ArchitectTool.terrain,
+        for (final p in s.pathways)
+          for (final a in p.slopeArrows) a.id: ArchitectTool.roofSlope,
         for (final e in s.pathways) e.id: ArchitectTool.pathway,
         for (final e in s.streets) e.id: ArchitectTool.street,
         for (final e in s.vegetation) e.id: ArchitectTool.vegetation,
@@ -107,6 +111,7 @@ class ArchitectSelectionCandidates {
       ArchitectTool.level,
       ArchitectTool.text,
       ArchitectTool.floorDrain,
+      ArchitectTool.roofSlope,
     };
     Set<String> native(double pixels) => elementTool
         .hitTestElements(

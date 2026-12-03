@@ -187,6 +187,7 @@ class Architect2dPainter extends CustomPainter {
   final Offset? activeDraftEnd;
   final ArchitectLineEndCap activeLeaderArrowStyle;
   final double activeLeaderArrowSize;
+  final RoofSlopeDirection activeRoofSlopeDirection;
   final ArchitectCadPrimitive? activeEllipsePreview;
   final ArchitectStair? stairPreview;
   final double activeWallThickness;
@@ -348,6 +349,7 @@ class Architect2dPainter extends CustomPainter {
     this.activeDraftEnd,
     this.activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled,
     this.activeLeaderArrowSize = 2.5,
+    this.activeRoofSlopeDirection = RoofSlopeDirection.downslope,
     this.activeEllipsePreview,
     this.stairPreview,
     this.activeWallThickness = 0.25,
@@ -2773,14 +2775,15 @@ class Architect2dPainter extends CustomPainter {
     }
 
     if (activeTool == ArchitectTool.roofSlope && cursorPosition != null) {
+      var matchedRoof = false;
       for (final plane in _project.activeStorey.roofs) {
         if (plane.containsPoint(cursorPosition!)) {
           final arrow = ArchitectRoofSlopeArrow(
             id: 'preview-arrow',
             roofPlaneId: plane.id,
             position: cursorPosition!,
-            direction: RoofSlopeDirection.downslope,
-            format: RoofSlopeFormat.percent,
+            direction: activeRoofSlopeDirection,
+            format: RoofSlopeFormat.both,
           );
           ArchitectRoofPainterHelper.drawPlacedSlopeArrow(
             canvas: canvas,
@@ -2789,7 +2792,30 @@ class Architect2dPainter extends CustomPainter {
             scale: zoomScale,
             color: const Color(0xFF00E5FF),
           );
+          matchedRoof = true;
           break;
+        }
+      }
+      if (!matchedRoof) {
+        for (final pathway in _project.activeStorey.pathways) {
+          if (pathway.containsPoint(cursorPosition!)) {
+            final arrow = ArchitectRoofSlopeArrow(
+              id: 'preview-arrow',
+              roofPlaneId: pathway.id,
+              position: cursorPosition!,
+              direction: activeRoofSlopeDirection,
+              format: RoofSlopeFormat.both,
+            );
+            ArchitectRoofPainterHelper.drawPathwaySlopeArrow(
+              canvas: canvas,
+              pathway: pathway,
+              arrow: arrow,
+              project: _project,
+              scale: zoomScale,
+              color: const Color(0xFF00E5FF),
+            );
+            break;
+          }
         }
       }
     }

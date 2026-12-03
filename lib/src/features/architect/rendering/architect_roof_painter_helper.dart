@@ -17,6 +17,8 @@ import '../services/architect_roof_geometry.dart';
 import '../services/architect_roof_tool.dart';
 import '../services/architect_roof_junctions.dart';
 import '../services/architect_service_geometry.dart';
+import '../services/architect_pathway_geometry.dart';
+import '../services/architect_terrain_composite.dart';
 import 'architect_panel_roof_geometry.dart';
 import 'architect_canvas_palette.dart';
 import 'architect_line_pattern.dart';
@@ -865,15 +867,239 @@ class ArchitectRoofPainterHelper {
       }
 
       for (final arrow in roof.slopeArrows) {
+        final arrowSelected =
+            !isGhost && !isLowerLevel && selectedIds.contains(arrow.id);
         drawPlacedSlopeArrow(
           canvas: canvas,
           roof: roof,
           arrow: arrow,
           scale: scale,
-          color: isSelected ? const Color(0xFFFFCC80) : baseColor,
+          color: arrowSelected
+              ? const Color(0xFF00E5FF)
+              : isSelected
+              ? const Color(0xFFFFCC80)
+              : Color(arrow.colorValue),
+          isSelected: arrowSelected,
         );
       }
     }
+  }
+
+  static ({Offset start, Offset end, Offset slopeDir}) _arrowSegmentAt(
+    Offset position,
+    Offset slopeDir,
+    double arrowLength,
+    double scale,
+  ) {
+    final safeScale = scale > 1e-6 ? scale : 100.0;
+    final halfLen = math.max(arrowLength * 0.5, 18.0 / safeScale);
+    return (
+      start: position - slopeDir * halfLen,
+      end: position + slopeDir * halfLen,
+      slopeDir: slopeDir,
+    );
+  }
+
+  static Path _arrowOutlineAt(
+    Offset position,
+    Offset slopeDir,
+    ArchitectRoofSlopeArrow arrow,
+    double scale,
+  ) {
+    final safeScale = scale > 1e-6 ? scale : 100.0;
+    final seg = _arrowSegmentAt(position, slopeDir, arrow.arrowLength, safeScale);
+    final perp = Offset(-seg.slopeDir.dy, seg.slopeDir.dx);
+    final halfBand = math.max(arrow.fontSize * 1.35, 18.0 / safeScale);
+    return Path()..addPolygon([
+      seg.start - perp * halfBand,
+      seg.end - perp * halfBand,
+      seg.end + perp * halfBand,
+      seg.start + perp * halfBand,
+    ], true);
+  }
+
+  static bool _hitTestArrowAt(
+    Offset position,
+    Offset slopeDir,
+    ArchitectRoofSlopeArrow arrow,
+    Offset point,
+    double tolerance,
+    double scale,
+  ) {
+    final safeScale = scale > 1e-6 ? scale : 100.0;
+    final seg = _arrowSegmentAt(position, slopeDir, arrow.arrowLength, safeScale);
+    final perp = Offset(-seg.slopeDir.dy, seg.slopeDir.dx);
+    final rel = point - position;
+    final along = rel.dx * seg.slopeDir.dx + rel.dy * seg.slopeDir.dy;
+    final cross = (rel.dx * perp.dx + rel.dy * perp.dy).abs();
+    final halfLen = (seg.end - position).distance;
+    final bandHalf = math.max(arrow.fontSize * 1.15, 14.0 / safeScale);
+    return along.abs() <= halfLen + tolerance && cross <= bandHalf + tolerance;
+  }
+
+  static ({Offset slopeDir, double percent, double degrees}) _pathwaySlopeData(
+    ArchitectPathway pathway,
+    ArchitectRoofSlopeArrow arrow, {
+    ArchitectProject? project,
+    ArchitectTerrainSampler? terrainSampler,
+  }) {
+    final sampler =
+        terrainSampler ??
+        (project == null
+            ? null
+            : ArchitectTerrainComposite.createSampler(
+                project,
+                respectLayerVisibility: true,
+              ));
+    final info = ArchitectPathwayGeometry.slopeAtPoint(
+      pathway,
+      arrow.position,
+      groundZAt: (p) => sampler?.evaluateAt(p) ?? 0.0,
+      tryGroundZAt: sampler?.evaluateAt,
+    );
+    final slopeDir = arrow.direction == RoofSlopeDirection.upslope
+        ? -info.downslopeDirection
+        : info.downslopeDirection;
+    return (
+      slopeDir: slopeDir,
+      percent: info.percent,
+      degrees: info.degrees,
+    );
+  }
+
+  /// Resolves the start point, tip point, and normalized direction of a slope arrow.
+  static ({Offset start, Offset end, Offset slopeDir}) slopeArrowSegment(
+    ArchitectRoofPlane roof,
+    ArchitectRoofSlopeArrow arrow, {
+    double scale = 100,
+  }) {
+    final slopeDir = arrow.direction == RoofSlopeDirection.upslope
+        ? roof.slopeDirection
+        : roof.drainageDirection;
+    return _arrowSegmentAt(arrow.position, slopeDir, arrow.arrowLength, scale);
+  }
+
+  /// Computes a selection/highlight envelope around the slope arrow and its parallel labels.
+  static Path slopeArrowOutline(
+    ArchitectRoofPlane roof,
+    ArchitectRoofSlopeArrow arrow, {
+    double scale = 100,
+  }) {
+    final slopeDir = arrow.direction == RoofSlopeDirection.upslope
+        ? roof.slopeDirection
+        : roof.drainageDirection;
+    return _arrowOutlineAt(arrow.position, slopeDir, arrow, scale);
+  }
+
+  /// Bounding box covering a slope arrow and its top/bottom labels.
+  static Rect slopeArrowBounds(
+    ArchitectRoofPlane roof,
+    ArchitectRoofSlopeArrow arrow, {
+    double scale = 100,
+  }) => slopeArrowOutline(roof, arrow, scale: scale).getBounds();
+
+  /// Returns true when [point] hits the slope arrow shaft or parallel label band.
+  static bool hitTestSlopeArrow(
+    ArchitectRoofPlane roof,
+    ArchitectRoofSlopeArrow arrow,
+    Offset point, {
+    required double tolerance,
+    double scale = 100,
+  }) {
+    final slopeDir = arrow.direction == RoofSlopeDirection.upslope
+        ? roof.slopeDirection
+        : roof.drainageDirection;
+    return _hitTestArrowAt(
+      arrow.position,
+      slopeDir,
+      arrow,
+      point,
+      tolerance,
+      scale,
+    );
+  }
+
+  /// Computes a selection/highlight envelope around a pathway slope arrow.
+  static Path pathwaySlopeArrowOutline(
+    ArchitectPathway pathway,
+    ArchitectRoofSlopeArrow arrow, {
+    ArchitectProject? project,
+    double scale = 100,
+  }) {
+    final data = _pathwaySlopeData(pathway, arrow, project: project);
+    return _arrowOutlineAt(arrow.position, data.slopeDir, arrow, scale);
+  }
+
+  /// Bounding box covering a pathway slope arrow and its top/bottom labels.
+  static Rect pathwaySlopeArrowBounds(
+    ArchitectPathway pathway,
+    ArchitectRoofSlopeArrow arrow, {
+    ArchitectProject? project,
+    double scale = 100,
+  }) => pathwaySlopeArrowOutline(pathway, arrow, project: project, scale: scale).getBounds();
+
+  /// Returns true when [point] hits a pathway slope arrow shaft or parallel label band.
+  static bool hitTestPathwaySlopeArrow(
+    ArchitectPathway pathway,
+    ArchitectRoofSlopeArrow arrow,
+    Offset point, {
+    required double tolerance,
+    ArchitectProject? project,
+    double scale = 100,
+  }) {
+    final data = _pathwaySlopeData(pathway, arrow, project: project);
+    return _hitTestArrowAt(
+      arrow.position,
+      data.slopeDir,
+      arrow,
+      point,
+      tolerance,
+      scale,
+    );
+  }
+
+  static String _formatPathwayPercent(double pct) {
+    if (pct < 0.05) return '0%';
+    if (pct < 10 && (pct - pct.round()).abs() > 0.05) {
+      return '${pct.toStringAsFixed(1)}%';
+    }
+    return '${pct.round()}%';
+  }
+
+  static String _formatPathwayDegree(double deg) {
+    if (deg < 0.05) return '0°';
+    return '${deg.toStringAsFixed(deg % 1 == 0 ? 0 : 1)}°';
+  }
+
+  static void drawPathwaySlopeArrow({
+    required Canvas canvas,
+    required ArchitectPathway pathway,
+    required ArchitectRoofSlopeArrow arrow,
+    ArchitectProject? project,
+    ArchitectTerrainSampler? terrainSampler,
+    required double scale,
+    required Color color,
+    bool isSelected = false,
+    ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
+  }) {
+    final data = _pathwaySlopeData(
+      pathway,
+      arrow,
+      project: project,
+      terrainSampler: terrainSampler,
+    );
+    _drawSlopeArrowVector(
+      canvas: canvas,
+      position: arrow.position,
+      slopeDir: data.slopeDir,
+      pctLabel: _formatPathwayPercent(data.percent),
+      degLabel: _formatPathwayDegree(data.degrees),
+      arrow: arrow,
+      scale: scale,
+      color: color,
+      isSelected: isSelected,
+      palette: palette,
+    );
   }
 
   static void drawPlacedSlopeArrow({
@@ -882,21 +1108,56 @@ class ArchitectRoofPainterHelper {
     required ArchitectRoofSlopeArrow arrow,
     required double scale,
     required Color color,
+    bool isSelected = false,
+    ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
   }) {
+    final slopeDir = arrow.direction == RoofSlopeDirection.upslope
+        ? roof.slopeDirection
+        : roof.drainageDirection;
+    _drawSlopeArrowVector(
+      canvas: canvas,
+      position: arrow.position,
+      slopeDir: slopeDir,
+      pctLabel: roof.formatSlope(RoofSlopeFormat.percent),
+      degLabel: roof.formatSlope(RoofSlopeFormat.degree),
+      arrow: arrow,
+      scale: scale,
+      color: color,
+      isSelected: isSelected,
+      palette: palette,
+    );
+  }
+
+  static void _drawSlopeArrowVector({
+    required Canvas canvas,
+    required Offset position,
+    required Offset slopeDir,
+    required String pctLabel,
+    required String degLabel,
+    required ArchitectRoofSlopeArrow arrow,
+    required double scale,
+    required Color color,
+    bool isSelected = false,
+    ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
+  }) {
+    final safeScale = scale > 1e-6 ? scale : 100.0;
     final scope = ArchitectTextScope.current;
-    if (scope != null) {
-      scale = 11 / scope.height(arrow.id, ArchitectAnnotationRole.ordinary);
-    }
-    final label = roof.formatSlope(arrow.format);
-    final fontSize = 11.0 / scale;
-    final tp = ArchitectTextPainter(
-      elementId: arrow.id,
+    final baseFont = scope != null
+        ? scope.fontSize(arrow.id, ArchitectAnnotationRole.ordinary) *
+              (arrow.fontSize / 0.22)
+        : arrow.fontSize;
+    final fontSize = math.max(baseFont, 9.0 / safeScale);
+
+    final labelColor = isSelected
+        ? color
+        : palette.foreground(Color(arrow.colorValue));
+
+    ArchitectTextPainter makePainter(String text) => ArchitectTextPainter(
       role: ArchitectAnnotationRole.ordinary,
-      modelScale: 1,
       text: TextSpan(
-        text: label,
+        text: text,
         style: TextStyle(
-          color: ArchitectPaperStyle.ink,
+          color: labelColor,
           fontSize: fontSize,
           fontWeight: FontWeight.w600,
         ),
@@ -904,48 +1165,90 @@ class ArchitectRoofPainterHelper {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    final center = arrow.position;
-    final slopeDir = arrow.direction == RoofSlopeDirection.upslope
-        ? roof.slopeDirection
-        : roof.drainageDirection;
-    final arrowHalfLen = (arrow.arrowLength * 16.0).clamp(12.0, 36.0) / scale;
-    final start = center - slopeDir * arrowHalfLen;
-    final end = center + slopeDir * arrowHalfLen;
+    final topTp = makePainter(pctLabel);
+    final bottomTp = makePainter(degLabel);
+
+    final seg = _arrowSegmentAt(position, slopeDir, arrow.arrowLength, safeScale);
+    final totalLen = (seg.end - seg.start).distance;
+    final perp = Offset(-seg.slopeDir.dy, seg.slopeDir.dx);
+
+    // Crisp architectural barbed arrowhead + tail tick
+    final headLen = math.max(
+      totalLen * 0.22,
+      12.0 / safeScale,
+    ).clamp(8.0 / safeScale, totalLen * 0.45);
+    final wingHalf = headLen * 0.42;
+    final arrowBase = seg.end - seg.slopeDir * (headLen * 0.72);
+    final headPath = Path()
+      ..moveTo(seg.end.dx, seg.end.dy)
+      ..lineTo(
+        (seg.end - seg.slopeDir * headLen + perp * wingHalf).dx,
+        (seg.end - seg.slopeDir * headLen + perp * wingHalf).dy,
+      )
+      ..lineTo(arrowBase.dx, arrowBase.dy)
+      ..lineTo(
+        (seg.end - seg.slopeDir * headLen - perp * wingHalf).dx,
+        (seg.end - seg.slopeDir * headLen - perp * wingHalf).dy,
+      )
+      ..close();
 
     final arrowPaint = Paint()
-      ..color = color.withValues(alpha: 0.95)
-      ..strokeWidth = 1.6 / scale
+      ..color = color
+      ..strokeWidth =
+          (isSelected ? arrow.strokeWidth + 1.0 : arrow.strokeWidth) /
+          safeScale
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
-    canvas.drawLine(start, end, arrowPaint);
-
-    final headLen = 6.0 / scale;
-    final perp = Offset(-slopeDir.dy, slopeDir.dx);
-    final head1 = end - slopeDir * headLen + perp * (headLen * 0.55);
-    final head2 = end - slopeDir * headLen - perp * (headLen * 0.55);
-    canvas.drawLine(end, head1, arrowPaint);
-    canvas.drawLine(end, head2, arrowPaint);
-
-    final padX = 4.0 / scale;
-    final padY = 2.0 / scale;
-    final labelOffset = center + Offset(-tp.width / 2, 6.0 / scale);
-    final bgRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        labelOffset.dx - padX,
-        labelOffset.dy - padY,
-        tp.width + padX * 2,
-        tp.height + padY * 2,
-      ),
-      Radius.circular(4.0 / scale),
+    canvas.drawLine(seg.start, arrowBase, arrowPaint);
+    final tailHalf = headLen * 0.24;
+    canvas.drawLine(
+      seg.start - perp * tailHalf,
+      seg.start + perp * tailHalf,
+      arrowPaint,
     );
-    canvas.drawRRect(
-      bgRect,
+    canvas.drawPath(
+      headPath,
       Paint()
-        ..color = ArchitectPaperStyle.rule.withValues(alpha: 0.15)
+        ..color = color
         ..style = PaintingStyle.fill,
     );
-    tp.paint(canvas, labelOffset);
+
+    // Both values parallel to the arrow shaft: percent above, degrees below
+    var textAngle = math.atan2(seg.slopeDir.dy, seg.slopeDir.dx);
+    if (textAngle > math.pi / 2 || textAngle < -math.pi / 2) {
+      textAngle += math.pi;
+    }
+    final labelGap = math.max(fontSize * 0.22, 3.0 / safeScale);
+    final padX = math.max(fontSize * 0.18, 2.5 / safeScale);
+    final padY = math.max(fontSize * 0.08, 1.5 / safeScale);
+    final haloPaint = Paint()
+      ..color = palette.background.withValues(alpha: 0.78)
+      ..style = PaintingStyle.fill;
+
+    void paintRotatedLabel(ArchitectTextPainter tp, double dy) {
+      final offset = Offset(-tp.width * 0.5, dy);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            offset.dx - padX,
+            offset.dy - padY,
+            tp.width + padX * 2,
+            tp.height + padY * 2,
+          ),
+          Radius.circular(3.0 / safeScale),
+        ),
+        haloPaint,
+      );
+      tp.paint(canvas, offset);
+    }
+
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    canvas.rotate(textAngle);
+    paintRotatedLabel(topTp, -labelGap - topTp.height);
+    paintRotatedLabel(bottomTp, labelGap);
+    canvas.restore();
   }
 
   /// Returns true if [worldPoint] hits the interactive knuckle handle of a Mansard roof.
