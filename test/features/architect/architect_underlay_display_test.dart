@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -13,10 +14,13 @@ import 'package:kotoview/src/features/architect/rendering/architect_canvas_palet
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/services/architect_underlay_service.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_cad_import_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_underlay_bar.dart';
 import 'package:kotoview/src/features/bim_projects/controllers/bim_viewport_controller.dart';
 import 'package:kotoview/src/features/bim_projects/models/bim_coordinate_frame.dart';
+import 'package:kotoview/src/features/bim_projects/services/bim_project_library_service.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 
 const _config = ArchitectCadUnderlayConfig(
@@ -335,6 +339,131 @@ void main() {
       await tester.pumpAndSettle();
       expect(model.project.cadUnderlays['s']!.useOriginalLineweights, isTrue);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CAD import dialog defaults to original colors, commits options, and bar exposes settings',
+    (tester) async {
+      late Directory tempDir;
+      late ArchitectUnderlayService service;
+      late ArchitectPreparedCadUnderlay prepared;
+      await tester.runAsync(() async {
+        tempDir = await Directory.systemTemp.createTemp('koto_cad_disp_');
+        final library = BimProjectLibraryService(customRootDir: tempDir);
+        service = ArchitectUnderlayService(libraryService: library);
+        final dxfFile = await File('${tempDir.path}/survey.dxf').writeAsString(
+          '0\nSECTION\n2\nHEADER\n9\n\$INSUNITS\n70\n6\n0\nENDSEC\n'
+          '0\nSECTION\n2\nENTITIES\n'
+          '0\nLINE\n8\nREG\n62\n1\n10\n0\n20\n0\n11\n10\n21\n0\n'
+          '0\nLINE\n8\nCAD\n62\n5\n10\n0\n20\n2\n11\n10\n21\n2\n'
+          '0\nENDSEC\n0\nEOF\n',
+        );
+        prepared = await service.prepareCadUnderlay(dxfFile);
+      });
+      addTearDown(() async {
+        await prepared.dispose();
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      ArchitectCadImportSelection? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  result = await showArchitectCadImportDialog(
+                    context: context,
+                    prepared: prepared,
+                    isSitePlan: true,
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final colorTile = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey('architect-cad-import-original-colors')),
+      );
+      final weightTile = tester.widget<SwitchListTile>(
+        find.byKey(const ValueKey('architect-cad-import-original-lineweights')),
+      );
+      expect(colorTile.value, isTrue);
+      expect(weightTile.value, isFalse);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('architect-cad-import-original-lineweights')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('architect-cad-import-original-lineweights')),
+      );
+      await tester.pumpAndSettle();
+
+      final l = AppLocalizations.of(tester.element(find.byType(AlertDialog)))!;
+      await tester.tap(
+        find.widgetWithText(FilledButton, l.architectCadImportAccept),
+      );
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(result!.useOriginalColors, isTrue);
+      expect(result!.useOriginalLineweights, isTrue);
+
+      late ArchitectCadImportResult committed;
+      await tester.runAsync(() async {
+        committed = await service.commitCadUnderlay(
+          projectId: 'proj-site',
+          storeyId: 'site',
+          selection: result!,
+          isSitePlan: true,
+        );
+      });
+      expect(committed.config.useOriginalColors, isTrue);
+      expect(committed.config.useOriginalLineweights, isTrue);
+
+      // Workspace bar exposes the settings button directly.
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final model = ArchitectCommandController(_project());
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ArchitectWorkspaceScreen(
+            commandController: model,
+            underlaysByStorey: {'s': _document()},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester
+          .widget<ArchitectToolPalette>(find.byType(ArchitectToolPalette))
+          .onToolChanged(ArchitectTool.cadUnderlay);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('architect-cad-underlay-settings')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-underlay-properties')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

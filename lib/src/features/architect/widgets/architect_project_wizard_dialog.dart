@@ -994,6 +994,8 @@ class _ArchitectProjectWizardDialogState
               unitsPerMeter: selected.unitsPerMeter,
               cadOrientation: selected.cadOrientation,
               kind: ArchitectUnderlayKind.geodetic,
+              useOriginalColors: selected.useOriginalColors,
+              useOriginalLineweights: selected.useOriginalLineweights,
             )
           : selected;
       final old = isSitePlan

@@ -21,6 +21,7 @@ class ArchitectCadUnderlayBar extends StatelessWidget {
   final VoidCallback onOpenScale;
   final VoidCallback? onEditOrientation;
   final VoidCallback? onResetOrientation;
+  final VoidCallback? onOpenSettings;
   final void Function(Offset globalPosition)? onOpenContextMenu;
 
   const ArchitectCadUnderlayBar({
@@ -37,6 +38,7 @@ class ArchitectCadUnderlayBar extends StatelessWidget {
     required this.onOpenScale,
     this.onEditOrientation,
     this.onResetOrientation,
+    this.onOpenSettings,
     this.onOpenContextMenu,
   });
 
@@ -125,6 +127,14 @@ class ArchitectCadUnderlayBar extends StatelessWidget {
                   buttonKey: const ValueKey(
                     'architect-underlay-reset-orientation',
                   ),
+                ),
+              if (onOpenSettings != null)
+                _action(
+                  context,
+                  l.architectUnderlaySettings,
+                  AppIconId.properties,
+                  isBusy ? null : onOpenSettings,
+                  buttonKey: const ValueKey('architect-cad-underlay-settings'),
                 ),
               _more(context, isBusy ? null : onOpenContextMenu),
             ],

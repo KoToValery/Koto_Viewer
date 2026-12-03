@@ -42841,6 +42841,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               onResetOrientation: _project.activeStorey.isSite
                   ? () => unawaited(_resetGeodeticOrientation(isCad: true))
                   : null,
+              onOpenSettings: _openCadEditDialog,
               onOpenContextMenu: _openCadContextMenu,
             ),
           ),

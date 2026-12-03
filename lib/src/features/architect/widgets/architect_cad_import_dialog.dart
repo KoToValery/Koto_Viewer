@@ -166,6 +166,8 @@ class _CadImportDialogState extends State<_CadImportDialog> {
   late _ScaleChoice _choice;
   late bool _cadOrientation;
   late ArchitectTechnicalUnderlayDiscipline _discipline;
+  late bool _useOriginalColors;
+  late bool _useOriginalLineweights;
 
   @override
   void initState() {
@@ -181,6 +183,8 @@ class _CadImportDialogState extends State<_CadImportDialog> {
     _discipline =
         widget.existing?.discipline ??
         ArchitectTechnicalUnderlayDiscipline.general;
+    _useOriginalColors = widget.existing?.useOriginalColors ?? true;
+    _useOriginalLineweights = widget.existing?.useOriginalLineweights ?? false;
     _custom = TextEditingController(text: _factor.toString());
   }
 
@@ -298,6 +302,8 @@ class _CadImportDialogState extends State<_CadImportDialog> {
                           ? const ArchitectCanvasPalette.dark()
                           : const ArchitectCanvasPalette.light(),
                       existing: widget.existing,
+                      useOriginalColors: _useOriginalColors,
+                      useOriginalLineweights: _useOriginalLineweights,
                     ),
                   ),
                 ),
@@ -359,6 +365,22 @@ class _CadImportDialogState extends State<_CadImportDialog> {
               key: const ValueKey('architect-cad-import-size'),
               style: theme.textTheme.titleSmall,
             ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              key: const ValueKey('architect-cad-import-original-colors'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.architectUnderlayOriginalColors),
+              value: _useOriginalColors,
+              onChanged: (value) => setState(() => _useOriginalColors = value),
+            ),
+            SwitchListTile(
+              key: const ValueKey('architect-cad-import-original-lineweights'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.architectUnderlayOriginalLineweights),
+              value: _useOriginalLineweights,
+              onChanged: (value) =>
+                  setState(() => _useOriginalLineweights = value),
+            ),
             if (widget.existing?.cadOrientation == false)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -387,6 +409,8 @@ class _CadImportDialogState extends State<_CadImportDialog> {
                     discipline: effectiveKind == ArchitectUnderlayKind.geodetic
                         ? ArchitectTechnicalUnderlayDiscipline.general
                         : _discipline,
+                    useOriginalColors: _useOriginalColors,
+                    useOriginalLineweights: _useOriginalLineweights,
                   ),
                 )
               : null,
@@ -406,12 +430,16 @@ class _CadImportPreview extends CustomPainter {
   final bool invertY;
   final ArchitectCanvasPalette palette;
   final ArchitectCadUnderlayConfig? existing;
+  final bool useOriginalColors;
+  final bool useOriginalLineweights;
 
   const _CadImportPreview({
     required this.document,
     required this.invertY,
     required this.palette,
     this.existing,
+    required this.useOriginalColors,
+    required this.useOriginalLineweights,
   });
 
   @override
@@ -431,6 +459,18 @@ class _CadImportPreview extends CustomPainter {
       invertY: invertY,
       rotationRadians: rotation,
     ).placing(bounds.center, size.center(Offset.zero));
+    final previewConfig =
+        (existing ??
+                const ArchitectCadUnderlayConfig(
+                  storeyId: '',
+                  fileName: '',
+                  internalCopyPath: '',
+                  opacity: 1,
+                ))
+            .copyWith(
+              useOriginalColors: useOriginalColors,
+              useOriginalLineweights: useOriginalLineweights,
+            );
     paintArchitectCadUnderlay(
       canvas: canvas,
       size: size,
@@ -440,7 +480,7 @@ class _CadImportPreview extends CustomPainter {
       viewportScale: 1,
       palette: palette,
       visibility: existing?.layerOverrides ?? const {},
-      config: existing,
+      config: previewConfig,
     );
   }
 
@@ -449,5 +489,7 @@ class _CadImportPreview extends CustomPainter {
       old.document != document ||
       old.invertY != invertY ||
       old.existing != existing ||
+      old.useOriginalColors != useOriginalColors ||
+      old.useOriginalLineweights != useOriginalLineweights ||
       old.palette.isDark != palette.isDark;
 }
