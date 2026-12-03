@@ -7031,6 +7031,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cad3dWalk => 'Walk';
 
   @override
+  String get cad3dFirstPoint => 'First point';
+
+  @override
+  String get cad3dSecondPoint => 'Second point';
+
+  @override
   String get cad3dNativeDepthOn => 'Accelerated 3D';
 
   @override

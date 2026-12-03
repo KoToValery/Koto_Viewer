@@ -450,6 +450,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:SHAPE_EXACT_INPUT] Shared bounded shape dimensions
 // [SEC-14-VIEW3D]  [TAG:VIEW_3D] 3D Solid Viewport & Publication Preview
 //   ↳ [SUB]        [TAG:VIEW_3D_SELECTION] Info and opening settings for picked BIM elements
+//   ↳ [SUB]        [TAG:VIEW_3D_LEVELS] Place persistent level marks in 3D
 // ============================================================================
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATION & PUBLIC API ===
@@ -45345,7 +45346,27 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     onProperties: _show3dProperties,
     selectionSettingsBuilder: selectionSettingsBuilder,
+    onPlaceLevel: _place3dLevel,
   );
+
+  // --- SUBSECTION: [TAG:VIEW_3D_LEVELS] Place persistent level marks in 3D ---
+  void _place3dLevel(Offset position, double elevation) {
+    final document = _modelCommands.project;
+    _modelCommands.commit(
+      document.copyWith(
+        elevationMarkers3d: [
+          ...document.elevationMarkers3d,
+          ArchitectElevationMarker(
+            id: ArchitectElementId.next('level-3d'),
+            position: position,
+            elevation: elevation,
+          ),
+        ],
+      ),
+    );
+    _saveBiMProjectIfAttached();
+    HapticFeedback.lightImpact();
+  }
 
   // --- SUBSECTION: [TAG:VIEW_3D_SELECTION] Info and opening settings for picked BIM elements ---
   void _show3dProperties(String id) {

@@ -2297,6 +2297,8 @@
   "cad3dOrbit": "Завъртане",
   "cad3dPan": "Преместване",
   "cad3dWalk": "Разходка",
+  "cad3dFirstPoint": "Първа точка",
+  "cad3dSecondPoint": "Втора точка",
   "cad3dNativeDepthOn": "Ускорено 3D",
   "cad3dNativeDepthOff": "Съвместим режим",
   "cad3dShadingSmooth": "Осветен",

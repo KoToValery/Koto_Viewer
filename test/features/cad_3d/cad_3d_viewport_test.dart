@@ -12,6 +12,7 @@ import 'package:kotoview/src/features/cad_3d/cad_3d_controller.dart';
 import 'package:kotoview/src/features/cad_3d/models/mesh_3d.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_backend.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_camera.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_edge_snap.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_feature_edges.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_gpu_bindings.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_mesh_painter.dart';
@@ -23,6 +24,7 @@ import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_window.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_3d_annotations.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_3d_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
@@ -143,6 +145,70 @@ Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
 void main() {
   setUpAll(qa.loadQaFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('3D edge snap finds a visible edge in model space', () {
+    const a = Vector3(0, 0, 0), b = Vector3(5, 2, 0);
+    const c = Vector3(5, 2, 3), d = Vector3(0, 0, 3);
+    final mesh = Mesh3D(
+      name: 'Face',
+      triangles: [
+        Triangle3D(v0: a, v1: b, v2: c),
+        Triangle3D(v0: a, v1: c, v2: d),
+      ],
+    );
+    final view = Cad3DProjection(
+      camera: Cad3DCamera(yaw: 0, pitch: 0),
+      bounds: mesh.bounds,
+      viewport: const Size(800, 600),
+    );
+    final snap = Cad3DEdgeSnap(mesh);
+    final edge = d + (c - d) * .32;
+    final projected = view.camera.projectToScreen(
+      view.camera.transformVertex(edge - mesh.bounds.center),
+      view.viewport,
+      view.scale,
+    );
+    expect((view.project(edge)! - projected).distance, lessThan(1e-8));
+    final target = snap.find(
+      view,
+      view.project(edge)! - const Offset(0, 7),
+      twoSided: true,
+    )!;
+    expect(target.onEdge, isTrue);
+    expect(target.point.z, closeTo(3, 1e-8));
+    expect(target.point.y, closeTo(target.point.x * .4, 1e-8));
+    expect(
+      (view.project(target.point)! - target.position).distance,
+      lessThan(1e-8),
+    );
+    final diagonal = snap.find(
+      view,
+      view.project((a + c) * .5)!,
+      twoSided: true,
+    )!;
+    expect(diagonal.onEdge, isFalse);
+
+    const p0 = Vector3(-2, -1, -2), p1 = Vector3(7, -1, -2);
+    const p2 = Vector3(7, -1, 5), p3 = Vector3(-2, -1, 5);
+    final obscured = Mesh3D(
+      name: 'Covered edge',
+      triangles: [
+        ...mesh.triangles,
+        Triangle3D(v0: p0, v1: p1, v2: p2),
+        Triangle3D(v0: p0, v1: p2, v2: p3),
+      ],
+    );
+    final coveredView = Cad3DProjection(
+      camera: view.camera,
+      bounds: obscured.bounds,
+      viewport: view.viewport,
+    );
+    final covered = Cad3DEdgeSnap(
+      obscured,
+    ).find(coveredView, coveredView.project(edge)!, twoSided: true)!;
+    expect(covered.onEdge, isFalse);
+    expect(covered.point.y, closeTo(-1, 1e-8));
+  });
 
   test('3D picking uses the panned projection and nearest face', () {
     Triangle3D face(double y) => Triangle3D(
@@ -846,6 +912,85 @@ END-ISO-10303-21;
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('phone 3D measures and saves a snapped project level', (
+    tester,
+  ) async {
+    final commands = ArchitectCommandController(project());
+    addTearDown(commands.dispose);
+    await workspace.open(tester, commands);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('cad-3d-input'));
+    final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
+    view.controller.setPreset(Cad3DViewPreset.front);
+    await tester.pumpAndSettle();
+    final top = view.mesh.bounds.max.z;
+    final front = view.mesh.bounds.min.y;
+    final historyLength = commands.undoCount;
+    final status = find.byKey(const ValueKey('architect-3d-measure-status'));
+    final annotations = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          widget.painter is Architect3dAnnotationPainter,
+    );
+
+    Offset aimAt(double x) {
+      final projection = Cad3DProjection(
+        camera: view.controller.camera,
+        bounds: view.mesh.bounds,
+        viewport: tester.getSize(input),
+      );
+      return tester.getTopLeft(input) +
+          projection.project(Vector3(x, front, top))! -
+          const Offset(0, 6);
+    }
+
+    Future<void> place(Offset aim) async {
+      final touch = await tester.startGesture(
+        aim + const Offset(0, BimPointerInteraction.touchClearancePx),
+      );
+      await tester.pump(BimPointerInteraction.placementHoldDuration);
+      expect(
+        find.byKey(const ValueKey('cad-3d-touch-pick-aim')),
+        findsOneWidget,
+      );
+      await touch.up();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('architect-3d-measure')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(status).data, 'First point');
+    await tester.tapAt(aimAt(2));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(status).data, 'First point');
+    await place(aimAt(2));
+    expect(tester.widget<Text>(status).data, 'Second point');
+    await place(aimAt(6));
+    expect(tester.widget<Text>(status).data, commands.project.formatLength(4));
+    expect(commands.undoCount, historyLength);
+
+    await tester.tap(find.byKey(const ValueKey('architect-3d-level')));
+    await tester.pumpAndSettle();
+    await place(aimAt(2));
+    final marker = commands.project.elevationMarkers3d.single;
+    expect(marker.elevation, closeTo(top, 1e-8));
+    expect(marker.position.dx, closeTo(2, 1e-2));
+    expect(commands.undoCount, historyLength + 1);
+    expect(annotations, findsOneWidget);
+    final reopened = ArchitectProject.fromJson(commands.project.toJson());
+    expect(reopened.elevationMarkers3d.single.toJson(), marker.toJson());
+    await tester.tap(find.byKey(const ValueKey('architect-undo')));
+    await tester.pumpAndSettle();
+    expect(annotations, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('architect-redo')));
+    await tester.pumpAndSettle();
+    expect(annotations, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final (language, info) in [('en', 'Info'), ('bg', 'Инфо')]) {
     testWidgets('phone 3D chooses at the held aim point ($language)', (

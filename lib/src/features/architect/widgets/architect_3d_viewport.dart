@@ -12,6 +12,7 @@ import '../../cad_3d/rendering/cad_3d_picking.dart';
 import '../../cad_3d/rendering/cad_3d_gpu_platform.dart';
 import '../../cad_3d/widgets/cad_3d_viewport.dart';
 import '../models/architect_project.dart';
+import '../rendering/architect_3d_annotations.dart';
 import '../rendering/architect_3d_builder.dart';
 import '../rendering/architect_3d_finishes.dart';
 import '../services/architect_projection_loader.dart';
@@ -25,6 +26,7 @@ class Architect3dViewport extends StatefulWidget {
   final VoidCallback? onBackToPlan;
   final ValueChanged<String>? onProperties;
   final Widget? Function(String elementId)? selectionSettingsBuilder;
+  final void Function(Offset position, double elevation)? onPlaceLevel;
   const Architect3dViewport({
     super.key,
     required this.project,
@@ -32,6 +34,7 @@ class Architect3dViewport extends StatefulWidget {
     this.onBackToPlan,
     this.onProperties,
     this.selectionSettingsBuilder,
+    this.onPlaceLevel,
   });
 
   @override
@@ -40,6 +43,8 @@ class Architect3dViewport extends StatefulWidget {
 
 typedef _Scene = ({Mesh3D mesh, Map<Triangle3D, String> sources});
 
+enum _PlacementTool { measure, level }
+
 class _Architect3dViewportState extends State<Architect3dViewport> {
   static const _selectionColor = Color(0xFF007CC4);
   _Scene? _scene;
@@ -47,6 +52,9 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
   Set<Triangle3D> _highlightedTriangles = const {};
   String? _selectedId;
   Offset? _menuPosition;
+  _PlacementTool? _placementTool;
+  Vector3? _measureStart;
+  Vector3? _measureEnd;
   late final ArchitectProjectionLoader<_Scene> _loader =
       ArchitectProjectionLoader<_Scene>(() {
         if (mounted) setState(() => _setScene(_loader.data));
@@ -105,6 +113,31 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     _scene = scene;
     _updateHighlight();
   }
+
+  void _togglePlacement(_PlacementTool tool) {
+    setState(() {
+      _placementTool = _placementTool == tool ? null : tool;
+      _selectedId = null;
+      _menuPosition = null;
+      _updateHighlight();
+      _measureStart = null;
+      _measureEnd = null;
+    });
+  }
+
+  void _placeMeasurePoint(Vector3 point) {
+    setState(() {
+      if (_measureStart == null || _measureEnd != null) {
+        _measureStart = point;
+        _measureEnd = null;
+      } else if (_measureStart!.distanceTo(point) > 1e-6) {
+        _measureEnd = point;
+      }
+    });
+  }
+
+  void _placeLevel(Vector3 point) =>
+      widget.onPlaceLevel?.call(Offset(point.x, point.y), point.z);
 
   void _pick(Offset position, Cad3DPickRay? ray) {
     final scene = _scene;
@@ -198,6 +231,56 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     }
   }
 
+  Widget _displayMenu(AppLocalizations l10n) => PopupMenuButton<Object>(
+    key: const ValueKey('architect-3d-display'),
+    tooltip: l10n.shadingModeTitle,
+    icon: AppIcon(_shading.iconId),
+    onSelected: (value) => setState(() {
+      if (value is Cad3DShadingMode) {
+        _shading = value;
+      } else if (value == 'textures') {
+        _showTextures = !_showTextures;
+        PageStorage.maybeOf(context)?.writeState(
+          context,
+          _showTextures,
+          identifier: _texturePreferenceKey,
+        );
+        _rebuild();
+      } else {
+        _nativeDepth = !_nativeDepth;
+        _rebuild();
+      }
+    }),
+    itemBuilder: (_) => [
+      for (final mode in Cad3DShadingMode.values)
+        CheckedPopupMenuItem(
+          value: mode,
+          checked: _shading == mode,
+          child: AppMenuLabel(
+            icon: mode.iconId,
+            child: Text(mode.localizedLabel(l10n)),
+          ),
+        ),
+      if (Cad3DRenderBackend.acceleratedAvailable) ...[
+        const PopupMenuDivider(),
+        CheckedPopupMenuItem(
+          value: 'nativeDepth',
+          checked: _nativeDepth,
+          child: AppMenuLabel(
+            icon: AppIconId.layers,
+            child: Text(l10n.cad3dNativeDepthOn),
+          ),
+        ),
+      ],
+      if (cad3dTextureSupported && _nativeDepth)
+        CheckedPopupMenuItem(
+          value: 'textures',
+          checked: _showTextures,
+          child: Text(l10n.architectTextures),
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -208,6 +291,16 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     final settings = selectedId == null
         ? null
         : widget.selectionSettingsBuilder?.call(selectedId);
+    final measureStart = _measureStart;
+    final measureEnd = _measureEnd;
+    final measuring = _placementTool == _PlacementTool.measure;
+    final String? measureStatus = !measuring
+        ? null
+        : measureStart == null
+        ? l10n.cad3dFirstPoint
+        : measureEnd == null
+        ? l10n.cad3dSecondPoint
+        : widget.project.formatLength(measureStart.distanceTo(measureEnd));
     final viewport = Stack(
       children: [
         if (mesh != null)
@@ -222,6 +315,21 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                 shadingMode: _shading,
                 preferNativeDepth: _nativeDepth,
                 onSceneTap: _pick,
+                onPointPlaced: switch (_placementTool) {
+                  _PlacementTool.measure => _placeMeasurePoint,
+                  _PlacementTool.level => _placeLevel,
+                  null => null,
+                },
+                annotationPainter:
+                    measureStart == null &&
+                        widget.project.elevationMarkers3d.isEmpty
+                    ? null
+                    : (projection) => Architect3dAnnotationPainter(
+                        projection: projection,
+                        project: widget.project,
+                        start: measureStart,
+                        end: measureEnd,
+                      ),
                 precisionTouchPicking: compactTouch,
                 selectedTriangles: _highlightedTriangles,
                 selectionColor: _selectionColor,
@@ -244,57 +352,63 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
           child: Material(
             color: Cad3DTheme.lightStudio.background,
             borderRadius: BorderRadius.circular(12),
-            child: PopupMenuButton<Object>(
-              key: const ValueKey('architect-3d-display'),
-              tooltip: l10n.shadingModeTitle,
-              icon: AppIcon(_shading.iconId),
-              onSelected: (value) => setState(() {
-                if (value is Cad3DShadingMode) {
-                  _shading = value;
-                } else if (value == 'textures') {
-                  _showTextures = !_showTextures;
-                  PageStorage.maybeOf(context)?.writeState(
-                    context,
-                    _showTextures,
-                    identifier: _texturePreferenceKey,
-                  );
-                  _rebuild();
-                } else {
-                  _nativeDepth = !_nativeDepth;
-                  _rebuild();
-                }
-              }),
-              itemBuilder: (_) => [
-                for (final mode in Cad3DShadingMode.values)
-                  CheckedPopupMenuItem(
-                    value: mode,
-                    checked: _shading == mode,
-                    child: AppMenuLabel(
-                      icon: mode.iconId,
-                      child: Text(mode.localizedLabel(l10n)),
-                    ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _displayMenu(l10n),
+                IconButton(
+                  key: const ValueKey('architect-3d-measure'),
+                  tooltip: l10n.architectToolMeasure,
+                  isSelected: measuring,
+                  onPressed: () => _togglePlacement(_PlacementTool.measure),
+                  icon: const AppIcon(AppIconId.measure),
+                  selectedIcon: AppIcon(
+                    AppIconId.measure,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                if (Cad3DRenderBackend.acceleratedAvailable) ...[
-                  const PopupMenuDivider(),
-                  CheckedPopupMenuItem(
-                    value: 'nativeDepth',
-                    checked: _nativeDepth,
-                    child: AppMenuLabel(
-                      icon: AppIconId.layers,
-                      child: Text(l10n.cad3dNativeDepthOn),
+                ),
+                if (widget.onPlaceLevel != null)
+                  IconButton(
+                    key: const ValueKey('architect-3d-level'),
+                    tooltip: l10n.architectToolLevel,
+                    isSelected: _placementTool == _PlacementTool.level,
+                    onPressed: () => _togglePlacement(_PlacementTool.level),
+                    icon: const AppIcon(AppIconId.level),
+                    selectedIcon: AppIcon(
+                      AppIconId.level,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
-                  ),
-                ],
-                if (cad3dTextureSupported && _nativeDepth)
-                  CheckedPopupMenuItem(
-                    value: 'textures',
-                    checked: _showTextures,
-                    child: Text(l10n.architectTextures),
                   ),
               ],
             ),
           ),
         ),
+        if (measureStatus != null)
+          Positioned(
+            top: 66,
+            left: 12,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Cad3DTheme.lightStudio.background,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    measureStatus,
+                    key: const ValueKey('architect-3d-measure-status'),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: const Color(0xff212121),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (widget.onBackToPlan != null)
           Positioned(
             bottom: 16,

@@ -95,6 +95,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab on-canvas angle constraint |
 | [TAG:VIEW_3D] | 3D viewport and publication preview |
 | [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. `build3dOpeningSettings` also shows the 2D palette settings for picked doors and windows. |
+| [TAG:VIEW_3D_LEVELS] | `_place3dLevel` commits a level mark at the snapped 3D coordinates with model history and autosave. The viewport owns the two-point distance tool and delegates edge snapping and the offset pointer to `Cad3DViewport`. |
 
 ## 3. Tool archetypes and reference flows
 

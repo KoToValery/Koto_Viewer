@@ -7056,6 +7056,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cad3dWalk => 'Разходка';
 
   @override
+  String get cad3dFirstPoint => 'Първа точка';
+
+  @override
+  String get cad3dSecondPoint => 'Втора точка';
+
+  @override
   String get cad3dNativeDepthOn => 'Ускорено 3D';
 
   @override

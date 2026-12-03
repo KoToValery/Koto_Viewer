@@ -73,6 +73,7 @@ the reference when it removes the linked CAD. See
 | `isElementVisible` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | bool isElementVisible(String elementId, String defaultLayerId) |
 | `isLayerVisible` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | bool isLayerVisible(String layerId) |
 | `formatLength` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | String formatLength(double meters) |
+| `elevationMarkers3d` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | Project-level annotations stored as model X/Y and project elevation |
 | `formatLevel` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | String formatLevel(double metres) |
 | `ensureSiteStorey` | `ArchitectProject` | `[TAG:ARCH_PROJECT_CORE_LOGIC]` | Ensures the dedicated system-managed site/terrain plan storey exists. |
 | `ensureRoofStorey` | `ArchitectProject` | `[TAG:ARCH_PROJECT_CORE_LOGIC]` | Ensures a dedicated roof plan storey exists on top of all storeys. |

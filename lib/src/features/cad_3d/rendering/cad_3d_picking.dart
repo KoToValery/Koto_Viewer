@@ -4,6 +4,51 @@ import 'dart:ui';
 import '../models/mesh_3d.dart';
 import 'cad_3d_camera.dart';
 
+/// Projection shared by picking and annotations on the frame on screen.
+class Cad3DProjection {
+  final Cad3DCamera camera;
+  final BoundingBox3D bounds;
+  final Size viewport;
+  final bool filament;
+
+  Cad3DProjection({
+    required this.camera,
+    required this.bounds,
+    required this.viewport,
+    this.filament = false,
+  });
+
+  late final double _extent = math.max(bounds.maxDimension, 1e-4);
+  late final double scale = viewport.shortestSide * .55 / _extent;
+  late final double near = filament ? .05 * _extent / 20 : 12 / scale;
+  late final double far = filament ? 10000 * _extent / 20 : double.infinity;
+  late final Vector3 _center = bounds.center;
+
+  Cad3DPickRay? rayAt(Offset position) => Cad3DPickRay.fromScreen(
+    camera: camera,
+    bounds: bounds,
+    viewport: viewport,
+    position: position,
+    filament: filament,
+  );
+
+  Vector3 viewPoint(Vector3 point) => camera.transformVertex(point - _center);
+
+  double depth(Vector3 viewPoint) => viewPoint.y + camera.cameraDist / scale;
+
+  Offset? project(Vector3 point) {
+    final view = viewPoint(point);
+    final d = depth(view);
+    if (!d.isFinite || d < near || d >= far) return null;
+    return projectViewPoint(view);
+  }
+
+  Offset projectViewPoint(Vector3 view) {
+    final focal = camera.cameraDist * camera.zoom / depth(view);
+    return viewport.center(camera.panOffset) + Offset(view.x, -view.z) * focal;
+  }
+}
+
 /// A pointer ray in model coordinates. Its parameter is forward camera depth.
 class Cad3DPickRay {
   final Vector3 origin;

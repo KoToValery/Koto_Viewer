@@ -12485,6 +12485,18 @@ abstract class AppLocalizations {
   /// **'Walk'**
   String get cad3dWalk;
 
+  /// First point status in the 3D distance tool
+  ///
+  /// In en, this message translates to:
+  /// **'First point'**
+  String get cad3dFirstPoint;
+
+  /// Second point status in the 3D distance tool
+  ///
+  /// In en, this message translates to:
+  /// **'Second point'**
+  String get cad3dSecondPoint;
+
   /// Prefer GPU texture rendering with native depth fallback
   ///
   /// In en, this message translates to:
