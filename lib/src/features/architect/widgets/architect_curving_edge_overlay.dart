@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:kotoview/src/core/icons/app_icon.dart';
 
+import '../../../core/l10n/l10n_extensions.dart';
 import '../rendering/architect_clearance_badge_layout.dart';
+import '../rendering/architect_wall_arc_guide.dart';
 import 'architect_canvas_hint.dart';
 import 'architect_floating_command_overlay.dart';
 
@@ -16,6 +19,7 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
   final String? snapLabel;
   final bool Function(Rect) intersectsDrawing;
   final VoidCallback onConfirm, onCancel;
+  final VoidCallback? onFlip;
 
   const ArchitectCurvingEdgeOverlay({
     super.key,
@@ -32,6 +36,7 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
     required this.intersectsDrawing,
     required this.onConfirm,
     required this.onCancel,
+    this.onFlip,
   });
 
   @override
@@ -56,7 +61,10 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout();
-      final actionsWidth = pendingConfirmation ? 104.0 : 0.0;
+      final showFlip = pendingConfirmation && isCurved && onFlip != null;
+      final actionsWidth = pendingConfirmation
+          ? (showFlip ? 156.0 : 104.0)
+          : 0.0;
       final width = math.min(
         available.width,
         math.min(180, text.width + 16) + actionsWidth,
@@ -110,6 +118,10 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
               surfaceKey: const ValueKey('architect-curving-feedback'),
               position: position.topLeft,
               label: message,
+              onSecondaryAction: showFlip ? onFlip : null,
+              secondaryKey: const ValueKey('architect-curving-flip'),
+              secondaryIcon: AppIconId.flipHorizontal,
+              secondaryTooltip: context.l10n.wallArcFlipDirectionTooltip,
               onConfirm: onConfirm,
               onCancel: onCancel,
             )
@@ -146,43 +158,33 @@ class _CurvingEdgeGuidePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Dashed chord line between p1 and p2
-    final chordPaint = Paint()
-      ..color = const Color(0x9965737E)
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-    _drawDashedLine(canvas, p1, p2, chordPaint, 6, 4);
+    // 1. Dashed chord line plus a crisp directional arrow toward the active bulge side.
+    ArchitectWallArcGuide.paint(
+      canvas,
+      p1: p1,
+      p2: p2,
+      chordMid: chordMid,
+      apex: handlePos,
+      fallbackTarget: gripPos,
+      isCurved: isCurved,
+      chordColor: const Color(0x9965737E),
+      arrowColor: const Color(0xFF00838F),
+    );
 
-    // 2. Height / sagitta line from chordMid to handlePos (apex)
-    final heightPaint = Paint()
-      ..color = const Color(0xFF65737E)
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke;
-    if (isCurved && (handlePos - chordMid).distance > 2) {
-      canvas.drawLine(chordMid, handlePos, heightPaint);
-
-      // Ticks at both ends of height line
-      final delta = handlePos - chordMid;
-      final dist = delta.distance;
-      if (dist > 1e-4) {
-        final tick = Offset(-delta.dy, delta.dx) / dist * 5;
-        canvas.drawLine(chordMid - tick, chordMid + tick, heightPaint);
-        canvas.drawLine(handlePos - tick, handlePos + tick, heightPaint);
-      }
-    }
-
-    final midDotPaint = Paint()
-      ..color = const Color(0xFF65737E)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(chordMid, 3.0, midDotPaint);
-
-    // 3. Leader line from handlePos (apex) to gripPos (remote offset handle)
+    // 2. Leader line from handlePos (apex) to gripPos (remote offset handle)
     if ((gripPos - handlePos).distance > 2) {
       final leaderPaint = Paint()
         ..color = const Color(0x9965737E)
         ..strokeWidth = 1.4
         ..style = PaintingStyle.stroke;
-      _drawDashedLine(canvas, handlePos, gripPos, leaderPaint, 4, 3);
+      ArchitectWallArcGuide.drawDashedLine(
+        canvas,
+        handlePos,
+        gripPos,
+        leaderPaint,
+        dashWidth: 4,
+        dashSpace: 3,
+      );
     }
 
     // Apex marker (small hollow circle at the apex of the curve)
@@ -191,7 +193,7 @@ class _CurvingEdgeGuidePainter extends CustomPainter {
         handlePos,
         4.0,
         Paint()
-          ..color = const Color(0xFF65737E)
+          ..color = const Color(0xFF00838F)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
@@ -211,39 +213,15 @@ class _CurvingEdgeGuidePainter extends CustomPainter {
     canvas.drawCircle(gripPos, 8, bgGripPaint);
 
     final outerHandlePaint = Paint()
-      ..color = const Color(0xFF65737E)
+      ..color = const Color(0xFF00838F)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2;
     canvas.drawCircle(gripPos, 7.5, outerHandlePaint);
 
     final innerHandlePaint = Paint()
-      ..color = const Color(0xFF65737E)
+      ..color = const Color(0xFF00838F)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(gripPos, 2.5, innerHandlePaint);
-  }
-
-  void _drawDashedLine(
-    Canvas canvas,
-    Offset p1,
-    Offset p2,
-    Paint paint,
-    double dashWidth,
-    double dashSpace,
-  ) {
-    final dx = p2.dx - p1.dx;
-    final dy = p2.dy - p1.dy;
-    final distance = math.sqrt(dx * dx + dy * dy);
-    if (distance < 1e-4) return;
-    final unitX = dx / distance;
-    final unitY = dy / distance;
-    var current = 0.0;
-    while (current < distance) {
-      final start = Offset(p1.dx + unitX * current, p1.dy + unitY * current);
-      final endDist = math.min(current + dashWidth, distance);
-      final end = Offset(p1.dx + unitX * endDist, p1.dy + unitY * endDist);
-      canvas.drawLine(start, end, paint);
-      current += dashWidth + dashSpace;
-    }
   }
 
   @override

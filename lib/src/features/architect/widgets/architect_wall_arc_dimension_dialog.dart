@@ -38,6 +38,7 @@ class _ArcDimensionState extends State<ArchitectWallArcDimensionDialog> {
   late ArchitectWall _wall = widget.wall;
   late ArchitectWall _inputBasis = widget.wall;
   late ArchitectArcDimension _dimension = widget.dimension;
+  late int _directionSign = widget.wall.arcBulge < 0 ? -1 : 1;
   String? _input;
   bool _invalid = false;
   int get _decimals => math.max(4, widget.project.distanceDecimals);
@@ -75,17 +76,41 @@ class _ArcDimensionState extends State<ArchitectWallArcDimensionDialog> {
         : widget.project.units.fromUnit(parsed);
     try {
       if (value == null) throw ArgumentError('Invalid dimension');
-      final candidate = ArchitectWallArcEditing.withDimension(
+      var candidate = ArchitectWallArcEditing.withDimension(
         _inputBasis,
         _dimension,
         value,
       );
+      if (candidate.arcBulge.abs() > 1e-9 &&
+          (candidate.arcBulge < 0 ? -1 : 1) != _directionSign) {
+        candidate = candidate.copyWith(arcBulge: -candidate.arcBulge);
+      }
       widget.validate(candidate);
       _wall = candidate;
       _invalid = false;
     } on ArgumentError {
       _invalid = true;
     }
+  }
+
+  void _flipDirection() {
+    setState(() {
+      _directionSign = -_directionSign;
+      if (_wall.isCurved) {
+        final flipped = _wall.copyWith(arcBulge: -_wall.arcBulge);
+        try {
+          widget.validate(flipped);
+          _wall = flipped;
+          _inputBasis = _inputBasis.copyWith(arcBulge: -_inputBasis.arcBulge);
+          _invalid = false;
+        } on ArgumentError {
+          _invalid = true;
+        }
+      } else if (_input != null && _input!.isNotEmpty) {
+        _evaluate();
+      }
+    });
+    if (!_invalid && _wall.isCurved) widget.onPreview(_wall);
   }
 
   void _key(String key) {
@@ -232,6 +257,22 @@ class _ArcDimensionState extends State<ArchitectWallArcDimensionDialog> {
                   keyPrefix: 'arc-key',
                   decimals: _decimals,
                   onKey: _key,
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('wall-arc-flip-direction'),
+                    onPressed: _flipDirection,
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                    label: Text(l.wallArcFlipDirection),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(

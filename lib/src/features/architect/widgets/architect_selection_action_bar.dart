@@ -163,7 +163,6 @@ class ArchitectSelectionActionBar extends StatelessWidget {
               ),
             for (final entry in visible.where((entry) => entry.primary))
               button(entry),
-            if (secondary.isNotEmpty) menu(secondary, id: linearMenu?.id),
           ]
         : [for (final entry in visible) button(entry)];
 
@@ -180,10 +179,26 @@ class ArchitectSelectionActionBar extends StatelessWidget {
         data: const IconButtonThemeData(
           style: ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(mainAxisSize: MainAxisSize.min, children: children),
-        ),
+        child: compact && secondary.isNotEmpty
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: children,
+                      ),
+                    ),
+                  ),
+                  menu(secondary, id: linearMenu?.id),
+                ],
+              )
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisSize: MainAxisSize.min, children: children),
+              ),
       ),
     );
   }

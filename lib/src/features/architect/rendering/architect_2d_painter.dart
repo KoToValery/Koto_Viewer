@@ -32,6 +32,7 @@ import 'architect_line_pattern.dart';
 import 'architect_zone_painter_helper.dart';
 import 'architect_scene_geometry.dart';
 import 'architect_wall_network.dart';
+import 'architect_wall_arc_guide.dart';
 import 'architect_wall_exterior_painter.dart';
 import 'architect_wall_layers.dart';
 import 'architect_wall_hatch.dart';
@@ -2661,7 +2662,24 @@ class Architect2dPainter extends CustomPainter {
       );
       canvas.drawCircle(p2, 2 / draftingScale, Paint()..color = Colors.cyanAccent);
       // The interactive overlay owns the rise/radius dimension for arc drafts.
-      if (activeWallCurved || activeWallArcEnd != null) return;
+      if (activeWallCurved || activeWallArcEnd != null) {
+        if (activeWallArcEnd != null) {
+          final arc = ArchitectWallArc(p1, p2, wall.arcBulge);
+          ArchitectWallArcGuide.paint(
+            canvas,
+            p1: p1,
+            p2: p2,
+            chordMid: arc.chordMidpoint,
+            apex: arc.midpoint,
+            fallbackTarget: activeDraftEnd,
+            isCurved: wall.isCurved,
+            unitScale: 1 / zoomScale,
+            chordColor: const Color(0xAA00E5FF),
+            arrowColor: const Color(0xFF00E5FF),
+          );
+        }
+        return;
+      }
       // Keep a single target marker and a length-only badge outside the body.
       final textSpan = TextSpan(
         text: project.formatLength(wall.length),
@@ -2730,6 +2748,21 @@ class Architect2dPainter extends CustomPainter {
           zoomScale: zoomScale,
           dimensionScale: _project.dimensionScale,
         );
+        if (activeWallArcEnd != null) {
+          final arc = ArchitectWallArc(p1, p2, bulge);
+          ArchitectWallArcGuide.paint(
+            canvas,
+            p1: p1,
+            p2: p2,
+            chordMid: arc.chordMidpoint,
+            apex: arc.midpoint,
+            fallbackTarget: activeDraftEnd,
+            isCurved: bulge.abs() > 1e-6,
+            unitScale: 1 / zoomScale,
+            chordColor: const Color(0xAA00E5FF),
+            arrowColor: const Color(0xFF00E5FF),
+          );
+        }
       }
     }
 

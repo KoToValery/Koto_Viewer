@@ -7363,6 +7363,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get wallArcPickStart => 'Посочи началото на дъгата';
 
   @override
+  String get wallArcFlipDirection => 'Обърни дъгата';
+
+  @override
+  String get wallArcFlipDirectionTooltip =>
+      'Обърни посоката на извивката на противоположната страна';
+
+  @override
   String get wallPlinthEnabled => 'Включен';
 
   @override

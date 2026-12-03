@@ -7340,6 +7340,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wallArcPickStart => 'Pick the start of the arc';
 
   @override
+  String get wallArcFlipDirection => 'Flip curve';
+
+  @override
+  String get wallArcFlipDirectionTooltip =>
+      'Reverse curve direction to the opposite side';
+
+  @override
   String get wallPlinthEnabled => 'Enabled';
 
   @override

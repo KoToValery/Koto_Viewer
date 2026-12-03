@@ -2397,6 +2397,8 @@
   "wallArcPickThrough": "Задай h и посока на дъгата",
   "wallArcInvalidRadius": "Радиусът е твърде малък за тази стена.",
   "wallArcPickStart": "Посочи началото на дъгата",
+  "wallArcFlipDirection": "Обърни дъгата",
+  "wallArcFlipDirectionTooltip": "Обърни посоката на извивката на противоположната страна",
   "wallPlinthEnabled": "Включен",
   "wallArcMode": "Дъга",
   "architectZonePresets": "Имена и покрития",

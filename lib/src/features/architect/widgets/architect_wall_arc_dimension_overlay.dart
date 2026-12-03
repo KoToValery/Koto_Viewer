@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/l10n_extensions.dart';
@@ -7,6 +5,7 @@ import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_wall_arc.dart';
 import '../rendering/architect_clearance_badge_layout.dart';
 import '../rendering/architect_clearance_obstacles.dart';
+import '../rendering/architect_wall_arc_guide.dart';
 
 /// A temporary, screen-space dimension. It never becomes a drawing annotation.
 class ArchitectWallArcDimensionOverlay extends StatelessWidget {
@@ -75,8 +74,10 @@ class ArchitectWallArcDimensionOverlay extends StatelessWidget {
                   painter: _ArcDimensionPainter(
                     toScreen(arc.start),
                     toScreen(arc.end),
+                    toScreen(arc.chordMidpoint),
                     a,
                     b,
+                    arc.bulge.abs() > 1e-6,
                     rect,
                   ),
                 ),
@@ -124,13 +125,16 @@ class ArchitectWallArcDimensionOverlay extends StatelessWidget {
 }
 
 class _ArcDimensionPainter extends CustomPainter {
-  final Offset chordStart, chordEnd, start, end;
+  final Offset chordStart, chordEnd, chordMid, start, end;
+  final bool isCurved;
   final Rect badge;
   _ArcDimensionPainter(
     this.chordStart,
     this.chordEnd,
+    this.chordMid,
     this.start,
     this.end,
+    this.isCurved,
     this.badge,
   );
 
@@ -142,17 +146,14 @@ class _ArcDimensionPainter extends CustomPainter {
       ..strokeWidth = .8;
     final chord = BimLineGeometry.visibleSegment(chordStart, chordEnd, bounds);
     if (chord != null) {
-      final delta = chord.$2 - chord.$1;
-      if (delta.distance > 1e-6) {
-        final u = delta / delta.distance;
-        for (var d = 0.0; d < delta.distance; d += 9) {
-          canvas.drawLine(
-            chord.$1 + u * d,
-            chord.$1 + u * math.min(d + 5, delta.distance),
-            paint,
-          );
-        }
-      }
+      ArchitectWallArcGuide.drawDashedLine(
+        canvas,
+        chord.$1,
+        chord.$2,
+        paint,
+        dashWidth: 5,
+        dashSpace: 4,
+      );
     }
     if (start.dx.isFinite &&
         start.dy.isFinite &&
@@ -163,11 +164,17 @@ class _ArcDimensionPainter extends CustomPainter {
       final delta = end - start;
       if (delta.distance > 1e-6) {
         final tick = Offset(-delta.dy, delta.dx) / delta.distance * 5;
-        for (final p in [start, end]) {
-          if (bounds.inflate(8).contains(p)) {
-            canvas.drawLine(p - tick, p + tick, paint);
-          }
+        if (bounds.inflate(8).contains(start)) {
+          canvas.drawLine(start - tick, start + tick, paint);
         }
+      }
+      if (isCurved && (end - chordMid).distance > 2) {
+        ArchitectWallArcGuide.drawDirectionArrow(
+          canvas,
+          from: chordMid,
+          to: end,
+          color: const Color(0xFF00838F),
+        );
       }
       // Connect a displaced label to its measured line without covering text.
       final closest = BimLineGeometry.closest(badge.center, start, end);
@@ -181,7 +188,9 @@ class _ArcDimensionPainter extends CustomPainter {
   bool shouldRepaint(covariant _ArcDimensionPainter oldDelegate) =>
       chordStart != oldDelegate.chordStart ||
       chordEnd != oldDelegate.chordEnd ||
+      chordMid != oldDelegate.chordMid ||
       start != oldDelegate.start ||
       end != oldDelegate.end ||
+      isCurved != oldDelegate.isCurved ||
       badge != oldDelegate.badge;
 }

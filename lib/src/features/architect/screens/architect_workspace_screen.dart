@@ -7881,6 +7881,109 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _repaintPreview();
   }
 
+  void _flipDraftWallArc() {
+    if (_draftStart == null || _wallArcEnd == null || _draftEnd == null) return;
+    final a = _draftStart!;
+    final b = _wallArcEnd!;
+    final ab = b - a;
+    final lenSq = ab.distanceSquared;
+    if (lenSq <= 1e-12) return;
+    setState(() {
+      if (_draftArcExactBulge != null) {
+        _draftArcExactBulge = -_draftArcExactBulge!;
+      }
+      final v = _draftEnd! - a;
+      final proj = a + ab * ((v.dx * ab.dx + v.dy * ab.dy) / lenSq);
+      _draftEnd = proj * 2 - _draftEnd!;
+    });
+    _repaintPreview();
+  }
+
+  void _flipCurvingEdgeDirection() {
+    if (_curvingEdgeElementId == null ||
+        _curvingEdgeStartPoint == null ||
+        _curvingEdgeEndPoint == null) {
+      return;
+    }
+    setState(() {
+      if (_curvingEdgeBulge.abs() > 1e-6) {
+        _curvingEdgeBulge = -_curvingEdgeBulge;
+      }
+      _alignCurvingGripOutward();
+      _updateCurvingPreview();
+    });
+    _repaintPreview();
+  }
+
+  void _alignCurvingGripOutward() {
+    if (_curvingEdgeStartPoint == null || _curvingEdgeEndPoint == null) return;
+    final p1 = _curvingEdgeStartPoint!;
+    final p2 = _curvingEdgeEndPoint!;
+    if (_curvingEdgeBulge.abs() <= 1e-4) {
+      _curvingEdgeGripDirection = -_curvingEdgeGripDirection;
+      return;
+    }
+    final apex = ArchitectWallArc(p1, p2, _curvingEdgeBulge).midpoint;
+    final deltaScreen =
+        _viewport.toScreen(apex) - _viewport.toScreen((p1 + p2) / 2);
+    if (deltaScreen.distance > 1e-4) {
+      _curvingEdgeGripDirection = deltaScreen / deltaScreen.distance;
+    } else {
+      _curvingEdgeGripDirection = -_curvingEdgeGripDirection;
+    }
+  }
+
+  void _flipSelectedArcCurve() {
+    final storey = _project.activeStorey;
+    if (_effectiveSelection.length != 1) return;
+    final id = _effectiveSelection.single;
+    final wall = storey.walls.where((w) => w.id == id && w.isCurved).firstOrNull;
+    if (wall != null) {
+      final candidate = wall.copyWith(arcBulge: -wall.arcBulge);
+      try {
+        candidate.validateGeometry();
+        ArchitectWallArcEditing.validateOpenings(candidate);
+        _commands.execute(
+          _linearCommand(
+            UpdateArchitectWall(
+              storeyId: storey.id,
+              wall: candidate,
+              carryConnections: false,
+            ),
+          ),
+        );
+        _saveBiMProjectIfAttached();
+        _syncAutoZones(_project.activeStorey);
+      } on ArgumentError {
+        _operationError();
+      }
+      return;
+    }
+    final prim = storey.cadPrimitives
+        .where(
+          (p) =>
+              p.id == id &&
+              (p.type == CadPrimitiveType.arc ||
+                  (p.type == CadPrimitiveType.line &&
+                      (p.arcBulge ?? 0).abs() > 1e-6)),
+        )
+        .firstOrNull;
+    if (prim != null) {
+      final segment = ArchitectLineEditing.segment(prim);
+      if (!segment.isCurved) return;
+      _commands.execute(
+        _linearCommand(
+          UpdateArchitectWall(
+            storeyId: storey.id,
+            wall: segment.copyWith(arcBulge: -segment.arcBulge),
+            carryConnections: false,
+          ),
+        ),
+      );
+      _saveBiMProjectIfAttached();
+    }
+  }
+
   bool _wallCurved = false;
 
   Offset? _wallArcEnd;
@@ -17416,7 +17519,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_isCurvingEdgeDragging) {
       _isCurvingEdgeDragging = false;
       _isHandleEngaged = false;
-      setState(() => _curvingEdgePendingConfirmation = true);
+      setState(() {
+        _alignCurvingGripOutward();
+        _curvingEdgePendingConfirmation = true;
+      });
       _repaintPreview();
       return;
     }
@@ -18331,6 +18437,34 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _repaintPreview();
       }
       return;
+    }
+
+    if (_curvingEdgeElementId != null &&
+        _curvingEdgeStartPoint != null &&
+        _curvingEdgeEndPoint != null &&
+        !_curvingEdgeEditorOpen) {
+      final p1 = _curvingEdgeStartPoint!;
+      final p2 = _curvingEdgeEndPoint!;
+      final chord = p2 - p1;
+      final len = chord.distance;
+      if (len > 1e-4) {
+        final n = Offset(-chord.dy, chord.dx) / len;
+        final chordMid = (p1 + p2) / 2;
+        final delta = rawModel - chordMid;
+        final projection = delta.dx * n.dx + delta.dy * n.dy;
+        if (projection.abs() > 1e-4) {
+          final aimed = (-2.0 * projection / len).clamp(-20.0, 20.0);
+          final exact = _curvingEdgeExactBulge;
+          setState(() {
+            _curvingEdgeBulge = exact == null ? aimed : aimed.sign * exact;
+            _alignCurvingGripOutward();
+            _curvingEdgePendingConfirmation = true;
+            _updateCurvingPreview();
+          });
+          _repaintPreview();
+          return;
+        }
+      }
     }
 
     if (_offsetOptions != null) {
@@ -26616,14 +26750,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               color: const Color(0xFF00E5FF),
             ),
           );
-        } else {
-          items.add(
-            _radialItem(
-              action: ArchitectRadialAction.curve,
-              color: const Color(0xFF00E5FF),
-            ),
-          );
         }
+        items.add(
+          _radialItem(
+            action: ArchitectRadialAction.curve,
+            color: const Color(0xFF00E5FF),
+          ),
+        );
       } else if (isLine) {
         final prim = storey.cadPrimitives.where((c) => c.id == elementId).firstOrNull;
         final isCurved = prim != null && (prim.type == CadPrimitiveType.arc || (prim.arcBulge != null && prim.arcBulge!.abs() > 1e-6));
@@ -26634,14 +26767,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               color: const Color(0xFF00E5FF),
             ),
           );
-        } else {
-          items.add(
-            _radialItem(
-              action: ArchitectRadialAction.curve,
-              color: const Color(0xFF00E5FF),
-            ),
-          );
         }
+        items.add(
+          _radialItem(
+            action: ArchitectRadialAction.curve,
+            color: const Color(0xFF00E5FF),
+          ),
+        );
       }
 
       items.add(
@@ -31177,6 +31309,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       intersectsDrawing: (rect) => obstacles.intersects(Rect.fromPoints(
         _viewport.toModel(rect.topLeft), _viewport.toModel(rect.bottomRight),
       )),
+      onFlip: _flipCurvingEdgeDirection,
       onConfirm: _commitCurvingEdgeSession,
       onCancel: _cancelCurvingEdgeSession,
     );
@@ -35554,27 +35687,43 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               tooltip: l.architectLineCurve,
             ),
           );
+          if (storey.walls.any((w) => w.id == wallIds.single && w.isCurved)) {
+            actions.add(
+              action(
+                'wall-arc-flip-selected',
+                l.wallArcFlipDirection,
+                Icons.swap_horiz_rounded,
+                _flipSelectedArcCurve,
+                color: accent,
+                tooltip: l.wallArcFlipDirectionTooltip,
+              ),
+            );
+          }
         }
       }
       if (ids.length == 1) {
         final linePrim = storey.cadPrimitives.where((p) =>
             p.id == ids.single &&
             (p.type == CadPrimitiveType.line ||
+             p.type == CadPrimitiveType.arc ||
              p.type == CadPrimitiveType.polyline ||
              p.type == CadPrimitiveType.spline)).firstOrNull;
         if (linePrim != null) {
-          actions.add(
-            action(
-              'architect-selection-continue',
-              l.architectLineContinue,
-              Icons.play_arrow,
-              () => _continueLineDrafting(linePrim),
-              color: accent,
-              commandId: 'continue',
-              tooltip: l.architectLineContinueTooltip,
-            ),
-          );
-          if (linePrim.type == CadPrimitiveType.line) {
+          if (linePrim.type != CadPrimitiveType.arc) {
+            actions.add(
+              action(
+                'architect-selection-continue',
+                l.architectLineContinue,
+                Icons.play_arrow,
+                () => _continueLineDrafting(linePrim),
+                color: accent,
+                commandId: 'continue',
+                tooltip: l.architectLineContinueTooltip,
+              ),
+            );
+          }
+          if (linePrim.type == CadPrimitiveType.line ||
+              linePrim.type == CadPrimitiveType.arc) {
             actions.add(
               action(
                 'architect-line-curve',
@@ -35585,6 +35734,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                 commandId: 'curveLine',
               ),
             );
+            if (linePrim.type == CadPrimitiveType.arc ||
+                (linePrim.arcBulge ?? 0).abs() > 1e-6) {
+              actions.add(
+                action(
+                  'wall-arc-flip-selected',
+                  l.wallArcFlipDirection,
+                  Icons.swap_horiz_rounded,
+                  _flipSelectedArcCurve,
+                  color: accent,
+                  tooltip: l.wallArcFlipDirectionTooltip,
+                ),
+              );
+            }
           } else if (linePrim.type == CadPrimitiveType.polyline) {
             actions.add(
               action(
@@ -43741,10 +43903,35 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         ),
 
                       if (_wallArcEnd != null) ...[
+                        IconButton(
+                          key: const ValueKey('wall-arc-flip'),
+                          tooltip: context.l10n.wallArcFlipDirectionTooltip,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 30,
+                            height: 36,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(
+                            Icons.swap_horiz_rounded,
+                            color: Colors.cyanAccent,
+                            size: 19,
+                          ),
+                          onPressed: _flipDraftWallArc,
+                        ),
 
                         TextButton(
 
                           key: const ValueKey('wall-arc-radius'),
+
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(28, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
 
                           onPressed: () => _editWallArcDimension(
                             dimension: ArchitectArcDimension.radius,
@@ -43757,6 +43944,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         IconButton(
 
                           key: const ValueKey('wall-arc-confirm'),
+
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 36,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                          ),
+                          padding: EdgeInsets.zero,
 
                           tooltip: context.l10n.applyAction,
 
