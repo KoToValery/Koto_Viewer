@@ -11734,6 +11734,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectTextUnderline => 'Подчертан';
 
   @override
+  String get architectTextBorder => 'Ограждане с линия';
+
+  @override
   String get architectPolylineOpen => 'Отвори контура';
 
   @override

@@ -35816,65 +35816,85 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     );
 
+    var bordered = false;
+
     final confirmed = await showDialog<bool>(
 
       context: context,
 
-      builder: (ctx) => architectAlertDialog(
+      builder: (ctx) => StatefulBuilder(
 
-        backgroundColor: const Color(0xFF1E1E24),
+        builder: (ctx, setDialogState) => architectAlertDialog(
 
-        title: Text(
+          title: Text(l10n.architectAnnotationText),
 
-          l10n.architectAnnotationText,
+          content: Column(
 
-          style: const TextStyle(color: Colors.white),
+            mainAxisSize: MainAxisSize.min,
 
-        ),
+            children: [
 
-        content: TextField(
+              TextField(
 
-          controller: controller,
+                controller: controller,
 
-          autofocus: true, minLines: 3, maxLines: null,
+                autofocus: true,
 
-          style: const TextStyle(color: Colors.white),
+                minLines: 3,
 
-          decoration: InputDecoration(
+                maxLines: null,
 
-            hintText: l10n.architectAnnotationText,
+                decoration: InputDecoration(
 
-            hintStyle: const TextStyle(color: Colors.white38),
+                  hintText: l10n.architectAnnotationText,
+
+                ),
+
+              ),
+
+              const SizedBox(height: 8),
+
+              CheckboxListTile(
+
+                key: const ValueKey('architect-annotation-border-toggle'),
+
+                contentPadding: EdgeInsets.zero,
+
+                controlAffinity: ListTileControlAffinity.leading,
+
+                title: Text(l10n.architectTextBorder),
+
+                value: bordered,
+
+                onChanged: (v) => setDialogState(() => bordered = v ?? false),
+
+              ),
+
+            ],
 
           ),
 
-        ),
+          actions: [
 
-        actions: [
+            TextButton(
 
-          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
 
-            onPressed: () => Navigator.of(ctx).pop(false),
-
-            child: Text(
-
-              l10n.cancel,
-
-              style: const TextStyle(color: Colors.white60),
+              child: Text(l10n.cancel),
 
             ),
 
-          ),
+            FilledButton(
 
-          ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
 
-            onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.ok),
 
-            child: Text(l10n.ok, style: const TextStyle(color: Colors.white)),
+            ),
 
-          ),
+          ],
 
-        ],
+        ),
 
       ),
 
@@ -35891,6 +35911,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         point: point,
 
         text: controller.text.trim(),
+
+        bordered: bordered,
 
       );
 
@@ -42575,7 +42597,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         Positioned.fill(child: IgnorePointer(child: CustomPaint(
           key: const ValueKey('architect-candidate-preview'),
           painter: ArchitectCandidateOutline(
-            ArchitectSelection.outline(_project, _touchCandidates!.current),
+            ArchitectSelection.outline(
+              _project,
+              _touchCandidates!.current,
+              renderScale: _currentScale,
+            ),
             _viewport.toScreen,
               ),
             ),

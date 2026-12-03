@@ -158,11 +158,14 @@ class ArchitectSelectionCandidates {
         }
         continue;
       }
-      final path = ArchitectSelection.outline(project, id);
+      final path = ArchitectSelection.outline(project, id, renderScale: scale);
       final symbolic = symbols.contains(kind);
       final isSpot = spotIds.contains(id);
       final isFlatPad = flatPadIds.contains(id);
       final isTerrainBoundary = terrainBoundaryIds.contains(id);
+      final hitTolerance = kind == ArchitectTool.text
+          ? math.min(tolerance, 4.0 / scale)
+          : tolerance;
       final filled = id != ArchitectSiteParcel.elementId &&
           !{
             ArchitectTool.cadLine,
@@ -180,7 +183,7 @@ class ArchitectSelectionCandidates {
           (symbolic && nativeExact.contains(id));
       if (direct) {
         if ((isFlatPad || isTerrainBoundary) &&
-            !pathHit(path, point, tolerance, filled: false)) {
+            !pathHit(path, point, hitTolerance, filled: false)) {
           if (isFlatPad) {
             padInterior.add(id);
           } else {
@@ -190,7 +193,7 @@ class ArchitectSelectionCandidates {
           exact.add(id);
         }
       } else if ((isSpot && nativeHits.contains(id)) ||
-          pathHit(path, point, tolerance, filled: filled) ||
+          pathHit(path, point, hitTolerance, filled: filled) ||
           (symbolic && nativeHits.contains(id))) {
         near.add(id);
       }

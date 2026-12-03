@@ -755,7 +755,11 @@ class Architect2dPainter extends CustomPainter {
       }
       for(final id in newPointCandidate != null ? const <String>[]
           : selectionPreviewActive?selectionPreviewIds:selectedElementIds) {
-        final outline=ArchitectSelection.outline(project,id);
+        final outline = ArchitectSelection.outline(
+          project,
+          id,
+          renderScale: zoomScale,
+        );
         if(selectionPreviewActive && selectionPreviewAddedIds.contains(id)) {
           ArchitectSelectionPainter.preview(canvas,outline,zoomScale,palette);
         } else {
@@ -764,7 +768,13 @@ class Architect2dPainter extends CustomPainter {
       }
       if(selectionPreviewActive) {
         for(final id in selectionPreviewRemovedIds) {
-          ArchitectSelectionPainter.preview(canvas,ArchitectSelection.outline(project,id),zoomScale,palette,removed:true);
+          ArchitectSelectionPainter.preview(
+            canvas,
+            ArchitectSelection.outline(project, id, renderScale: zoomScale),
+            zoomScale,
+            palette,
+            removed: true,
+          );
         }
       }
       ArchitectElementsPainterHelper.drawActiveElementsDrafting(

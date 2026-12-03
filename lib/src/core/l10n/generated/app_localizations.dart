@@ -21294,6 +21294,12 @@ abstract class AppLocalizations {
   /// **'Underline'**
   String get architectTextUnderline;
 
+  /// No description provided for @architectTextBorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Border line'**
+  String get architectTextBorder;
+
   /// No description provided for @architectPolylineOpen.
   ///
   /// In en, this message translates to:

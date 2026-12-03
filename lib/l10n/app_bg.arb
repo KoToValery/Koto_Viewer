@@ -4032,6 +4032,7 @@
   "architectTextBold": "Получер",
   "architectTextItalic": "Курсив",
   "architectTextUnderline": "Подчертан",
+  "architectTextBorder": "Ограждане с линия",
   "architectPolylineClose": "Затвори контура",
   "architectPolylineOpen": "Отвори контура",
   "architectPolylineEdge": "Премести сегмент",

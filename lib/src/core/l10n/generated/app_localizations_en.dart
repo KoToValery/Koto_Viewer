@@ -11695,6 +11695,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectTextUnderline => 'Underline';
 
   @override
+  String get architectTextBorder => 'Border line';
+
+  @override
   String get architectPolylineOpen => 'Open contour';
 
   @override

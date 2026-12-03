@@ -1116,6 +1116,13 @@ class _ArchitectElementPropertiesDialogState
         value: (texts['underline'] ?? '${_common('underline')}') == 'true',
         onChanged: (v) => setState(() => texts['underline'] = '$v'),
       ),
+      CheckboxListTile(
+        key: const ValueKey('architect-property-text-border'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l.architectTextBorder),
+        value: (texts['bordered'] ?? '${_common('bordered')}') == 'true',
+        onChanged: (v) => setState(() => texts['bordered'] = '$v'),
+      ),
       ArchitectDrawingColorPicker(
         value: ArchitectDrawingColor(
           int.tryParse(texts['textColor'] ?? '') ??

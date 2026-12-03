@@ -6381,6 +6381,7 @@
   "architectTextBold": "Bold",
   "architectTextItalic": "Italic",
   "architectTextUnderline": "Underline",
+  "architectTextBorder": "Border line",
   "architectPolylineClose": "Close contour",
   "architectPolylineOpen": "Open contour",
   "architectPolylineEdge": "Move segment",

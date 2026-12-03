@@ -990,7 +990,7 @@ class ArchitectAnnotation {
   final double rotationDeg;
   final TextAlign alignment;
   final int fontWeight;
-  final bool italic, underline;
+  final bool italic, underline, bordered;
   final int colorValue;
 
   /// Multileader extensions
@@ -1011,6 +1011,7 @@ class ArchitectAnnotation {
     this.fontWeight = 600,
     this.italic = false,
     this.underline = false,
+    this.bordered = false,
     this.colorValue = 0xFF212121,
     this.hasLeader = false,
     this.leaderArrowPoint,
@@ -1030,6 +1031,7 @@ class ArchitectAnnotation {
     int? fontWeight,
     bool? italic,
     bool? underline,
+    bool? bordered,
     int? colorValue,
     bool? hasLeader,
     Offset? leaderArrowPoint,
@@ -1047,6 +1049,7 @@ class ArchitectAnnotation {
     fontWeight: fontWeight ?? this.fontWeight,
     italic: italic ?? this.italic,
     underline: underline ?? this.underline,
+    bordered: bordered ?? this.bordered,
     colorValue: colorValue ?? this.colorValue,
     hasLeader: hasLeader ?? this.hasLeader,
     leaderArrowPoint: leaderArrowPoint ?? this.leaderArrowPoint,
@@ -1066,6 +1069,7 @@ class ArchitectAnnotation {
     'fontWeight': fontWeight,
     'italic': italic,
     'underline': underline,
+    if (bordered) 'bordered': true,
     'colorValue': colorValue,
     if (hasLeader) ...{
       'hasLeader': true,
@@ -1100,6 +1104,7 @@ class ArchitectAnnotation {
         ),
         italic: json['italic'] == true,
         underline: json['underline'] == true,
+        bordered: json['bordered'] == true,
         colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFF212121,
         hasLeader: json['hasLeader'] == true,
         leaderArrowPoint: json['leaderArrowPoint'] is Map

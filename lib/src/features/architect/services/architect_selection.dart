@@ -274,11 +274,20 @@ class ArchitectSelection {
 
   static Path columnOutline(ArchitectColumn column) => column.outlinePath();
 
-  static Path outline(ArchitectProject project, String id) {
+  static Path outline(
+    ArchitectProject project,
+    String id, {
+    double renderScale = 1,
+  }) {
     final s = project.activeStorey;
     for (final a in s.annotations) {
-      if (a.id == id)
-        return ArchitectAnnotationLayout.outline(a, project: project);
+      if (a.id == id) {
+        return ArchitectAnnotationLayout.outline(
+          a,
+          project: project,
+          renderScale: renderScale,
+        );
+      }
     }
 
     final path = Path();
@@ -713,6 +722,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
               'fontWeight',
               'italic',
               'underline',
+              'bordered',
               'textColor',
             }.contains(value.key)) {
           switch (value.key) {

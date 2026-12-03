@@ -560,6 +560,7 @@ class ArchitectElementTool extends ChangeNotifier {
     required Offset point,
     required String text,
     double fontSize = 0.25,
+    bool bordered = false,
   }) {
     final now = ArchitectElementId.next('element');
     final newAnnotation = ArchitectAnnotation(
@@ -567,6 +568,7 @@ class ArchitectElementTool extends ChangeNotifier {
       position: point,
       text: text,
       fontSize: fontSize,
+      bordered: bordered,
     );
 
     return (
@@ -888,15 +890,17 @@ class ArchitectElementTool extends ChangeNotifier {
     }
 
     // Check Annotations
+    final textTolerance = tolerancePixels <= 0
+        ? 0.0
+        : math.min(tolerance, 4.0 / scale);
     for (final ann in storey.annotations) {
-      if (ArchitectAnnotationLayout.outline(
-            ann,
-            project: annotationProject,
-          ).contains(point) ||
-          ArchitectAnnotationLayout.outline(
-            ann,
-            project: annotationProject,
-          ).getBounds().inflate(tolerance).contains(point)) {
+      if (ArchitectAnnotationLayout.containsPoint(
+        ann,
+        point,
+        project: annotationProject,
+        renderScale: scale,
+        tolerance: textTolerance,
+      )) {
         yield ann.id;
       }
     }

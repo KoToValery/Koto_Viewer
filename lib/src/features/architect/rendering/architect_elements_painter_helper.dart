@@ -984,6 +984,22 @@ class ArchitectElementsPainterHelper {
       canvas.save();
       canvas.translate(ann.position.dx, ann.position.dy);
       canvas.rotate(ann.rotationDeg * math.pi / 180);
+      if (ann.bordered) {
+        final fontHeight = ArchitectTextScope.current?.height(
+          ann.id,
+          ArchitectAnnotationLayout.roleFor(ann),
+        );
+        final borderRect = ArchitectAnnotationLayout.boxRect(
+          ann,
+          tp.size,
+          fontHeight: fontHeight,
+        );
+        final borderPaint = Paint()
+          ..color = textPaintColor
+          ..strokeWidth = (isSelected ? 2.0 : 1.2) / zoomScale
+          ..style = PaintingStyle.stroke;
+        canvas.drawRect(borderRect, borderPaint);
+      }
       tp.paint(canvas, Offset.zero);
       canvas.restore();
     }
