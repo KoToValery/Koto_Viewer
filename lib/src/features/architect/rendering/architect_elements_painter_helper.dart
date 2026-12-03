@@ -942,13 +942,17 @@ class ArchitectElementsPainterHelper {
           ? const Color(0xFF00E5FF)
           : palette.foreground(Color(ann.colorValue));
 
-      if (ann.hasLeader && ann.leaderArrowPoint != null) {
-        final arrowPt = ann.leaderArrowPoint!;
-        final landingPt = ann.leaderLandingPoint ?? ann.position;
+      final geom = ArchitectAnnotationLayout.leaderGeometry(ann);
+      if (geom != null) {
+        final arrowPt = geom.arrowPoint;
+        final landingPt = geom.landingPoint;
+        final attachPt = geom.attachPoint;
         final leaderVec = landingPt - arrowPt;
-        final leaderDist = leaderVec.distance;
-        final unitDir = leaderDist > 1e-4
-            ? leaderVec / leaderDist
+        final dirVec = leaderVec.distance > 1e-4
+            ? leaderVec
+            : (attachPt - arrowPt);
+        final unitDir = dirVec.distance > 1e-4
+            ? dirVec / dirVec.distance
             : const Offset(1, 0);
 
         final leaderPaint = Paint()
@@ -957,11 +961,12 @@ class ArchitectElementsPainterHelper {
           ..strokeCap = StrokeCap.round
           ..style = PaintingStyle.stroke;
 
-        // Leader line
+        // Leader line and connected horizontal shoulder
         canvas.drawLine(arrowPt, landingPt, leaderPaint);
+        canvas.drawLine(landingPt, attachPt, leaderPaint);
 
-        // Arrowhead at arrowPt
-        final arrowSize = (ann.leaderArrowSize * 1.5) / zoomScale;
+        // Solid arrowhead / dot at arrowPt (clamp ensures visibility on screen)
+        final arrowSize = math.max(ann.leaderArrowSize * 4.0, 9.0) / zoomScale;
         _drawEndCap(
           canvas: canvas,
           point: arrowPt,
@@ -970,14 +975,6 @@ class ArchitectElementsPainterHelper {
           size: arrowSize,
           paint: leaderPaint,
         );
-
-        // Horizontal shoulder line
-        final shoulderLen =
-            (ann.leaderLandingLength.clamp(0.4, 3.0) * 12.0) / zoomScale;
-        final textOnRight = ann.position.dx >= landingPt.dx;
-        final shoulderEnd =
-            landingPt + Offset(textOnRight ? shoulderLen : -shoulderLen, 0);
-        canvas.drawLine(landingPt, shoulderEnd, leaderPaint);
       }
 
       final tp = ArchitectAnnotationLayout.painter(ann, color: textPaintColor);

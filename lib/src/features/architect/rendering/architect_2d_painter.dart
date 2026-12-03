@@ -185,6 +185,8 @@ class Architect2dPainter extends CustomPainter {
   final bool activeWallCurved;
   final Offset? activeDraftStart;
   final Offset? activeDraftEnd;
+  final ArchitectLineEndCap activeLeaderArrowStyle;
+  final double activeLeaderArrowSize;
   final ArchitectCadPrimitive? activeEllipsePreview;
   final ArchitectStair? stairPreview;
   final double activeWallThickness;
@@ -344,6 +346,8 @@ class Architect2dPainter extends CustomPainter {
     this.activeWallCurved = false,
     this.activeDraftStart,
     this.activeDraftEnd,
+    this.activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled,
+    this.activeLeaderArrowSize = 2.5,
     this.activeEllipsePreview,
     this.stairPreview,
     this.activeWallThickness = 0.25,
@@ -2751,9 +2755,12 @@ class Architect2dPainter extends CustomPainter {
           id: 'leader-preview',
           position: p2,
           text: '',
+          bordered: true,
           hasLeader: true,
           leaderArrowPoint: p1,
           leaderLandingPoint: p2,
+          leaderArrowStyle: activeLeaderArrowStyle,
+          leaderArrowSize: activeLeaderArrowSize,
           leaderLandingLength: 0.30,
         );
         ArchitectElementsPainterHelper.drawAnnotations(

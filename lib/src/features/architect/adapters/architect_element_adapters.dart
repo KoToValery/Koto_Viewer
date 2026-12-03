@@ -372,7 +372,18 @@ class ArchitectAnnotationEditingAdapter
   static ArchitectAnnotation _withPoints(
     ArchitectAnnotation source,
     List<Offset> points,
-  ) => source.copyWith(position: points[0]);
+  ) {
+    final delta = points[0] - source.position;
+    return source.copyWith(
+      position: points[0],
+      leaderArrowPoint: source.leaderArrowPoint == null
+          ? null
+          : source.leaderArrowPoint! + delta,
+      leaderLandingPoint: source.leaderLandingPoint == null
+          ? null
+          : source.leaderLandingPoint! + delta,
+    );
+  }
 }
 
 class ArchitectElevationEditingAdapter

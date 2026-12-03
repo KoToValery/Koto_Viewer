@@ -1123,6 +1123,19 @@ class _ArchitectElementPropertiesDialogState
         value: (texts['bordered'] ?? '${_common('bordered')}') == 'true',
         onChanged: (v) => setState(() => texts['bordered'] = '$v'),
       ),
+      if (widget.elementIds.isNotEmpty &&
+          widget.elementIds.every(
+            (id) => widget.project.activeStorey.annotations.any(
+              (a) => a.id == id && a.hasLeader,
+            ),
+          ))
+        _choice('leaderArrowStyle', l.architectToolLeader, {
+          ArchitectLineEndCap.arrowFilled.name: l.architectLineCapArrowFilled,
+          ArchitectLineEndCap.dotFilled.name: l.architectLineCapDotFilled,
+          ArchitectLineEndCap.arrowOpen.name: l.architectLineCapArrowOpen,
+          ArchitectLineEndCap.dotOpen.name: l.architectLineCapDotOpen,
+          ArchitectLineEndCap.tick.name: l.architectLineCapTick,
+        }),
       ArchitectDrawingColorPicker(
         value: ArchitectDrawingColor(
           int.tryParse(texts['textColor'] ?? '') ??

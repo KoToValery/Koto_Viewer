@@ -1011,7 +1011,7 @@ class ArchitectAnnotation {
     this.fontWeight = 600,
     this.italic = false,
     this.underline = false,
-    this.bordered = false,
+    bool? bordered,
     this.colorValue = 0xFF212121,
     this.hasLeader = false,
     this.leaderArrowPoint,
@@ -1019,7 +1019,7 @@ class ArchitectAnnotation {
     this.leaderArrowStyle = ArchitectLineEndCap.arrowFilled,
     this.leaderArrowSize = 2.5,
     this.leaderLandingLength = 0.8,
-  });
+  }) : bordered = bordered ?? hasLeader;
 
   ArchitectAnnotation copyWith({
     String? id,
@@ -1069,7 +1069,7 @@ class ArchitectAnnotation {
     'fontWeight': fontWeight,
     'italic': italic,
     'underline': underline,
-    if (bordered) 'bordered': true,
+    if (bordered || hasLeader) 'bordered': bordered,
     'colorValue': colorValue,
     if (hasLeader) ...{
       'hasLeader': true,
@@ -1104,7 +1104,9 @@ class ArchitectAnnotation {
         ),
         italic: json['italic'] == true,
         underline: json['underline'] == true,
-        bordered: json['bordered'] == true,
+        bordered: json.containsKey('bordered')
+            ? json['bordered'] == true
+            : json['hasLeader'] == true,
         colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFF212121,
         hasLeader: json['hasLeader'] == true,
         leaderArrowPoint: json['leaderArrowPoint'] is Map

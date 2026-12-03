@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show mapEquals;
 import '../services/architect_underlay_service.dart';
+import '../rendering/architect_annotation_layout.dart';
 import '../rendering/architect_cad_underlay_renderer.dart';
 import '../services/architect_site_landscape.dart';
 import '../services/architect_drag_controller.dart';
@@ -2233,7 +2234,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       ArchitectTool.level => storey.elevationMarkers.any((e) => e.id == id),
 
-      ArchitectTool.text => storey.annotations.any((a) => a.id == id),
+      ArchitectTool.text || ArchitectTool.leader => storey.annotations.any((a) => a.id == id),
 
       ArchitectTool.cadLine => storey.cadPrimitives
 
@@ -9977,7 +9978,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   RoofSlopeFormat _activeRoofSlopeFormat = RoofSlopeFormat.percent;
   RoofSlopeDirection _activeRoofSlopeDirection = RoofSlopeDirection.downslope;
   ArchitectLineEndCap _activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled;
-  double _activeLeaderArrowSize = 0.18;
+  double _activeLeaderArrowSize = 2.5;
 
   ArchitectDrainShape _drainShape = ArchitectDrainShape.round;
 
@@ -11621,6 +11622,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   String? _draggingElementId;
 
+  bool _leaderDragTextOnly = false;
+
   Offset? _elementMoveStart;
 
   Offset? _elementMoveDelta;
@@ -12818,7 +12821,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _selectedCeiling == null &&
           _polygonEditId == null) {
 
-        _groupDragIds = _effectiveSelection;
+        final singleLeaderTextOnly =
+            _effectiveSelection.length == 1 &&
+            _leaderTextHitOnPointerDown(id, rawModel);
+
+        _leaderDragTextOnly = singleLeaderTextOnly;
+
+        _groupDragIds = singleLeaderTextOnly ? {} : _effectiveSelection;
 
         _draggingElementId = id;
 
@@ -13780,6 +13789,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         (_moveSelection ||
             (_effectiveSelection.length == 1 && _project.activeStorey.components.any(
               (c) => _effectiveSelection.contains(c.id) && !c.isLocked)) ||
+            (_effectiveSelection.length == 1 && _project.activeStorey.annotations.any(
+              (a) => _effectiveSelection.contains(a.id))) ||
             _activeTool != ArchitectTool.select ||
 
             _project.activeStorey.dimensions.any(
@@ -16453,14 +16464,45 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ],
           );
         } else {
-          try {
-            _elementMovePreview = MoveArchitectElement(
-              storeyId: _project.activeStorey.id,
-              elementId: _draggingElementId!,
-              delta: delta,
-            ).apply(_elementMoveOriginal!);
-          } on ArgumentError {
-            _elementMoveDelta = null;
+          final dragLeader = _leaderDragTextOnly
+              ? _elementMoveOriginal!.activeStorey.annotations
+                    .where((a) => a.id == _draggingElementId && a.hasLeader)
+                    .firstOrNull
+              : null;
+          if (dragLeader != null) {
+            final moved = dragLeader.copyWith(
+              position: dragLeader.position + delta,
+            );
+            final geom = ArchitectAnnotationLayout.leaderGeometry(
+              moved,
+              project: _elementMoveOriginal,
+              renderScale: _currentScale,
+            );
+            final updated = moved.copyWith(
+              leaderLandingPoint:
+                  geom?.landingPoint ??
+                  (dragLeader.leaderLandingPoint == null
+                      ? null
+                      : dragLeader.leaderLandingPoint! + delta),
+            );
+            _elementMovePreview = _elementMoveOriginal!.updateActiveStorey(
+              _elementMoveOriginal!.activeStorey.copyWith(
+                annotations: [
+                  for (final a in _elementMoveOriginal!.activeStorey.annotations)
+                    if (a.id == updated.id) updated else a,
+                ],
+              ),
+            );
+          } else {
+            try {
+              _elementMovePreview = MoveArchitectElement(
+                storeyId: _project.activeStorey.id,
+                elementId: _draggingElementId!,
+                delta: delta,
+              ).apply(_elementMoveOriginal!);
+            } on ArgumentError {
+              _elementMoveDelta = null;
+            }
           }
         }
 
@@ -17705,6 +17747,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _handlePointerDown = null;
 
     _draggingElementId = null;
+
+    _leaderDragTextOnly = false;
 
     _elementMoveStart = null;
 
@@ -35717,6 +35761,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     );
   }
 
+  bool _leaderTextHitOnPointerDown(String id, Offset point) {
+    final ann = _project.activeStorey.annotations
+        .where((a) => a.id == id && a.hasLeader)
+        .firstOrNull;
+    if (ann == null) return false;
+    return ArchitectAnnotationLayout.hitTestLeader(
+          ann,
+          point,
+          project: _project,
+          renderScale: _currentScale,
+          textTolerance: 4.0 / _currentScale,
+          lineTolerance: 10.0 / _currentScale,
+        ) ==
+        ArchitectLeaderHitPart.text;
+  }
+
   bool _tryStartElementDrag(Offset point) {
 
     final storey = _project.activeStorey;
@@ -35787,6 +35847,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _isHandleEngaged = true;
 
     if (movable) {
+
+      _leaderDragTextOnly =
+          _effectiveSelection.length == 1 &&
+          _leaderTextHitOnPointerDown(id, point);
 
       _draggingElementId = id;
 
@@ -43290,6 +43354,36 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   const AppIcon(AppIconId.multileader, size: 20, color: Colors.cyanAccent),
                   const SizedBox(width: 8),
                   Text(context.l10n.architectToolLeader, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  for (final entry in [
+                    (
+                      cap: ArchitectLineEndCap.arrowFilled,
+                      icon: Icons.near_me,
+                      label: context.l10n.architectLineCapArrowFilled,
+                    ),
+                    (
+                      cap: ArchitectLineEndCap.dotFilled,
+                      icon: Icons.circle,
+                      label: context.l10n.architectLineCapDotFilled,
+                    ),
+                  ])
+                    Tooltip(
+                      message: entry.label,
+                      child: IconButton(
+                        key: ValueKey('architect-leader-style-${entry.cap.name}'),
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        padding: const EdgeInsets.all(4),
+                        iconSize: 18,
+                        color: _activeLeaderArrowStyle == entry.cap
+                            ? Colors.cyanAccent
+                            : Colors.white70,
+                        icon: Icon(entry.icon),
+                        onPressed: () => setState(
+                          () => _activeLeaderArrowStyle = entry.cap,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -44719,29 +44813,47 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Future<void> _promptAddLeaderAnnotation(Offset arrowPoint, Offset landingPoint) async {
+    final l10n = context.l10n;
     final controller = TextEditingController();
+    var bordered = true;
     final text = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.architectToolLeader),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: ctx.l10n.architectLeaderPrompt,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => architectAlertDialog(
+          title: Text(l10n.architectToolLeader),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: l10n.architectLeaderPrompt,
+                ),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                key: const ValueKey('architect-leader-border-toggle'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(l10n.architectTextBorder),
+                value: bordered,
+                onChanged: (v) => setDialogState(() => bordered = v ?? true),
+              ),
+            ],
           ),
-          maxLines: 3,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+              child: Text(l10n.save),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(ctx.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: Text(ctx.l10n.save),
-          ),
-        ],
       ),
     );
     if (text == null || text.isEmpty) {
@@ -44752,10 +44864,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     final id = ArchitectElementId.next('leader');
-    final annotation = ArchitectAnnotation(
+    final draft = ArchitectAnnotation(
       id: id,
       position: landingPoint,
       text: text,
+      bordered: bordered,
       hasLeader: true,
       leaderArrowPoint: arrowPoint,
       leaderLandingPoint: landingPoint,
@@ -44763,6 +44876,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       leaderArrowSize: _activeLeaderArrowSize,
       leaderLandingLength: 0.30,
     );
+    final placedPos = ArchitectAnnotationLayout.positionForLeaderPlacement(
+      draft,
+      arrowPoint: arrowPoint,
+      landingPoint: landingPoint,
+      project: _project,
+      renderScale: _currentScale,
+    );
+    final annotation = draft.copyWith(position: placedPos);
     _commands.commit(
       _project.updateActiveStorey(
         _project.activeStorey.copyWith(
@@ -45345,6 +45466,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         : _activeTool == ArchitectTool.pathway
         ? (_pathwayArcEnd ?? _pathwayDraftEnd)
         : _draftEnd,
+
+    activeLeaderArrowStyle: _activeLeaderArrowStyle,
+
+    activeLeaderArrowSize: _activeLeaderArrowSize,
 
     stairPreview: _activeTool == ArchitectTool.stair && _draftStart != null
 

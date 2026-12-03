@@ -893,6 +893,9 @@ class ArchitectElementTool extends ChangeNotifier {
     final textTolerance = tolerancePixels <= 0
         ? 0.0
         : math.min(tolerance, 4.0 / scale);
+    final leaderLineTolerance = tolerancePixels <= 0
+        ? 0.0
+        : math.max(textTolerance, tolerance);
     for (final ann in storey.annotations) {
       if (ArchitectAnnotationLayout.containsPoint(
         ann,
@@ -900,6 +903,8 @@ class ArchitectElementTool extends ChangeNotifier {
         project: annotationProject,
         renderScale: scale,
         tolerance: textTolerance,
+        includeLeader: true,
+        leaderTolerance: leaderLineTolerance,
       )) {
         yield ann.id;
       }
@@ -2052,6 +2057,12 @@ class ArchitectElementTool extends ChangeNotifier {
       final newAnn = ann.copyWith(
         id: targetId,
         position: BimTransform2D.mirror(ann.position, origin, direction),
+        leaderArrowPoint: ann.leaderArrowPoint == null
+            ? null
+            : BimTransform2D.mirror(ann.leaderArrowPoint!, origin, direction),
+        leaderLandingPoint: ann.leaderLandingPoint == null
+            ? null
+            : BimTransform2D.mirror(ann.leaderLandingPoint!, origin, direction),
         rotationDeg:
             (2 * math.atan2(direction.dy, direction.dx) * 180 / math.pi -
                 ann.rotationDeg) %
