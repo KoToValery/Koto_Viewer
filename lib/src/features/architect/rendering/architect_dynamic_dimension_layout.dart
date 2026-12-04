@@ -27,6 +27,19 @@ class ArchitectDynamicDimensionLayout {
   Offset get labelAnchor => BimLineGeometry.closest(label.center, start, end);
   bool get hasLeader => !label.inflate(4).contains(labelAnchor);
 
+  bool overlapsBadge(Rect badge) {
+    if (badge.overlaps(label)) return true;
+
+    // Include the witness ticks, endpoint markers and continuation arrows.
+    final area = badge.inflate(8).intersect(viewport);
+    bool crosses(Offset a, Offset b) =>
+        BimLineGeometry.visibleSegment(a, b, area) != null;
+    return crosses(start, end) ||
+        crosses(measuredStart, start) ||
+        crosses(measuredEnd, end) ||
+        (hasLeader && crosses(label.center, labelAnchor));
+  }
+
   static ArchitectDynamicDimensionLayout place({
     required Offset start,
     required Offset end,

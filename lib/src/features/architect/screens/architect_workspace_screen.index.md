@@ -360,11 +360,14 @@ and `architect_wall_operation_axis_test.dart` in `test/features/architect/`.
 
 ### Straight-wall endpoint angle
 
-`[TAG:WALL_ENDPOINT_ANGLE]`: `_buildWallAngleOverlay` reuses the temporary
-white-paper dimension badge pattern, with a 44 px touch target outside the
-endpoint/offset grips. A straight selected wall starts angle-locked. Tapping
-the badge sets `_wallAngleUnlockedId`; explicit unlock removes angular capture
-for small corrections. The choice is transient and clears with selection.
+`[TAG:WALL_ENDPOINT_ANGLE]`: `_buildWallAngleControl` uses the temporary
+white-paper badge pattern with a compact face and a 44 px touch target.
+`_buildWallClearanceOverlay` passes the current dimension labels and drawing
+geometry to the placement check. The badge avoids them and the endpoint/offset
+grips, and hides if no clear position is found. A straight selected wall starts
+angle-locked. Tapping the badge sets `_wallAngleUnlockedId`; explicit unlock
+removes angular capture for small corrections. The choice is transient and
+clears with selection.
 Unlocked endpoint nudges use a 1 px touch dead zone; other handles retain 6 px.
 The endpoint branch of `_updatePointerPreview` uses `ArchitectWallEndpointSnap`
 for actual straight walls only; CAD lines, polylines and curved walls keep their

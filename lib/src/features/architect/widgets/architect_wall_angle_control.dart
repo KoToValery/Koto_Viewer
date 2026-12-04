@@ -15,6 +15,7 @@ class ArchitectWallAngleControl extends StatelessWidget {
   final bool locked;
   final Offset Function(Offset) toScreen, toModel;
   final double handleClearance;
+  final bool Function(Rect)? overlapsDimension;
   final VoidCallback? onToggle;
 
   const ArchitectWallAngleControl({
@@ -25,6 +26,7 @@ class ArchitectWallAngleControl extends StatelessWidget {
     required this.toScreen,
     required this.toModel,
     required this.handleClearance,
+    this.overlapsDimension,
     required this.onToggle,
   });
 
@@ -41,6 +43,15 @@ class ArchitectWallAngleControl extends StatelessWidget {
           : const Offset(0, -1);
       final u = delta.distance > 1e-6 ? delta / delta.distance : Offset.zero;
       final obstacles = ArchitectClearanceObstacles.forWalls(walls);
+      final handleRects = [
+        for (final p in [
+          a,
+          b,
+          a - u * handleClearance,
+          b + u * handleClearance,
+        ])
+          Rect.fromCircle(center: p, radius: 28),
+      ];
       final rect = ArchitectClearanceBadgeLayout.place(
         preferred: (a + b) / 2 + normal * 64,
         available: Rect.fromLTRB(
@@ -49,20 +60,18 @@ class ArchitectWallAngleControl extends StatelessWidget {
           constraints.maxWidth - 8,
           constraints.maxHeight - 72,
         ),
-        excluded: [
-          for (final p in [
-            a,
-            b,
-            a - u * handleClearance,
-            b + u * handleClearance,
-          ])
-            Rect.fromCircle(center: p, radius: 28),
-        ],
-        size: const Size(104, 44),
+        excluded: handleRects,
+        isExcluded: overlapsDimension,
+        size: const Size(68, 44),
         intersectsWall: (r) => obstacles.intersects(
           Rect.fromPoints(toModel(r.topLeft), toModel(r.bottomRight)),
         ),
       );
+      final padded = rect.inflate(4);
+      if (overlapsDimension?.call(padded) == true ||
+          handleRects.any(padded.overlaps)) {
+        return const SizedBox.shrink();
+      }
       final direction = wall.unitVector.direction * 180 / math.pi;
       final degrees = (direction * 10).round() / 10;
       return Stack(
@@ -80,39 +89,46 @@ class ArchitectWallAngleControl extends StatelessWidget {
                 toggled: locked,
                 button: true,
                 child: Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(5),
-                    side: const BorderSide(color: Color(0xff777777), width: .7),
-                  ),
+                  type: MaterialType.transparency,
                   child: InkWell(
                     key: const ValueKey('architect-wall-angle-lock'),
                     onTap: onToggle,
                     borderRadius: BorderRadius.circular(5),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        children: [
-                          AppIcon(
-                            locked ? AppIconId.lock : AppIconId.unlock,
-                            size: 18,
-                            color: Colors.black87,
+                    child: Center(
+                      child: Ink(
+                        height: 26,
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: const Color(0xff777777),
+                            width: .7,
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${degrees.toStringAsFixed(1)}°',
-                                style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                        ),
+                        child: Row(
+                          children: [
+                            AppIcon(
+                              locked ? AppIconId.lock : AppIconId.unlock,
+                              size: 14,
+                              color: Colors.black87,
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${degrees.toStringAsFixed(1)}°',
+                                  style: const TextStyle(
+                                    color: Colors.black87,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

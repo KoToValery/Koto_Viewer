@@ -10000,65 +10000,60 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   // --- SUBSECTION: [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment ---
   String? _wallAngleUnlockedId;
 
-  Widget _buildWallAngleOverlay() => Positioned.fill(
-    child: AnimatedBuilder(
-      animation: Listenable.merge([_viewport, _previewRevision]),
-      builder: (context, _) {
-        final beamSegment = _selectedBeam != null
-            ? ArchitectLineEditing.beamSegment(_selectedBeam!)
-            : null;
-        final selected = _selectedWall ?? beamSegment;
-        if (!_commands.isPlan ||
-            _printPreview ||
-            selected == null ||
-            selected.isCurved ||
-            _effectiveSelection.length != 1 ||
-            _commandPreview != null ||
-            _moveSelection ||
-            _mirrorActive ||
-            _splitActive ||
-            _offsetOptions != null ||
-            _rotationSource != null ||
-            _duplicateMove != null ||
-            _newPointTargetId != null ||
-            _wallCutIds.isNotEmpty ||
-            _wallExtendId != null ||
-            _wallJoinSourceId != null ||
-            _wallAttachSourceId != null ||
-            _pendingDetachWallIds != null ||
-            _curvingEdgeElementId != null ||
-            _radialMenuScreenPosition != null) {
-          return const SizedBox.shrink();
-        }
-        final wall =
-            _drawingProject.activeStorey.walls
-                .where((w) => w.id == selected.id)
-                .firstOrNull ??
-            _drawingProject.activeStorey.beams
-                .where((b) => b.id == selected.id)
-                .map(ArchitectLineEditing.beamSegment)
-                .firstOrNull;
-        if (wall == null) return const SizedBox.shrink();
-        return ArchitectWallAngleControl(
-          wall: wall,
-          walls: _drawingProject.activeStorey.walls,
-          locked: _wallAngleUnlockedId != wall.id,
-          toScreen: _viewport.toScreen,
-          toModel: _screenToModel,
-          handleClearance: _handleOffsetLength,
-          onToggle: _isDraggingVertexOrHandle
-              ? null
-              : () {
-                  setState(() {
-                    _wallAngleUnlockedId =
-                        _wallAngleUnlockedId == wall.id ? null : wall.id;
-                  });
-                  HapticFeedback.selectionClick();
-                },
-        );
-      },
-    ),
-  );
+  Widget _buildWallAngleControl({bool Function(Rect)? overlapsDimension}) {
+    final beamSegment = _selectedBeam != null
+        ? ArchitectLineEditing.beamSegment(_selectedBeam!)
+        : null;
+    final selected = _selectedWall ?? beamSegment;
+    if (!_commands.isPlan ||
+        _printPreview ||
+        selected == null ||
+        selected.isCurved ||
+        _effectiveSelection.length != 1 ||
+        _commandPreview != null ||
+        _moveSelection ||
+        _mirrorActive ||
+        _splitActive ||
+        _offsetOptions != null ||
+        _rotationSource != null ||
+        _duplicateMove != null ||
+        _newPointTargetId != null ||
+        _wallCutIds.isNotEmpty ||
+        _wallExtendId != null ||
+        _wallJoinSourceId != null ||
+        _wallAttachSourceId != null ||
+        _pendingDetachWallIds != null ||
+        _curvingEdgeElementId != null ||
+        _radialMenuScreenPosition != null) {
+      return const SizedBox.shrink();
+    }
+    final storey = _drawingProject.activeStorey;
+    final wall =
+        storey.walls.where((w) => w.id == selected.id).firstOrNull ??
+        storey.beams
+            .where((b) => b.id == selected.id)
+            .map(ArchitectLineEditing.beamSegment)
+            .firstOrNull;
+    if (wall == null) return const SizedBox.shrink();
+    return ArchitectWallAngleControl(
+      wall: wall,
+      walls: storey.walls,
+      locked: _wallAngleUnlockedId != wall.id,
+      toScreen: _viewport.toScreen,
+      toModel: _screenToModel,
+      handleClearance: _handleOffsetLength,
+      overlapsDimension: overlapsDimension,
+      onToggle: _isDraggingVertexOrHandle
+          ? null
+          : () {
+              setState(() {
+                _wallAngleUnlockedId =
+                    _wallAngleUnlockedId == wall.id ? null : wall.id;
+              });
+              HapticFeedback.selectionClick();
+            },
+    );
+  }
 
   ArchitectProject? _wallSnapProject;
 
@@ -23058,7 +23053,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ? _selectedOpeningClearances : const <ArchitectOpeningClearance>[];
         if ((clearances.isEmpty && openings.isEmpty) ||
             _viewport.size.width < 104 || _viewport.size.height < 180) {
-          return const SizedBox.shrink();
+          return _buildWallAngleControl();
         }
         final walls = (_elementMovePreview ?? _project).activeStorey.walls;
         final obstacles = ArchitectClearanceObstacles.forWalls(walls);
@@ -23197,6 +23192,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   ),
                 ),
             ),
+          Positioned.fill(
+            child: _buildWallAngleControl(
+              overlapsDimension: (rect) =>
+                  openingRects.values.any(rect.overlaps) ||
+                  dimensions.values.any((dim) => dim.overlapsBadge(rect)),
+            ),
+          ),
         ],
         );
       },
@@ -43262,7 +43264,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _buildWallClearanceOverlay(),
         _buildAxisDistanceOverlay(),
         _buildWallArcDimensionOverlay(),
-        _buildWallAngleOverlay(),
         _buildPolygonAngleOverlay(),
         _buildPathwayAngleOverlay(),
       ],

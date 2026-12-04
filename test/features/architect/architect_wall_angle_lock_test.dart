@@ -12,8 +12,10 @@ import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_wall_endpoint_snap.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_dynamic_dimension_painter.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_wall_angle_control.dart';
 import 'package:kotoview/src/features/bim_editing/geometry/bim_grid_axis.dart';
+import 'package:kotoview/src/features/bim_editing/geometry/bim_line_geometry.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 
 import 'architect_editing_test.dart' as editing;
@@ -108,6 +110,77 @@ void main() {
       ));
       expect(find.text(label), findsOneWidget);
     }
+  });
+
+  testWidgets('Compact phone angle badge leaves both wall dimensions clear', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final model = editing.seeded(
+      ArchitectStorey(
+        id: 's',
+        name: '',
+        walls: [
+          for (final (id, y) in [('wall', 0.0), ('above', -3.2), ('below', 4.2)])
+            editing.wall(id, Offset(-12, y), Offset(12, y)),
+        ],
+      ),
+    );
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    final camera = workspace.camera(tester);
+    camera.fit(const Rect.fromLTRB(-2.5, -2.5, 2.5, 2.5));
+    await tester.pumpAndSettle();
+    await editing.hold(tester, Offset.zero);
+
+    final lock = find.byKey(const ValueKey('architect-wall-angle-lock'));
+    final face = find.descendant(of: lock, matching: find.byType(Ink));
+    final drawing = find.byKey(const ValueKey('architect-dynamic-dimensions'));
+    void expectClearDimensions() {
+      final angleRect = tester.getRect(lock);
+      for (final id in ['above', 'below']) {
+        final label = find.byKey(ValueKey('wall-clearance-$id'));
+        expect(angleRect.overlaps(tester.getRect(label)), isFalse);
+      }
+      final painter =
+          tester.widget<CustomPaint>(drawing).painter!
+              as ArchitectDynamicDimensionPainter;
+      expect(painter.dimensions, hasLength(2));
+      final localRect = angleRect.shift(-tester.getTopLeft(drawing));
+      for (final dimension in painter.dimensions) {
+        for (final (start, end) in [
+          (dimension.start, dimension.end),
+          (dimension.measuredStart, dimension.start),
+          (dimension.measuredEnd, dimension.end),
+          if (dimension.hasLeader)
+            (dimension.label.center, dimension.labelAnchor),
+        ]) {
+          expect(BimLineGeometry.visibleSegment(start, end, localRect), isNull);
+        }
+      }
+      expect(tester.getSize(lock), const Size(68, 44));
+      expect(tester.getSize(face), const Size(68, 26));
+    }
+
+    expectClearDimensions();
+    camera.fit(const Rect.fromLTRB(-2, -1.5, 2, 2.5));
+    await tester.pumpAndSettle();
+    expectClearDimensions();
+    await tester.tap(lock);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ArchitectWallAngleControl>(
+        find.byType(ArchitectWallAngleControl),
+      ).locked,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const ValueKey('wall-clearance-above')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   for (final delta in [-.03, .03]) {

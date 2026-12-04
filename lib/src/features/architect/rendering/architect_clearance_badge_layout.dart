@@ -25,6 +25,7 @@ class ArchitectClearanceBadgeLayout {
     required Rect available,
     required List<Rect> excluded,
     required bool Function(Rect) intersectsWall,
+    bool Function(Rect)? isExcluded,
     Size size = const Size(88, 36),
   }) {
     final half = Offset(size.width / 2, size.height / 2);
@@ -66,7 +67,10 @@ class ArchitectClearanceBadgeLayout {
         width: size.width,
         height: size.height,
       );
-      if (excluded.any((r) => r.overlaps(rect.inflate(4)))) continue;
+      final padded = rect.inflate(4);
+      if (excluded.any(padded.overlaps) || isExcluded?.call(padded) == true) {
+        continue;
+      }
       fallback ??= rect;
       if (!intersectsWall(rect)) return rect;
     }
