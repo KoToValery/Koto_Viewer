@@ -1240,6 +1240,8 @@ class _ArchitectElementPropertiesDialogState
         ? l.architectToolBeam
         : ids.every((id) => s.slabs.any((e) => e.id == id))
         ? l.architectToolSlab
+        : ids.every((id) => s.zones.any((e) => e.id == id && e.isApartment))
+        ? l.architectToolApartment
         : ids.every((id) => s.zones.any((e) => e.id == id))
         ? l.architectToolZone
         : ids.every((id) => s.floorDrains.any((e) => e.id == id))
@@ -1487,41 +1489,53 @@ class _ArchitectElementPropertiesDialogState
               ),
             ],
             _zoneNumberAndNameFields(l),
-            const SizedBox(height: 8),
-            _zoneCategoryField(l),
+            if (!widget.elementIds.every(
+              (id) => widget.project.activeStorey.zones.any(
+                (z) => z.id == id && z.isApartment,
+              ),
+            )) ...[
+              const SizedBox(height: 8),
+              _zoneCategoryField(l),
+            ],
             const SizedBox(height: 4),
             numberField('clearHeight', false),
-            if (fields.containsKey('targetArea'))
-              numberField('targetArea', false),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                l.architectZoneFinishes,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
+            if (!widget.elementIds.every(
+              (id) => widget.project.activeStorey.zones.any(
+                (z) => z.id == id && z.isApartment,
+              ),
+            )) ...[
+              if (fields.containsKey('targetArea'))
+                numberField('targetArea', false),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l.architectZoneFinishes,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            _zoneFinishField(
-              'floorFinish',
-              l.architectZoneFloorFinish,
-              ArchitectZone.standardFloorFinishes(l),
-            ),
-            _zoneFinishField(
-              'wallFinish',
-              l.architectZoneWallFinish,
-              ArchitectZone.standardWallFinishes(l),
-            ),
-            _zoneFinishField(
-              'ceilingFinish',
-              l.architectZoneCeilingFinish,
-              ArchitectZone.standardCeilingFinishes(l),
-            ),
-            const SizedBox(height: 4),
-            _zoneBoundaryModeSwitch(l),
+              const SizedBox(height: 4),
+              _zoneFinishField(
+                'floorFinish',
+                l.architectZoneFloorFinish,
+                ArchitectZone.standardFloorFinishes(l),
+              ),
+              _zoneFinishField(
+                'wallFinish',
+                l.architectZoneWallFinish,
+                ArchitectZone.standardWallFinishes(l),
+              ),
+              _zoneFinishField(
+                'ceilingFinish',
+                l.architectZoneCeilingFinish,
+                ArchitectZone.standardCeilingFinishes(l),
+              ),
+              const SizedBox(height: 4),
+              _zoneBoundaryModeSwitch(l),
+            ],
           ],
           if (isDoor || isWindow) ...[
             Row(

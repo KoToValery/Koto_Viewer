@@ -30,9 +30,16 @@ void draw(
   ArchitectZone zone, {
   double zoom = 80,
   int scale = 100,
+  bool publication = false,
 }) {
   final p = project(zone);
-  ArchitectTextScope(p.document, 'plan:s', scale, zoom).run(() {
+  ArchitectTextScope(
+    p.document,
+    'plan:s',
+    scale,
+    zoom,
+    publication: publication,
+  ).run(() {
     ArchitectZonePainterHelper.drawZones(
       canvas: canvas,
       project: p,
@@ -119,11 +126,16 @@ void main() {
           labels.map((e) => e.text).join().replaceAll(RegExp(r'\s'), ''),
           contains(zone.name.replaceAll(RegExp(r'\s'), '')),
         );
-        final number = labels.singleWhere((e) => e.role == 'ordinary');
-        final area = labels.singleWhere((e) => e.role == 'area');
+        final number = labels.singleWhere((e) => e.text.startsWith('№'));
+        final area = labels.singleWhere((e) => e.text.endsWith('m²'));
         expect(number.position.dy, closeTo(area.position.dy, 1e-6));
         expect(number.bounds.right, lessThan(area.bounds.left));
         expect(labels.every((e) => e.weight == FontWeight.w500), isTrue);
+        final strokes = canvas.operations
+            .whereType<ArchitectVectorPath>()
+            .where((e) => !e.fill)
+            .toList();
+        expect(strokes.length, greaterThanOrEqualTo(4));
         expect(
           canvas.operations.whereType<ArchitectVectorPath>().where(
             (e) => e.fill,
@@ -136,8 +148,8 @@ void main() {
 
   test('camera zoom does not change stamp dimensions in the model', () {
     final near = ArchitectVectorCanvas(), far = ArchitectVectorCanvas();
-    draw(near, rooms[1], zoom: 160);
-    draw(far, rooms[1], zoom: 40);
+    draw(near, rooms[1], zoom: 160, publication: true);
+    draw(far, rooms[1], zoom: 40, publication: true);
     expect(
       textBounds(near.operations.whereType<ArchitectVectorText>().toList()),
       textBounds(far.operations.whereType<ArchitectVectorText>().toList()),

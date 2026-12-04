@@ -3720,7 +3720,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCreateProject => 'Create Project';
 
   @override
-  String get architectToolZone => 'Zones';
+  String get architectToolZone => 'Rooms';
+
+  @override
+  String get architectToolApartment => 'Apartments';
 
   @override
   String get architectZoneDragPrompt => 'Drag to draw room zone';
@@ -4020,7 +4023,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneContextMenu => 'Room Options';
 
   @override
-  String get architectZoneEditContour => 'Edit Contour';
+  String get architectZoneEditContour => 'Edit';
 
   @override
   String get architectZonePresetsDialogTitle => 'Room presets';

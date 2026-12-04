@@ -21,6 +21,7 @@ class ArchitectZoneApartmentControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final colors = Theme.of(context).colorScheme;
     final apartments = zones.where((z) => z.isApartment).toList();
     final parent = apartments
         .where((z) => z.id == zone.apartmentId)
@@ -29,35 +30,6 @@ class ArchitectZoneApartmentControls extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButton<ArchitectZoneKind>(
-          key: const ValueKey('zone-kind'),
-          value: zone.kind,
-          isExpanded: true,
-          dropdownColor: const Color(0xFF1E2230),
-          style: const TextStyle(color: Colors.white),
-          items: [
-            DropdownMenuItem(
-              value: ArchitectZoneKind.room,
-              child: Text(l.architectRoom),
-            ),
-            DropdownMenuItem(
-              value: ArchitectZoneKind.apartment,
-              child: Text(l.architectApartment),
-            ),
-          ],
-          onChanged: (kind) {
-            if (kind != null) {
-              onChanged(
-                zone.copyWith(
-                  kind: kind,
-                  isAutoBoundary: kind == ArchitectZoneKind.apartment
-                      ? false
-                      : zone.isAutoBoundary,
-                ),
-              );
-            }
-          },
-        ),
         if (zone.isApartment)
           Tooltip(
             message: l.architectApartmentRoomsHelp,
@@ -82,15 +54,16 @@ class ArchitectZoneApartmentControls extends StatelessWidget {
                         : '${l.architectApartment} ${parent.number}',
                     key: const ValueKey('zone-apartment'),
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: colors.onSurface),
                   ),
                 ),
                 if (parent != null)
                   IconButton(
                     tooltip: l.architectApartment,
                     onPressed: () => onOpenApartment?.call(parent.id),
-                    icon: const AppIcon(
-                      AppIconId.building, color: Colors.white70,
+                    icon: AppIcon(
+                      AppIconId.building,
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
               ],

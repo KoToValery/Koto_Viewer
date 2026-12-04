@@ -711,7 +711,11 @@ class ArchitectElementTool extends ChangeNotifier {
       decorativeElements: tool.isDecorativeTool
           ? storey.decorativeElements
           : [],
-      zones: tool == ArchitectTool.zone ? storey.zones : [],
+      zones: tool == ArchitectTool.zone
+          ? storey.zones.where((z) => !z.isApartment).toList()
+          : tool == ArchitectTool.apartment
+          ? storey.zones.where((z) => z.isApartment).toList()
+          : [],
       cadPrimitives: storey.cadPrimitives
           .where(
             (p) => switch (tool) {

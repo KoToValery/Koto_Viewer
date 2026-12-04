@@ -88,6 +88,7 @@ enum ArchitectTool {
   drag,
   axis,
   zone,
+  apartment,
   zoneTable,
   wall,
   door,
@@ -144,6 +145,8 @@ enum ArchitectTool {
       this == street;
 
   bool get usesComponent => this == component || this == services;
+
+  bool get isZoneTool => this == zone || this == apartment;
 
   bool get isUnderlayTool => this == cadUnderlay || this == rasterUnderlay;
 
@@ -1776,7 +1779,7 @@ class Architect2dPainter extends CustomPainter {
   }
 
   void _drawZoneDrafting(Canvas canvas) {
-    if (activeTool == ArchitectTool.zone && zoneDraftingPoints.isNotEmpty) {
+    if (activeTool.isZoneTool && zoneDraftingPoints.isNotEmpty) {
       ArchitectElementsPainterHelper.drawSlabDrafting(
         canvas: canvas,
         points: zoneDraftingPoints,
@@ -2597,7 +2600,7 @@ class Architect2dPainter extends CustomPainter {
         selectedElementId: columnPreview!.id,
       );
     }
-    if (activeTool == ArchitectTool.zone &&
+    if (activeTool.isZoneTool &&
         activeDraftStart != null &&
         activeDraftEnd != null) {
       ArchitectZonePainterHelper.drawActiveZoneDrag(

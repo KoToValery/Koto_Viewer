@@ -6425,11 +6425,17 @@ abstract class AppLocalizations {
   /// **'Create Project'**
   String get architectCreateProject;
 
-  /// Functional zones tool
+  /// Rooms zone tool
   ///
   /// In en, this message translates to:
-  /// **'Zones'**
+  /// **'Rooms'**
   String get architectToolZone;
+
+  /// Apartment zone boundary tool
+  ///
+  /// In en, this message translates to:
+  /// **'Apartments'**
+  String get architectToolApartment;
 
   /// Guidance prompt when zone tool is active
   ///
@@ -6974,7 +6980,7 @@ abstract class AppLocalizations {
   /// Menu action to edit room zone contour
   ///
   /// In en, this message translates to:
-  /// **'Edit Contour'**
+  /// **'Edit'**
   String get architectZoneEditContour;
 
   /// Title for predefined room types dialog

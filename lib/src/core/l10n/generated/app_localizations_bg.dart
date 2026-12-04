@@ -3734,7 +3734,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCreateProject => 'Създай проект';
 
   @override
-  String get architectToolZone => 'Зони';
+  String get architectToolZone => 'Помещения';
+
+  @override
+  String get architectToolApartment => 'Апартаменти';
 
   @override
   String get architectZoneDragPrompt => 'Изтеглете с влачене за нова зона';
@@ -4036,7 +4039,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneContextMenu => 'Опции за помещението';
 
   @override
-  String get architectZoneEditContour => 'Редактирай контур';
+  String get architectZoneEditContour => 'Редакция';
 
   @override
   String get architectZonePresetsDialogTitle => 'Помещения';

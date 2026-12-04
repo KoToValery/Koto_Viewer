@@ -15,6 +15,7 @@ import 'package:kotoview/src/features/architect/services/architect_room_detector
 import 'package:kotoview/src/features/architect/services/architect_zone_tool.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_properties_card.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_drafting_bar.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_settings_dialog.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -199,7 +200,7 @@ void main() {
     await workspace.wallTap(tester, const Offset(2, 2));
     await tester.pumpAndSettle();
     final checkbox = find.byKey(const ValueKey('zone-manual-mode'));
-    expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+    expect(tester.widget<FilterChip>(checkbox).selected, isFalse);
     await tester.tap(checkbox);
     await tester.pumpAndSettle();
     expect(model.project.activeStorey.zones.single.isAutoBoundary, isFalse);
@@ -231,6 +232,31 @@ void main() {
       await tool_ui.setMagnetic(tester, false);
       await workspace.wallTap(tester, const Offset(3, 2));
       await tester.pumpAndSettle();
+      // Selecting a manual zone loads it in the top bar, without entering
+      // contour edit mode or allowing direct body drag.
+      expect(find.byKey(const ValueKey('architect-zone-bar')), findsOneWidget);
+      final scaleBeforeEdit = workspace.camera(tester).scale;
+      final bodyDrag = await tester.startGesture(
+        workspace.screen(tester, const Offset(3, 2)),
+      );
+      await tester.pump(const Duration(milliseconds: 281));
+      await bodyDrag.moveBy(Offset(scaleBeforeEdit, 0));
+      await bodyDrag.up();
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.zones.single.polygon, manual.polygon);
+
+      // Explicit context menu -> Edit activates contour editing.
+      final hold = await tester.startGesture(
+        workspace.screen(tester, const Offset(3, 2)),
+      );
+      await tester.pump(const Duration(milliseconds: 750));
+      await hold.up();
+      await tester.pumpAndSettle();
+      final menu = tester.widget<ArchitectRadialMenu>(
+        find.byType(ArchitectRadialMenu),
+      );
+      menu.onActionSelected(ArchitectRadialAction.edit);
+      await tester.pumpAndSettle();
       workspace.camera(tester).fit(manual.bounds, padding: 200);
       await tester.pumpAndSettle();
       final scale = workspace.camera(tester).scale;
@@ -245,10 +271,22 @@ void main() {
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+      await tester.pumpAndSettle();
       expect(
         model.project.activeStorey.zones.single.polygon.first.dx,
         closeTo(-1, .03),
       );
+      final edgeHold = await tester.startGesture(
+        workspace.screen(tester, const Offset(3, 2)),
+      );
+      await tester.pump(const Duration(milliseconds: 750));
+      await edgeHold.up();
+      await tester.pumpAndSettle();
+      tester
+          .widget<ArchitectRadialMenu>(find.byType(ArchitectRadialMenu))
+          .onActionSelected(ArchitectRadialAction.edit);
+      await tester.pumpAndSettle();
       final before = model.project.activeStorey.zones.single;
       final edge = ArchitectPolygonEditor.offsetEdgeHandle(
         before.polygon,
@@ -263,6 +301,12 @@ void main() {
       await tester.pump();
       await edgeGesture.up();
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+      await tester.pumpAndSettle();
+      expect(
+        model.project.activeStorey.zones.single.polygon.first.dx,
+        closeTo(-1, .03),
+      );
       expect(
         model.project.activeStorey.zones.single.bounds.right,
         closeTo(7, .03),
@@ -457,4 +501,36 @@ void main() {
     expect(normal, greaterThan(20));
     expect(distant / normal, closeTo(.5, .1));
   });
+
+  testWidgets(
+    'Top bar loads selected zone properties and allows live category edits',
+    (tester) async {
+      final model = editing.seeded(
+        ArchitectStorey(id: 's', name: 'Floor', zones: [zone], walls: walls),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await tool_ui.choose(tester, Icons.near_me_outlined);
+      await tester.pumpAndSettle();
+      await workspace.wallTap(tester, const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('architect-zone-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('zone-bar-category')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('zone-bar-category')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .text(
+              lookupAppLocalizations(const Locale('en')).architectZoneCatKitchen,
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+
+      final updated = model.project.activeStorey.zones.single;
+      expect(updated.category, ArchitectZoneCategory.kitchen);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

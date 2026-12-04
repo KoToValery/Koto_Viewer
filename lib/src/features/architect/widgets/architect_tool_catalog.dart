@@ -70,7 +70,10 @@ enum ArchitectToolCategory {
     ArchitectTool.select ||
     ArchitectTool.pan ||
     ArchitectTool.drag => selection,
-    ArchitectTool.zone || ArchitectTool.zoneTable || ArchitectTool.axis => plan,
+    ArchitectTool.zone ||
+    ArchitectTool.apartment ||
+    ArchitectTool.zoneTable ||
+    ArchitectTool.axis => plan,
     ArchitectTool.wall ||
     ArchitectTool.door ||
     ArchitectTool.window ||
@@ -140,6 +143,7 @@ extension ArchitectToolCatalogLabel on ArchitectTool {
     ArchitectTool.component => (AppIconId.furniture, l.architectToolComponent),
     ArchitectTool.services => (AppIconId.component, l.architectServiceBodies),
     ArchitectTool.zone => (AppIconId.zone, l.architectToolZone),
+    ArchitectTool.apartment => (AppIconId.home, l.architectToolApartment),
     ArchitectTool.zoneTable => (AppIconId.schedule, l.architectToolZoneTable),
     ArchitectTool.dimension => (AppIconId.dimension, l.architectToolDimension),
     ArchitectTool.level => (AppIconId.level, l.architectToolLevel),

@@ -59,7 +59,8 @@ class ArchitectSelectionCandidates {
       for (final e in s.components.reversed)
         if (e.isVisible) e.id: e.isServiceComponent
             ? ArchitectTool.services : ArchitectTool.component,
-      for (final e in s.zones) e.id: ArchitectTool.zone,
+      for (final e in s.zones)
+        e.id: e.isApartment ? ArchitectTool.apartment : ArchitectTool.zone,
       if (s.isSite) ...{
         if (s.siteParcel != null) ArchitectSiteParcel.elementId: ArchitectTool.terrain,
         for (final p in s.pathways)
