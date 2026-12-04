@@ -8837,6 +8837,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _dragController.isActive ||
       _curvingEdgeElementId != null ||
       _offsetOptions != null ||
+      _axisTool.isOffsettingWithDrag ||
       _wallCutIds.isNotEmpty ||
       _splitActive ||
       _chamferFilletSourceId != null ||
@@ -9096,6 +9097,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return true;
     }
+    if (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null) {
+      _commitAxisOffset();
+      return true;
+    }
     if (_curvingEdgeElementId != null) {
       if (_curvingEdgePendingConfirmation) {
         _commitCurvingEdgeSession();
@@ -9203,6 +9208,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     if (_offsetOptions != null) {
       _cancelOffsetSession();
+      return true;
+    }
+    if (_axisTool.isOffsettingWithDrag) {
+      if (_commandPreview != null) {
+        _cancelGeometryCommand();
+      } else {
+        _axisTool.cancelOffsetDrag();
+      }
       return true;
     }
     if (_pendingDetachWallIds != null) {
@@ -12730,6 +12743,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
+    if (_axisTool.isOffsettingWithDrag) {
+      _axisTool.updateOffsetDrag(
+        _screenToModel(_placementPosition(event.localPosition)),
+      );
+      return;
+    }
+
     if (_newPointTargetId != null) {
       if (_newPointDistanceEditorOpen) return;
       _newPointExactPlacement = false;
@@ -13695,20 +13715,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         return;
 
       }
-
-    }
-
-
-
-    // 0. If in axis offset drag mode:
-
-    if (_axisTool.isOffsettingWithDrag) {
-
-      _axisTool.updateOffsetDrag(rawModel);
-
-      _isHandleEngaged = true;
-
-      return;
 
     }
 
@@ -15310,6 +15316,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
+    if (_axisTool.isOffsettingWithDrag) {
+      _axisTool.updateOffsetDrag(rawModel);
+      return;
+    }
+
     _updateMidpointReferences(rawModel);
 
     if (_dragController.isActive) {
@@ -16608,18 +16619,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-    // 0. Axis offset drag preview
-
-    if (_axisTool.isOffsettingWithDrag) {
-
-      _axisTool.updateOffsetDrag(rawModel);
-
-      return;
-
-    }
-
-
-
     // 0b. Axis handle stretching
 
     if (_axisTool.isDraggingHandle) {
@@ -17494,6 +17493,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() {});
       return;
     }
+    if (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null) {
+      _axisTool.updateOffsetDrag(
+        _screenToModel(_placementPosition(event.localPosition)),
+      );
+      _commitAxisOffset();
+      _placingWithHold = false;
+      _touchPosition = null;
+      _isHandleEngaged = false;
+      _handlePointerDown = null;
+      return;
+    }
     if (_isCurvingEdgeDragging) {
       _isCurvingEdgeDragging = false;
       _isHandleEngaged = false;
@@ -18274,41 +18284,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
     // 0. Commit axis offset drag
-
     if (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null) {
-
-      final origAxis = _axisTool.axisBeingOffset!;
-
-      final dist = _axisTool.offsetDistanceMeters;
-
-      final sign = _axisTool.currentOffsetSign;
-
-      final (updatedProj, newAxis) = _axisTool.applyOffset(
-
-        project: _project,
-
-        originalAxis: origAxis,
-
-        distanceMeters: dist,
-
-        directionSign: sign,
-
-        isBulgarian: isBg,
-
-      );
-
-      setState(() {
-
-        _project = updatedProj;
-
-      });
-
-      HapticFeedback.mediumImpact();
-
-      _promptDeletePreviousAxis(origAxis);
-
+      _commitAxisOffset();
       return;
-
     }
 
 
@@ -36432,25 +36410,45 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  void _handleAxisOffset(StructuralGridAxis axis) {
-
-    showArchitectGridAxisOffsetDialog(
-
+  Future<void> _handleAxisOffset(StructuralGridAxis axis) async {
+    final session = _commandPreview;
+    await showArchitectGridAxisOffsetDialog(
       context: context,
-
       unitToMeters: _project.units.scaleToMeters,
-
       unitSymbol: _project.units.symbol,
-
       onStartDragMode: (distance) {
         _beginGeometryCommand(ArchitectRadialAction.offset);
-
         _axisTool.startOffsetDrag(axis, distance);
-
       },
-
     );
+    if (!mounted) return;
+    if (!_axisTool.isOffsettingWithDrag &&
+        _commandAction == ArchitectRadialAction.offset &&
+        identical(session, _commandPreview)) {
+      _cancelGeometryCommand();
+    }
+  }
 
+  void _commitAxisOffset() {
+    final origAxis = _axisTool.axisBeingOffset;
+    if (!_axisTool.isOffsettingWithDrag || origAxis == null) return;
+    final isBg = Localizations.localeOf(context).languageCode == 'bg';
+    final dist = _axisTool.offsetDistanceMeters;
+    final sign = _axisTool.currentOffsetSign;
+    final (updatedProj, _) = _axisTool.applyOffset(
+      project: _project,
+      originalAxis: origAxis,
+      distanceMeters: dist,
+      directionSign: sign,
+      isBulgarian: isBg,
+    );
+    _discardGeometryCommand();
+    _commands.commit(updatedProj);
+    _saveBiMProjectIfAttached();
+    setState(() {});
+    HapticFeedback.mediumImpact();
+    _repaintPreview();
+    _promptDeletePreviousAxis(origAxis);
   }
 
 
@@ -42489,7 +42487,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _placingWithHold = false;
             _isHandleEngaged = false;
             _handlePointerDown = null;
-          } else if (_dragController.isActive || _offsetOptions != null) {
+          } else if (_dragController.isActive ||
+              _offsetOptions != null ||
+              _axisTool.isOffsettingWithDrag) {
             _cancelDragGesture();
           } else {
             _cancelActiveDrags();
@@ -45089,9 +45089,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ArchitectFloatingCommandOverlay(
           surfaceKey: const ValueKey('architect-generic-command-overlay'),
           label: BimEditActions.label(_commandAction!, context.l10n),
-          ready: _commandCanConfirm,
+          ready: _commandCanConfirm ||
+              (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null),
           onCancel: _cancelGeometryCommand,
-          onConfirm: _confirmGeometryCommand,
+          onConfirm: _axisTool.isOffsettingWithDrag
+              ? _commitAxisOffset
+              : _confirmGeometryCommand,
           position: _commandFloatingPosition(MediaQuery.sizeOf(context)),
         ),
     ],

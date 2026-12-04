@@ -549,4 +549,60 @@ void main() {
     expect(second.end.dy, closeTo(4, 1e-6));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Axis offset previews both sides on hover and commits on tap', (
+    tester,
+  ) async {
+    final model = editing.seeded(
+      const ArchitectStorey(id: 's', name: 'Floor'),
+      axes: [selected],
+    );
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    workspace.camera(tester).fit(const Rect.fromLTRB(-6, -6, 6, 8));
+    await tester.pumpAndSettle();
+
+    // Open Offset from radial menu (even in Pan/Navigation mode).
+    final menu = await selection.holdMenu(tester, const Offset(0, 1));
+    menu.onActionSelected(ArchitectRadialAction.offset);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('bim-offset-key-3')));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Offset'));
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(
+      location: workspace.screen(tester, const Offset(0, 3)),
+    );
+    await mouse.moveTo(workspace.screen(tester, const Offset(0, 3)));
+    await tester.pump();
+    final previewUp = workspace.overlay(tester).axisOffsetPreview!;
+    expect(previewUp.start.dy, closeTo(4.0, 1e-6));
+
+    await mouse.moveTo(workspace.screen(tester, const Offset(0, -2)));
+    await tester.pump();
+    final previewDown = workspace.overlay(tester).axisOffsetPreview!;
+    expect(previewDown.start.dy, closeTo(-2.0, 1e-6));
+    await mouse.removePointer();
+
+    // Clicking/tapping on the bottom side commits the offset immediately.
+    await tester.tapAt(workspace.screen(tester, const Offset(0, -2)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Keep Both'));
+    await tester.pumpAndSettle();
+
+    expect(model.project.gridAxes, hasLength(2));
+    expect(
+      model.project.gridAxes.any((a) => (a.start.dy - -2.0).abs() < 1e-6),
+      isTrue,
+    );
+    expect(model.undoCount, 1);
+
+    model.undo();
+    await tester.pumpAndSettle();
+    expect(model.project.gridAxes, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
 }
