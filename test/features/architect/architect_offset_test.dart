@@ -789,4 +789,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isNull);
   });
+
+  testWidgets(
+    'Offset preview switches between both sides on hover/tap and commits via Apply',
+    (tester) async {
+      final model = editing.seeded(
+        const ArchitectStorey(
+          id: 's',
+          name: '',
+          walls: [
+            ArchitectWall(
+              id: 'wall',
+              startPoint: Offset.zero,
+              endPoint: Offset(4, 0),
+            ),
+          ],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTRB(-4, -4, 9, 8));
+      await tester.pumpAndSettle();
+      await editing.contextHold(tester, const Offset(2, 0));
+      await groups.action(tester, BimEditAction.offset);
+      await enterOffset(tester, '1');
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(2, -2)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(2, -1.5)));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).project.activeStorey.walls, hasLength(2));
+      expect(
+        workspace.overlay(tester).project.activeStorey.walls.last.startPoint.dy,
+        closeTo(-1.0, 1e-8),
+      );
+
+      // Moving to the opposite side must update the preview immediately.
+      await mouse.moveTo(workspace.screen(tester, const Offset(2, 2)));
+      await tester.pumpAndSettle();
+      expect(
+        workspace.overlay(tester).project.activeStorey.walls.last.startPoint.dy,
+        closeTo(1.0, 1e-8),
+      );
+      await mouse.removePointer();
+
+      // Tapping picks a side and tapping the other side flips it before Apply.
+      await tester.tapAt(workspace.screen(tester, const Offset(2, -2)));
+      await tester.pumpAndSettle();
+      expect(
+        workspace.overlay(tester).project.activeStorey.walls.last.startPoint.dy,
+        closeTo(-1.0, 1e-8),
+      );
+      await tester.tapAt(workspace.screen(tester, const Offset(2, 2)));
+      await tester.pumpAndSettle();
+      expect(
+        workspace.overlay(tester).project.activeStorey.walls.last.startPoint.dy,
+        closeTo(1.0, 1e-8),
+      );
+
+      // Model must remain untouched until Apply is tapped.
+      expect(model.project.activeStorey.walls, hasLength(1));
+      expect(
+        find.byKey(const ValueKey('architect-command-review-input')),
+        findsNothing,
+      );
+      await editing.acceptGeometryCommand(tester);
+      expect(model.project.activeStorey.walls, hasLength(2));
+      expect(model.project.activeStorey.walls.last.startPoint.dy, closeTo(1.0, 1e-8));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -32129,13 +32129,31 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   wallAxes: _offsetIds.isNotEmpty && _offsetIds.every((id) =>
                       _project.activeStorey.walls.any((w) => w.id == id)),
                 );
-                if (res != null && mounted) {
+                if (res != null && mounted && _offsetSource != null) {
                   setState(() {
                     _offsetOptions = res;
-                    if (_offsetSide != null) {
-                      _previewOffset(_offsetSide!);
-                    }
+                    _offsetIdMap = res.copy
+                        ? (_offsetIdMap.isNotEmpty
+                            ? _offsetIdMap
+                            : {
+                                for (final id in _offsetIds)
+                                  id: ArchitectElementId.next('offset'),
+                              })
+                        : {};
+                    _offsetGroupIdMap = res.copy && _editingGroupId == null
+                        ? (_offsetGroupIdMap.isNotEmpty
+                            ? _offsetGroupIdMap
+                            : {
+                                for (final g in _offsetSource!.activeStorey.groups.where(
+                                  (g) => _offsetIds.containsAll(g.elementIds),
+                                ))
+                                  g.id: ArchitectElementId.next('group'),
+                              })
+                        : {};
                   });
+                  if (_offsetSide != null) {
+                    _previewOffset(_offsetSide!);
+                  }
                   _repaintPreview();
                 }
               },
@@ -33566,27 +33584,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Future<void> _startOffset() async {
-    _beginGeometryCommand(ArchitectRadialAction.offset);
-
     final ids = Set<String>.of(_effectiveSelection);
-
     if (!ArchitectOffset.supports(_project.activeStorey, ids)) return;
-
+    _beginGeometryCommand(ArchitectRadialAction.offset);
     _cancelActiveDrags();
-
     final source = _project;
-
     final epoch = _offsetEpoch;
-
     final options = await showBimElementOffsetDialog(context,
-
       unitToMeters: source.units.scaleToMeters, unitSymbol: source.units.symbol,
       wallAxes: ids.every((id) => source.activeStorey.walls.any((w) => w.id == id)),
     );
-
     if (!mounted) return;
-    if (options == null) { _cancelGeometryCommand(); return; }
-    if (epoch != _offsetEpoch || !identical(source, _project)) return;
+    if (options == null || epoch != _offsetEpoch || !identical(source, _project)) {
+      _cancelGeometryCommand();
+      return;
+    }
 
     setState(() {
 
@@ -33649,38 +33661,27 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _previewOffset(Offset side) {
-
     if (_offsetOptions == null || _offsetSource == null) return;
-
     final wasValid = _offsetValid;
-
     final wasAiming = _offsetSide != null;
-
     _offsetSide = side;
-
     _cursorModel = side;
-
     try {
-
-      _elementMovePreview = _offsetCommand(side).apply(_offsetSource!);
-
+      // Aiming must not stage _commandPreview: staging sets _commandReady and
+      // mounts the opaque review input over the offset HUD before confirmation.
+      _elementMovePreviewValue = _prepareGeometryPreview(
+        _offsetCommand(side).apply(_offsetSource!),
+      );
       _offsetValid = true;
-
     } on ArgumentError {
-
-      _elementMovePreview = null;
-
+      _elementMovePreviewValue = null;
       _offsetValid = false;
-    _pendingDetachWallIds = null;
-    _wallAttachSourceId = null;
-    _wallAttachPointer = null;
-
+      _pendingDetachWallIds = null;
+      _wallAttachSourceId = null;
+      _wallAttachPointer = null;
     }
-
     if (wasValid != _offsetValid || !wasAiming) setState(() {});
-
     _repaintPreview();
-
   }
 
 
@@ -42498,7 +42499,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _placingWithHold = false;
             _isHandleEngaged = false;
             _handlePointerDown = null;
-          } else if (_dragController.isActive) {
+          } else if (_dragController.isActive || _offsetOptions != null) {
             _cancelDragGesture();
           } else {
             _cancelActiveDrags();
@@ -45042,7 +45043,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ),
           ),
         ),
-      if (_commandReady && !_mirrorActive && _rotationSource == null)
+      if (_commandReady &&
+          !_mirrorActive &&
+          _rotationSource == null &&
+          _offsetOptions == null)
         Positioned.fill(child: ArchitectTransformPointInput(
           key: const ValueKey('architect-command-review-input'),
           toModel: _screenToModel, toScreen: _viewport.toScreen,
