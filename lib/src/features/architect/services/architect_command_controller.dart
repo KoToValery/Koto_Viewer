@@ -129,6 +129,7 @@ class OffsetArchitectElements extends ArchitectModelCommand {
   final (Offset, Offset)? referenceLine;
   final Map<String, String> idMap, groupIdMap;
   final String? editingGroupId;
+  final bool isBulgarian;
   const OffsetArchitectElements({
     required this.storeyId,
     required this.elementIds,
@@ -138,6 +139,7 @@ class OffsetArchitectElements extends ArchitectModelCommand {
     this.idMap = const {},
     this.groupIdMap = const {},
     this.editingGroupId,
+    this.isBulgarian = false,
   });
 
   @override
@@ -158,6 +160,17 @@ class OffsetArchitectElements extends ArchitectModelCommand {
     }
     for (final id in generated) {
       ArchitectModelCommand.newId(project, id);
+    }
+    if (ArchitectOffset.supportsGridAxes(project, elementIds)) {
+      return ArchitectOffset.applyGridAxes(
+        project,
+        elementIds,
+        distance: distance,
+        side: side,
+        referenceLine: referenceLine,
+        idMap: idMap,
+        isBulgarian: isBulgarian,
+      );
     }
     if (referenceLine case final line?) {
       final delta = ArchitectOffset.byLineDelta(

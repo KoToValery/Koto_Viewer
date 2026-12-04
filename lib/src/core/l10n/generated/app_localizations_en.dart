@@ -8755,7 +8755,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimOffsetDistance => 'Distance';
 
   @override
-  String get bimOffsetCopy => 'Copy';
+  String get bimOffsetCopy => 'Create copy (keep original)';
 
   @override
   String get bimOffsetByLine => 'Offset by line';

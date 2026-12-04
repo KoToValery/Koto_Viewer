@@ -8782,7 +8782,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimOffsetDistance => 'Разстояние';
 
   @override
-  String get bimOffsetCopy => 'Копие';
+  String get bimOffsetCopy => 'Създай копие (запази оригинала)';
 
   @override
   String get bimOffsetByLine => 'Отместване по линия';

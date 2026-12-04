@@ -192,13 +192,41 @@ class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
                   );
                 }),
               ),
-              CheckboxListTile(
-                key: const ValueKey('architect-offset-copy'),
-                value: copy,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(l.bimOffsetCopy),
-                onChanged: (v) => setState(() => copy = v ?? true),
+              const SizedBox(height: 4),
+              Material(
+                color: copy
+                    ? Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer.withValues(alpha: 0.35)
+                    : Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(
+                    color: copy
+                        ? Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.6)
+                        : Theme.of(context).dividerColor,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: CheckboxListTile(
+                  key: const ValueKey('architect-offset-copy'),
+                  value: copy,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  visualDensity: VisualDensity.compact,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    l.bimOffsetCopy,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => copy = v ?? true),
+                ),
               ),
               if (widget.allowByLine || widget.forceByLine)
                 CheckboxListTile(

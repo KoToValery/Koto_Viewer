@@ -5165,7 +5165,7 @@
   "bimGroupDone": "Done",
   "bimGroupLabel": "Group",
   "bimOffsetDistance": "Distance",
-  "bimOffsetCopy": "Copy",
+  "bimOffsetCopy": "Create copy (keep original)",
   "bimOffsetByLine": "Offset by line",
   "@bimOffsetByLine": { "description": "Option to offset selected elements relative to a picked reference line" },
   "bimOffsetSide": "Pick a side",

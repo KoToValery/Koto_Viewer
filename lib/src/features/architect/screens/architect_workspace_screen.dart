@@ -357,8 +357,6 @@ import '../services/architect_zone_tool.dart';
 
 import '../models/architect_wall_type.dart';
 
-import '../widgets/architect_grid_axis_offset_dialog.dart';
-
 import '../widgets/architect_project_wizard_dialog.dart';
 
 import '../widgets/architect_workspace_view_bar.dart';
@@ -9097,10 +9095,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return true;
     }
-    if (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null) {
-      _commitAxisOffset();
-      return true;
-    }
     if (_curvingEdgeElementId != null) {
       if (_curvingEdgePendingConfirmation) {
         _commitCurvingEdgeSession();
@@ -17493,17 +17487,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() {});
       return;
     }
-    if (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null) {
-      _axisTool.updateOffsetDrag(
-        _screenToModel(_placementPosition(event.localPosition)),
-      );
-      _commitAxisOffset();
-      _placingWithHold = false;
-      _touchPosition = null;
-      _isHandleEngaged = false;
-      _handlePointerDown = null;
-      return;
-    }
     if (_isCurvingEdgeDragging) {
       _isCurvingEdgeDragging = false;
       _isHandleEngaged = false;
@@ -18280,14 +18263,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final l10n = context.l10n;
 
     final isBg = Localizations.localeOf(context).languageCode == 'bg';
-
-
-
-    // 0. Commit axis offset drag
-    if (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null) {
-      _commitAxisOffset();
-      return;
-    }
 
 
 
@@ -33538,10 +33513,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _repaintPreview();
   }
 
-  Future<void> _startOffset() async {
-    final ids = Set<String>.of(_effectiveSelection);
-    final supportsStandard = ArchitectOffset.supports(_project.activeStorey, ids);
-    final supportsByLine = ArchitectOffset.supportsByLine(_project.activeStorey, ids);
+  Future<void> _startOffset({Set<String>? overrideIds}) async {
+    final ids = Set<String>.of(overrideIds ?? _effectiveSelection);
+    final isGridAxis = ArchitectOffset.supportsGridAxes(_project, ids);
+    final supportsStandard =
+        ArchitectOffset.supports(_project.activeStorey, ids) || isGridAxis;
+    final supportsByLine =
+        ArchitectOffset.supportsByLine(_project.activeStorey, ids) ||
+        isGridAxis;
     if (!supportsStandard && !supportsByLine) return;
     _beginGeometryCommand(ArchitectRadialAction.offset);
     _cancelActiveDrags();
@@ -33551,7 +33530,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       unitToMeters: source.units.scaleToMeters, unitSymbol: source.units.symbol,
       allowByLine: supportsByLine,
       forceByLine: !supportsStandard,
-      wallAxes: ids.every((id) => source.activeStorey.walls.any((w) => w.id == id)),
+      wallAxes: ids.isNotEmpty &&
+          ids.every((id) => source.activeStorey.walls.any((w) => w.id == id)),
     );
     if (!mounted) return;
     if (options == null || epoch != _offsetEpoch || !identical(source, _project)) {
@@ -33624,6 +33604,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     idMap: _offsetIdMap,
     groupIdMap: _offsetGroupIdMap,
     editingGroupId: _editingGroupId,
+    isBulgarian: Localizations.localeOf(context).languageCode == 'bg',
   );
 
 
@@ -33677,6 +33658,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _saveBiMProjectIfAttached();
 
+    final singleAxis =
+        ids.length == 1 && next.gridAxes.any((a) => a.id == ids.single);
+    if (singleAxis) {
+      _axisTool.selectAxis(ids.single);
+    }
+
     setState(() {
 
       _selectionIds..clear()..addAll(ids);
@@ -33685,7 +33672,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _selectedZoneId = null;
 
-      _moveSelection = true;
+      _moveSelection = !singleAxis;
 
     });
 
@@ -36410,79 +36397,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  Future<void> _handleAxisOffset(StructuralGridAxis axis) async {
-    final session = _commandPreview;
-    await showArchitectGridAxisOffsetDialog(
-      context: context,
-      unitToMeters: _project.units.scaleToMeters,
-      unitSymbol: _project.units.symbol,
-      onStartDragMode: (distance) {
-        _beginGeometryCommand(ArchitectRadialAction.offset);
-        _axisTool.startOffsetDrag(axis, distance);
-      },
-    );
-    if (!mounted) return;
-    if (!_axisTool.isOffsettingWithDrag &&
-        _commandAction == ArchitectRadialAction.offset &&
-        identical(session, _commandPreview)) {
-      _cancelGeometryCommand();
-    }
-  }
-
-  void _commitAxisOffset() {
-    final origAxis = _axisTool.axisBeingOffset;
-    if (!_axisTool.isOffsettingWithDrag || origAxis == null) return;
-    final isBg = Localizations.localeOf(context).languageCode == 'bg';
-    final dist = _axisTool.offsetDistanceMeters;
-    final sign = _axisTool.currentOffsetSign;
-    final (updatedProj, _) = _axisTool.applyOffset(
-      project: _project,
-      originalAxis: origAxis,
-      distanceMeters: dist,
-      directionSign: sign,
-      isBulgarian: isBg,
-    );
-    _discardGeometryCommand();
-    _commands.commit(updatedProj);
-    _saveBiMProjectIfAttached();
-    setState(() {});
-    HapticFeedback.mediumImpact();
-    _repaintPreview();
-    _promptDeletePreviousAxis(origAxis);
-  }
-
-
-
-  void _promptDeletePreviousAxis(StructuralGridAxis previousAxis) async {
-
-    final shouldDelete = await promptDeletePreviousAxisDialog(
-
-      context: context,
-
-      previousAxis: previousAxis,
-
-    );
-
-    if (shouldDelete && mounted) {
-
-      final isBg = Localizations.localeOf(context).languageCode == 'bg';
-
-      final updatedProj = _axisTool.deleteAxisById(
-
-        _project,
-
-        previousAxis.id,
-
-        isBg,
-
-      );
-
-      setState(() => _project = updatedProj);
-
-      HapticFeedback.lightImpact();
-
-    }
-
+  void _handleAxisOffset(StructuralGridAxis axis) {
+    _axisTool.selectAxis(axis.id);
+    unawaited(_startOffset(overrideIds: {axis.id}));
   }
 
 
@@ -44919,6 +44836,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                               _offsetSource!.activeStorey,
                               _offsetIds,
                               _offsetSide!,
+                              gridAxes: _offsetSource!.gridAxes,
                             ));
                 return CustomPaint(
                   key: const ValueKey('architect-offset-direction'),
@@ -45089,12 +45007,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ArchitectFloatingCommandOverlay(
           surfaceKey: const ValueKey('architect-generic-command-overlay'),
           label: BimEditActions.label(_commandAction!, context.l10n),
-          ready: _commandCanConfirm ||
-              (_axisTool.isOffsettingWithDrag && _axisTool.axisBeingOffset != null),
+          ready: _commandCanConfirm,
           onCancel: _cancelGeometryCommand,
-          onConfirm: _axisTool.isOffsettingWithDrag
-              ? _commitAxisOffset
-              : _confirmGeometryCommand,
+          onConfirm: _confirmGeometryCommand,
           position: _commandFloatingPosition(MediaQuery.sizeOf(context)),
         ),
     ],

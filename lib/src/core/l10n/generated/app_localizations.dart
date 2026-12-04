@@ -15734,7 +15734,7 @@ abstract class AppLocalizations {
   /// No description provided for @bimOffsetCopy.
   ///
   /// In en, this message translates to:
-  /// **'Copy'**
+  /// **'Create copy (keep original)'**
   String get bimOffsetCopy;
 
   /// Option to offset selected elements relative to a picked reference line

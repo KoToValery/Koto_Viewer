@@ -2,9 +2,12 @@ import 'dart:ui';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_offset_geometry.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../../bim_editing/operations/bim_axis_naming.dart';
+import '../../bim_editing/operations/bim_axis_operations.dart';
 import '../adapters/architect_element_adapters.dart';
 import '../models/architect_contour.dart';
 import '../models/architect_elements.dart';
+import '../models/architect_grid_axis.dart';
 import '../models/architect_project.dart';
 import '../models/architect_wall.dart';
 import 'architect_selection.dart';
@@ -40,6 +43,20 @@ class ArchitectOffset {
   static bool supportsByLine(ArchitectStorey s, Set<String> ids) =>
       ids.isNotEmpty && supportedByLineIds(s).containsAll(ids);
 
+  static bool supportsGridAxes(ArchitectProject project, Set<String> ids) =>
+      ids.isNotEmpty &&
+      ids.every((id) => project.gridAxes.any((a) => a.id == id));
+
+  static bool supportsProject(ArchitectProject project, Set<String> ids) =>
+      supports(project.activeStorey, ids) || supportsGridAxes(project, ids);
+
+  static bool supportsProjectByLine(
+    ArchitectProject project,
+    Set<String> ids,
+  ) =>
+      supportsByLine(project.activeStorey, ids) ||
+      supportsGridAxes(project, ids);
+
   /// Representative anchor for positioning [ids] relative to a reference line.
   static Offset? selectionAnchor(ArchitectProject project, Set<String> ids) {
     if (ids.isEmpty) return null;
@@ -68,6 +85,8 @@ class ArchitectOffset {
       if (marker != null) return marker.position;
       final decor = s.decorativeElements.where((e) => e.id == id).firstOrNull;
       if (decor != null) return decor.origin;
+      final axis = project.gridAxes.where((e) => e.id == id).firstOrNull;
+      if (axis != null) return (axis.start + axis.end) / 2;
     }
     final rects = <Rect>[
       for (final id in ids) ?ArchitectSelection.bounds(project, id),
@@ -86,7 +105,7 @@ class ArchitectOffset {
     required Offset side,
   }) {
     final seg = referenceLine.$2 - referenceLine.$1;
-    if (!supportsByLine(project.activeStorey, ids) ||
+    if (!supportsProjectByLine(project, ids) ||
         !distance.isFinite ||
         distance <= 0 ||
         !side.dx.isFinite ||
@@ -415,12 +434,81 @@ class ArchitectOffset {
     );
   }
 
+  /// Offsets or copies selected [StructuralGridAxis] elements in [project].
+  static ArchitectProject applyGridAxes(
+    ArchitectProject project,
+    Set<String> ids, {
+    required double distance,
+    required Offset side,
+    (Offset, Offset)? referenceLine,
+    Map<String, String> idMap = const {},
+    bool isBulgarian = false,
+  }) {
+    if (!supportsGridAxes(project, ids) ||
+        !distance.isFinite ||
+        distance <= 0 ||
+        !side.dx.isFinite ||
+        !side.dy.isFinite) {
+      throw ArgumentError('Invalid axis offset parameters');
+    }
+    final copy = idMap.isNotEmpty;
+    if (copy &&
+        (idMap.length != ids.length ||
+            !ids.every(idMap.containsKey) ||
+            idMap.values.toSet().length != ids.length)) {
+      throw ArgumentError('Incomplete axis offset ID map');
+    }
+    final lineDelta = referenceLine == null
+        ? null
+        : byLineDelta(
+            project,
+            ids,
+            referenceLine: referenceLine,
+            distance: distance,
+            side: side,
+          );
+    Offset axisDelta(StructuralGridAxis axis) {
+      if (lineDelta != null) return lineDelta;
+      final sign = BimAxisOperations.offsetSign(axis, side);
+      return axis.computeOffsetVector(distance, sign);
+    }
+
+    final updatedAxes = <StructuralGridAxis>[
+      if (!copy)
+        for (final axis in project.gridAxes)
+          if (ids.contains(axis.id))
+            (() {
+              final d = axisDelta(axis);
+              return axis.copyWith(start: axis.start + d, end: axis.end + d);
+            })()
+          else
+            axis
+      else ...[
+        ...project.gridAxes,
+        for (final axis in project.gridAxes.where((a) => ids.contains(a.id)))
+          (() {
+            final d = axisDelta(axis);
+            return axis.copyWith(
+              id: idMap[axis.id]!,
+              name: BimAxisNaming.getNextAxisName(axis.name, isBulgarian),
+              start: axis.start + d,
+              end: axis.end + d,
+            );
+          })(),
+      ],
+    ];
+    return project.copyWithGridAxes(
+      resequenceGridAxes(updatedAxes, isBulgarian: isBulgarian),
+    );
+  }
+
   /// Nearest selected boundary is the visual origin of the direction arrow.
   static Offset directionAnchor(
     ArchitectStorey s,
     Set<String> ids,
-    Offset side,
-  ) {
+    Offset side, {
+    List<StructuralGridAxis> gridAxes = const [],
+  }) {
     var best = double.infinity;
     var anchor = side;
     void consider(Offset point) {
@@ -443,6 +531,9 @@ class ArchitectOffset {
 
     for (final e in _axes(s, ids)) {
       consider(e.referencePointAt(e.projectPoint(side).$1.clamp(0.0, 1.0)));
+    }
+    for (final a in gridAxes.where((a) => ids.contains(a.id))) {
+      ring([a.start, a.end], closed: false);
     }
     for (final e in s.slabs.where((e) => ids.contains(e.id))) {
       ring(e.polygon);

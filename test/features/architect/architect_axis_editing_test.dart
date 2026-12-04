@@ -550,59 +550,93 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Axis offset previews both sides on hover and commits on tap', (
-    tester,
-  ) async {
-    final model = editing.seeded(
-      const ArchitectStorey(id: 's', name: 'Floor'),
-      axes: [selected],
-    );
-    addTearDown(model.dispose);
-    await workspace.open(tester, model);
-    workspace.camera(tester).fit(const Rect.fromLTRB(-6, -6, 6, 8));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Axis offset uses the unified wall-style modal, previews both sides, and supports Copy on/off',
+    (tester) async {
+      final model = editing.seeded(
+        const ArchitectStorey(id: 's', name: 'Floor'),
+        axes: [selected],
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTRB(-6, -6, 6, 8));
+      await tester.pumpAndSettle();
 
-    // Open Offset from radial menu (even in Pan/Navigation mode).
-    final menu = await selection.holdMenu(tester, const Offset(0, 1));
-    menu.onActionSelected(ArchitectRadialAction.offset);
-    await tester.pumpAndSettle();
+      // 1. Copy enabled (default): creates a parallel copy on the picked side.
+      final menu = await selection.holdMenu(tester, const Offset(0, 1));
+      menu.onActionSelected(ArchitectRadialAction.offset);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('bim-offset-key-3')));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, 'Offset'));
-    await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-offset-copy')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('architect-offset-by-line')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('architect-offset-key-3')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
 
-    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
-    await mouse.addPointer(
-      location: workspace.screen(tester, const Offset(0, 3)),
-    );
-    await mouse.moveTo(workspace.screen(tester, const Offset(0, 3)));
-    await tester.pump();
-    final previewUp = workspace.overlay(tester).axisOffsetPreview!;
-    expect(previewUp.start.dy, closeTo(4.0, 1e-6));
+      final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(0, 3)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(0, 3)));
+      await tester.pump();
+      expect(workspace.overlay(tester).project.gridAxes, hasLength(2));
+      expect(
+        workspace.overlay(tester).project.gridAxes.last.start.dy,
+        closeTo(4.0, 1e-6),
+      );
 
-    await mouse.moveTo(workspace.screen(tester, const Offset(0, -2)));
-    await tester.pump();
-    final previewDown = workspace.overlay(tester).axisOffsetPreview!;
-    expect(previewDown.start.dy, closeTo(-2.0, 1e-6));
-    await mouse.removePointer();
+      await mouse.moveTo(workspace.screen(tester, const Offset(0, -2)));
+      await tester.pump();
+      expect(
+        workspace.overlay(tester).project.gridAxes.any(
+          (a) => (a.start.dy - -2.0).abs() < 1e-6,
+        ),
+        isTrue,
+      );
+      await mouse.removePointer();
 
-    // Clicking/tapping on the bottom side commits the offset immediately.
-    await tester.tapAt(workspace.screen(tester, const Offset(0, -2)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Keep Both'));
-    await tester.pumpAndSettle();
+      await tester.tapAt(workspace.screen(tester, const Offset(0, -2)));
+      await tester.pumpAndSettle();
+      await editing.acceptGeometryCommand(tester);
 
-    expect(model.project.gridAxes, hasLength(2));
-    expect(
-      model.project.gridAxes.any((a) => (a.start.dy - -2.0).abs() < 1e-6),
-      isTrue,
-    );
-    expect(model.undoCount, 1);
+      // No secondary Keep/Delete dialog appears.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(model.project.gridAxes, hasLength(2));
+      expect(
+        model.project.gridAxes.any((a) => (a.start.dy - -2.0).abs() < 1e-6),
+        isTrue,
+      );
+      expect(model.undoCount, 1);
 
-    model.undo();
-    await tester.pumpAndSettle();
-    expect(model.project.gridAxes, hasLength(1));
-    expect(tester.takeException(), isNull);
-  });
+      model.undo();
+      await tester.pumpAndSettle();
+      expect(model.project.gridAxes, hasLength(1));
+
+      // 2. Copy unchecked: moves the original axis without duplicating.
+      final menu2 = await selection.holdMenu(tester, const Offset(0, 1));
+      menu2.onActionSelected(ArchitectRadialAction.offset);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-key-2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-copy')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(workspace.screen(tester, const Offset(0, 3)));
+      await tester.pumpAndSettle();
+      await editing.acceptGeometryCommand(tester);
+
+      expect(model.project.gridAxes, hasLength(1));
+      expect(model.project.gridAxes.single.start.dy, closeTo(3.0, 1e-6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

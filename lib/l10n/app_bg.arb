@@ -2854,7 +2854,7 @@
   "bimGroupDone": "Готово",
   "bimGroupLabel": "Група",
   "bimOffsetDistance": "Разстояние",
-  "bimOffsetCopy": "Копие",
+  "bimOffsetCopy": "Създай копие (запази оригинала)",
   "bimOffsetByLine": "Отместване по линия",
   "bimOffsetSide": "Посочи страна",
   "bimOffsetInvalid": "Невъзможен офсет. Провери избора, разстоянието и страната.",
