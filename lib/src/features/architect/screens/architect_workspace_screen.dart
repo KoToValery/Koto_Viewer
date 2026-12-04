@@ -8822,6 +8822,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _commands.documentProject.activeStoreyId,
   );
   bool get _commandReady => _commandPreview?.ready == true;
+  bool get _zoneContourEditActive =>
+      _commandAction == ArchitectRadialAction.edit && _zoneTool.isEditingZone;
   bool get _commandCanConfirm =>
       _commandReady ||
       _commandLiveCandidate != null ||
@@ -9634,6 +9636,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _commandSelection = null;
     _commands.editPreview = null;
     _cancelActiveDrags();
+    if (_zoneTool.isEditingZone) _zoneTool.cancelEditingZone();
     _mirrorActive = false;
     _mirrorReview = false;
     _mirrorDirection = null;
@@ -11938,7 +11941,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _elementMoveSession?.update(_elementMoveContext, (_) => normalized);
 
-      if (_commandPreview != null) {
+      // Polygon grips stay live until release stages the validated contour.
+      if (_commandPreview != null && !_polygonEditor.active) {
         _captureGeometryPreview(normalized);
       }
 
@@ -18657,9 +18661,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_polygonEditId != null || _selectedRoof != null) {
       if (_selectPolygonEdge(rawModel)) return;
-      final candidates = _selectionCandidates(rawModel);
       final targetId = _polygonEditId ?? _selectedRoof?.id;
-      if (candidates.length == 1 && candidates.first == targetId) {
+      final zone = _zoneContourEditActive ? _selectedZone : null;
+      if (zone != null && zone.id == targetId) {
+        if (zone.containsPoint(rawModel)) return;
+        _cancelGeometryCommand();
+      } else if (candidates.length == 1 && candidates.first == targetId) {
         return;
       }
     }
@@ -25661,7 +25668,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _onContextHold(Offset screenPoint) {
     _dismissTouchCandidates();
-    if (_cutOpeningTargetId != null ||
+    if ((_zoneContourEditActive && _polygonEditor.active) ||
+        _cutOpeningTargetId != null ||
         _marqueeTool.isDrafting ||
         _curvingEdgeElementId != null ||
         _underlayBusy || _underlayMaskDrafting || _rasterCalibrationStep != 0 ||
@@ -25713,6 +25721,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             (!overModelElement && (_canAdoptPickedTool ||
                 _activeTool == ArchitectTool.select)))) {
       setState(() {
+        if (_zoneContourEditActive) _discardGeometryCommand();
         _cancelActiveDrags();
         _selectedRasterId = hitRaster.id;
         _isCadUnderlaySelected = false;
@@ -25736,6 +25745,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             (!overModelElement && (_canAdoptPickedTool ||
                 (_activeTool == ArchitectTool.select && _effectiveSelection.isEmpty))))) {
       setState(() {
+        if (_zoneContourEditActive) _discardGeometryCommand();
         _cancelActiveDrags();
         _selectedCadUnderlayId = cadCfg.effectiveId;
         _isCadUnderlaySelected = true;
@@ -29112,6 +29122,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _applySelectionId(String id, Offset point, {
     bool invalidateGesture = true, bool toggle = false, bool direct = false,
   }) {
+    if (_zoneContourEditActive) _discardGeometryCommand();
     if (id == 'underlay_cad' || id.startsWith('underlay_cad:')) {
       _cancelActiveDrags();
       setState(() {

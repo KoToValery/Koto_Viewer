@@ -494,6 +494,14 @@ to the same live contour preview and keypad confirmation. The keypad keeps any
 staged roof edit as its starting geometry and commits it through the normal
 geometry command, history and autosave when confirmed.
 
+Zone and Apartment selection show the selected outline. `_handleRadialAction`
+starts contour Edit with `_enterPolygonEditing`, which enables the shared
+polygon grips and edge dimensions. For automatic zones, Edit enables a manual
+contour in `editPreview`. `_commitActiveHandleDrag` stages valid changes on
+release, and Apply publishes them. Selecting another element or cancelling
+discards the preview. See `architect_zone_modes_test.dart` for touch and mouse
+coverage.
+
 ### Project snapshots and editable underlay crops
 
 `_underlayOwnerId` is the attached manifest ID or standalone model ID.

@@ -44,6 +44,18 @@ Widget localized(Widget child, String locale) => MaterialApp(
   home: Scaffold(body: child),
 );
 
+Future<void> tapZoneEdit(WidgetTester tester) async {
+  expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+  final edit = find.byKey(const ValueKey('architect-radial-edit'));
+  for (var page = 0; page < 8 && edit.evaluate().isEmpty; page++) {
+    await tester.tap(find.byKey(const ValueKey('architect-radial-more')));
+    await tester.pumpAndSettle();
+  }
+  expect(edit, findsOneWidget);
+  await tester.tap(edit);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -254,11 +266,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 750));
       await hold.up();
       await tester.pumpAndSettle();
-      final menu = tester.widget<ArchitectRadialMenu>(
-        find.byType(ArchitectRadialMenu),
-      );
-      menu.onActionSelected(ArchitectRadialAction.edit);
-      await tester.pumpAndSettle();
+      await tapZoneEdit(tester);
       workspace.camera(tester).fit(manual.bounds, padding: 200);
       await tester.pumpAndSettle();
       final scale = workspace.camera(tester).scale;
@@ -285,10 +293,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 750));
       await edgeHold.up();
       await tester.pumpAndSettle();
-      tester
-          .widget<ArchitectRadialMenu>(find.byType(ArchitectRadialMenu))
-          .onActionSelected(ArchitectRadialAction.edit);
-      await tester.pumpAndSettle();
+      await tapZoneEdit(tester);
       final before = model.project.activeStorey.zones.single;
       final edge = ArchitectPolygonEditor.offsetEdgeHandle(
         before.polygon,
@@ -614,11 +619,21 @@ void main() {
       expect(visible, isTrue);
 
       // Workspace check on auto-boundary zone surrounded by walls.
+      final automatic = zone.copyWith(polygon: manual.polygon);
+      final other = manual.copyWith(
+        id: 'other',
+        polygon: const [
+          Offset(8, 1),
+          Offset(10, 1),
+          Offset(10, 3),
+          Offset(8, 3),
+        ],
+      );
       final model = editing.seeded(
         ArchitectStorey(
           id: 's',
           name: 'Floor',
-          zones: [zone.copyWith(polygon: manual.polygon)],
+          zones: [automatic, other],
           walls: walls,
         ),
       );
@@ -638,10 +653,7 @@ void main() {
       // Invoke Edit via context menu on auto-boundary zone.
       await editing.contextHold(tester, const Offset(3, 2));
       await tester.pumpAndSettle();
-      tester
-          .widget<ArchitectRadialMenu>(find.byType(ArchitectRadialMenu))
-          .onActionSelected(ArchitectRadialAction.edit);
-      await tester.pumpAndSettle();
+      await tapZoneEdit(tester);
 
       // Edit mode is now active and NOT prematurely locked for confirmation.
       expect(workspace.overlay(tester).polygonEditId, zone.id);
@@ -656,8 +668,76 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('architect-command-cancel')));
       await tester.pumpAndSettle();
       expect(workspace.overlay(tester).polygonEditId, isNull);
-      expect(model.project.activeStorey.zones.single.isAutoBoundary, isTrue);
+      expect(model.project.activeStorey.zones.first.isAutoBoundary, isTrue);
       expect(model.undoCount, 0);
+
+      // Desktop context menu and a selection change discard the same preview.
+      Future<void> editWithMouse() async {
+        await tester.tapAt(
+          workspace.screen(tester, const Offset(3, 2)),
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        await tapZoneEdit(tester);
+        expect(workspace.overlay(tester).polygonEditId, automatic.id);
+      }
+
+      await editWithMouse();
+      await workspace.wallTap(tester, const Offset(9, 2));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedZoneId, other.id);
+      expect(workspace.overlay(tester).polygonEditId, isNull);
+      expect(
+        find.byKey(const ValueKey('architect-command-cancel')),
+        findsNothing,
+      );
+      expect(
+        workspace.overlay(tester).project.activeStorey.zones.first.isAutoBoundary,
+        isTrue,
+      );
+
+      await editWithMouse();
+      final painter = workspace.overlay(tester);
+      final scale = workspace.camera(tester).scale;
+      final grip = ArchitectPolygonEditor.offsetEdgeHandle(
+        automatic.polygon,
+        1,
+        scale,
+        painter.handleOffsetLength,
+      );
+      final drag = await tester.startGesture(
+        workspace.screen(tester, grip),
+        kind: PointerDeviceKind.mouse,
+      );
+      await drag.moveTo(workspace.screen(tester, grip + const Offset(.4, 0)));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('architect-command-review-input')),
+        findsNothing,
+      );
+      await drag.moveTo(workspace.screen(tester, grip + const Offset(1, 0)));
+      await tester.pump();
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-command-review-input')),
+        findsOneWidget,
+      );
+      expect(model.project.activeStorey.zones.first.isAutoBoundary, isTrue);
+      expect(model.undoCount, 0);
+
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+      await tester.pumpAndSettle();
+      final edited = model.project.activeStorey.zones.first;
+      expect(edited.isAutoBoundary, isFalse);
+      expect(edited.bounds.right, closeTo(7, .03));
+      expect(workspace.overlay(tester).polygonEditId, isNull);
+      expect(model.undoCount, 1);
+      model.undo();
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.zones.first.isAutoBoundary, isTrue);
+      expect(model.project.activeStorey.zones.first.polygon, automatic.polygon);
       expect(tester.takeException(), isNull);
     },
   );

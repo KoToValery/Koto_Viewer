@@ -377,14 +377,17 @@ void main() {
               expect(tester.takeException(), isNull);
               return;
             }
+            expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+            final menu = tester.widget<ArchitectRadialMenu>(
+              find.byType(ArchitectRadialMenu),
+            );
+            expect(menu.items, isNotEmpty);
             if (tool == ArchitectTool.zone) {
-              expect(find.byType(PopupMenuItem<String>), findsWidgets);
-            } else {
-              expect(find.byType(ArchitectRadialMenu), findsOneWidget);
-              final menu = tester.widget<ArchitectRadialMenu>(
-                find.byType(ArchitectRadialMenu),
+              expect(
+                menu.items.map((item) => item.action),
+                contains(ArchitectRadialAction.edit),
               );
-              expect(menu.items, isNotEmpty);
+              expect(workspace.overlay(tester).polygonEditId, isNull);
             }
             expect(workspace.overlay(tester).selectedElementIds, {id});
             expect(c.project, same(original));
