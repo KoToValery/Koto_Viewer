@@ -300,6 +300,8 @@ class Architect2dPainter extends CustomPainter {
   final String? Function(String)? localizeSnap;
   final bool polygonEditInvalid;
   final int? polygonEditHoleIndex;
+  final String? polygonEditId;
+  final String? newPointTargetId;
   final (Offset, Offset)? polygonLeaderLine;
   final double handleOffsetLength;
   final (Offset, Offset)? wallEndpointLeaderLine;
@@ -442,6 +444,8 @@ class Architect2dPainter extends CustomPainter {
     this.landscapeTool,
     this.polygonEditInvalid = false,
     this.polygonEditHoleIndex,
+    this.polygonEditId,
+    this.newPointTargetId,
     this.polygonLeaderLine,
     this.handleOffsetLength = 50.0,
     this.wallEndpointLeaderLine,
@@ -1538,7 +1542,11 @@ class Architect2dPainter extends CustomPainter {
       if (roof.id == targetId) { polygon = roof.points; holes = roof.holes; }
     }
     for (final zone in _project.activeStorey.zones) {
-      if (zone.id == targetId && !zone.isAutoBoundary) polygon = zone.polygon;
+      if (zone.id == targetId &&
+          !zone.isAutoBoundary &&
+          (zone.id == polygonEditId || zone.id == newPointTargetId)) {
+        polygon = zone.polygon;
+      }
     }
     for (final opening in _project.activeStorey.openings) {
       if (opening.id == targetId) polygon = opening.boundary;
@@ -2968,6 +2976,8 @@ class Architect2dPainter extends CustomPainter {
         selectedZoneId != oldDelegate.selectedZoneId ||
         selectedAxisId != oldDelegate.selectedAxisId ||
         selectedElementId != oldDelegate.selectedElementId ||
+        polygonEditId != oldDelegate.polygonEditId ||
+        newPointTargetId != oldDelegate.newPointTargetId ||
         !setEquals(selectedElementIds, oldDelegate.selectedElementIds) ||
         activeOvershoot != oldDelegate.activeOvershoot ||
         showUpperOverhangs != oldDelegate.showUpperOverhangs ||

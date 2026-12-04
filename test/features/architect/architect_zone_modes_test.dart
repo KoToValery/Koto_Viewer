@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +9,7 @@ import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone_presets.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_zone_painter_helper.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_polygon_editor.dart';
@@ -530,6 +532,132 @@ void main() {
 
       final updated = model.project.activeStorey.zones.single;
       expect(updated.category, ArchitectZoneCategory.kitchen);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Standard zone selection hides edit leader lines; Edit activates them and works on auto-boundary zones',
+    (tester) async {
+      final manual = zone.copyWith(
+        isAutoBoundary: false,
+        polygon: const [Offset.zero, Offset(6, 0), Offset(6, 5), Offset(0, 5)],
+      );
+
+      final sampleZone = zone.copyWith(
+        isAutoBoundary: false,
+        polygon: const [Offset.zero, Offset(4, 0), Offset(4, 3), Offset(0, 3)],
+      );
+
+      Future<bool> hasPixelNearHandle(
+        ArchitectZone target, {
+        required String? polygonEditId,
+      }) async {
+        final recorder = ui.PictureRecorder();
+        const size = Size(600, 600);
+        const scale = 40.0;
+        final canvas = Canvas(recorder)
+          ..translate(size.width / 2, size.height / 2)
+          ..scale(scale);
+        final painter = Architect2dPainter(
+          layer: ArchitectPaintLayer.interaction,
+          project: ArchitectProject(
+            id: 'p',
+            name: 'P',
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+            activeStoreyId: 's',
+            storeys: [ArchitectStorey(id: 's', name: 'Floor', zones: [target])],
+          ),
+          activeTool: ArchitectTool.zone,
+          zoomScale: scale,
+          selectedElementId: target.id,
+          selectedZoneId: target.id,
+          polygonEditId: polygonEditId,
+        );
+        painter.paint(canvas, size);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(600, 600);
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        final handle = ArchitectPolygonEditor.offsetEdgeHandle(
+          target.polygon,
+          1,
+          scale,
+        );
+        final px = (handle.dx * scale + size.width / 2).round();
+        final py = (handle.dy * scale + size.height / 2).round();
+        var foundNonZero = false;
+        for (var dy = -3; dy <= 3 && !foundNonZero; dy++) {
+          for (var dx = -3; dx <= 3; dx++) {
+            final offset = ((py + dy) * 600 + (px + dx)) * 4;
+            if (bytes!.getUint8(offset + 3) > 0) {
+              foundNonZero = true;
+              break;
+            }
+          }
+        }
+        image.dispose();
+        picture.dispose();
+        return foundNonZero;
+      }
+
+      // Painter unit check: no offset leader handles on standard selection; visible when polygonEditId matches.
+      final hidden = await tester.runAsync(
+        () => hasPixelNearHandle(sampleZone, polygonEditId: null),
+      );
+      final visible = await tester.runAsync(
+        () => hasPixelNearHandle(sampleZone, polygonEditId: sampleZone.id),
+      );
+      expect(hidden, isFalse);
+      expect(visible, isTrue);
+
+      // Workspace check on auto-boundary zone surrounded by walls.
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          zones: [zone.copyWith(polygon: manual.polygon)],
+          walls: walls,
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await tool_ui.choose(tester, Icons.space_dashboard_rounded);
+      await tester.pumpAndSettle();
+      await tool_ui.setMagnetic(tester, false);
+
+      // Standard selection selects the zone without entering polygon edit mode.
+      await workspace.wallTap(tester, const Offset(3, 2));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedZoneId, zone.id);
+      expect(workspace.overlay(tester).polygonEditId, isNull);
+      expect(find.byKey(const ValueKey('architect-zone-bar')), findsOneWidget);
+
+      // Invoke Edit via context menu on auto-boundary zone.
+      await editing.contextHold(tester, const Offset(3, 2));
+      await tester.pumpAndSettle();
+      tester
+          .widget<ArchitectRadialMenu>(find.byType(ArchitectRadialMenu))
+          .onActionSelected(ArchitectRadialAction.edit);
+      await tester.pumpAndSettle();
+
+      // Edit mode is now active and NOT prematurely locked for confirmation.
+      expect(workspace.overlay(tester).polygonEditId, zone.id);
+      expect(find.byKey(const ValueKey('architect-command-cancel')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('architect-command-review-input')),
+        findsNothing,
+        reason: 'after Edit',
+      );
+
+      // Cancel restores the automatic zone without any history entry.
+      await tester.tap(find.byKey(const ValueKey('architect-command-cancel')));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).polygonEditId, isNull);
+      expect(model.project.activeStorey.zones.single.isAutoBoundary, isTrue);
+      expect(model.undoCount, 0);
       expect(tester.takeException(), isNull);
     },
   );

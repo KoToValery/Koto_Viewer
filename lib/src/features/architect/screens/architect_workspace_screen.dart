@@ -9745,7 +9745,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ..clear()
           ..addAll(ids.intersection(valid));
         _selectedElementId = _selectionIds.firstOrNull;
-        _selectedZoneId = null;
+        _selectedZoneId =
+            _selectedElementId != null &&
+                _project.activeStorey.zones.any(
+                  (z) => z.id == _selectedElementId,
+                )
+            ? _selectedElementId
+            : null;
         if (configuration != null) {
           _draftingSeed = configuration.seed;
           _quickDrawingTool = configuration.quickTool;
@@ -12636,7 +12642,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     if (_interactionMode == ArchitectInteractionMode.navigation &&
         !_terrainDrafting &&
-        !_hasActiveCanvasEditSession) {
+        !_hasActiveCanvasEditSession &&
+        _polygonEditId == null) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
       _handleMoved = false;
@@ -23316,7 +23323,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (hitEdge != null) {
         final targetId = _polygonEditId ?? _selectedRoof?.id;
         final candidates = _selectionCandidates(point);
-        if (candidates.isNotEmpty &&
+        final editingSelectedZone =
+            _polygonEditId != null && _selectedZone?.id == targetId;
+        if (!editingSelectedZone &&
+            candidates.isNotEmpty &&
             targetId != null &&
             candidates.first != targetId) {
           return false;
@@ -23790,6 +23800,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                             : () {
                                 if (_hatchOrSlabSelected) {
                                   _clearSelection();
+                                } else if (_commandPreview != null) {
+                                  _confirmGeometryCommand();
+                                  if (_commandPreview != null && !_commandReady) {
+                                    _cancelGeometryCommand();
+                                  }
                                 } else {
                                   setState(() {
                                     _polygonEditId = null;
@@ -28505,9 +28520,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           var targetZone = editZone;
           if (editZone.isAutoBoundary) {
             targetZone = editZone.copyWith(isAutoBoundary: false);
-            _updateZone(targetZone);
           }
           _cancelActiveDrags();
+          if (editZone.isAutoBoundary) {
+            // Convert auto-boundary zone to manual in editPreview only so
+            // _commandPreview stays unready and handles/edges stay interactive.
+            final current = _project;
+            final updatedZones = current.activeStorey.zones
+                .map((z) => z.id == targetZone.id ? targetZone : z)
+                .toList();
+            _commands.editPreview = current.updateActiveStorey(
+              current.activeStorey.copyWith(zones: updatedZones),
+            );
+          }
           setState(() {
             _selectedZoneId = targetZone.id;
             _selectedElementId = targetZone.id;
@@ -28520,6 +28545,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _moveSelection = false;
           });
           if (pick != null) _selectPolygonEdge(pick);
+          _repaintPreview();
           break;
         }
         if (pick != null) _selectPolygonContour(pick);
@@ -46253,6 +46279,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     polygonEditInvalid: _polygonEditor.invalid,
     polygonEditHoleIndex: _selectedPolygonHoleIndex,
+    polygonEditId: _polygonEditId,
+    newPointTargetId: _newPointTargetId,
 
     polygonLeaderLine: _polygonEditor.leaderLine ??
         _polygonDisplacementLine ??
