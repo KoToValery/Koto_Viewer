@@ -32096,20 +32096,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Widget _buildOffsetFloatingOverlay() {
-    final l = context.l10n;
     final anchor = _offsetSide ?? _cursorModel ?? Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
-    final clamped = _clampOverlayPosition(screenPos, width: 220);
-    final options = _offsetOptions;
+    final clamped = _clampOverlayPosition(screenPos, width: 100);
     final viewportWidth = _viewport.size.width > 0 ? _viewport.size.width : null;
     return ArchitectFloatingCommandOverlay(
       position: clamped,
       maxWidth: viewportWidth,
-      label: _offsetSide != null && !_offsetValid
-          ? l.bimOffsetInvalid
-          : (_offsetSide == null
-              ? l.bimOffsetSide
-              : l.architectOffsetDynamicDistance),
+      label: '',
       ready: _offsetValid,
       onCancel: _cancelOffsetSession,
       onConfirm: () {
@@ -32117,64 +32111,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _commitOffset(_offsetSide!);
         }
       },
-      customContent: options != null
-          ? GestureDetector(
-              onTap: () async {
-                final res = await showBimElementOffsetDialog(
-                  context,
-                  unitToMeters: _project.units.scaleToMeters,
-                  unitSymbol: _project.units.symbol,
-                  initialDistance: options.distance,
-                  initialCopy: options.copy,
-                  wallAxes: _offsetIds.isNotEmpty && _offsetIds.every((id) =>
-                      _project.activeStorey.walls.any((w) => w.id == id)),
-                );
-                if (res != null && mounted && _offsetSource != null) {
-                  setState(() {
-                    _offsetOptions = res;
-                    _offsetIdMap = res.copy
-                        ? (_offsetIdMap.isNotEmpty
-                            ? _offsetIdMap
-                            : {
-                                for (final id in _offsetIds)
-                                  id: ArchitectElementId.next('offset'),
-                              })
-                        : {};
-                    _offsetGroupIdMap = res.copy && _editingGroupId == null
-                        ? (_offsetGroupIdMap.isNotEmpty
-                            ? _offsetGroupIdMap
-                            : {
-                                for (final g in _offsetSource!.activeStorey.groups.where(
-                                  (g) => _offsetIds.containsAll(g.elementIds),
-                                ))
-                                  g.id: ArchitectElementId.next('group'),
-                              })
-                        : {};
-                  });
-                  if (_offsetSide != null) {
-                    _previewOffset(_offsetSide!);
-                  }
-                  _repaintPreview();
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white12,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.cyanAccent, width: 0.8),
-                ),
-                child: Text(
-                  _project.formatLength(options.distance),
-                  style: const TextStyle(
-                    color: Colors.cyanAccent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            )
-          : null,
     );
   }
 

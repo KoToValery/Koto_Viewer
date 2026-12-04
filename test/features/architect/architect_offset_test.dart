@@ -857,6 +857,18 @@ void main() {
         find.byKey(const ValueKey('architect-command-review-input')),
         findsNothing,
       );
+      final overlay = find.byKey(
+        const ValueKey('architect-floating-command-overlay'),
+      );
+      expect(overlay, findsOneWidget);
+      expect(
+        find.descendant(of: overlay, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: overlay, matching: find.byType(IconButton)),
+        findsNWidgets(2),
+      );
       await editing.acceptGeometryCommand(tester);
       expect(model.project.activeStorey.walls, hasLength(2));
       expect(model.project.activeStorey.walls.last.startPoint.dy, closeTo(1.0, 1e-8));
