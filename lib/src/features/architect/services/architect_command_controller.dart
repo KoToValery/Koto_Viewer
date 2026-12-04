@@ -92,6 +92,7 @@ abstract class ArchitectModelCommand {
             ...s.beams.map((e) => e.id),
             ...s.slabs.map((e) => e.id),
             ...s.roofs.map((e) => e.id),
+            ...s.roofs.expand((r) => r.slopeArrows.map((a) => a.id)),
             ...s.openings.map((e) => e.id),
             ...s.stairs.map((e) => e.id),
             ...s.dimensions.map((e) => e.id),
@@ -100,6 +101,7 @@ abstract class ArchitectModelCommand {
             ...s.cadPrimitives.map((e) => e.id),
             ...s.components.map((e) => e.id),
             ...s.pathways.map((e) => e.id),
+            ...s.pathways.expand((p) => p.slopeArrows.map((a) => a.id)),
             ...s.vegetation.map((e) => e.id),
             ...s.siteFences.map((e) => e.id),
             ...s.streets.map((e) => e.id),
@@ -124,16 +126,20 @@ class OffsetArchitectElements extends ArchitectModelCommand {
   final Set<String> elementIds;
   final double distance;
   final Offset side;
+  final (Offset, Offset)? referenceLine;
   final Map<String, String> idMap, groupIdMap;
   final String? editingGroupId;
+  final bool isBulgarian;
   const OffsetArchitectElements({
     required this.storeyId,
     required this.elementIds,
     required this.distance,
     required this.side,
+    this.referenceLine,
     this.idMap = const {},
     this.groupIdMap = const {},
     this.editingGroupId,
+    this.isBulgarian = false,
   });
 
   @override
@@ -154,6 +160,69 @@ class OffsetArchitectElements extends ArchitectModelCommand {
     }
     for (final id in generated) {
       ArchitectModelCommand.newId(project, id);
+    }
+    if (ArchitectOffset.supportsGridAxes(project, elementIds)) {
+      return ArchitectOffset.applyGridAxes(
+        project,
+        elementIds,
+        distance: distance,
+        side: side,
+        referenceLine: referenceLine,
+        idMap: idMap,
+        isBulgarian: isBulgarian,
+      );
+    }
+    if (referenceLine case final line?) {
+      final delta = ArchitectOffset.byLineDelta(
+        project,
+        elementIds,
+        referenceLine: line,
+        distance: distance,
+        side: side,
+      );
+      if (idMap.isEmpty) {
+        var movedProject = MoveArchitectElements(
+          storeyId: storeyId,
+          elementIds: elementIds,
+          delta: delta,
+        ).apply(project);
+        if (storey.walls.any((w) => elementIds.contains(w.id))) {
+          final movedStorey = ArchitectModelCommand.storey(
+            movedProject,
+            storeyId,
+          );
+          movedProject = ArchitectModelCommand.replace(
+            movedProject,
+            movedStorey.copyWith(
+              zones: [
+                for (final zone in movedStorey.zones)
+                  zone.isAutoBoundary
+                      ? ArchitectRoomDetector.automaticZone(
+                              zone,
+                              movedStorey.walls,
+                            ) ??
+                            zone
+                      : zone,
+              ],
+            ),
+          );
+        }
+        return movedProject;
+      }
+      final next = ArchitectOffset.applyByLineCopy(
+        storey,
+        elementIds,
+        delta: delta,
+        idMap: idMap,
+        groupIdMap: groupIdMap,
+        editingGroupId: editingGroupId,
+      );
+      return ArchitectModelCommand.replace(
+        project.copyWith(
+          document: project.document.copyElementOverrides(idMap),
+        ),
+        next,
+      );
     }
     var next = ArchitectOffset.apply(
       storey,
@@ -1271,9 +1340,17 @@ class MoveArchitectElement extends ArchitectModelCommand {
       ],
       roofs: [
         for (final e in s.roofs)
-          matches(e.id)
-              ? const ArchitectRoofEditingAdapter().translate(e, delta)
-              : e,
+          if (matches(e.id))
+            const ArchitectRoofEditingAdapter().translate(e, delta)
+          else if (e.slopeArrows.any((a) => a.id == elementId))
+            e.copyWith(
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  matches(a.id) ? a.copyWith(position: a.position + delta) : a,
+              ],
+            )
+          else
+            e,
       ],
       openings: [
         for (final e in s.openings)
@@ -1320,9 +1397,23 @@ class MoveArchitectElement extends ArchitectModelCommand {
       ],
       pathways: [
         for (final e in s.pathways)
-          matches(e.id)
-              ? e.copyWith(points: [for (final p in e.points) p + delta])
-              : e,
+          if (matches(e.id))
+            e.copyWith(
+              points: [for (final p in e.points) p + delta],
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  a.copyWith(position: a.position + delta),
+              ],
+            )
+          else if (e.slopeArrows.any((a) => a.id == elementId))
+            e.copyWith(
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  matches(a.id) ? a.copyWith(position: a.position + delta) : a,
+              ],
+            )
+          else
+            e,
       ],
       vegetation: [
         for (final e in s.vegetation)
@@ -1803,6 +1894,10 @@ class MoveArchitectElements extends ArchitectModelCommand {
     for (final seg in movedSegs) {
       var moved = seg.copyWith(
         points: [seg.startPoint + delta, seg.endPoint + delta],
+        slopeArrows: [
+          for (final a in seg.slopeArrows)
+            a.copyWith(position: a.position + delta),
+        ],
       );
       Offset supported(Offset oldPt, Offset translated, bool connected) {
         if (!connected || seg.isDetached) return translated;

@@ -84,6 +84,7 @@ class StructuralPointerPainter extends CustomPainter {
   final double? previewWallRotationRad;
   final String? liveDimensionText;
   final bool measurementParallel;
+  final bool alignDimensionParallel;
   final double scale;
   final AppLocalizations? l10n;
 
@@ -112,6 +113,7 @@ class StructuralPointerPainter extends CustomPainter {
     this.previewWallRotationRad,
     this.liveDimensionText,
     this.measurementParallel = false,
+    this.alignDimensionParallel = false,
     this.scale = 1.0,
     this.l10n,
   });
@@ -435,20 +437,44 @@ class StructuralPointerPainter extends CustomPainter {
     }
 
     // 5. Dimension badge (when drawing wall, beam, slab, custom opening, column/wall axis snap, or measuring)
-    if (activeTool == StructuralDrawTool.measure) {
-      final snapLabel = switch (snapType) {
-        DxfSnapType.endpoint => l10n?.snapEndpoint,
-        DxfSnapType.intersection => l10n?.snapIntersection,
-        DxfSnapType.apparentIntersection => l10n?.snapApparentIntersection,
-        DxfSnapType.midpoint => l10n?.snapMidpoint,
-        DxfSnapType.center => l10n?.snapCenter,
-        DxfSnapType.quadrant => l10n?.snapQuadrant,
-        DxfSnapType.nearest => l10n?.snapNearest,
-        DxfSnapType.perpendicular =>
-          measurementParallel ? '∥' : l10n?.snapPerpendicular,
-        DxfSnapType.point => l10n?.snapPoint,
-        null => null,
-      };
+    final snapLabel = switch (snapType) {
+      DxfSnapType.endpoint => l10n?.snapEndpoint,
+      DxfSnapType.intersection => l10n?.snapIntersection,
+      DxfSnapType.apparentIntersection => l10n?.snapApparentIntersection,
+      DxfSnapType.midpoint => l10n?.snapMidpoint,
+      DxfSnapType.center => l10n?.snapCenter,
+      DxfSnapType.quadrant => l10n?.snapQuadrant,
+      DxfSnapType.nearest => l10n?.snapNearest,
+      DxfSnapType.perpendicular =>
+        measurementParallel ? '∥' : l10n?.snapPerpendicular,
+      DxfSnapType.point => l10n?.snapPoint,
+      null => null,
+    };
+    final parallelAnchor =
+        wallStartPos ??
+        beamStartPos ??
+        slabStartCornerPos ??
+        openingStartCornerPos ??
+        measureStartPos;
+    if (alignDimensionParallel &&
+        parallelAnchor != null &&
+        (liveDimensionText != null || snapLabel != null)) {
+      final text = [?liveDimensionText, ?snapLabel].join(' • ');
+      final placement = BimPointerMarks.parallelBadgePlacement(
+        parallelAnchor,
+        effectiveTip,
+        effectiveTip,
+      );
+      _drawDimensionBadge(
+        canvas,
+        parallelAnchor,
+        effectiveTip,
+        text,
+        badgeCenter: placement.center,
+        viewport: size,
+        angleRad: placement.angleRad,
+      );
+    } else if (activeTool == StructuralDrawTool.measure) {
       final text = [?liveDimensionText, ?snapLabel].join(' • ');
       if (text.isNotEmpty) {
         _drawDimensionBadge(
@@ -461,14 +487,8 @@ class StructuralPointerPainter extends CustomPainter {
         );
       }
     } else if (liveDimensionText != null) {
-      final startPos =
-          wallStartPos ??
-          beamStartPos ??
-          slabStartCornerPos ??
-          openingStartCornerPos ??
-          measureStartPos;
-      if (startPos != null) {
-        _drawDimensionBadge(canvas, startPos, effectiveTip, liveDimensionText!);
+      if (parallelAnchor != null) {
+        _drawDimensionBadge(canvas, parallelAnchor, effectiveTip, liveDimensionText!);
       } else {
         // Floating badge directly above element when positioning along an axis
         _drawDimensionBadge(
@@ -503,6 +523,7 @@ class StructuralPointerPainter extends CustomPainter {
     String text, {
     Offset? badgeCenter,
     Size? viewport,
+    double? angleRad,
   }) => BimPointerMarks.dimension(
     canvas,
     p1,
@@ -510,6 +531,7 @@ class StructuralPointerPainter extends CustomPainter {
     text,
     badgeCenter: badgeCenter,
     viewport: viewport,
+    angleRad: angleRad,
   );
 
   void _drawStaircaseTreads(

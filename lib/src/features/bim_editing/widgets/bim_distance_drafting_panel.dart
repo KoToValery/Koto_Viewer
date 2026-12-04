@@ -49,12 +49,26 @@ class BimDistanceDraftingPanel extends StatefulWidget {
 }
 
 class _BimDistanceDraftingPanelState extends State<BimDistanceDraftingPanel> {
+  final FocusNode _focusNode = FocusNode(
+    debugLabel: 'bimDistanceDraftingPanel',
+  );
   String? _input;
   bool _keypad = false;
   @override
   void initState() {
     super.initState();
     _keypad = widget.keypadInitiallyOpen;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focusNode.canRequestFocus && !_focusNode.hasFocus) {
+        _focusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
   }
 
   bool get _valid {
@@ -182,6 +196,7 @@ class _BimDistanceDraftingPanelState extends State<BimDistanceDraftingPanel> {
     final canContinue = _valid && widget.canContinue;
     final canEnd = _valid && widget.canEnd;
     return Focus(
+      focusNode: _focusNode,
       autofocus: true,
       onKeyEvent: (_, event) {
         if (event is! KeyDownEvent && event is! KeyRepeatEvent) {

@@ -50,6 +50,8 @@ class ArchitectSelectionCandidates {
           _ => ArchitectTool.cadLine,
         },
       for (final e in s.walls) e.id: ArchitectTool.wall,
+      for (final r in s.roofs)
+        for (final a in r.slopeArrows) a.id: ArchitectTool.roofSlope,
       for (final e in s.roofs) e.id: ArchitectTool.roof,
       for (final e in s.floorDrains) e.id: ArchitectTool.floorDrain,
       for (final e in s.ceilings) e.id: ArchitectTool.ceiling,
@@ -57,9 +59,12 @@ class ArchitectSelectionCandidates {
       for (final e in s.components.reversed)
         if (e.isVisible) e.id: e.isServiceComponent
             ? ArchitectTool.services : ArchitectTool.component,
-      for (final e in s.zones) e.id: ArchitectTool.zone,
+      for (final e in s.zones)
+        e.id: e.isApartment ? ArchitectTool.apartment : ArchitectTool.zone,
       if (s.isSite) ...{
         if (s.siteParcel != null) ArchitectSiteParcel.elementId: ArchitectTool.terrain,
+        for (final p in s.pathways)
+          for (final a in p.slopeArrows) a.id: ArchitectTool.roofSlope,
         for (final e in s.pathways) e.id: ArchitectTool.pathway,
         for (final e in s.streets) e.id: ArchitectTool.street,
         for (final e in s.vegetation) e.id: ArchitectTool.vegetation,
@@ -107,6 +112,7 @@ class ArchitectSelectionCandidates {
       ArchitectTool.level,
       ArchitectTool.text,
       ArchitectTool.floorDrain,
+      ArchitectTool.roofSlope,
     };
     Set<String> native(double pixels) => elementTool
         .hitTestElements(
@@ -158,11 +164,14 @@ class ArchitectSelectionCandidates {
         }
         continue;
       }
-      final path = ArchitectSelection.outline(project, id);
+      final path = ArchitectSelection.outline(project, id, renderScale: scale);
       final symbolic = symbols.contains(kind);
       final isSpot = spotIds.contains(id);
       final isFlatPad = flatPadIds.contains(id);
       final isTerrainBoundary = terrainBoundaryIds.contains(id);
+      final hitTolerance = kind == ArchitectTool.text
+          ? math.min(tolerance, 4.0 / scale)
+          : tolerance;
       final filled = id != ArchitectSiteParcel.elementId &&
           !{
             ArchitectTool.cadLine,
@@ -180,7 +189,7 @@ class ArchitectSelectionCandidates {
           (symbolic && nativeExact.contains(id));
       if (direct) {
         if ((isFlatPad || isTerrainBoundary) &&
-            !pathHit(path, point, tolerance, filled: false)) {
+            !pathHit(path, point, hitTolerance, filled: false)) {
           if (isFlatPad) {
             padInterior.add(id);
           } else {
@@ -190,7 +199,7 @@ class ArchitectSelectionCandidates {
           exact.add(id);
         }
       } else if ((isSpot && nativeHits.contains(id)) ||
-          pathHit(path, point, tolerance, filled: filled) ||
+          pathHit(path, point, hitTolerance, filled: filled) ||
           (symbolic && nativeHits.contains(id))) {
         near.add(id);
       }

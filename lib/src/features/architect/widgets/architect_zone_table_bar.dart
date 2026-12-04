@@ -40,187 +40,139 @@ class ArchitectZoneTableBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final active = hasPendingPlacement || isTablePlaced;
+    final accent = active ? colors.primary : colors.onSurfaceVariant;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xEE161A26),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: (hasPendingPlacement || isTablePlaced)
-              ? const Color(0xFF00E676).withValues(alpha: 0.6)
-              : const Color(0xFF00E5FF).withValues(alpha: 0.4),
-          width: 1.2,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Title, Hint & Actions Row
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: (hasPendingPlacement || isTablePlaced)
-                      ? const Color(0x3300E676)
-                      : const Color(0x3300E5FF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.table_chart_rounded,
-                  color: (hasPendingPlacement || isTablePlaced)
-                      ? const Color(0xFF00E676)
-                      : const Color(0xFF00E5FF),
-                  size: 18,
-                ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Material(
+            color: colors.surface,
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: active ? colors.primary : colors.outlineVariant,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.architectZoneTableBarTitle,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    Text(
-                      hasPendingPlacement
-                          ? l10n.architectZoneTablePendingHint
-                          : (isTablePlaced
-                              ? l10n.architectZoneTableBarMoveHint
-                              : l10n.architectZoneTableBarHint),
-                      style: TextStyle(
-                        color: (hasPendingPlacement || isTablePlaced)
-                            ? const Color(0xFF00E676)
-                            : const Color(0xFF00E5FF),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                    child: Icon(
+                      Icons.table_chart_rounded,
+                      color: colors.primary,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.architectZoneTableBarTitle,
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          hasPendingPlacement
+                              ? l10n.architectZoneTablePendingHint
+                              : (isTablePlaced
+                                    ? l10n.architectZoneTableBarMoveHint
+                                    : l10n.architectZoneTableBarHint),
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (hasPendingPlacement) ...[
+                    IconButton(
+                      icon: AppIcon(
+                        AppIconId.confirm,
+                        color: colors.primary,
+                        size: 22,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      tooltip: l10n.architectZoneTableConfirmPlacement,
+                      onPressed: onConfirmPlacement,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      icon: AppIcon(
+                        AppIconId.close,
+                        color: colors.error,
+                        size: 22,
+                      ),
+                      tooltip: l10n.architectZoneTableCancelPlacement,
+                      onPressed: onCancelPlacement,
+                      visualDensity: VisualDensity.compact,
                     ),
                   ],
-                ),
+                  IconButton(
+                    icon: const AppIcon(AppIconId.properties, size: 18),
+                    tooltip: l10n.architectZoneScheduleTitle,
+                    onPressed: onOpenScheduleDialog,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  if (isTablePlaced && !hasPendingPlacement)
+                    IconButton(
+                      icon: AppIcon(
+                        AppIconId.delete,
+                        color: colors.error,
+                        size: 18,
+                      ),
+                      tooltip: l10n.architectZoneTableRemove,
+                      onPressed: onRemoveTable,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const AppIcon(AppIconId.zone, size: 14),
+                    label: Text(
+                      l10n.architectZoneTableBackToZones,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onPressed: onBackToZones,
+                  ),
+                  IconButton(
+                    tooltip: l10n.close,
+                    onPressed: onClose,
+                    icon: const AppIcon(AppIconId.close, size: 18),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-
-              // Pending placement confirmation actions (Green checkmark and Red X)
-              if (hasPendingPlacement) ...[
-                IconButton(
-                  icon: const AppIcon(
-                    AppIconId.confirm,
-                    color: Color(0xFF00E676),
-                    size: 22,
-                  ),
-                  tooltip: l10n.architectZoneTableConfirmPlacement,
-                  onPressed: onConfirmPlacement,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const AppIcon(
-                    AppIconId.close,
-                    color: Colors.redAccent,
-                    size: 22,
-                  ),
-                  tooltip: l10n.architectZoneTableCancelPlacement,
-                  onPressed: onCancelPlacement,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
-                ),
-                const SizedBox(width: 6),
-              ],
-
-              // Action: Full Schedule Dialog
-              IconButton(
-                icon: const AppIcon(
-                  AppIconId.properties,
-                  color: Color(0xFF38BDF8),
-                  size: 18,
-                ),
-                tooltip: l10n.architectZoneScheduleTitle,
-                onPressed: onOpenScheduleDialog,
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
-              ),
-              const SizedBox(width: 4),
-
-              // Action: Remove Table if placed and not currently in pending confirm
-              if (isTablePlaced && !hasPendingPlacement) ...[
-                IconButton(
-                  icon: const AppIcon(
-                    AppIconId.delete,
-                    color: Colors.redAccent,
-                    size: 18,
-                  ),
-                  tooltip: l10n.architectZoneTableRemove,
-                  onPressed: onRemoveTable,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
-                ),
-                const SizedBox(width: 4),
-              ],
-
-              // Action: Return to Zones
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.white70,
-                  backgroundColor: Colors.white10,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                icon: const AppIcon(AppIconId.zone, size: 14),
-                label: Text(
-                  l10n.architectZoneTableBackToZones,
-                  style: const TextStyle(fontSize: 11),
-                ),
-                onPressed: onBackToZones,
-              ),
-              const SizedBox(width: 4),
-
-              // Close
-              IconButton(
-                tooltip: l10n.close,
-                onPressed: onClose,
-                icon: const AppIcon(
-                  AppIconId.close,
-                  color: Colors.white70,
-                  size: 18,
-                ),
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

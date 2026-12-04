@@ -512,13 +512,9 @@ void main() {
       );
       addTearDown(model.dispose);
       await workspace.open(tester, model);
-      await tool_ui.choose(tester, Icons.space_dashboard_rounded);
+      await tool_ui.choose(tester, Icons.home_rounded);
       await tester.pumpAndSettle();
       await tool_ui.setMagnetic(tester, false);
-      await tester.tap(find.byKey(const ValueKey('zone-draft-kind')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Apartment').last);
-      await tester.pumpAndSettle();
       workspace
           .camera(tester)
           .fit(const Rect.fromLTWH(-2, -2, 9, 9), padding: 180);

@@ -62,6 +62,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
   final List<(Offset, Offset)> dragMagneticGuides;
   final Offset? ghostRasterPosition;
   final String? draggingRasterId;
+  final ArchitectCadUnderlayCache? cadCache;
 
   ArchitectUnderlayPainter({
     required this.document,
@@ -97,6 +98,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
     this.dragMagneticGuides = const [],
     this.ghostRasterPosition,
     this.draggingRasterId,
+    this.cadCache,
   }) : super(repaint: viewport);
 
   @override
@@ -197,9 +199,15 @@ class ArchitectUnderlayPainter extends CustomPainter {
 
     // 2. Paint CAD Xref Underlays (A-XREF)
     if (hasCad) {
+      final activeSlots = <Object>{
+        for (var i = 0; i < extraCadUnderlays.length; i++) ('extra', i),
+        if (document != null) 'primary',
+      };
+      cadCache?.retainKeys(activeSlots);
       canvas.save();
       viewport.applyToCanvas(canvas);
-      for (final extra in extraCadUnderlays) {
+      for (var i = 0; i < extraCadUnderlays.length; i++) {
+        final extra = extraCadUnderlays[i];
         _paintSingleCadUnderlay(
           canvas: canvas,
           size: size,
@@ -208,6 +216,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
           layerVisibility: extra.visibility,
           config: extra.config,
           hasGhostCad: hasGhostCad,
+          slotKey: ('extra', i),
         );
       }
       if (document != null) {
@@ -219,9 +228,12 @@ class ArchitectUnderlayPainter extends CustomPainter {
           layerVisibility: visibility,
           config: cadConfig,
           hasGhostCad: hasGhostCad,
+          slotKey: 'primary',
         );
       }
       canvas.restore();
+    } else {
+      cadCache?.retainKeys(const {});
     }
 
     // 3. Paint Geodetic Contours & Spot Elevations (G-TOPO) - Print-First Style
@@ -260,6 +272,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
     required Map<String, bool> layerVisibility,
     required ArchitectCadUnderlayConfig? config,
     required bool hasGhostCad,
+    required Object slotKey,
   }) {
     final hasMask = config?.hasActiveMask ?? false;
     if (hasMask) {
@@ -283,6 +296,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
       palette: palette,
       visibility: layerVisibility,
       config: config,
+      pictureCache: cadCache?.obtain(slotKey),
       opacityMultiplier: hasGhostCad ? .28 : 1,
     );
 
@@ -404,10 +418,32 @@ class ArchitectUnderlayPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.75 / viewport.scale;
 
+    final visibleRect = viewport.visibleRect;
+    final labelMargin = (160.0 / math.max(viewport.scale, 1e-4)).clamp(0.5, 25.0);
+    final labelClip = visibleRect.inflate(labelMargin);
+
     for (final contour in geodeticContours) {
       if (contour.points.length < 2) continue;
+      final first = contour.points.first;
+      var minX = first.dx;
+      var maxX = first.dx;
+      var minY = first.dy;
+      var maxY = first.dy;
+      for (var i = 1; i < contour.points.length; i++) {
+        final p = contour.points[i];
+        if (p.dx < minX) minX = p.dx;
+        if (p.dx > maxX) maxX = p.dx;
+        if (p.dy < minY) minY = p.dy;
+        if (p.dy > maxY) maxY = p.dy;
+      }
+      if (!Rect.fromLTRB(minX, minY, maxX, maxY)
+          .inflate(0.25)
+          .overlaps(visibleRect)) {
+        continue;
+      }
+
       final path = Path()
-        ..moveTo(contour.points.first.dx, contour.points.first.dy);
+        ..moveTo(first.dx, first.dy);
       for (var i = 1; i < contour.points.length; i++) {
         path.lineTo(contour.points[i].dx, contour.points[i].dy);
       }
@@ -423,6 +459,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
             contour.points[(midIdx - 1).clamp(0, contour.points.length - 1)];
         final pB = contour.points[midIdx];
         final mid = Offset((pA.dx + pB.dx) * 0.5, (pA.dy + pB.dy) * 0.5);
+        if (!labelClip.contains(mid)) continue;
         var angle = math.atan2(pB.dy - pA.dy, pB.dx - pA.dx);
         if (angle > math.pi / 2) angle -= math.pi;
         if (angle < -math.pi / 2) angle += math.pi;
@@ -469,6 +506,7 @@ class ArchitectUnderlayPainter extends CustomPainter {
 
       for (final pt in geodeticPoints) {
         final pos = pt.position;
+        if (!labelClip.contains(pos)) continue;
         canvas.drawLine(
           Offset(pos.dx - tickHalf, pos.dy),
           Offset(pos.dx + tickHalf, pos.dy),
@@ -963,5 +1001,6 @@ class ArchitectUnderlayPainter extends CustomPainter {
       dragDistanceMeters != oldDelegate.dragDistanceMeters ||
       dragAngleDeg != oldDelegate.dragAngleDeg ||
       ghostRasterPosition != oldDelegate.ghostRasterPosition ||
-      draggingRasterId != oldDelegate.draggingRasterId;
+      draggingRasterId != oldDelegate.draggingRasterId ||
+      cadCache != oldDelegate.cadCache;
 }

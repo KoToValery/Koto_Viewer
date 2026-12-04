@@ -16,7 +16,6 @@ import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
-import 'package:kotoview/src/features/architect/widgets/architect_grid_axis_properties_card.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_properties_card.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
 import 'architect_editing_test.dart' as editing;
@@ -39,8 +38,7 @@ ArchitectStorey scene() => const ArchitectStorey(
 );
 
 Future<void> selectTool(WidgetTester tester) async {
-  await tool_ui.prepare(tester, Icons.near_me_outlined);
-  await tester.tap(findCommandIcon(Icons.near_me_outlined));
+  await tool_ui.choose(tester, Icons.near_me_outlined);
   await tester.pumpAndSettle();
 }
 
@@ -275,7 +273,6 @@ void main() {
       expect(find.byType(ArchitectZonePropertiesCard), findsNothing);
       await workspace.wallTap(tester, const Offset(0, 3));
       expect(workspace.overlay(tester).selectedElementIds, {'c', 'z', 'axis'});
-      expect(find.byType(ArchitectGridAxisPropertiesCard), findsNothing);
       final menu = await holdMenu(tester, const Offset(0, 3));
       // The group contains an automatic zone: only metadata and deletion apply.
       expect(menu.items.map((i) => i.action), [

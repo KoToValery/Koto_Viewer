@@ -12,8 +12,9 @@ import 'package:kotoview/src/core/services/ui_settings_service.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_grid_axis.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
-import 'package:kotoview/src/features/architect/widgets/architect_grid_axis_properties_card.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_selection_action_bar.dart';
 import 'package:kotoview/src/features/bim_editing/models/bim_context_menu_settings.dart';
 import 'package:kotoview/src/features/bim_editing/geometry/bim_line_geometry.dart';
 import 'architect_editing_test.dart' as editing;
@@ -77,14 +78,14 @@ void main() {
         final pick = workspace.screen(tester, Offset.zero);
         final gesture = await tester.startGesture(pick);
         await tester.pump(const Duration(milliseconds: 281));
-        expect(find.byType(ArchitectGridAxisPropertiesCard), findsOneWidget);
+        expect(find.byType(ArchitectSelectionActionBar), findsOneWidget);
         expect(tester.getSize(canvas), size);
         expect(workspace.screen(tester, Offset.zero), pick);
         await tester.pump(const Duration(milliseconds: 420));
         await gesture.up();
         await tester.pumpAndSettle();
         expect(find.byType(ArchitectRadialMenu), findsOneWidget);
-        expect(find.byType(ArchitectGridAxisPropertiesCard), findsNothing);
+        expect(find.byType(ArchitectSelectionActionBar), findsNothing);
         final target = find.byKey(
           const ValueKey('architect-radial-properties'),
         );
@@ -108,7 +109,7 @@ void main() {
         await tester.tap(target);
         await tester.pumpAndSettle();
         expect(find.byType(ArchitectRadialMenu), findsNothing);
-        expect(find.byType(ArchitectGridAxisPropertiesCard), findsOneWidget);
+        expect(find.byType(ArchitectElementPropertiesDialog), findsOneWidget);
         expect(model.canUndo, isFalse);
         expect(tester.takeException(), isNull);
       });

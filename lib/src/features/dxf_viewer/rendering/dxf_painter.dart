@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show ValueListenable, kDebugMode;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, kDebugMode, mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import '../models/dxf_color_table.dart';
 import '../models/dxf_display_settings.dart';
@@ -162,12 +163,56 @@ class DxfModelPlacement {
   final Offset Function(Offset) toCanvas;
   final double scale;
   final bool invertY;
+  /// Optional value key representing [toCanvas] so picture caches stay valid
+  /// across rebuilds that construct equivalent tear-offs or closures.
+  final Object? cacheKey;
 
   const DxfModelPlacement({
     required this.toCanvas,
     required this.scale,
     required this.invertY,
+    this.cacheKey,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      other is DxfModelPlacement &&
+      other.scale == scale &&
+      other.invertY == invertY &&
+      (cacheKey ?? toCanvas) == (other.cacheKey ?? other.toCanvas);
+
+  @override
+  int get hashCode => Object.hash(scale, invertY, cacheKey ?? toCanvas);
+}
+
+class _SetContentKey<T> {
+  final Set<T> value;
+  const _SetContentKey(this.value);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SetContentKey<T> && setEquals(value, other.value);
+
+  @override
+  int get hashCode => Object.hashAllUnordered(value);
+}
+
+class _MapContentKey<K, V> {
+  final Map<K, V>? value;
+  const _MapContentKey(this.value);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _MapContentKey<K, V> && mapEquals(value, other.value);
+
+  @override
+  int get hashCode {
+    final map = value;
+    if (map == null) return null.hashCode;
+    return Object.hashAllUnordered(
+      map.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    );
+  }
 }
 
 typedef _HatchPatternFamily = ({
@@ -283,9 +328,10 @@ class DxfPainter extends CustomPainter {
     if (reuseDrawing) {
       final content = (
         document, revision, theme, activeLayout, size, settings, showGrid,
-        interactiveHatches, hideOverviewHatches, entityFilter, originalStyleLayers,
+        interactiveHatches, hideOverviewHatches, entityFilter,
+        _SetContentKey(originalStyleLayers),
         drawingColorOverride, drawingStrokeWidthOverride, modelPlacement,
-        modelLayerOverrides,
+        _MapContentKey(modelLayerOverrides),
       );
       final preview = motionPreview?.value == DxfViewportMotion.overview
           ? cache.overviewFor(content)
@@ -421,10 +467,18 @@ class DxfPainter extends CustomPainter {
     final visible = visibleCadRect;
     if (visible != null && visible.isFinite) {
       final buffered = visible.inflate(visible.longestSide * 0.20);
-      _hatchPatternVisibleRect = Rect.fromPoints(
+      final diagonal = Rect.fromPoints(
         toCanvas(buffered.topLeft),
         toCanvas(buffered.bottomRight),
       );
+      _hatchPatternVisibleRect = modelPlacement == null
+          ? diagonal
+          : diagonal.expandToInclude(
+              Rect.fromPoints(
+                toCanvas(buffered.topRight),
+                toCanvas(buffered.bottomLeft),
+              ),
+            );
     } else {
       // Full drawing exports and callers without a viewport retain all detail.
       _hatchPatternVisibleRect = null;
@@ -1047,6 +1101,7 @@ class DxfPainter extends CustomPainter {
         path,
         pattern,
         scale: (1.0 * settings.lineThicknessScale * settings.linetypeScale * ltScale) / scale,
+        visibleBounds: _hatchPatternVisibleRect?.inflate(paint.strokeWidth),
       );
       canvas.drawPath(dashedPath, paint);
     }
@@ -1103,6 +1158,7 @@ class DxfPainter extends CustomPainter {
         p2,
         pattern,
         scale: (1.0 * settings.lineThicknessScale * settings.linetypeScale * ltScale) / scale,
+        visibleBounds: _hatchPatternVisibleRect?.inflate(paint.strokeWidth),
       );
       canvas.drawPath(dashedPath, paint);
     }

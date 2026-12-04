@@ -17,6 +17,7 @@ final toolsByIcon = {
   Icons.crop_free_rounded: ArchitectTool.opening,
   Icons.stairs_rounded: ArchitectTool.stair,
   Icons.space_dashboard_rounded: ArchitectTool.zone,
+  Icons.home_rounded: ArchitectTool.apartment,
   Icons.straighten_rounded: ArchitectTool.dimension,
   Icons.change_history_rounded: ArchitectTool.level,
   Icons.title_rounded: ArchitectTool.text,

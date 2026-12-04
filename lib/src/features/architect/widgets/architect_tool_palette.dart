@@ -221,6 +221,13 @@ class ArchitectToolPalette extends StatefulWidget {
   final bool selectedTerrain;
   final Widget? landscapeBar;
 
+  // Axis options
+  final bool axisAutoAlignExtents;
+  final VoidCallback? onToggleAxisAutoAlignExtents;
+  final VoidCallback? onAxisGenerateFromWalls;
+  final VoidCallback? onAxisResequence;
+  final VoidCallback? onAxisAlignAll;
+
   const ArchitectToolPalette({
     super.key,
     this.workspaceBuilder,
@@ -350,6 +357,11 @@ class ArchitectToolPalette extends StatefulWidget {
     this.onOpenDecorativeStudio,
     this.selectedTerrain = false,
     this.landscapeBar,
+    this.axisAutoAlignExtents = true,
+    this.onToggleAxisAutoAlignExtents,
+    this.onAxisGenerateFromWalls,
+    this.onAxisResequence,
+    this.onAxisAlignAll,
   });
 
   @override
@@ -740,7 +752,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                   widget.landscapeBar!
                 else if (activeTool == ArchitectTool.section ||
                     activeTool == ArchitectTool.elevation)
-                  _buildViewsSubBar(context),
+                  _buildViewsSubBar(context)
+                else if (activeTool == ArchitectTool.axis)
+                  _buildAxisSubBar(context),
               ],
               if (widget.sitePlan &&
                   widget.selectedSiteUnderlay &&
@@ -2382,6 +2396,66 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       onPresetChanged: widget.onDecorativePresetChanged,
       onShowOnPlanChanged: widget.onShowDecorativeOnPlanChanged,
       onOpenStudio: widget.onOpenDecorativeStudio,
+    );
+  }
+
+  Widget _buildAxisSubBar(BuildContext context) {
+    final l10n = context.l10n;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          FilterChip(
+            key: const ValueKey('architect-axes-auto-align'),
+            avatar: AppIcon(
+              AppIconId.alignLeft,
+              size: 16,
+              color: widget.axisAutoAlignExtents
+                  ? colors.primary
+                  : colors.onSurfaceVariant,
+            ),
+            label: Text(l10n.architectAxisAutoAlignExtents),
+            tooltip: l10n.architectAxisAutoAlignExtentsHelp,
+            selected: widget.axisAutoAlignExtents,
+            onSelected: (_) => widget.onToggleAxisAutoAlignExtents?.call(),
+            visualDensity: VisualDensity.compact,
+          ),
+          if (widget.onAxisGenerateFromWalls != null) ...[
+            const SizedBox(width: 6),
+            ActionChip(
+              key: const ValueKey('architect-axes-from-walls'),
+              avatar: const AppIcon(AppIconId.auto, size: 16),
+              label: Text(l10n.architectAxesFromWalls),
+              tooltip: l10n.architectAxesFromWallsHelp,
+              onPressed: widget.onAxisGenerateFromWalls,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+          if (widget.onAxisResequence != null) ...[
+            const SizedBox(width: 6),
+            ActionChip(
+              key: const ValueKey('architect-axes-resequence'),
+              avatar: const AppIcon(AppIconId.numberedList, size: 16),
+              label: Text(l10n.resequenceGridAxesAction),
+              tooltip: l10n.resequenceGridAxesAction,
+              onPressed: widget.onAxisResequence,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+          if (widget.onAxisAlignAll != null) ...[
+            const SizedBox(width: 6),
+            ActionChip(
+              key: const ValueKey('architect-axes-align'),
+              avatar: const AppIcon(AppIconId.alignLeft, size: 16),
+              label: Text(l10n.alignGridAxesAction),
+              tooltip: l10n.alignGridAxesAction,
+              onPressed: widget.onAxisAlignAll,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ],
+      ),
     );
   }
 

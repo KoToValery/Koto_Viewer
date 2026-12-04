@@ -3720,7 +3720,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCreateProject => 'Create Project';
 
   @override
-  String get architectToolZone => 'Zones';
+  String get architectToolZone => 'Rooms';
+
+  @override
+  String get architectToolApartment => 'Apartments';
 
   @override
   String get architectZoneDragPrompt => 'Drag to draw room zone';
@@ -4020,7 +4023,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectZoneContextMenu => 'Room Options';
 
   @override
-  String get architectZoneEditContour => 'Edit Contour';
+  String get architectZoneEditContour => 'Edit';
 
   @override
   String get architectZonePresetsDialogTitle => 'Room presets';
@@ -4335,8 +4338,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectRoofSlopeReverse => 'Reverse Direction';
 
   @override
+  String get architectRoofSlopeDownslope => 'Downslope';
+
+  @override
+  String get architectRoofSlopeUpslope => 'Upslope';
+
+  @override
   String get architectRoofSlopeHint =>
-      'Tap on a roof plane to place a slope arrow';
+      'Tap on a roof plane or pathway to place a slope arrow';
 
   @override
   String get architectEllipseMajorRadius => 'Major Radius';
@@ -7031,6 +7040,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cad3dWalk => 'Walk';
 
   @override
+  String get cad3dFirstPoint => 'First point';
+
+  @override
+  String get cad3dSecondPoint => 'Second point';
+
+  @override
   String get cad3dNativeDepthOn => 'Accelerated 3D';
 
   @override
@@ -7326,6 +7341,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wallArcPickStart => 'Pick the start of the arc';
+
+  @override
+  String get wallArcFlipDirection => 'Flip curve';
+
+  @override
+  String get wallArcFlipDirectionTooltip =>
+      'Reverse curve direction to the opposite side';
 
   @override
   String get wallPlinthEnabled => 'Enabled';
@@ -8733,7 +8755,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bimOffsetDistance => 'Distance';
 
   @override
-  String get bimOffsetCopy => 'Copy';
+  String get bimOffsetCopy => 'Create copy (keep original)';
+
+  @override
+  String get bimOffsetByLine => 'Offset by line';
 
   @override
   String get bimOffsetSide => 'Pick a side';
@@ -11650,6 +11675,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLevelPlan => 'Plan';
 
   @override
+  String get architectLevelElevationFilled => 'Filled triangle';
+
+  @override
+  String get architectLevelHalfFilled => 'Half-filled triangle';
+
+  @override
+  String get architectLevelTarget => 'Target quadrants';
+
+  @override
+  String get architectLevelDiamond => 'Benchmark diamond';
+
+  @override
   String get architectInheritProject => 'Use project setting';
 
   @override
@@ -11687,6 +11724,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectTextUnderline => 'Underline';
+
+  @override
+  String get architectTextBorder => 'Border line';
 
   @override
   String get architectPolylineOpen => 'Open contour';
@@ -14814,4 +14854,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String desktopStatusSelectedCount(int count) {
     return '$count selected';
   }
+
+  @override
+  String get architect3dSpotZHint =>
+      'Tap Spot Z to edit, or tap terrain to add';
+
+  @override
+  String get architect3dSpotZMoveHint => 'Tap terrain to move Spot Z';
+
+  @override
+  String get architect3dLevelMoveHint => 'Tap 3D surface to move level mark';
+
+  @override
+  String get architectAxisAutoAlignExtents => 'Align Extents';
+
+  @override
+  String get architectAxisAutoAlignExtentsHelp =>
+      'Automatically align parallel axis extents';
+
+  @override
+  String get architectAxisAlignPromptTitle => 'Align Axis?';
+
+  @override
+  String get architectAxisAlignPromptMessage =>
+      'Align the new axis extents with parallel axes?';
+
+  @override
+  String get architectAxisAlignConfirm => 'Align';
+
+  @override
+  String get architectAxisKeepDrawn => 'Keep';
+
+  @override
+  String get architectAxisDistance => 'Axis Distance';
+
+  @override
+  String get architectAxisBubbleStart => 'Start Bubble';
+
+  @override
+  String get architectAxisBubbleEnd => 'End Bubble';
+
+  @override
+  String get architectAxesFromWalls => 'From Walls';
 }

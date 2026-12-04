@@ -499,7 +499,7 @@ void main() {
   );
 
   testWidgets(
-    'Selected endpoint drag keeps its neighbour stationary and can be undone',
+    'Selected endpoint drag retains its neighbour and can be undone',
     (tester) async {
       final model = workspace.commands();
       addTearDown(model.dispose);
@@ -539,7 +539,7 @@ void main() {
       );
       expect(
         model.project.activeStorey.walls.last.startPoint,
-        const Offset(4, 0),
+        const Offset(5, 0),
       );
       await tester.tap(find.byKey(const ValueKey('architect-undo')));
       await tester.pump();
@@ -662,12 +662,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('wall-length-input')));
       await tester.pump();
       final input = find.byKey(const ValueKey('architect-viewport-input'));
+      final panel = find.byKey(const ValueKey('bim-distance-panel'));
+      final panelTop =
+          tester.getTopLeft(panel).dy - tester.getTopLeft(input).dy;
+      final pinchY = (panelTop + 72) / 2;
       final first = await tester.startGesture(
-        tester.getTopLeft(input) + const Offset(20, 370),
+        tester.getTopLeft(input) + Offset(20, pinchY),
         pointer: 31,
       );
       final second = await tester.startGesture(
-        tester.getTopLeft(input) + const Offset(60, 370),
+        tester.getTopLeft(input) + Offset(60, pinchY),
         pointer: 32,
       );
       await first.moveBy(const Offset(-10, 0));

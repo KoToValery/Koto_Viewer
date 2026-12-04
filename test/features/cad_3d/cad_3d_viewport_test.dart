@@ -12,17 +12,20 @@ import 'package:kotoview/src/features/cad_3d/cad_3d_controller.dart';
 import 'package:kotoview/src/features/cad_3d/models/mesh_3d.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_backend.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_camera.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_edge_snap.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_feature_edges.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_gpu_bindings.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_mesh_painter.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_picking.dart';
 import 'package:kotoview/src/features/cad_3d/widgets/cad_3d_viewport.dart';
+import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_door.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_window.dart';
 import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_3d_annotations.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_3d_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
@@ -143,6 +146,70 @@ Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
 void main() {
   setUpAll(qa.loadQaFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('3D edge snap finds a visible edge in model space', () {
+    const a = Vector3(0, 0, 0), b = Vector3(5, 2, 0);
+    const c = Vector3(5, 2, 3), d = Vector3(0, 0, 3);
+    final mesh = Mesh3D(
+      name: 'Face',
+      triangles: [
+        Triangle3D(v0: a, v1: b, v2: c),
+        Triangle3D(v0: a, v1: c, v2: d),
+      ],
+    );
+    final view = Cad3DProjection(
+      camera: Cad3DCamera(yaw: 0, pitch: 0),
+      bounds: mesh.bounds,
+      viewport: const Size(800, 600),
+    );
+    final snap = Cad3DEdgeSnap(mesh);
+    final edge = d + (c - d) * .32;
+    final projected = view.camera.projectToScreen(
+      view.camera.transformVertex(edge - mesh.bounds.center),
+      view.viewport,
+      view.scale,
+    );
+    expect((view.project(edge)! - projected).distance, lessThan(1e-8));
+    final target = snap.find(
+      view,
+      view.project(edge)! - const Offset(0, 7),
+      twoSided: true,
+    )!;
+    expect(target.onEdge, isTrue);
+    expect(target.point.z, closeTo(3, 1e-8));
+    expect(target.point.y, closeTo(target.point.x * .4, 1e-8));
+    expect(
+      (view.project(target.point)! - target.position).distance,
+      lessThan(1e-8),
+    );
+    final diagonal = snap.find(
+      view,
+      view.project((a + c) * .5)!,
+      twoSided: true,
+    )!;
+    expect(diagonal.onEdge, isFalse);
+
+    const p0 = Vector3(-2, -1, -2), p1 = Vector3(7, -1, -2);
+    const p2 = Vector3(7, -1, 5), p3 = Vector3(-2, -1, 5);
+    final obscured = Mesh3D(
+      name: 'Covered edge',
+      triangles: [
+        ...mesh.triangles,
+        Triangle3D(v0: p0, v1: p1, v2: p2),
+        Triangle3D(v0: p0, v1: p2, v2: p3),
+      ],
+    );
+    final coveredView = Cad3DProjection(
+      camera: view.camera,
+      bounds: obscured.bounds,
+      viewport: view.viewport,
+    );
+    final covered = Cad3DEdgeSnap(
+      obscured,
+    ).find(coveredView, coveredView.project(edge)!, twoSided: true)!;
+    expect(covered.onEdge, isFalse);
+    expect(covered.point.y, closeTo(-1, 1e-8));
+  });
 
   test('3D picking uses the panned projection and nearest face', () {
     Triangle3D face(double y) => Triangle3D(
@@ -847,6 +914,86 @@ END-ISO-10303-21;
     },
   );
 
+  testWidgets('phone 3D measures and saves a snapped project level', (
+    tester,
+  ) async {
+    final commands = ArchitectCommandController(project());
+    addTearDown(commands.dispose);
+    await workspace.open(tester, commands);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('cad-3d-input'));
+    final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
+    view.controller.setPreset(Cad3DViewPreset.front);
+    await tester.pumpAndSettle();
+    final top = view.mesh.bounds.max.z;
+    final front = view.mesh.bounds.min.y;
+    final historyLength = commands.undoCount;
+    final status = find.byKey(const ValueKey('architect-3d-measure-status'));
+    final annotations = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          widget.painter is Architect3dAnnotationPainter,
+    );
+
+    Offset aimAt(double x) {
+      final projection = Cad3DProjection(
+        camera: view.controller.camera,
+        bounds: view.mesh.bounds,
+        viewport: tester.getSize(input),
+      );
+      return tester.getTopLeft(input) +
+          projection.project(Vector3(x, front, top))! -
+          const Offset(0, 6);
+    }
+
+    Future<void> place(Offset aim) async {
+      final touch = await tester.startGesture(
+        aim + const Offset(0, BimPointerInteraction.touchClearancePx),
+      );
+      await tester.pump(BimPointerInteraction.placementHoldDuration);
+      expect(
+        find.byKey(const ValueKey('cad-3d-touch-pick-aim')),
+        findsOneWidget,
+      );
+      await touch.up();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('architect-3d-measure')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(status).data, 'First point');
+    await tester.tapAt(aimAt(2));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(status).data, 'First point');
+    await place(aimAt(2));
+    expect(tester.widget<Text>(status).data, 'Second point');
+    await place(aimAt(6));
+    expect(tester.widget<Text>(status).data, commands.project.formatLength(4));
+    expect(commands.undoCount, historyLength);
+
+    await tester.tap(find.byKey(const ValueKey('architect-3d-level')));
+    await tester.pumpAndSettle();
+    await place(aimAt(2));
+    final marker = commands.project.elevationMarkers3d.single;
+    expect(marker.elevation, closeTo(top, 1e-8));
+    expect(marker.position.dx, closeTo(2, 1e-2));
+    expect(commands.undoCount, historyLength + 1);
+    expect(annotations, findsOneWidget);
+    final reopened = ArchitectProject.fromJson(commands.project.toJson());
+    expect(reopened.elevationMarkers3d.single.toJson(), marker.toJson());
+    await tester.tap(find.byKey(const ValueKey('architect-undo')));
+    await tester.pumpAndSettle();
+    expect(commands.project.elevationMarkers3d, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('architect-redo')));
+    await tester.pumpAndSettle();
+    expect(commands.project.elevationMarkers3d.single.id, marker.id);
+    expect(annotations, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (language, info) in [('en', 'Info'), ('bg', 'Инфо')]) {
     testWidgets('phone 3D chooses at the held aim point ($language)', (
       tester,
@@ -937,4 +1084,406 @@ END-ISO-10303-21;
       expect(opened, ['w']);
     });
   }
+
+  testWidgets('phone 3D SpotZ command shows manual spots with offset leader tap selection', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var siteProject = ArchitectProject.starterWithCatalog(
+      name: '3D SpotZ Test',
+      storeyCount: 1,
+    );
+    siteProject = siteProject.copyWith(
+      activeStoreyId: siteProject.siteStorey!.id,
+      existingTerrain: const ArchitectTerrainSurface(
+        state: ArchitectTerrainState.existing,
+        datumElevation: 100.0,
+        boundaries: [
+          ArchitectTerrainBoundary(
+            id: 'bnd_outer',
+            polygon: [
+              Offset(0, 0),
+              Offset(20, 0),
+              Offset(20, 20),
+              Offset(0, 20),
+            ],
+          ),
+        ],
+        spots: [
+          ArchitectTerrainSpot(
+            id: 'terr_spot_manual',
+            position: Offset(10, 10),
+            elevation: 2.5,
+            rawAbsoluteElevation: 102.5,
+            manual: true,
+          ),
+          ArchitectTerrainSpot(
+            id: 'terr_topo_pt_1',
+            position: Offset(4, 4),
+            elevation: 1.0,
+            manual: false,
+          ),
+        ],
+      ),
+    );
+
+    final controller = Cad3DController()..setPreset(Cad3DViewPreset.isometric);
+    addTearDown(controller.dispose);
+    final edited = <String>[];
+    final deleted = <String>[];
+    final props = <String>[];
+
+    await tester.pumpWidget(
+      host(
+        Architect3dViewport(
+          project: siteProject,
+          controller: controller,
+          onProperties: props.add,
+          onEditSpotElevation: (id) async => edited.add(id),
+          onDeleteSpot: (id) async => deleted.add(id),
+          onMoveSpot: (_, _) async {},
+          onAddSpot: (_, _) async {},
+        ),
+        language: 'en',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final spotZBtn = find.byKey(const ValueKey('architect-3d-spot-z'));
+    expect(spotZBtn, findsOneWidget);
+    await tester.tap(spotZBtn);
+    await tester.pumpAndSettle();
+
+    final input = find.byKey(const ValueKey('cad-3d-input'));
+    final size = tester.getSize(input);
+    final mesh = painter(tester).mesh;
+    final projection = Cad3DProjection(
+      camera: controller.camera,
+      bounds: mesh.bounds,
+      viewport: size,
+    );
+    final markers = Architect3dAnnotationPainter.layoutSpotMarkers(
+      projection: projection,
+      project: siteProject,
+      size: size,
+      compactTouch: true,
+      stateFilter: null,
+    );
+    expect(markers.map((m) => m.spot.id), ['terr_spot_manual']);
+    final leaderHandleScreen = tester.getTopLeft(input) + markers.single.handle;
+
+    // Quick touch tap directly on the offset leader handle dot selects SpotZ on phone.
+    await tester.tapAt(leaderHandleScreen, kind: PointerDeviceKind.touch);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+    final editZMenu = find.byKey(const ValueKey('architect-radial-edit'));
+    final deleteMenu = find.byKey(const ValueKey('architect-radial-delete'));
+    expect(editZMenu, findsOneWidget);
+    expect(deleteMenu, findsOneWidget);
+
+    await tester.tap(editZMenu);
+    await tester.pumpAndSettle();
+    expect(edited, ['terr_spot_manual']);
+
+    // Re-tap leader handle and verify Delete triggers onDeleteSpot.
+    await tester.tapAt(leaderHandleScreen, kind: PointerDeviceKind.touch);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteMenu);
+    await tester.pumpAndSettle();
+    expect(deleted, ['terr_spot_manual']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'phone 3D dimensions and levels select via offset leader handle and highlight',
+    (tester) async {
+      final commands = ArchitectCommandController(
+        project().copyWith(
+          elevationMarkers3d: const [
+            ArchitectElevationMarker(
+              id: 'lvl-3d-1',
+              position: Offset(1, 0),
+              elevation: 2.8,
+            ),
+          ],
+        ),
+      );
+      addTearDown(commands.dispose);
+      await workspace.open(tester, commands);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
+      await tester.pumpAndSettle();
+
+      final input = find.byKey(const ValueKey('cad-3d-input'));
+      final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
+      view.controller.setPreset(Cad3DViewPreset.front);
+      await tester.pumpAndSettle();
+
+      final top = view.mesh.bounds.max.z;
+      final front = view.mesh.bounds.min.y;
+      Offset aimAt(double x) {
+        final projection = Cad3DProjection(
+          camera: view.controller.camera,
+          bounds: view.mesh.bounds,
+          viewport: tester.getSize(input),
+        );
+        return tester.getTopLeft(input) +
+            projection.project(Vector3(x, front, top))! -
+            const Offset(0, 6);
+      }
+
+      Future<void> placeHold(Offset aim) async {
+        final touch = await tester.startGesture(
+          aim + const Offset(0, BimPointerInteraction.touchClearancePx),
+        );
+        await tester.pump(BimPointerInteraction.placementHoldDuration);
+        await touch.up();
+        await tester.pumpAndSettle();
+      }
+
+      // Place a 3D dimension from x=2 to x=6
+      await tester.tap(find.byKey(const ValueKey('architect-3d-measure')));
+      await tester.pumpAndSettle();
+      await placeHold(aimAt(2));
+      await placeHold(aimAt(6));
+
+      Architect3dAnnotationPainter currentPainter() =>
+          tester
+                  .widget<CustomPaint>(
+                    find.byWidgetPredicate(
+                      (w) =>
+                          w is CustomPaint &&
+                          w.painter is Architect3dAnnotationPainter,
+                    ),
+                  )
+                  .painter
+              as Architect3dAnnotationPainter;
+
+      final p0 = currentPainter();
+      expect(p0.measurements, hasLength(1));
+      final size = tester.getSize(input);
+      final projection = Cad3DProjection(
+        camera: view.controller.camera,
+        bounds: view.mesh.bounds,
+        viewport: size,
+      );
+      final shared = <Offset>[];
+      final measureMarkers = Architect3dAnnotationPainter.layoutMeasureMarkers(
+        projection: projection,
+        project: commands.project,
+        size: size,
+        compactTouch: true,
+        measurements: p0.measurements,
+        placedHandles: shared,
+      );
+      final levelMarkers = Architect3dAnnotationPainter.layoutLevelMarkers(
+        projection: projection,
+        project: commands.project,
+        size: size,
+        compactTouch: true,
+        placedHandles: shared,
+      );
+      expect(
+        (measureMarkers.single.handle - measureMarkers.single.anchor).distance,
+        greaterThanOrEqualTo(30.0),
+      );
+      expect(
+        (levelMarkers.single.handle - levelMarkers.single.elbow).distance,
+        greaterThanOrEqualTo(30.0),
+      );
+
+      // Quick tap on measurement's offset leader handle selects & highlights it
+      await tester.tapAt(
+        tester.getTopLeft(input) + measureMarkers.single.handle,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(currentPainter().selectedMeasureId, measureMarkers.single.id);
+      expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('architect-radial-delete')));
+      await tester.pumpAndSettle();
+      expect(currentPainter().measurements, isEmpty);
+
+      // Recompute level layout after measurement deleted and tap level's phone handle
+      final freshLevels = Architect3dAnnotationPainter.layoutLevelMarkers(
+        projection: projection,
+        project: commands.project,
+        size: size,
+        compactTouch: true,
+      );
+      await tester.tapAt(
+        tester.getTopLeft(input) + freshLevels.single.handle,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(currentPainter().selectedLevelId, 'lvl-3d-1');
+      expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+
+      // Edit Z of 3D level mark via keypad -> commits with undo
+      await tester.tap(find.byKey(const ValueKey('architect-radial-edit')));
+      await tester.pumpAndSettle();
+      for (final key in ['3', '.', '4', '5']) {
+        await tester.tap(find.byKey(ValueKey('bim-number-key-$key')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+      await tester.pumpAndSettle();
+      expect(
+        commands.project.elevationMarkers3d.single.elevation,
+        closeTo(3.45, 1e-4),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Windows 3D mouse hover changes cursor and highlights dimension and level marks',
+    (tester) async {
+      final ctrl = ArchitectCommandController(
+        project().copyWith(
+          elevationMarkers3d: const [
+            ArchitectElevationMarker(
+              id: 'lvl-win-1',
+              position: Offset(1, 0),
+              elevation: 2.8,
+            ),
+          ],
+        ),
+      );
+      addTearDown(ctrl.dispose);
+
+      await workspace.open(tester, ctrl);
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-view-3d')));
+      await tester.pumpAndSettle();
+
+      final input = find.byKey(const ValueKey('cad-3d-input'));
+      final view = tester.widget<Cad3DViewport>(find.byType(Cad3DViewport));
+      view.controller.setPreset(Cad3DViewPreset.front);
+      await tester.pumpAndSettle();
+
+      final top = view.mesh.bounds.max.z;
+      final front = view.mesh.bounds.min.y;
+      final size = tester.getSize(input);
+      final projection = Cad3DProjection(
+        camera: view.controller.camera,
+        bounds: view.mesh.bounds,
+        viewport: size,
+      );
+
+      final pStart =
+          tester.getTopLeft(input) + projection.project(Vector3(3, front, top))!;
+      final pEnd =
+          tester.getTopLeft(input) + projection.project(Vector3(7, front, top))!;
+
+      // Place a 3D dimension using a single reusable mouse gesture
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(
+        location: tester.getTopLeft(input) + const Offset(10, 10),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('architect-3d-measure')));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(pStart);
+      await mouse.down(pStart);
+      await tester.pump();
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await mouse.moveTo(pEnd);
+      await mouse.down(pEnd);
+      await tester.pump();
+      await mouse.up();
+      await tester.pumpAndSettle();
+      // Exit measure placement tool to Select/Orbit mode while keeping measurement visible
+      await tester.tap(find.byKey(const ValueKey('architect-3d-measure')));
+      await tester.pumpAndSettle();
+
+      Architect3dAnnotationPainter currentPainter() =>
+          tester
+                  .widget<CustomPaint>(
+                    find.byWidgetPredicate(
+                      (w) =>
+                          w is CustomPaint &&
+                          w.painter is Architect3dAnnotationPainter,
+                    ),
+                  )
+                  .painter
+              as Architect3dAnnotationPainter;
+
+      MouseCursor viewportCursor3d() =>
+          tester
+              .widget<MouseRegion>(
+                find.ancestor(
+                  of: find.byType(Cad3DViewport),
+                  matching: find.byType(MouseRegion),
+                ).first,
+              )
+              .cursor;
+
+      final p0 = currentPainter();
+      final shared = <Offset>[];
+      final measureMarkers = Architect3dAnnotationPainter.layoutMeasureMarkers(
+        projection: projection,
+        project: ctrl.project,
+        size: size,
+        compactTouch: false,
+        measurements: p0.measurements,
+        placedHandles: shared,
+      );
+      final levelMarkers = Architect3dAnnotationPainter.layoutLevelMarkers(
+        projection: projection,
+        project: ctrl.project,
+        size: size,
+        compactTouch: false,
+        placedHandles: shared,
+      );
+
+      await mouse.moveTo(tester.getTopLeft(input) + const Offset(10, 10));
+      await tester.pump();
+      expect(viewportCursor3d(), isNot(SystemMouseCursors.click));
+      expect(currentPainter().hoveredLevelId, isNull);
+      expect(currentPainter().hoveredMeasureId, isNull);
+
+      // Hover over 3D elevation mark -> cursor changes to click and marker highlights
+      await mouse.moveTo(tester.getTopLeft(input) + levelMarkers.single.handle);
+      await tester.pump();
+      expect(viewportCursor3d(), SystemMouseCursors.click);
+      expect(currentPainter().hoveredLevelId, 'lvl-win-1');
+
+      // Hover over 3D measurement -> cursor changes to click and measurement highlights
+      await mouse.moveTo(
+        tester.getTopLeft(input) + measureMarkers.single.handle,
+      );
+      await tester.pump();
+      expect(viewportCursor3d(), SystemMouseCursors.click);
+      expect(currentPainter().hoveredMeasureId, measureMarkers.single.id);
+
+      // Click 3D measurement using the active mouse gesture -> selectedMeasureId marks the dimension
+      await mouse.down(
+        tester.getTopLeft(input) + measureMarkers.single.handle,
+      );
+      await tester.pump();
+      await mouse.up();
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(currentPainter().selectedMeasureId, measureMarkers.single.id);
+      expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

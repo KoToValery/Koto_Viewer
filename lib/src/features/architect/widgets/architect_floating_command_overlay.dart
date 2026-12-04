@@ -9,6 +9,10 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
   final bool ready;
   final VoidCallback onCancel;
   final VoidCallback? onConfirm;
+  final VoidCallback? onSecondaryAction;
+  final Key? secondaryKey;
+  final AppIconId? secondaryIcon;
+  final String? secondaryTooltip;
   final Offset position;
   final Widget? customContent;
   final bool showConfirm;
@@ -23,6 +27,10 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
     this.ready = true,
     required this.onCancel,
     this.onConfirm,
+    this.onSecondaryAction,
+    this.secondaryKey,
+    this.secondaryIcon,
+    this.secondaryTooltip,
     required this.position,
     this.customContent,
     this.showConfirm = true,
@@ -36,9 +44,12 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final hasConfirm = showConfirm && onConfirm != null;
+    final hasSecondary = onSecondaryAction != null && secondaryIcon != null;
     final containerWidth = maxWidth ?? MediaQuery.sizeOf(context).width;
-    final availableWidth = (containerWidth - position.dx - 8)
-        .clamp(hasConfirm ? 100.0 : 48.0, double.infinity);
+    final availableWidth = (containerWidth - position.dx - 8).clamp(
+      (hasConfirm ? 100.0 : 48.0) + (hasSecondary ? 52.0 : 0.0),
+      double.infinity,
+    );
     return Positioned(
       left: position.dx,
       top: position.dy,
@@ -78,6 +89,18 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              if (hasSecondary) ...[
+                _action(
+                  key: secondaryKey ??
+                      const ValueKey('architect-command-secondary'),
+                  discKey: const ValueKey('architect-command-secondary-disc'),
+                  tooltip: secondaryTooltip ?? '',
+                  icon: secondaryIcon!,
+                  color: const Color(0xFF00838F),
+                  onPressed: onSecondaryAction,
                 ),
                 const SizedBox(width: 4),
               ],

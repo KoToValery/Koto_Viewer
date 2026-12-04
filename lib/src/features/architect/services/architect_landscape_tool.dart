@@ -339,6 +339,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
             id: 'terr_spot_$nowMicros',
             position: worldPoint,
             elevation: terrainElevation,
+            manual: true,
           );
           final surface = _targetSurface(project);
           final nextSurface = surface.copyWith(

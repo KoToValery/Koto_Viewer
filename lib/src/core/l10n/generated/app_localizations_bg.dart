@@ -3734,7 +3734,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCreateProject => 'Създай проект';
 
   @override
-  String get architectToolZone => 'Зони';
+  String get architectToolZone => 'Помещения';
+
+  @override
+  String get architectToolApartment => 'Апартаменти';
 
   @override
   String get architectZoneDragPrompt => 'Изтеглете с влачене за нова зона';
@@ -4036,7 +4039,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectZoneContextMenu => 'Опции за помещението';
 
   @override
-  String get architectZoneEditContour => 'Редактирай контур';
+  String get architectZoneEditContour => 'Редакция';
 
   @override
   String get architectZonePresetsDialogTitle => 'Помещения';
@@ -4352,8 +4355,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectRoofSlopeReverse => 'Обръщане на посоката';
 
   @override
+  String get architectRoofSlopeDownslope => 'По наклона (надолу)';
+
+  @override
+  String get architectRoofSlopeUpslope => 'Срещу наклона (нагоре)';
+
+  @override
   String get architectRoofSlopeHint =>
-      'Щракнете върху покривен скат, за да поставите стрелка за наклон';
+      'Щракнете върху покривен скат или алея, за да поставите стрелка за наклон';
 
   @override
   String get architectEllipseMajorRadius => 'Голям радиус';
@@ -7056,6 +7065,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cad3dWalk => 'Разходка';
 
   @override
+  String get cad3dFirstPoint => 'Първа точка';
+
+  @override
+  String get cad3dSecondPoint => 'Втора точка';
+
+  @override
   String get cad3dNativeDepthOn => 'Ускорено 3D';
 
   @override
@@ -7349,6 +7364,13 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get wallArcPickStart => 'Посочи началото на дъгата';
+
+  @override
+  String get wallArcFlipDirection => 'Обърни дъгата';
+
+  @override
+  String get wallArcFlipDirectionTooltip =>
+      'Обърни посоката на извивката на противоположната страна';
 
   @override
   String get wallPlinthEnabled => 'Включен';
@@ -8760,7 +8782,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimOffsetDistance => 'Разстояние';
 
   @override
-  String get bimOffsetCopy => 'Копие';
+  String get bimOffsetCopy => 'Създай копие (запази оригинала)';
+
+  @override
+  String get bimOffsetByLine => 'Отместване по линия';
 
   @override
   String get bimOffsetSide => 'Посочи страна';
@@ -11689,6 +11714,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLevelPlan => 'План';
 
   @override
+  String get architectLevelElevationFilled => 'Плътен триъгълник';
+
+  @override
+  String get architectLevelHalfFilled => 'Полуплътен триъгълник';
+
+  @override
+  String get architectLevelTarget => 'Кръг с квадранти';
+
+  @override
+  String get architectLevelDiamond => 'Реперен ромб';
+
+  @override
   String get architectInheritProject => 'От проекта';
 
   @override
@@ -11726,6 +11763,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectTextUnderline => 'Подчертан';
+
+  @override
+  String get architectTextBorder => 'Ограждане с линия';
 
   @override
   String get architectPolylineOpen => 'Отвори контура';
@@ -14863,4 +14903,48 @@ class AppLocalizationsBg extends AppLocalizations {
   String desktopStatusSelectedCount(int count) {
     return '$count избр.';
   }
+
+  @override
+  String get architect3dSpotZHint =>
+      'Докоснете Кота Z за редакция или терена за нова';
+
+  @override
+  String get architect3dSpotZMoveHint =>
+      'Докоснете терена за преместване на Кота Z';
+
+  @override
+  String get architect3dLevelMoveHint =>
+      'Докоснете 3D повърхност за преместване на котата';
+
+  @override
+  String get architectAxisAutoAlignExtents => 'Подравняване на краищата';
+
+  @override
+  String get architectAxisAutoAlignExtentsHelp =>
+      'Автоматично подравняване на краищата на успоредните оси';
+
+  @override
+  String get architectAxisAlignPromptTitle => 'Подравняване на оста?';
+
+  @override
+  String get architectAxisAlignPromptMessage =>
+      'Да се подравнят ли краищата на новата ос по успоредните оси?';
+
+  @override
+  String get architectAxisAlignConfirm => 'Подравни';
+
+  @override
+  String get architectAxisKeepDrawn => 'Запази';
+
+  @override
+  String get architectAxisDistance => 'Разстояние между оси';
+
+  @override
+  String get architectAxisBubbleStart => 'Балон в началото';
+
+  @override
+  String get architectAxisBubbleEnd => 'Балон в края';
+
+  @override
+  String get architectAxesFromWalls => 'От стени';
 }

@@ -14,6 +14,7 @@ import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 import 'package:kotoview/src/features/structural_designer/models/structural_bim_context.dart';
 import 'package:kotoview/src/features/structural_designer/models/structural_element.dart';
 import 'package:kotoview/src/features/structural_designer/structural_designer_screen.dart';
+import 'architect_tool_test_helper.dart' as tool_ui;
 
 ArchitectProject _sampleProject({List<ArchitectWall> walls = const []}) =>
     ArchitectProject(
@@ -311,8 +312,7 @@ void main() {
         size: const Size(1280, 800),
       );
 
-      await tester.tap(find.byKey(const ValueKey('architect-tool-wall')));
-      await tester.pumpAndSettle();
+      await tool_ui.choose(tester, Icons.line_weight_rounded);
 
       final canvasFinder = find.byKey(const ValueKey('architect-canvas'));
       final center = tester.getCenter(canvasFinder);

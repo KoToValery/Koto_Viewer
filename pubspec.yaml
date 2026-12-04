@@ -77,8 +77,8 @@ dependencies:
   video_player_win: ^3.3.0
   web: ^1.1.1
   in_app_update: ^5.0.0
-  thermion_flutter: 0.6.1
-  thermion_dart: 0.6.1
+  thermion_flutter: 0.8.0
+  thermion_dart: 0.8.0
   clipper2: 0.0.3
 
 dependency_overrides:

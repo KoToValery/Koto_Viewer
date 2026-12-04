@@ -2,10 +2,14 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_3d_annotations.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection_candidates.dart';
+import 'package:kotoview/src/features/cad_3d/models/mesh_3d.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_camera.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_picking.dart';
 
 void main() {
   group('Package 1 — Terrain Object Lifecycle, Datum & Spline Contours', () {
@@ -427,6 +431,104 @@ void main() {
         );
         expect(afterDelete.existingTerrain.spots.map((s) => s.id), ['terr_spot_2']);
         expect(afterDelete.existingTerrain.boundaries, hasLength(2));
+      },
+    );
+
+    test(
+      'ArchitectTerrainSpot.isManualSpot filters manual spots and 3D layout offsets phone handles',
+      () {
+        const manualSpot = ArchitectTerrainSpot(
+          id: 'terr_spot_1',
+          position: Offset(4, 4),
+          elevation: 1.5,
+          rawAbsoluteElevation: 101.5,
+        );
+        const holeCornerSpot = ArchitectTerrainSpot(
+          id: 'terr_spot_9_pt_0',
+          position: Offset(2, 2),
+          elevation: 0.5,
+        );
+        const crestSpot = ArchitectTerrainSpot(
+          id: 'terr_crest_1',
+          position: Offset(3, 3),
+          elevation: 2.0,
+        );
+        const surveySpot = ArchitectTerrainSpot(
+          id: 'terr_topo_pt_1',
+          position: Offset(6, 6),
+          elevation: 0.9,
+          manual: false,
+        );
+        const explicitManualSpot = ArchitectTerrainSpot(
+          id: 'custom_pt_99',
+          position: Offset(5, 5),
+          elevation: 2.2,
+          manual: true,
+        );
+
+        expect(manualSpot.isManualSpot, isTrue);
+        expect(explicitManualSpot.isManualSpot, isTrue);
+        expect(holeCornerSpot.isManualSpot, isFalse);
+        expect(crestSpot.isManualSpot, isFalse);
+        expect(surveySpot.isManualSpot, isFalse);
+
+        final project = ArchitectProject.starterWithCatalog(
+          name: '3D SpotZ Layout',
+          storeyCount: 1,
+        ).copyWith(
+          existingTerrain: const ArchitectTerrainSurface(
+            state: ArchitectTerrainState.existing,
+            datumElevation: 100.0,
+            spots: [manualSpot, holeCornerSpot, crestSpot, surveySpot],
+          ),
+          proposedTerrain: const ArchitectTerrainSurface(
+            state: ArchitectTerrainState.proposed,
+            datumElevation: 100.0,
+            spots: [
+              ArchitectTerrainSpot(
+                id: 'prop_spot_2',
+                position: Offset(8, 8),
+                elevation: 2.0,
+                rawAbsoluteElevation: 102.0,
+              ),
+            ],
+          ),
+        );
+
+        const viewportSize = Size(400, 700);
+        final projection = Cad3DProjection(
+          camera: Cad3DCamera()..setPreset(Cad3DViewPreset.isometric),
+          bounds: BoundingBox3D.fromPoints([
+            Vector3(0, 0, -1),
+            Vector3(10, 10, 4),
+          ]),
+          viewport: viewportSize,
+        );
+
+        final phoneExistingOnly = Architect3dAnnotationPainter.layoutSpotMarkers(
+          projection: projection,
+          project: project,
+          size: viewportSize,
+          compactTouch: true,
+          stateFilter: ArchitectTerrainState.existing,
+        );
+        expect(phoneExistingOnly.map((m) => m.spot.id), ['terr_spot_1']);
+        final phoneDist =
+            (phoneExistingOnly.single.handle - phoneExistingOnly.single.anchor)
+                .distance;
+        expect(phoneDist, greaterThanOrEqualTo(30.0));
+
+        final desktopAll = Architect3dAnnotationPainter.layoutSpotMarkers(
+          projection: projection,
+          project: project,
+          size: viewportSize,
+          compactTouch: false,
+          stateFilter: null,
+        );
+        expect(desktopAll.map((m) => m.spot.id), ['prop_spot_2', 'terr_spot_1']);
+        final desktopDist =
+            (desktopAll.first.handle - desktopAll.first.anchor).distance;
+        expect(desktopDist, lessThan(30.0));
       },
     );
   });

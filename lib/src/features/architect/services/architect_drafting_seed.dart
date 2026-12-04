@@ -115,6 +115,7 @@ class ArchitectDraftingSeed {
       'targetArea',
       'customColorValue',
     },
+    ArchitectTool.apartment: {'clearHeight', 'customColorValue'},
     ArchitectTool.dimension: {},
     ArchitectTool.level: {'symbol', 'levelUnits', 'levelDecimals'},
     ArchitectTool.text: {
@@ -205,9 +206,15 @@ class ArchitectDraftingSeed {
     for (final entry in _collections.entries) {
       for (final record in (json[entry.key] as List? ?? const [])) {
         final value = record as Map<String, dynamic>;
-        yield (entry.key == 'components' &&
-                (value['definitionId'] as String? ?? '').startsWith('service_')
-            ? ArchitectTool.services : entry.value, value);
+        yield (
+          entry.key == 'components' &&
+                  (value['definitionId'] as String? ?? '').startsWith('service_')
+              ? ArchitectTool.services
+              : entry.key == 'zones' && value['kind'] == 'apartment'
+              ? ArchitectTool.apartment
+              : entry.value,
+          value,
+        );
         if (entry.value == ArchitectTool.wall) yield* _records(value);
       }
     }

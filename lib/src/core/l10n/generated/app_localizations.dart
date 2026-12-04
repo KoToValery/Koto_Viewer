@@ -6425,11 +6425,17 @@ abstract class AppLocalizations {
   /// **'Create Project'**
   String get architectCreateProject;
 
-  /// Functional zones tool
+  /// Rooms zone tool
   ///
   /// In en, this message translates to:
-  /// **'Zones'**
+  /// **'Rooms'**
   String get architectToolZone;
+
+  /// Apartment zone boundary tool
+  ///
+  /// In en, this message translates to:
+  /// **'Apartments'**
+  String get architectToolApartment;
 
   /// Guidance prompt when zone tool is active
   ///
@@ -6974,7 +6980,7 @@ abstract class AppLocalizations {
   /// Menu action to edit room zone contour
   ///
   /// In en, this message translates to:
-  /// **'Edit Contour'**
+  /// **'Edit'**
   String get architectZoneEditContour;
 
   /// Title for predefined room types dialog
@@ -7571,10 +7577,22 @@ abstract class AppLocalizations {
   /// **'Reverse Direction'**
   String get architectRoofSlopeReverse;
 
-  /// Hint to place roof slope arrow
+  /// Slope arrow pointing downslope along fall
   ///
   /// In en, this message translates to:
-  /// **'Tap on a roof plane to place a slope arrow'**
+  /// **'Downslope'**
+  String get architectRoofSlopeDownslope;
+
+  /// Slope arrow pointing upslope towards ridge
+  ///
+  /// In en, this message translates to:
+  /// **'Upslope'**
+  String get architectRoofSlopeUpslope;
+
+  /// Hint to place roof/pathway slope arrow
+  ///
+  /// In en, this message translates to:
+  /// **'Tap on a roof plane or pathway to place a slope arrow'**
   String get architectRoofSlopeHint;
 
   /// Ellipse major radius
@@ -12485,6 +12503,18 @@ abstract class AppLocalizations {
   /// **'Walk'**
   String get cad3dWalk;
 
+  /// First point status in the 3D distance tool
+  ///
+  /// In en, this message translates to:
+  /// **'First point'**
+  String get cad3dFirstPoint;
+
+  /// Second point status in the 3D distance tool
+  ///
+  /// In en, this message translates to:
+  /// **'Second point'**
+  String get cad3dSecondPoint;
+
   /// Prefer GPU texture rendering with native depth fallback
   ///
   /// In en, this message translates to:
@@ -13036,6 +13066,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick the start of the arc'**
   String get wallArcPickStart;
+
+  /// Action label to reverse an arc curve to the opposite side
+  ///
+  /// In en, this message translates to:
+  /// **'Flip curve'**
+  String get wallArcFlipDirection;
+
+  /// Tooltip explaining that reversing flips the curve to the opposite side of the chord
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse curve direction to the opposite side'**
+  String get wallArcFlipDirectionTooltip;
 
   /// No description provided for @wallPlinthEnabled.
   ///
@@ -15692,8 +15734,14 @@ abstract class AppLocalizations {
   /// No description provided for @bimOffsetCopy.
   ///
   /// In en, this message translates to:
-  /// **'Copy'**
+  /// **'Create copy (keep original)'**
   String get bimOffsetCopy;
+
+  /// Option to offset selected elements relative to a picked reference line
+  ///
+  /// In en, this message translates to:
+  /// **'Offset by line'**
+  String get bimOffsetByLine;
 
   /// No description provided for @bimOffsetSide.
   ///
@@ -21204,6 +21252,30 @@ abstract class AppLocalizations {
   /// **'Plan'**
   String get architectLevelPlan;
 
+  /// No description provided for @architectLevelElevationFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled triangle'**
+  String get architectLevelElevationFilled;
+
+  /// No description provided for @architectLevelHalfFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-filled triangle'**
+  String get architectLevelHalfFilled;
+
+  /// No description provided for @architectLevelTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target quadrants'**
+  String get architectLevelTarget;
+
+  /// No description provided for @architectLevelDiamond.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark diamond'**
+  String get architectLevelDiamond;
+
   /// No description provided for @architectInheritProject.
   ///
   /// In en, this message translates to:
@@ -21281,6 +21353,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Underline'**
   String get architectTextUnderline;
+
+  /// No description provided for @architectTextBorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Border line'**
+  String get architectTextBorder;
 
   /// No description provided for @architectPolylineOpen.
   ///
@@ -26903,6 +26981,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} selected'**
   String desktopStatusSelectedCount(int count);
+
+  /// Status hint in 3D view when Spot Z editing mode is active
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Spot Z to edit, or tap terrain to add'**
+  String get architect3dSpotZHint;
+
+  /// Status hint in 3D view while picking a new terrain position for a Spot Z point
+  ///
+  /// In en, this message translates to:
+  /// **'Tap terrain to move Spot Z'**
+  String get architect3dSpotZMoveHint;
+
+  /// Status hint in 3D view while picking a new 3D surface point for an elevation mark
+  ///
+  /// In en, this message translates to:
+  /// **'Tap 3D surface to move level mark'**
+  String get architect3dLevelMoveHint;
+
+  /// Toggle for aligning parallel grid axis extents
+  ///
+  /// In en, this message translates to:
+  /// **'Align Extents'**
+  String get architectAxisAutoAlignExtents;
+
+  /// Tooltip for toggling automatic extent alignment of parallel axes
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically align parallel axis extents'**
+  String get architectAxisAutoAlignExtentsHelp;
+
+  /// Title of confirmation prompt after drawing a new grid axis
+  ///
+  /// In en, this message translates to:
+  /// **'Align Axis?'**
+  String get architectAxisAlignPromptTitle;
+
+  /// Message asking whether to align a newly drawn axis to parallel axes
+  ///
+  /// In en, this message translates to:
+  /// **'Align the new axis extents with parallel axes?'**
+  String get architectAxisAlignPromptMessage;
+
+  /// Confirm button to align newly drawn axis extents
+  ///
+  /// In en, this message translates to:
+  /// **'Align'**
+  String get architectAxisAlignConfirm;
+
+  /// Button to keep newly drawn axis extents as drawn
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get architectAxisKeepDrawn;
+
+  /// Title for editing dynamic distance between parallel axes
+  ///
+  /// In en, this message translates to:
+  /// **'Axis Distance'**
+  String get architectAxisDistance;
+
+  /// Toggle for showing bubble at axis start
+  ///
+  /// In en, this message translates to:
+  /// **'Start Bubble'**
+  String get architectAxisBubbleStart;
+
+  /// Toggle for showing bubble at axis end
+  ///
+  /// In en, this message translates to:
+  /// **'End Bubble'**
+  String get architectAxisBubbleEnd;
+
+  /// Short label for generating axes from wall cores
+  ///
+  /// In en, this message translates to:
+  /// **'From Walls'**
+  String get architectAxesFromWalls;
 }
 
 class _AppLocalizationsDelegate

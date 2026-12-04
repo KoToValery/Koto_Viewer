@@ -43,7 +43,9 @@ class BimAxisOperations {
     for (final axis in axes)
       if (axis.id == reference.id)
         reference
-      else if (axis.length >= .001 &&
+      else if (reference.alignExtents &&
+          axis.alignExtents &&
+          axis.length >= .001 &&
           axis.isParallelTo(reference, toleranceRad: .01))
         axis.alignWith(reference)
       else
@@ -54,11 +56,12 @@ class BimAxisOperations {
     List<BimGridAxis> axes, {
     double toleranceRad = .01,
   }) {
-    if (axis.length < .30) return axis;
+    if (!axis.alignExtents || axis.length < .30) return axis;
     final references =
         axes
             .where(
               (a) =>
+                  a.alignExtents &&
                   a.length >= .001 &&
                   a.isParallelTo(axis, toleranceRad: toleranceRad),
             )

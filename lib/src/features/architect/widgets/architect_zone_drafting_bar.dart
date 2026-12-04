@@ -1,36 +1,34 @@
-import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
-import '../../bim_editing/properties/bim_distance_unit.dart';
+import 'package:kotoview/src/core/icons/app_icon.dart';
+
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_editing/properties/bim_distance_unit.dart';
 import '../models/architect_zone.dart';
 import '../models/architect_zone_presets.dart';
 import '../services/architect_zone_tool.dart';
+import 'architect_dialog.dart';
+import 'architect_numeric_keypad.dart';
+import 'architect_zone_preset_field.dart';
 
-// =============================================================================
-// FILE INDEX / TABLE OF CONTENTS (Grep markers: === SECTION: <NAME> ===)
-// =============================================================================
-// 1. === SECTION: ZONE_DRAFTING_BAR ===
-//    - ArchitectZoneDraftingBar (StatelessWidget)
-//      * Mode toggle: Auto (1-Click) vs Manual (Points)
-//      * Room category preset dropdown selector (Space-efficient, localized)
-//      * Schedule table & place table actions
-//      * Live manual drafting metrics (points, length, live area, undo, finish)
-// =============================================================================
-
-// === SECTION: ZONE_DRAFTING_BAR ===
-
-/// Floating architectural HUD bar displayed when the Zone / Rooms tool is active.
-/// Optimized for mobile screens with zero horizontal overflow:
-/// - Mode toggle: Auto 1-click room detection vs Manual point-by-point
-/// - Predefined room presets in a compact dropdown menu (zero hardcoded names)
-/// - One-tap access to Room Schedule table and drawing placement
+/// Unified top toolbar for Rooms and Apartments in the modern Material theme.
+///
+/// Supports two single-purpose modes:
+/// - Drafting mode (`selectedZone == null`): drafts either a Room or an
+///   Apartment without cross-purpose mixing.
+/// - Selected-zone mode (`selectedZone != null`): loads the selected zone's
+///   properties directly into the top bar for live inspection and editing.
 class ArchitectZoneDraftingBar extends StatelessWidget {
   final ArchitectZoneKind kind;
-  final ValueChanged<ArchitectZoneKind>? onKindChanged;
   final ArchitectZoneTool tool;
   final ArchitectZonePresets zonePresets;
   final ArchitectZoneCategory category;
   final ValueChanged<ArchitectZoneCategory>? onCategoryChanged;
+  final ArchitectZone? selectedZone;
+  final List<ArchitectZone> allZones;
+  final BimDistanceUnit units;
+  final ValueChanged<ArchitectZone>? onZoneUpdated;
+  final VoidCallback? onManageApartmentRooms;
+  final VoidCallback? onOpenProperties;
   final VoidCallback onClose;
   final VoidCallback onUndo;
   final VoidCallback onCancel;
@@ -43,9 +41,14 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
     this.zonePresets = const ArchitectZonePresets(),
     required this.tool,
     this.kind = ArchitectZoneKind.room,
-    this.onKindChanged,
     required this.category,
     this.onCategoryChanged,
+    this.selectedZone,
+    this.allZones = const [],
+    this.units = BimDistanceUnit.meters,
+    this.onZoneUpdated,
+    this.onManageApartmentRooms,
+    this.onOpenProperties,
     required this.onClose,
     required this.onUndo,
     required this.onCancel,
@@ -58,472 +61,807 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: tool,
-      builder: (context, child) => _buildContents(context),
+      builder: (context, _) => _buildBar(context),
     );
   }
 
-  Widget _buildContents(BuildContext context) {
+  Widget _buildBar(BuildContext context) {
     final l10n = context.l10n;
-    final isAuto = tool.placementMode == ArchitectZonePlacementMode.autoClick;
+    final colors = Theme.of(context).colorScheme;
+    final zone = selectedZone;
+    final effectiveKind = zone?.kind ?? kind;
+    final isApartment = effectiveKind == ArchitectZoneKind.apartment;
     final isSelfIntersecting =
-        tool.hasDraftCrossings ||
-        tool.pointStatus == ZoneDraftingPointStatus.selfIntersects;
+        zone == null &&
+        (tool.hasDraftCrossings ||
+            tool.pointStatus == ZoneDraftingPointStatus.selfIntersects);
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Material(
+            key: const ValueKey('architect-zone-bar'),
+            color: colors.surface,
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: isSelfIntersecting
+                    ? colors.error
+                    : colors.outlineVariant,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: zone != null
+                  ? (isApartment
+                        ? _buildSelectedApartmentRow(context, l10n, colors, zone)
+                        : _buildSelectedRoomRow(context, l10n, colors, zone))
+                  : (isApartment
+                        ? _buildApartmentDraftRow(context, l10n, colors, isSelfIntersecting)
+                        : _buildRoomDraftRow(context, l10n, colors, isSelfIntersecting)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRoomDraftRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme colors,
+    bool isSelfIntersecting,
+  ) {
+    final isAuto = tool.placementMode == ArchitectZonePlacementMode.autoClick;
     final canClose = tool.canCloseDraft;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xF21C1E28),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isSelfIntersecting
-              ? const Color(0xFFFF5252)
-              : category.color.withValues(alpha: 0.7),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.5),
-            blurRadius: 14,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 1. Top Row: Mode Toggle + Category Dropdown + Schedule & Close Actions
-          Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Mode Toggle (Auto 1-Click vs Manual)
-              Flexible(
-                flex: 2,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0x33000000),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (kind != ArchitectZoneKind.apartment)
-                        _buildModeButton(
-                          icon: Icons.auto_awesome_rounded,
-                          label: l10n.architectZoneModeAuto,
-                          isSelected: isAuto,
-                          selectedColor: const Color(0xFF00E5FF),
-                          onTap: () {
-                            tool.placementMode =
-                                ArchitectZonePlacementMode.autoClick;
-                          },
-                        ),
-                      _buildModeButton(
-                        icon: Icons.touch_app_outlined,
-                        label: l10n.architectZoneModeManual,
-                        isSelected: !isAuto,
-                        selectedColor: const Color(0xFFFFB74D),
-                        onTap: () {
-                          tool.placementMode =
-                              ArchitectZonePlacementMode.manualPoints;
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              const AppIcon(AppIconId.zone, size: 18),
               const SizedBox(width: 6),
-              Expanded(
-                child: Tooltip(
-                  message: l10n.architectApartmentBoundaryHelp,
-                  child: DropdownButton<ArchitectZoneKind>(
-                    key: const ValueKey('zone-draft-kind'),
-                    value: kind,
-                    isExpanded: true,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                    dropdownColor: const Color(0xFF1E2230),
-                    items: [
-                      DropdownMenuItem(
-                        value: ArchitectZoneKind.room,
-                        child: Text(
-                          l10n.architectRoom,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      DropdownMenuItem(
-                        value: ArchitectZoneKind.apartment,
-                        child: Text(
-                          l10n.architectApartment,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                    onChanged: (kind) {
-                      if (kind != null) onKindChanged?.call(kind);
-                    },
+              SegmentedButton<ArchitectZonePlacementMode>(
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              // Category Selector Dropdown (Compact, space-efficient, zero hardcoded names)
-              Expanded(
-                child: Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: category.color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: category.color.withValues(alpha: 0.5),
-                    ),
+                segments: [
+                  ButtonSegment(
+                    value: ArchitectZonePlacementMode.autoClick,
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                    label: Text(l10n.architectZoneModeAuto),
                   ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<ArchitectZoneCategory>(
-                      value: category,
-                      isDense: true,
-                      isExpanded: true,
-                      dropdownColor: const Color(0xFF1E2230),
-                      borderRadius: BorderRadius.circular(10),
-                      icon: const AppIcon(
-                        AppIconId.expandMore,
-                        color: Colors.white70,
-                        size: 18,
-                      ),
-                      items: ArchitectZoneCategory.values.map((cat) {
-                        return DropdownMenuItem<ArchitectZoneCategory>(
+                  ButtonSegment(
+                    value: ArchitectZonePlacementMode.manualPoints,
+                    icon: const Icon(Icons.touch_app_outlined, size: 15),
+                    label: Text(l10n.architectZoneModeManual),
+                  ),
+                ],
+                selected: {tool.placementMode},
+                onSelectionChanged: (sel) {
+                  tool.placementMode = sel.first;
+                },
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 150,
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<ArchitectZoneCategory>(
+                    value: category,
+                    isDense: true,
+                    isExpanded: true,
+                    dropdownColor: colors.surfaceContainerHigh,
+                    style: TextStyle(color: colors.onSurface, fontSize: 13),
+                    items: [
+                      for (final cat in ArchitectZoneCategory.values)
+                        DropdownMenuItem(
                           value: cat,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              AppIcon.fromMaterial(cat.icon, size: 15, color: cat.color,
+                              AppIcon.fromMaterial(
+                                cat.icon,
+                                size: 15,
+                                color: cat.color,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
                                   zonePresets.categoryName(cat, l10n),
-                                  style: TextStyle(
-                                    color: cat == category
-                                        ? cat.color
-                                        : Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
                                   overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: colors.onSurface,
+                                    fontWeight: cat == category
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        );
-                      }).toList(),
-                      onChanged: (newCat) {
-                        if (newCat != null) {
-                          onCategoryChanged?.call(newCat);
-                        }
-                      },
-                    ),
+                        ),
+                    ],
+                    onChanged: (cat) {
+                      if (cat != null) onCategoryChanged?.call(cat);
+                    },
                   ),
                 ),
               ),
-
-              const SizedBox(width: 4),
-
-              // Predefine Room Types presets action
               if (onOpenPresets != null)
                 IconButton(
                   tooltip: l10n.architectZonePresetsTooltip,
-                  icon: const AppIcon(
-                    AppIconId.settings,
-                    color: Color(0xFF80CBC4),
-                    size: 19,
-                  ),
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
+                  icon: const AppIcon(AppIconId.settings, size: 19),
                   visualDensity: VisualDensity.compact,
                   onPressed: onOpenPresets,
                 ),
-
-              // Open Schedule Dialog action
               if (onOpenScheduleTable != null)
                 IconButton(
                   tooltip: l10n.architectZoneScheduleTitle,
-                  icon: const AppIcon(
-                    AppIconId.schedule,
-                    color: Color(0xFF38BDF8),
-                    size: 19,
-                  ),
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
+                  icon: const AppIcon(AppIconId.schedule, size: 19),
                   visualDensity: VisualDensity.compact,
                   onPressed: onOpenScheduleTable,
                 ),
-
-              // Place Table on canvas action
               if (onPlaceTable != null)
                 IconButton(
                   tooltip: l10n.architectZoneTableActionPlace,
-                  icon: const AppIcon(
-                    AppIconId.schedule,
-                    color: Color(0xFF00E5FF),
+                  icon: Icon(
+                    Icons.table_chart_outlined,
                     size: 19,
+                    color: colors.primary,
                   ),
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
                   visualDensity: VisualDensity.compact,
                   onPressed: onPlaceTable,
                 ),
-
-              // Cancel drafting / exit
               IconButton(
                 tooltip: l10n.architectZoneCancelDraft,
-                icon: const AppIcon(
-                  AppIconId.close,
-                  color: Colors.white70,
-                  size: 19,
-                ),
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
+                icon: const AppIcon(AppIconId.close, size: 19),
                 visualDensity: VisualDensity.compact,
                 onPressed: onCancel,
               ),
             ],
           ),
-
-          const SizedBox(height: 5),
-
-          // 2. Sub-Row: Guidance or Live Manual Drafting Controls
-          if (isSelfIntersecting)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0x33FF5252),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.warning_amber_rounded,
-                    color: Color(0xFFFF5252),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      l10n.architectZoneCrossingRepairHint,
-                      style: const TextStyle(
-                        color: Color(0xFFFF5252),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (isAuto)
-            // Auto Mode Prompt Banner
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0x2200E5FF),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0x4400E5FF)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.ads_click_rounded,
-                    color: Color(0xFF00E5FF),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.architectZoneAutoPrompt,
-                      style: const TextStyle(
-                        color: Color(0xFF00E5FF),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            // Manual Mode: Points counter, segment length, live area, Undo, Finish
-            Wrap(
-              spacing: 4,
+        ),
+        if (!isAuto)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Wrap(
+              spacing: 6,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _buildMetricChip(
-                  icon: Icons.scatter_plot_rounded,
-                  label: '${tool.draftPointCount}',
-                  color: const Color(0xFF00E5FF),
+              children: _manualDraftActions(context, l10n, colors, canClose),
+            ),
+          ),
+        if (isSelfIntersecting)
+          _statusStrip(
+            colors: colors,
+            icon: Icons.warning_amber_rounded,
+            text: l10n.architectZoneCrossingRepairHint,
+            isError: true,
+          )
+        else if (isAuto)
+          _statusStrip(
+            colors: colors,
+            icon: Icons.ads_click_rounded,
+            text: l10n.architectZoneAutoPrompt,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildApartmentDraftRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme colors,
+    bool isSelfIntersecting,
+  ) {
+    final canClose = tool.canCloseDraft;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppIcon(AppIconId.home, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                l10n.architectApartment,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-
-                if (tool.activeSegmentLength != null) ...[
-                  _buildMetricChip(
-                    icon: Icons.straighten_rounded,
-                    label:
-                        '${BimDistanceUnit.trimZeros(tool.activeSegmentLength!.toStringAsFixed(2))} m',
-                    subLabel: tool.orthoLabel,
-                    color: const Color(0xFFFFD600),
-                  ),
-                ],
-
-                if (tool.draftPointCount >= 2) ...[
-                  _buildMetricChip(
-                    icon: Icons.crop_free_rounded,
-                    label:
-                        '${BimDistanceUnit.trimZeros(tool.liveArea.toStringAsFixed(2))} m²',
-                    color: const Color(0xFF69F0AE),
-                  ),
-                ],
-
-                // Undo point button
+              ),
+              const SizedBox(width: 8),
+              if (onOpenScheduleTable != null)
                 IconButton(
-                  tooltip: l10n.architectZoneUndoPoint,
-                  icon: const AppIcon(AppIconId.undo, size: 16),
-                  color: tool.draftPointCount > 0
-                      ? const Color(0xFFFFB74D)
-                      : Colors.white24,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
+                  tooltip: l10n.architectZoneScheduleTitle,
+                  icon: const AppIcon(AppIconId.schedule, size: 19),
                   visualDensity: VisualDensity.compact,
-                  onPressed: tool.draftPointCount > 0 ? onUndo : null,
+                  onPressed: onOpenScheduleTable,
                 ),
+              if (onPlaceTable != null)
+                IconButton(
+                  tooltip: l10n.architectZoneTableActionPlace,
+                  icon: Icon(
+                    Icons.table_chart_outlined,
+                    size: 19,
+                    color: colors.primary,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onPlaceTable,
+                ),
+              IconButton(
+                tooltip: l10n.architectZoneCancelDraft,
+                icon: const AppIcon(AppIconId.close, size: 19),
+                visualDensity: VisualDensity.compact,
+                onPressed: onCancel,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: _manualDraftActions(context, l10n, colors, canClose),
+          ),
+        ),
+        if (isSelfIntersecting)
+          _statusStrip(
+            colors: colors,
+            icon: Icons.warning_amber_rounded,
+            text: l10n.architectZoneCrossingRepairHint,
+            isError: true,
+          )
+        else if (!tool.isDrafting)
+          _statusStrip(
+            colors: colors,
+            icon: Icons.info_outline_rounded,
+            text: l10n.architectApartmentBoundaryHelp,
+          ),
+      ],
+    );
+  }
 
-                // Finish remains available when crossing repair is needed.
-                InkWell(
-                  key: const ValueKey('zone-draft-close'),
-                  onTap: canClose ? onClose : null,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: canClose
-                          ? const Color(0xFF00E676)
-                          : const Color(0x33FFFFFF),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+  List<Widget> _manualDraftActions(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme colors,
+    bool canClose,
+  ) => [
+    _metricPill(
+      colors: colors,
+      icon: Icons.scatter_plot_outlined,
+      label: '${tool.draftPointCount}',
+    ),
+    if (tool.activeSegmentLength != null) ...[
+      const SizedBox(width: 4),
+      _metricPill(
+        colors: colors,
+        icon: Icons.straighten_rounded,
+        label:
+            '${BimDistanceUnit.trimZeros(tool.activeSegmentLength!.toStringAsFixed(2))} m'
+            '${tool.orthoLabel != null ? ' • ${tool.orthoLabel}' : ''}',
+      ),
+    ],
+    if (tool.draftPointCount >= 2) ...[
+      const SizedBox(width: 4),
+      _metricPill(
+        colors: colors,
+        icon: Icons.crop_free_rounded,
+        label: units.formatArea(tool.liveArea),
+      ),
+    ],
+    IconButton(
+      tooltip: l10n.architectZoneUndoPoint,
+      icon: const AppIcon(AppIconId.undo, size: 18),
+      visualDensity: VisualDensity.compact,
+      onPressed: tool.draftPointCount > 0 ? onUndo : null,
+    ),
+    FilledButton.tonalIcon(
+      key: const ValueKey('zone-draft-close'),
+      style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+        minimumSize: const Size(0, 32),
+      ),
+      onPressed: canClose ? onClose : null,
+      icon: const AppIcon(AppIconId.checkCircle, size: 16),
+      label: Text(l10n.architectZoneClose),
+    ),
+  ];
+
+  Widget _buildSelectedRoomRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme colors,
+    ArchitectZone zone,
+  ) {
+    final updated = onZoneUpdated;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        InkWell(
+          key: const ValueKey('zone-bar-number'),
+          onTap: updated == null
+              ? null
+              : () => _showQuickEditDialog(context, zone, updated),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Text(
+              '№ ${zone.number}',
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 150,
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<ArchitectZoneCategory>(
+              key: const ValueKey('zone-bar-category'),
+              value: zone.category,
+              isDense: true,
+              isExpanded: true,
+              dropdownColor: colors.surfaceContainerHigh,
+              style: TextStyle(color: colors.onSurface, fontSize: 13),
+              items: [
+                for (final cat in ArchitectZoneCategory.values)
+                  DropdownMenuItem(
+                    value: cat,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AppIcon(
-                          AppIconId.checkCircle,
-                          size: 14,
-                          color: canClose ? Colors.black : Colors.white38,
+                        AppIcon.fromMaterial(
+                          cat.icon,
+                          size: 15,
+                          color: cat.color,
                         ),
-                        Text(
-                          l10n.architectZoneClose,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: canClose ? Colors.black : Colors.white38,
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            zonePresets.categoryName(cat, l10n),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontWeight: cat == zone.category
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
+              ],
+              onChanged: updated == null
+                  ? null
+                  : (newCat) {
+                      if (newCat != null) {
+                        updated(
+                          zone.copyWith(
+                            category: newCat,
+                            name: zonePresets.categoryName(newCat, l10n),
+                          ),
+                        );
+                      }
+                    },
+            ),
+          ),
+        ),
+        ActionChip(
+          key: const ValueKey('zone-bar-name'),
+          visualDensity: VisualDensity.compact,
+          avatar: const AppIcon(AppIconId.edit, size: 15),
+          label: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(zone.name, overflow: TextOverflow.ellipsis),
+          ),
+          tooltip: l10n.architectZoneName,
+          onPressed: updated == null
+              ? null
+              : () => _showQuickEditDialog(context, zone, updated),
+        ),
+        _metricPill(
+          colors: colors,
+          icon: Icons.crop_free_rounded,
+          label: units.formatArea(zone.area),
+        ),
+        Tooltip(
+          message: l10n.architectZoneManualHelp,
+          child: FilterChip(
+            key: const ValueKey('zone-manual-mode'),
+            visualDensity: VisualDensity.compact,
+            label: Text(l10n.architectZoneModeManual),
+            selected: !zone.isAutoBoundary,
+            onSelected: updated == null
+                ? null
+                : (manual) => updated(zone.copyWith(isAutoBoundary: !manual)),
+          ),
+        ),
+        if (onOpenPresets != null)
+          IconButton(
+            tooltip: l10n.architectZonePresetsTooltip,
+            icon: const AppIcon(AppIconId.settings, size: 19),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => onOpenPresets!(),
+          ),
+        if (onOpenScheduleTable != null)
+          IconButton(
+            tooltip: l10n.architectZoneScheduleTitle,
+            icon: const AppIcon(AppIconId.schedule, size: 19),
+            visualDensity: VisualDensity.compact,
+            onPressed: onOpenScheduleTable,
+          ),
+        if (onOpenProperties != null)
+          IconButton(
+            tooltip: l10n.architectProperties,
+            icon: const AppIcon(AppIconId.properties, size: 19),
+            visualDensity: VisualDensity.compact,
+            onPressed: onOpenProperties,
+          ),
+        IconButton(
+          tooltip: l10n.close,
+          icon: const AppIcon(AppIconId.close, size: 19),
+          visualDensity: VisualDensity.compact,
+          onPressed: onClose,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSelectedApartmentRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme colors,
+    ArchitectZone zone,
+  ) {
+    final updated = onZoneUpdated;
+    final assignedRooms = allZones
+        .where((z) => !z.isApartment && z.apartmentId == zone.id)
+        .toList();
+    final roomCount = assignedRooms.length;
+    final netArea = assignedRooms.fold<double>(0.0, (sum, r) => sum + r.area);
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const AppIcon(AppIconId.home, size: 18),
+        ActionChip(
+          key: const ValueKey('zone-bar-name'),
+          visualDensity: VisualDensity.compact,
+          avatar: const AppIcon(AppIconId.edit, size: 15),
+          label: Text(
+            '№ ${zone.number} · ${zone.name}',
+            overflow: TextOverflow.ellipsis,
+          ),
+          tooltip: l10n.architectApartment,
+          onPressed: updated == null
+              ? null
+              : () => _showQuickEditDialog(context, zone, updated),
+        ),
+        _metricPill(
+          colors: colors,
+          icon: Icons.crop_free_rounded,
+          label: '${l10n.architectApartmentNet}: ${units.formatArea(netArea)}',
+        ),
+        _metricPill(
+          colors: colors,
+          icon: Icons.square_foot_rounded,
+          label:
+              '${l10n.architectApartmentGross}: ${units.formatArea(zone.area)}',
+        ),
+        Tooltip(
+          message: l10n.architectApartmentRoomsHelp,
+          child: OutlinedButton.icon(
+            key: const ValueKey('apartment-rooms'),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+              minimumSize: const Size(0, 32),
+            ),
+            onPressed: onManageApartmentRooms,
+            icon: const AppIcon(AppIconId.checklist, size: 16),
+            label: Text('${l10n.architectApartmentRooms} · $roomCount'),
+          ),
+        ),
+        if (onOpenScheduleTable != null)
+          IconButton(
+            tooltip: l10n.architectZoneScheduleTitle,
+            icon: const AppIcon(AppIconId.schedule, size: 19),
+            visualDensity: VisualDensity.compact,
+            onPressed: onOpenScheduleTable,
+          ),
+        if (onOpenProperties != null)
+          IconButton(
+            tooltip: l10n.architectProperties,
+            icon: const AppIcon(AppIconId.properties, size: 19),
+            visualDensity: VisualDensity.compact,
+            onPressed: onOpenProperties,
+          ),
+        IconButton(
+          tooltip: l10n.close,
+          icon: const AppIcon(AppIconId.close, size: 19),
+          visualDensity: VisualDensity.compact,
+          onPressed: onClose,
+        ),
+      ],
+    );
+  }
+
+  Widget _metricPill({
+    required ColorScheme colors,
+    required IconData icon,
+    required String label,
+  }) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: colors.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: colors.outlineVariant),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: colors.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: colors.onSurface,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _statusStrip({
+    required ColorScheme colors,
+    required IconData icon,
+    required String text,
+    bool isError = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 5),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isError
+            ? colors.errorContainer.withValues(alpha: 0.45)
+            : colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isError ? colors.error : colors.outlineVariant,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: 14,
+            color: isError ? colors.error : colors.primary,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: isError ? colors.error : colors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: isError ? FontWeight.w600 : FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  void _showQuickEditDialog(
+    BuildContext context,
+    ArchitectZone zone,
+    ValueChanged<ArchitectZone> onUpdated,
+  ) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final numberController = TextEditingController(text: zone.number);
+    final nameController = TextEditingController(text: zone.name);
+    final floorController = TextEditingController(
+      text: zone.floorFinish.isNotEmpty
+          ? zone.floorFinish
+          : zone.resolvedFloorFinish(l10n, zonePresets),
+    );
+    final wallController = TextEditingController(
+      text: zone.wallFinish.isNotEmpty
+          ? zone.wallFinish
+          : zone.resolvedWallFinish(l10n, zonePresets),
+    );
+    final ceilingController = TextEditingController(
+      text: zone.ceilingFinish.isNotEmpty
+          ? zone.ceilingFinish
+          : zone.resolvedCeilingFinish(l10n, zonePresets),
+    );
+    final heightController = TextEditingController(
+      text: BimDistanceUnit.trimZeros(zone.clearHeight.toStringAsFixed(2)),
+    );
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => architectAlertDialog(
+        backgroundColor: colors.surface,
+        title: Row(
+          children: [
+            AppIcon(
+              zone.isApartment ? AppIconId.home : AppIconId.zone,
+              size: 20,
+              color: colors.primary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${zone.name} (${units.formatArea(zone.area)})',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 84,
+                      child: TextField(
+                        controller: numberController,
+                        decoration: InputDecoration(
+                          labelText: l10n.architectZoneNumberPrompt,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: zone.isApartment
+                          ? TextField(
+                              controller: nameController,
+                              decoration: InputDecoration(
+                                labelText: l10n.architectApartment,
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            )
+                          : ArchitectZonePresetField(
+                              controller: nameController,
+                              label: l10n.architectZoneName,
+                              presets: [
+                                for (final c in ArchitectZoneCategory.values)
+                                  zonePresets.categoryName(c, l10n),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+                if (!zone.isApartment) ...[
+                  const SizedBox(height: 10),
+                  ArchitectZonePresetField(
+                    controller: floorController,
+                    label: l10n.architectZoneFloorFinish,
+                    presets: zonePresets.finishes('floor', l10n),
+                  ),
+                  const SizedBox(height: 10),
+                  ArchitectZonePresetField(
+                    controller: wallController,
+                    label: l10n.architectZoneWallFinish,
+                    presets: zonePresets.finishes('wall', l10n),
+                  ),
+                  const SizedBox(height: 10),
+                  ArchitectZonePresetField(
+                    controller: ceilingController,
+                    label: l10n.architectZoneCeilingFinish,
+                    presets: zonePresets.finishes('ceiling', l10n),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: heightController,
+                  keyboardType: TextInputType.none,
+                  onTap: () => openArchitectNumericKeypad(
+                    context: ctx,
+                    controller: heightController,
+                    title: l10n.architectZoneClearHeight,
+                    unitLabel: 'm',
+                    decimals: 3,
+                    min: .01,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: l10n.architectZoneClearHeight,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
                 ),
               ],
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModeButton({
-    required IconData icon,
-    required String label,
-    required bool isSelected,
-    required Color selectedColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? selectedColor.withValues(alpha: 0.25)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon.fromMaterial(
-              icon,
-              size: 13,
-              color: isSelected ? selectedColor : Colors.white60,
-            ),
-            const SizedBox(width: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? selectedColor : Colors.white70,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMetricChip({
-    required IconData icon,
-    required String label,
-    String? subLabel,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0x6610121A),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIcon.fromMaterial(icon, size: 11, color: color),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 10.5,
-              fontWeight: FontWeight.bold,
-            ),
           ),
-          if (subLabel != null) ...[
-            const SizedBox(width: 2),
-            Text(
-              subLabel,
-              style: TextStyle(
-                color: color.withValues(alpha: 0.7),
-                fontSize: 9,
-              ),
-            ),
-          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.architectZoneCancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              final newH =
+                  double.tryParse(heightController.text.replaceAll(',', '.')) ??
+                  zone.clearHeight;
+              onUpdated(
+                zone.copyWith(
+                  number: numberController.text.trim().isEmpty
+                      ? zone.number
+                      : numberController.text.trim(),
+                  name: nameController.text.trim().isEmpty
+                      ? zone.name
+                      : nameController.text.trim(),
+                  floorFinish: zone.isApartment ||
+                          floorController.text.trim() ==
+                              zone.resolvedFloorFinish(l10n, zonePresets)
+                      ? zone.floorFinish
+                      : floorController.text.trim(),
+                  wallFinish: zone.isApartment ||
+                          wallController.text.trim() ==
+                              zone.resolvedWallFinish(l10n, zonePresets)
+                      ? zone.wallFinish
+                      : wallController.text.trim(),
+                  ceilingFinish: zone.isApartment ||
+                          ceilingController.text.trim() ==
+                              zone.resolvedCeilingFinish(l10n, zonePresets)
+                      ? zone.ceilingFinish
+                      : ceilingController.text.trim(),
+                  clearHeight: newH,
+                ),
+              );
+              Navigator.pop(ctx);
+            },
+            child: Text(l10n.architectZoneSave),
+          ),
         ],
       ),
     );

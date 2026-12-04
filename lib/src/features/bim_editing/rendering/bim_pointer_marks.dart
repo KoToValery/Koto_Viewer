@@ -260,6 +260,32 @@ class BimPointerMarks {
     }
   }
 
+  /// Computes an upright angle (in radians) parallel to [start] -> [end] and a
+  /// badge center offset perpendicularly away from [anchor] on screen.
+  static ({Offset center, double angleRad}) parallelBadgePlacement(
+    Offset start,
+    Offset end,
+    Offset anchor, {
+    double offset = 26.0,
+  }) {
+    final delta = end - start;
+    final len = delta.distance;
+    if (len <= 1e-4) {
+      return (center: anchor - Offset(0, offset), angleRad: 0.0);
+    }
+    final u = delta / len;
+    var n = Offset(-u.dy, u.dx);
+    if (n.dy > 0) n = -n;
+    var angle = math.atan2(u.dy, u.dx);
+    while (angle > math.pi / 2) {
+      angle -= math.pi;
+    }
+    while (angle <= -math.pi / 2) {
+      angle += math.pi;
+    }
+    return (center: anchor + n * offset, angleRad: angle);
+  }
+
   static void dimension(
     Canvas canvas,
     Offset p1,
@@ -267,6 +293,7 @@ class BimPointerMarks {
     String text, {
     Offset? badgeCenter,
     Size? viewport,
+    double? angleRad,
   }) {
     final mid = Offset((p1.dx + p2.dx) / 2.0, (p1.dy + p2.dy) / 2.0);
     final dx = p2.dx - p1.dx;
@@ -291,30 +318,43 @@ class BimPointerMarks {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    if (badgeCenter != null && viewport != null) {
-      offsetMid = Offset(
-        badgeCenter.dx.clamp(
-          tp.width / 2 + 8,
-          math.max(tp.width / 2 + 8, viewport.width - tp.width / 2 - 8),
-        ),
-        badgeCenter.dy.clamp(
-          tp.height / 2 + 8,
-          math.max(tp.height / 2 + 8, viewport.height - tp.height / 2 - 8),
-        ),
-      );
+    var normalizedAngle = 0.0;
+    if (angleRad != null && angleRad.isFinite) {
+      normalizedAngle = angleRad;
+      while (normalizedAngle > math.pi / 2) {
+        normalizedAngle -= math.pi;
+      }
+      while (normalizedAngle <= -math.pi / 2) {
+        normalizedAngle += math.pi;
+      }
     }
 
-    final badgeOffset = Offset(
-      offsetMid.dx - tp.width / 2.0,
-      offsetMid.dy - tp.height / 2.0,
-    );
+    if (badgeCenter != null && viewport != null) {
+      final rawHalfW = tp.width / 2 + 8;
+      final rawHalfH = tp.height / 2 + 8;
+      final cosA = math.cos(normalizedAngle).abs();
+      final sinA = math.sin(normalizedAngle).abs();
+      final halfW = rawHalfW * cosA + rawHalfH * sinA;
+      final halfH = rawHalfW * sinA + rawHalfH * cosA;
+      offsetMid = Offset(
+        badgeCenter.dx.clamp(
+          halfW,
+          math.max(halfW, viewport.width - halfW),
+        ),
+        badgeCenter.dy.clamp(
+          halfH,
+          math.max(halfH, viewport.height - halfH),
+        ),
+      );
+    } else if (badgeCenter != null) {
+      offsetMid = badgeCenter;
+    }
 
-    final bgRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        badgeOffset.dx - 6,
-        badgeOffset.dy - 3,
-        tp.width + 12,
-        tp.height + 6,
+    final badgeRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: tp.width + 12,
+        height: tp.height + 6,
       ),
       const Radius.circular(6),
     );
@@ -325,8 +365,14 @@ class BimPointerMarks {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
-    canvas.drawRRect(bgRect, bgPaint);
-    canvas.drawRRect(bgRect, borderPaint);
-    tp.paint(canvas, badgeOffset);
+    canvas.save();
+    canvas.translate(offsetMid.dx, offsetMid.dy);
+    if (normalizedAngle.abs() > 1e-4) {
+      canvas.rotate(normalizedAngle);
+    }
+    canvas.drawRRect(badgeRect, bgPaint);
+    canvas.drawRRect(badgeRect, borderPaint);
+    tp.paint(canvas, Offset(-tp.width / 2.0, -tp.height / 2.0));
+    canvas.restore();
   }
 }

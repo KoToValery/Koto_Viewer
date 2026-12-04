@@ -11,6 +11,49 @@ class ArchitectRotation {
   static bool supports(ArchitectStorey storey, Set<String> ids) =>
       ids.isNotEmpty && storey.groupableIds.containsAll(ids);
 
+  static bool supportsProject(ArchitectProject project, Set<String> ids) {
+    if (ids.isEmpty) return false;
+    final allowed = <String>{
+      ...project.activeStorey.groupableIds,
+      for (final axis in project.gridAxes) axis.id,
+    };
+    return allowed.containsAll(ids);
+  }
+
+  static ArchitectProject applyProject(
+    ArchitectProject project,
+    Set<String> ids,
+    Offset pivot,
+    double radians,
+  ) {
+    if (!supportsProject(project, ids) ||
+        !radians.isFinite ||
+        !pivot.dx.isFinite ||
+        !pivot.dy.isFinite) {
+      throw ArgumentError('Invalid rotation');
+    }
+    if (radians.abs() < 1e-12) return project;
+    final storeyIds = ids.intersection(project.activeStorey.groupableIds);
+    var next = storeyIds.isEmpty
+        ? project
+        : project.updateActiveStorey(
+            apply(project.activeStorey, storeyIds, pivot, radians),
+          );
+    if (project.gridAxes.any((a) => ids.contains(a.id))) {
+      next = next.copyWithGridAxes([
+        for (final axis in next.gridAxes)
+          if (ids.contains(axis.id))
+            axis.copyWith(
+              start: BimTransform2D.rotate(axis.start, pivot, radians),
+              end: BimTransform2D.rotate(axis.end, pivot, radians),
+            )
+          else
+            axis,
+      ]);
+    }
+    return next;
+  }
+
   static double snapAngle(double radians, {double tolerance = math.pi / 60}) {
     final nearest = (radians / (math.pi / 4)).round() * math.pi / 4;
     return (nearest - radians).abs() <= tolerance ? nearest : radians;
@@ -80,7 +123,24 @@ class ArchitectRotation {
       roofs: [
         for (final e in s.roofs)
           if (ids.contains(e.id))
-            e.copyWith(points: ring(e.points), holes: holes(e.holes))
+            e.copyWith(
+              points: ring(e.points),
+              holes: holes(e.holes),
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  a.copyWith(position: turn(a.position)),
+              ],
+            )
+          else if (e.slopeArrows.any((a) => ids.contains(a.id)))
+            e.copyWith(
+              slopeArrows: [
+                for (final a in e.slopeArrows)
+                  if (ids.contains(a.id))
+                    a.copyWith(position: turn(a.position))
+                  else
+                    a,
+              ],
+            )
           else
             e,
       ],
@@ -181,6 +241,29 @@ class ArchitectRotation {
               ids.contains(ArchitectSiteParcel.elementId)
           ? s.siteParcel!.transformed(turn)
           : s.siteParcel,
+      pathways: [
+        for (final p in s.pathways)
+          if (ids.contains(p.id))
+            p.copyWith(
+              points: [for (final pt in p.points) turn(pt)],
+              slopeArrows: [
+                for (final a in p.slopeArrows)
+                  a.copyWith(position: turn(a.position)),
+              ],
+            )
+          else if (p.slopeArrows.any((a) => ids.contains(a.id)))
+            p.copyWith(
+              slopeArrows: [
+                for (final a in p.slopeArrows)
+                  if (ids.contains(a.id))
+                    a.copyWith(position: turn(a.position))
+                  else
+                    a,
+              ],
+            )
+          else
+            p,
+      ],
     );
   }
 }

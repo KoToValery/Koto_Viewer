@@ -120,6 +120,14 @@ class _ArchitectElementPropertiesDialogState
       (p) => p.id == id && p.type == CadPrimitiveType.hatch,
     ),
   );
+  bool get _areWalls => widget.elementIds.every(
+    (id) => widget.project.activeStorey.walls.any((w) => w.id == id),
+  );
+  bool get _areGridAxes =>
+      widget.elementIds.isNotEmpty &&
+      widget.elementIds.every(
+        (id) => widget.project.gridAxes.any((a) => a.id == id),
+      );
   bool get _supportsLineStyle => widget.elementIds.every(
     (id) => widget.project.activeStorey.cadPrimitives.any(
       (p) => p.id == id && p.type != CadPrimitiveType.circle,
@@ -159,7 +167,7 @@ class _ArchitectElementPropertiesDialogState
           .toSet();
       if (styles.length == 1) _lineStyle = styles.single;
     }
-    if (records.every((e) => e.containsKey('referenceLine')) &&
+    if (_areWalls &&
         records.map(reference).toSet().length == 1 &&
         records.any(
           (e) => e['referenceLine'] == 'left' || e['referenceLine'] == 'right',
@@ -283,7 +291,7 @@ class _ArchitectElementPropertiesDialogState
             : l.architectPropertyWidth,
       'depth' => l.architectPropertyDepth,
       'thickness' =>
-        records.every((e) => e.containsKey('referenceLine'))
+        _areWalls
             ? l.architectPropertyTotal
             : l.architectPropertyThickness,
       'strokeWidth' => l.architectStrokeWeight,
@@ -301,6 +309,7 @@ class _ArchitectElementPropertiesDialogState
       'clearHeight' => l.architectZoneClearHeight,
       'targetArea' => l.architectZoneTargetArea,
       'fontSize' => l.propertiesTextHeight,
+      'arrowLength' => l.architectWallLength,
       _ => l.architectPropertySize,
     };
   }
@@ -317,14 +326,14 @@ class _ArchitectElementPropertiesDialogState
   bool get isSlopedWall =>
       (values.containsKey('endHeight') ||
           (_common('endHeight') != null && !_cleared.contains('endHeight'))) &&
-      records.every((e) => e.containsKey('referenceLine'));
+      _areWalls;
 
   // === SECTION: [SEC-04-ZONES] ZONES, ROOMS & AREA SCHEDULES ===
   // --- SUBSECTION: [TAG:ARCH_PROPS_ZONE_ROOMS] Zones, Rooms & Area Schedules: `_zoneNumberAndNameFields`, `_zoneMetricsBanner`, `_zoneCategoryField`, `fieldValue` (4 methods) ---
   double? fieldValue(String key) {
     if (_cleared.contains(key)) return null;
     if (key == 'height' &&
-        records.every((e) => e.containsKey('referenceLine')) &&
+        _areWalls &&
         followsHeight &&
         normalWalls &&
         !isSlopedWall) {
@@ -348,7 +357,7 @@ class _ArchitectElementPropertiesDialogState
       (!texts.containsKey('followStoreyHeight') &&
           records.every((e) => e['followStoreyHeight'] == true));
   bool get normalWalls =>
-      records.every((e) => !ArchitectWall.fromJson(e).isParapet);
+      _areWalls && records.every((e) => !ArchitectWall.fromJson(e).isParapet);
   Widget _zoneMetricsBanner(
     ArchitectZone zone,
     AppLocalizations l,
@@ -1005,6 +1014,15 @@ class _ArchitectElementPropertiesDialogState
   bool get _isLevel => widget.elementIds.every(
     (id) => widget.project.activeStorey.elevationMarkers.any((a) => a.id == id),
   );
+  bool get _isSlopeArrow => widget.elementIds.every(
+    (id) =>
+        widget.project.activeStorey.roofs.any(
+          (r) => r.slopeArrows.any((a) => a.id == id),
+        ) ||
+        widget.project.activeStorey.pathways.any(
+          (p) => p.slopeArrows.any((a) => a.id == id),
+        ),
+  );
   double? _paperTextMm;
   bool _resetTextSize = false;
   ArchitectUnit? _projectLevelUnits;
@@ -1113,6 +1131,26 @@ class _ArchitectElementPropertiesDialogState
         value: (texts['underline'] ?? '${_common('underline')}') == 'true',
         onChanged: (v) => setState(() => texts['underline'] = '$v'),
       ),
+      CheckboxListTile(
+        key: const ValueKey('architect-property-text-border'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l.architectTextBorder),
+        value: (texts['bordered'] ?? '${_common('bordered')}') == 'true',
+        onChanged: (v) => setState(() => texts['bordered'] = '$v'),
+      ),
+      if (widget.elementIds.isNotEmpty &&
+          widget.elementIds.every(
+            (id) => widget.project.activeStorey.annotations.any(
+              (a) => a.id == id && a.hasLeader,
+            ),
+          ))
+        _choice('leaderArrowStyle', l.architectToolLeader, {
+          ArchitectLineEndCap.arrowFilled.name: l.architectLineCapArrowFilled,
+          ArchitectLineEndCap.dotFilled.name: l.architectLineCapDotFilled,
+          ArchitectLineEndCap.arrowOpen.name: l.architectLineCapArrowOpen,
+          ArchitectLineEndCap.dotOpen.name: l.architectLineCapDotOpen,
+          ArchitectLineEndCap.tick.name: l.architectLineCapTick,
+        }),
       ArchitectDrawingColorPicker(
         value: ArchitectDrawingColor(
           int.tryParse(texts['textColor'] ?? '') ??
@@ -1124,11 +1162,31 @@ class _ArchitectElementPropertiesDialogState
     ];
   }
 
+  List<Widget> _slopeArrowFields(AppLocalizations l) => [
+    _choice('direction', l.architectRoofDirection, {
+      RoofSlopeDirection.downslope.name: l.architectRoofSlopeDownslope,
+      RoofSlopeDirection.upslope.name: l.architectRoofSlopeUpslope,
+    }),
+    ArchitectDrawingColorPicker(
+      key: const ValueKey('architect-property-slope-color'),
+      value: ArchitectDrawingColor(
+        int.tryParse(texts['textColor'] ?? '') ??
+            (_common('colorValue') as num?)?.toInt() ??
+            0xFF212121,
+      ),
+      onChanged: (v) => setState(() => texts['textColor'] = '${v.argb}'),
+    ),
+  ];
+
   List<Widget> _levelFields(AppLocalizations l) => [
     _choice('symbol', l.architectLevelSymbol, {
       'automatic': l.wallAutomatic,
       'plan': l.architectLevelPlan,
       'elevation': l.architectLevelElevation,
+      'elevationFilled': l.architectLevelElevationFilled,
+      'halfFilledTriangle': l.architectLevelHalfFilled,
+      'quadrantTarget': l.architectLevelTarget,
+      'diamond': l.architectLevelDiamond,
     }),
     _choice('levelUnits', l.architectLevelFormat, {
       'inherit': l.architectInheritProject,
@@ -1182,6 +1240,8 @@ class _ArchitectElementPropertiesDialogState
         ? l.architectToolBeam
         : ids.every((id) => s.slabs.any((e) => e.id == id))
         ? l.architectToolSlab
+        : ids.every((id) => s.zones.any((e) => e.id == id && e.isApartment))
+        ? l.architectToolApartment
         : ids.every((id) => s.zones.any((e) => e.id == id))
         ? l.architectToolZone
         : ids.every((id) => s.floorDrains.any((e) => e.id == id))
@@ -1194,6 +1254,12 @@ class _ArchitectElementPropertiesDialogState
         ? l.architectToolDimension
         : ids.every((id) => s.elevationMarkers.any((e) => e.id == id))
         ? l.architectToolLevel
+        : ids.every(
+            (id) =>
+                s.roofs.any((r) => r.slopeArrows.any((a) => a.id == id)) ||
+                s.pathways.any((p) => p.slopeArrows.any((a) => a.id == id)),
+          )
+        ? l.architectToolRoofSlope
         : ids.every((id) => widget.project.gridAxes.any((e) => e.id == id))
         ? l.architectToolAxis
         : ids.every(
@@ -1211,9 +1277,7 @@ class _ArchitectElementPropertiesDialogState
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final walls = widget.elementIds.every(
-      (id) => widget.project.activeStorey.walls.any((w) => w.id == id),
-    );
+    final walls = _areWalls;
     final isDoor = records.every(
       (e) => e.containsKey('offsetRatio') && e.containsKey('isHingeLeft'),
     );
@@ -1227,6 +1291,52 @@ class _ArchitectElementPropertiesDialogState
         _scroll([
           if (_isText) ..._textFields(l),
           if (_isLevel) ..._levelFields(l),
+          if (_isSlopeArrow) ..._slopeArrowFields(l),
+          if (_areGridAxes) ...() {
+            final axes = widget.project.gridAxes
+                .where((a) => widget.elementIds.contains(a.id))
+                .toList();
+            bool? triState(String key, bool Function(dynamic) get) {
+              if (texts.containsKey(key)) return texts[key] == 'true';
+              final vals = axes.map(get).toSet();
+              return vals.length == 1 ? vals.single : null;
+            }
+            return [
+              CheckboxListTile(
+                key: const ValueKey('architect-property-axis-align-extents'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                tristate: true,
+                title: Text(l.architectAxisAutoAlignExtents),
+                value: triState('alignExtents', (a) => a.alignExtents),
+                onChanged: (v) => setState(() {
+                  texts['alignExtents'] = '${v ?? false}';
+                }),
+              ),
+              CheckboxListTile(
+                key: const ValueKey('architect-property-axis-bubble-start'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                tristate: true,
+                title: Text(l.architectAxisBubbleStart),
+                value: triState('bubbleAtStart', (a) => a.bubbleAtStart),
+                onChanged: (v) => setState(() {
+                  texts['bubbleAtStart'] = '${v ?? false}';
+                }),
+              ),
+              CheckboxListTile(
+                key: const ValueKey('architect-property-axis-bubble-end'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                tristate: true,
+                title: Text(l.architectAxisBubbleEnd),
+                value: triState('bubbleAtEnd', (a) => a.bubbleAtEnd),
+                onChanged: (v) => setState(() {
+                  texts['bubbleAtEnd'] = '${v ?? false}';
+                }),
+              ),
+            ];
+          }(),
           if (widget.elementIds.every(
             (id) => widget.project.activeStorey.cadPrimitives.any(
               (p) => p.id == id && p.type == CadPrimitiveType.polyline,
@@ -1379,41 +1489,53 @@ class _ArchitectElementPropertiesDialogState
               ),
             ],
             _zoneNumberAndNameFields(l),
-            const SizedBox(height: 8),
-            _zoneCategoryField(l),
+            if (!widget.elementIds.every(
+              (id) => widget.project.activeStorey.zones.any(
+                (z) => z.id == id && z.isApartment,
+              ),
+            )) ...[
+              const SizedBox(height: 8),
+              _zoneCategoryField(l),
+            ],
             const SizedBox(height: 4),
             numberField('clearHeight', false),
-            if (fields.containsKey('targetArea'))
-              numberField('targetArea', false),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                l.architectZoneFinishes,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
+            if (!widget.elementIds.every(
+              (id) => widget.project.activeStorey.zones.any(
+                (z) => z.id == id && z.isApartment,
+              ),
+            )) ...[
+              if (fields.containsKey('targetArea'))
+                numberField('targetArea', false),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l.architectZoneFinishes,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            _zoneFinishField(
-              'floorFinish',
-              l.architectZoneFloorFinish,
-              ArchitectZone.standardFloorFinishes(l),
-            ),
-            _zoneFinishField(
-              'wallFinish',
-              l.architectZoneWallFinish,
-              ArchitectZone.standardWallFinishes(l),
-            ),
-            _zoneFinishField(
-              'ceilingFinish',
-              l.architectZoneCeilingFinish,
-              ArchitectZone.standardCeilingFinishes(l),
-            ),
-            const SizedBox(height: 4),
-            _zoneBoundaryModeSwitch(l),
+              const SizedBox(height: 4),
+              _zoneFinishField(
+                'floorFinish',
+                l.architectZoneFloorFinish,
+                ArchitectZone.standardFloorFinishes(l),
+              ),
+              _zoneFinishField(
+                'wallFinish',
+                l.architectZoneWallFinish,
+                ArchitectZone.standardWallFinishes(l),
+              ),
+              _zoneFinishField(
+                'ceilingFinish',
+                l.architectZoneCeilingFinish,
+                ArchitectZone.standardCeilingFinishes(l),
+              ),
+              const SizedBox(height: 4),
+              _zoneBoundaryModeSwitch(l),
+            ],
           ],
           if (isDoor || isWindow) ...[
             Row(
@@ -1840,6 +1962,7 @@ class _ArchitectElementPropertiesDialogState
               'hatchScale',
               'hatchAngle',
               'fontSize',
+              'arrowLength',
               'elevation',
               'offsetDistance',
               'stepCount',
@@ -1985,8 +2108,7 @@ class _ArchitectElementPropertiesDialogState
             }(),
           ],
           numberField('baseOffset', false),
-          if (records.every((e) => e.containsKey('referenceLine')))
-            numberField('tiltAngle', false),
+          if (_areWalls) numberField('tiltAngle', false),
           if (fields.containsKey('arcRadius')) numberField('arcRadius', false),
           if (normalWalls)
             Padding(

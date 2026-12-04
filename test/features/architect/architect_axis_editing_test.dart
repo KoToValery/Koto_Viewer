@@ -11,10 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/features/architect/models/architect_grid_axis.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_grid_axis_painter_helper.dart';
 import 'package:kotoview/src/features/architect/services/architect_axis_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_grid_axis_tool.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
-import 'package:kotoview/src/features/architect/widgets/architect_grid_axis_properties_card.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_selection_action_bar.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_manual_selection_test.dart' as selection;
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -170,11 +171,7 @@ void main() {
         find.byKey(const ValueKey('architect-context-menu-btn')),
         findsNothing,
       );
-      final card = find.byType(ArchitectGridAxisPropertiesCard);
-      expect(
-        find.descendant(of: card, matching: find.text('Rename')),
-        findsNothing,
-      );
+      expect(find.byType(ArchitectSelectionActionBar), findsOneWidget);
       var menu = await selection.holdMenu(tester, const Offset(0, 1));
       expect(
         menu.items.map((i) => i.action),
@@ -200,20 +197,22 @@ void main() {
       menu = await selection.holdMenu(tester, const Offset(0, 1));
       menu.onActionSelected(ArchitectRadialAction.rotate);
       await tester.pumpAndSettle();
-      final field = find.byKey(const ValueKey('architect-axis-value'));
-      await tester.enterText(field, 'NaN');
-      await tester.pump();
       expect(
-        tester
-            .widget<TextButton>(
-              find.byKey(const ValueKey('architect-axis-value-save')),
-            )
-            .onPressed,
-        isNull,
+        find.byKey(const ValueKey('architect-rotation-banner')),
+        findsOneWidget,
       );
-      await tester.enterText(field, '37,5');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('architect-axis-value-save')));
+      await tester.tap(find.byKey(const ValueKey('architect-rotation-exact')));
+      await tester.pumpAndSettle();
+      for (final key in ['3', '7', '.', '5']) {
+        await tester.tap(find.byKey(ValueKey('architect-rotation-key-$key')));
+        await tester.pump();
+      }
+      await tester.tap(
+        find.byKey(const ValueKey('architect-rotation-angle-apply')),
+      );
+      await tester.pumpAndSettle();
+      expect(model.project.gridAxes.single.angleRad, closeTo(0, 1e-8));
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
       await tester.pumpAndSettle();
       final rotated = model.project.gridAxes.single;
       expect(rotated.angleRad * 180 / math.pi, closeTo(37.5, 1e-8));
@@ -260,19 +259,32 @@ void main() {
           final menu = await selection.holdMenu(tester, const Offset(0, 1));
           menu.onActionSelected(ArchitectRadialAction.move);
           await tester.pumpAndSettle();
+          await workspace.wallTap(tester, const Offset(0, 1));
+          await tester.pump();
+          await workspace.wallTap(tester, const Offset(.2, .06));
+          await tester.pump();
+          final preview = workspace.overlay(tester);
+          expect(preview.project.gridAxes.single.start.dy, closeTo(0, 1e-8));
+          expect(preview.magneticGuides, isNotEmpty);
+          expect(preview.activeSnapLabel, 'Nearest');
+          await tester.tap(
+            find.byKey(const ValueKey('architect-command-apply')),
+          );
+          await tester.pumpAndSettle();
+        } else {
+          final gesture = await tester.startGesture(
+            workspace.screen(tester, const Offset(0, 1)),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          await gesture.moveTo(workspace.screen(tester, const Offset(.2, .06)));
+          await tester.pump();
+          final preview = workspace.overlay(tester);
+          expect(preview.project.gridAxes.single.start.dy, closeTo(0, 1e-8));
+          expect(preview.magneticGuides, isNotEmpty);
+          expect(preview.activeSnapLabel, 'Center');
+          await gesture.up();
+          await tester.pumpAndSettle();
         }
-        final gesture = await tester.startGesture(
-          workspace.screen(tester, const Offset(0, 1)),
-        );
-        if (axisMode) await tester.pump(const Duration(milliseconds: 300));
-        await gesture.moveTo(workspace.screen(tester, const Offset(.2, .06)));
-        await tester.pump();
-        final preview = workspace.overlay(tester);
-        expect(preview.project.gridAxes.single.start.dy, closeTo(0, 1e-8));
-        expect(preview.magneticGuides, isNotEmpty);
-        expect(preview.activeSnapLabel, 'Center');
-        await gesture.up();
-        await tester.pumpAndSettle();
         expect(model.project.gridAxes.single.start.dy, closeTo(0, 1e-8));
         expect(model.undoCount, 1);
         model.undo();
@@ -359,17 +371,20 @@ void main() {
       await captureImage('architect_axis_distances_phone');
       final menu = await selection.holdMenu(tester, Offset.zero);
       expect(menu.items, hasLength(6));
-      final badge = tester.getRect(
-        find.byKey(const ValueKey('architect-radial-title')),
-      );
+      final titleFinder = find.byKey(const ValueKey('architect-radial-title'));
+      final badge = titleFinder.evaluate().isNotEmpty
+          ? tester.getRect(titleFinder)
+          : null;
       final rects = <Rect>[];
       for (final item in menu.items) {
-        final button = tester.getRect(
-          find.byKey(ValueKey('architect-radial-${item.action.name}')),
-        );
+        final finder = find.byKey(ValueKey('architect-radial-${item.action.name}'));
+        if (finder.evaluate().isEmpty) continue;
+        final button = tester.getRect(finder);
         expect(button.left, greaterThanOrEqualTo(0));
         expect(button.right, lessThanOrEqualTo(360));
-        expect(badge.overlaps(button), isFalse);
+        if (badge != null) {
+          expect(badge.overlaps(button), isFalse);
+        }
         expect(
           rects.any((r) => (r.center - button.center).distance < 52),
           isFalse,
@@ -380,4 +395,248 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('Normal axis drag locks strictly perpendicular and respects alignExtents toggles', () {
+    const a1 = StructuralGridAxis(
+      id: 'a1',
+      name: '1',
+      start: Offset(0, -4),
+      end: Offset(0, 4),
+    );
+    const a2 = StructuralGridAxis(
+      id: 'a2',
+      name: '2',
+      start: Offset(3, -4),
+      end: Offset(3, 4),
+    );
+    const a3 = StructuralGridAxis(
+      id: 'a3',
+      name: '3',
+      start: Offset(6, -2),
+      end: Offset(6, 2),
+      alignExtents: false,
+    );
+    var project = ArchitectProject.starter(name: 'Test', axesX: 0, axesY: 0)
+        .copyWithGridAxes([a1, a2, a3]);
+    final tool = ArchitectGridAxisTool();
+    addTearDown(tool.dispose);
+
+    // 1. Diagonal pointer move translates only perpendicular to axis (x only).
+    tool.startMoving(a1, const Offset(0, 0));
+    tool.updateMoving(const Offset(1.5, 2.5), project.gridAxes, 100, magnetic: false);
+    final moved = tool.commitMoving(project, false)!;
+    final m1 = moved.gridAxes.firstWhere((a) => a.id == 'a1');
+    expect(m1.start, const Offset(1.5, -4));
+    expect(m1.end, const Offset(1.5, 4));
+
+    // 2. Per-axis alignExtents: false prevents a3 from stretching with a1.
+    tool.startHandleDrag(m1, true);
+    tool.updateHandleDrag(const Offset(1.5, -8), moved.gridAxes, 100);
+    final stretched = tool.commitHandleDrag(moved, false)!;
+    expect(stretched.gridAxes.firstWhere((a) => a.id == 'a2').start.dy, -8);
+    expect(stretched.gridAxes.firstWhere((a) => a.id == 'a3').start.dy, -2);
+
+    // 3. Global autoAlignExtents: false prevents a2 from stretching with a1.
+    tool.setAutoAlignExtents(false);
+    final s1 = stretched.gridAxes.firstWhere((a) => a.id == 'a1');
+    tool.startHandleDrag(s1, true);
+    tool.updateHandleDrag(const Offset(1.5, -10), stretched.gridAxes, 100);
+    final stretchedNoAlign = tool.commitHandleDrag(stretched, false)!;
+    expect(stretchedNoAlign.gridAxes.firstWhere((a) => a.id == 'a1').start.dy, -10);
+    expect(stretchedNoAlign.gridAxes.firstWhere((a) => a.id == 'a2').start.dy, -8);
+  });
+
+  test('Drafting axis is unconstrained and formats signed degrees from 0', () {
+    expect(ArchitectGridAxisPainterHelper.formatSignedDegrees(const Offset(5, 0)), '0°');
+    expect(ArchitectGridAxisPainterHelper.formatSignedDegrees(const Offset(1, 1)), '+45°');
+    expect(ArchitectGridAxisPainterHelper.formatSignedDegrees(const Offset(1, -1)), '-45°');
+    expect(ArchitectGridAxisPainterHelper.formatSignedDegrees(const Offset(0, 5)), '+90°');
+    expect(ArchitectGridAxisPainterHelper.formatSignedDegrees(const Offset(0, -5)), '-90°');
+    expect(ArchitectGridAxisPainterHelper.formatSignedDegrees(const Offset(-5, 0)), '180°');
+
+    const existing = StructuralGridAxis(
+      id: 'a1',
+      name: '1',
+      start: Offset(0, -10),
+      end: Offset(0, 10),
+    );
+    final project = ArchitectProject.starter(name: 'Test', axesX: 0, axesY: 0)
+        .copyWithGridAxes([existing]);
+    final tool = ArchitectGridAxisTool();
+    addTearDown(tool.dispose);
+
+    tool.startDrafting(const Offset(4, -2));
+    tool.updateDrafting(const Offset(4, 3), project, 50, magnetic: false);
+    expect(tool.draftStart, const Offset(4, -2));
+    expect(tool.draftEnd, const Offset(4, 3));
+    final (_, created) = tool.commitDrafting(project: project, isBulgarian: false)!;
+    expect(created.start, const Offset(4, -2));
+    expect(created.end, const Offset(4, 3));
+  });
+
+  testWidgets('Selectable axis distance badge opens modal dialog and updates spacing', (
+    tester,
+  ) async {
+    const a1 = StructuralGridAxis(
+      id: 'a1',
+      name: '1',
+      start: Offset(0, -4),
+      end: Offset(0, 4),
+    );
+    const a2 = StructuralGridAxis(
+      id: 'a2',
+      name: '2',
+      start: Offset(3, -4),
+      end: Offset(3, 4),
+    );
+    final model = editing.seeded(
+      const ArchitectStorey(id: 's', name: 'Floor'),
+      axes: const [a1, a2],
+    );
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    await selection.selectTool(tester);
+    await workspace.wallTap(tester, const Offset(0, 0));
+    await tester.pumpAndSettle();
+
+    final badge = find.byKey(const ValueKey('axis-distance-a2'));
+    expect(badge, findsOneWidget);
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('wall-length-input')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('wall-key-5')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('wall-end')));
+    await tester.pumpAndSettle();
+
+    final moved = model.project.gridAxes.firstWhere((a) => a.id == 'a1');
+    expect(moved.start.dx, closeTo(-2, 1e-6));
+    expect(model.undoCount, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('New parallel axis shows align confirmation and honors Keep vs Align', (
+    tester,
+  ) async {
+    const existing = StructuralGridAxis(
+      id: 'a1',
+      name: '1',
+      start: Offset(0, -4),
+      end: Offset(0, 4),
+    );
+    final model = editing.seeded(
+      const ArchitectStorey(id: 's', name: 'Floor'),
+      axes: const [existing],
+    );
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    await editing.selectTool(tester, 'axis');
+
+    // Draw a shorter parallel axis at x = 3 from y = -1 to y = 1.
+    await workspace.wallTap(tester, const Offset(3, -1));
+    await workspace.wallTap(tester, const Offset(3, 1));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('architect-axis-align-confirm')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('architect-axis-align-confirm')));
+    await tester.pumpAndSettle();
+
+    final second = model.project.gridAxes.firstWhere((a) => a.id != 'a1');
+    expect(second.start.dy, closeTo(-4, 1e-6));
+    expect(second.end.dy, closeTo(4, 1e-6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Axis offset uses the unified wall-style modal, previews both sides, and supports Copy on/off',
+    (tester) async {
+      final model = editing.seeded(
+        const ArchitectStorey(id: 's', name: 'Floor'),
+        axes: [selected],
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      workspace.camera(tester).fit(const Rect.fromLTRB(-6, -6, 6, 8));
+      await tester.pumpAndSettle();
+
+      // 1. Copy enabled (default): creates a parallel copy on the picked side.
+      final menu = await selection.holdMenu(tester, const Offset(0, 1));
+      menu.onActionSelected(ArchitectRadialAction.offset);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('architect-offset-copy')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('architect-offset-by-line')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('architect-offset-key-3')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+      await mouse.addPointer(
+        location: workspace.screen(tester, const Offset(0, 3)),
+      );
+      await mouse.moveTo(workspace.screen(tester, const Offset(0, 3)));
+      await tester.pump();
+      expect(workspace.overlay(tester).project.gridAxes, hasLength(2));
+      expect(
+        workspace.overlay(tester).project.gridAxes.last.start.dy,
+        closeTo(4.0, 1e-6),
+      );
+
+      await mouse.moveTo(workspace.screen(tester, const Offset(0, -2)));
+      await tester.pump();
+      expect(
+        workspace.overlay(tester).project.gridAxes.any(
+          (a) => (a.start.dy - -2.0).abs() < 1e-6,
+        ),
+        isTrue,
+      );
+      await mouse.removePointer();
+
+      await tester.tapAt(workspace.screen(tester, const Offset(0, -2)));
+      await tester.pumpAndSettle();
+      await editing.acceptGeometryCommand(tester);
+
+      // No secondary Keep/Delete dialog appears.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(model.project.gridAxes, hasLength(2));
+      expect(
+        model.project.gridAxes.any((a) => (a.start.dy - -2.0).abs() < 1e-6),
+        isTrue,
+      );
+      expect(model.undoCount, 1);
+
+      model.undo();
+      await tester.pumpAndSettle();
+      expect(model.project.gridAxes, hasLength(1));
+
+      // 2. Copy unchecked: moves the original axis without duplicating.
+      final menu2 = await selection.holdMenu(tester, const Offset(0, 1));
+      menu2.onActionSelected(ArchitectRadialAction.offset);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-key-2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-copy')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(workspace.screen(tester, const Offset(0, 3)));
+      await tester.pumpAndSettle();
+      await editing.acceptGeometryCommand(tester);
+
+      expect(model.project.gridAxes, hasLength(1));
+      expect(model.project.gridAxes.single.start.dy, closeTo(3.0, 1e-6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -71,6 +71,8 @@ class ArchitectCadImportSelection {
   final bool cadOrientation;
   final ArchitectUnderlayKind? kind;
   final ArchitectTechnicalUnderlayDiscipline discipline;
+  final bool useOriginalColors;
+  final bool useOriginalLineweights;
 
   const ArchitectCadImportSelection({
     required this.prepared,
@@ -78,6 +80,8 @@ class ArchitectCadImportSelection {
     required this.cadOrientation,
     this.kind,
     this.discipline = ArchitectTechnicalUnderlayDiscipline.general,
+    this.useOriginalColors = true,
+    this.useOriginalLineweights = false,
   });
 }
 
@@ -226,6 +230,9 @@ class ArchitectUnderlayService {
           discipline:
               existingConfig?.discipline ??
               ArchitectTechnicalUnderlayDiscipline.general,
+          useOriginalColors: existingConfig?.useOriginalColors ?? true,
+          useOriginalLineweights:
+              existingConfig?.useOriginalLineweights ?? false,
         ),
         existingConfig: existingConfig,
         underlayId: underlayId,
@@ -323,8 +330,8 @@ class ArchitectUnderlayService {
         hiddenDxfLayers: existingConfig?.hiddenDxfLayers ?? const {},
         shownDxfLayers: existingConfig?.shownDxfLayers ?? const {},
         opacity: existingConfig?.opacity ?? 0.42,
-        useOriginalColors: existingConfig?.useOriginalColors ?? false,
-        useOriginalLineweights: existingConfig?.useOriginalLineweights ?? false,
+        useOriginalColors: selection.useOriginalColors,
+        useOriginalLineweights: selection.useOriginalLineweights,
         visible: existingConfig?.visible ?? true,
         maskPolygon: switch (existingConfig?.maskPolygon) {
           final mask? when previousFrame != frame => [

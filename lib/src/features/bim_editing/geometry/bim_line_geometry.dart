@@ -1,6 +1,61 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 class BimLineGeometry {
+  /// Returns visible `[from, to]` distance ranges along [metric] intersecting
+  /// [visible], preserving contour parametrization and closing behavior.
+  static List<(double, double)> visibleMetricRanges(
+    PathMetric metric,
+    Rect? visible,
+  ) {
+    if (visible == null) return [(0.0, metric.length)];
+    if (!visible.isFinite || visible.isEmpty || metric.length <= 1e-9) {
+      return const [];
+    }
+    final result = <(double, double)>[];
+    final extent = math.max(visible.width, visible.height);
+    void visit(double from, double to, int depth) {
+      final bounds = metric.extractPath(from, to).getBounds().inflate(1e-9);
+      if (!bounds.overlaps(visible)) return;
+      if (depth >= 32 ||
+          to - from <= extent ||
+          (visible.contains(bounds.topLeft) &&
+              visible.contains(bounds.bottomRight))) {
+        if (result.isNotEmpty && (result.last.$2 - from).abs() < 1e-8) {
+          result[result.length - 1] = (result.last.$1, to);
+        } else {
+          result.add((from, to));
+        }
+        return;
+      }
+      final mid = (from + to) / 2;
+      visit(from, mid, depth + 1);
+      visit(mid, to, depth + 1);
+    }
+
+    visit(0.0, metric.length, 0);
+    return result;
+  }
+
+  /// Resolves the active dash pattern element index and remaining span at
+  /// [distance] along a contour, keeping dash phase continuous across clips.
+  static ({int index, double remaining}) dashPhaseAt(
+    double distance,
+    List<double> pattern,
+  ) {
+    final period = pattern.fold<double>(0.0, (a, b) => a + b);
+    if (period <= 1e-12 || pattern.isEmpty) {
+      return (index: 0, remaining: 0.0);
+    }
+    var phase = distance % period;
+    if (phase < 0) phase += period;
+    var index = 0;
+    while (index < pattern.length - 1 && phase >= pattern[index]) {
+      phase -= pattern[index];
+      index++;
+    }
+    return (index: index, remaining: math.max(0.0, pattern[index] - phase));
+  }
   /// Nearest insertion on an open or closed path, preserving source vertices.
   static ({int edge, Offset point, double distance})? insertion(
     List<Offset> points,

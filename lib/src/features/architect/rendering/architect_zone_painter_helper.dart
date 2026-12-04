@@ -282,20 +282,19 @@ class ArchitectZonePainterHelper {
     final area = label(areaText)..layout();
     final name = label(nameText)..layout();
 
-    // Name above one compact number/area row using a single unified font size.
-    final metadataGap = math.max(number.height, area.height) * .38;
-    final metadataWidth = number.width + metadataGap + area.width;
-    final rowGap = math.max(number.height, area.height) * .22;
-    final metadataHeight = math.max(number.height, area.height);
-    final size = Size(
-      math.max(name.width, metadataWidth),
-      name.height + rowGap + metadataHeight,
-    );
-    const paddingH = 0.7, paddingV = 0.4;
-    final paddedSize = Size(
-      size.width + paddingH * 2,
-      size.height + paddingV * 2,
-    );
+    // Top cell: Name; bottom row: two separate cells [ Number | Area ].
+    const cellPadH = 1.2;
+    const cellPadV = 0.65;
+    final nameRowHeight = name.height + cellPadV * 2;
+    final metaHeight = math.max(number.height, area.height);
+    final metaRowHeight = metaHeight + cellPadV * 2;
+    final minLeftWidth = number.width + cellPadH * 2;
+    final minRightWidth = area.width + cellPadH * 2;
+    final minMetaWidth = minLeftWidth + minRightWidth;
+    final frameWidth = math.max(name.width + cellPadH * 2, minMetaWidth);
+    final frameHeight = nameRowHeight + metaRowHeight;
+    final leftCellWidth = minLeftWidth * (frameWidth / minMetaWidth);
+    final paddedSize = Size(frameWidth, frameHeight);
     final placement = zone.isApartment
         ? (centroid, 1.0)
         : _fitRoomStamp(zone, centroid, paddedSize * roomScale);
@@ -306,31 +305,48 @@ class ArchitectZonePainterHelper {
     // workspace use the same compact layout and retain selectable vector text.
     canvas.scale(roomScale * placement.$2);
 
-    final badgeRect = Rect.fromCenter(
+    final halfW = frameWidth / 2;
+    final halfH = frameHeight / 2;
+    final frameRect = Rect.fromCenter(
       center: Offset.zero,
-      width: paddedSize.width,
-      height: paddedSize.height,
+      width: frameWidth,
+      height: frameHeight,
     );
-    if (isSelected) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(badgeRect, const Radius.circular(1.2)),
-        Paint()
-          ..color = const Color(0xFF00E5FF).withValues(alpha: .95)
-          ..strokeWidth = 1
-          ..style = PaintingStyle.stroke,
-      );
-    }
-    name.paint(canvas, Offset(-name.width / 2, -size.height / 2));
-    final rowY = -size.height / 2 + name.height + rowGap;
+    final dividerY = -halfH + nameRowHeight;
+    final dividerX = -halfW + leftCellWidth;
+    final rulePaint = Paint()
+      ..color = isSelected
+          ? const Color(0xFF00E5FF)
+          : ArchitectPaperStyle.rule
+      ..strokeWidth = isSelected ? 1.0 : 0.65
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawRect(frameRect, rulePaint);
+    canvas.drawLine(
+      Offset(-halfW, dividerY),
+      Offset(halfW, dividerY),
+      rulePaint,
+    );
+    canvas.drawLine(
+      Offset(dividerX, dividerY),
+      Offset(dividerX, halfH),
+      rulePaint,
+    );
+
+    name.paint(canvas, Offset(-name.width / 2, -halfH + cellPadV));
+    final metaTextY = dividerY + cellPadV;
     number.paint(
       canvas,
-      Offset(-metadataWidth / 2, rowY + (metadataHeight - number.height) / 2),
+      Offset(
+        -halfW + (leftCellWidth - number.width) / 2,
+        metaTextY + (metaHeight - number.height) / 2,
+      ),
     );
     area.paint(
       canvas,
       Offset(
-        metadataWidth / 2 - area.width,
-        rowY + (metadataHeight - area.height) / 2,
+        dividerX + (frameWidth - leftCellWidth - area.width) / 2,
+        metaTextY + (metaHeight - area.height) / 2,
       ),
     );
     canvas.restore();

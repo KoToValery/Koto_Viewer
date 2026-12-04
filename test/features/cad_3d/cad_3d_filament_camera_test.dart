@@ -4,6 +4,7 @@ import 'package:thermion_flutter/thermion_flutter.dart' as gpu;
 import 'package:kotoview/src/features/cad_3d/models/mesh_3d.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_camera.dart';
 import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_filament_camera.dart';
+import 'package:kotoview/src/features/cad_3d/rendering/cad_3d_picking.dart';
 
 void main() {
   for (final size in [const Size(1200, 800), const Size(360, 740)]) {
@@ -32,6 +33,15 @@ void _compare(Cad3DCamera camera, Size size, double dimension) {
   final view = gpu.Matrix4.inverted(matrices.model);
   final mvp = matrices.projection * view;
   final modelScale = size.shortestSide * .55 / dimension;
+  final annotations = Cad3DProjection(
+    camera: camera,
+    viewport: size,
+    bounds: BoundingBox3D(
+      min: Vector3(-dimension / 2, -dimension / 2, -dimension / 2),
+      max: Vector3(dimension / 2, dimension / 2, dimension / 2),
+    ),
+    filament: true,
+  );
   for (final point in [
     Vector3.zero,
     Vector3(dimension * .2, dimension * .1, -dimension * .15),
@@ -55,6 +65,7 @@ void _compare(Cad3DCamera camera, Size size, double dimension) {
     );
     expect(actual.dx, closeTo(expected.dx, 1e-8));
     expect(actual.dy, closeTo(expected.dy, 1e-8));
+    expect((annotations.project(point)! - actual).distance, lessThan(1e-8));
     expect(clip.w, greaterThan(0));
   }
 }

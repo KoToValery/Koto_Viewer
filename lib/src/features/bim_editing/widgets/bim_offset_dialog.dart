@@ -8,10 +8,22 @@ import 'bim_numeric_keypad.dart';
 class BimElementOffsetOptions {
   final double distance;
   final bool copy;
-  const BimElementOffsetOptions(this.distance, this.copy);
+  final bool byLine;
+  const BimElementOffsetOptions(
+    this.distance,
+    this.copy, {
+    this.byLine = false,
+  });
 
-  BimElementOffsetOptions copyWith({double? distance, bool? copy}) =>
-      BimElementOffsetOptions(distance ?? this.distance, copy ?? this.copy);
+  BimElementOffsetOptions copyWith({
+    double? distance,
+    bool? copy,
+    bool? byLine,
+  }) => BimElementOffsetOptions(
+    distance ?? this.distance,
+    copy ?? this.copy,
+    byLine: byLine ?? this.byLine,
+  );
 }
 
 Future<BimElementOffsetOptions?> showBimElementOffsetDialog(
@@ -20,6 +32,9 @@ Future<BimElementOffsetOptions?> showBimElementOffsetDialog(
   required String unitSymbol,
   double? initialDistance,
   bool? initialCopy,
+  bool initialByLine = false,
+  bool allowByLine = false,
+  bool forceByLine = false,
   bool wallAxes = false,
 }) => showDialog<BimElementOffsetOptions>(
   context: context,
@@ -28,6 +43,9 @@ Future<BimElementOffsetOptions?> showBimElementOffsetDialog(
     unitSymbol: unitSymbol,
     initialDistance: initialDistance,
     initialCopy: initialCopy,
+    initialByLine: initialByLine,
+    allowByLine: allowByLine,
+    forceByLine: forceByLine,
     wallAxes: wallAxes,
   ),
 );
@@ -37,12 +55,18 @@ class _ElementOffsetDialog extends StatefulWidget {
   final String unitSymbol;
   final double? initialDistance;
   final bool? initialCopy;
+  final bool initialByLine;
+  final bool allowByLine;
+  final bool forceByLine;
   final bool wallAxes;
   const _ElementOffsetDialog({
     required this.unitToMeters,
     required this.unitSymbol,
     this.initialDistance,
     this.initialCopy,
+    required this.initialByLine,
+    required this.allowByLine,
+    required this.forceByLine,
     required this.wallAxes,
   });
   @override
@@ -52,6 +76,7 @@ class _ElementOffsetDialog extends StatefulWidget {
 class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
   final controller = TextEditingController();
   bool copy = true;
+  bool byLine = false;
 
   @override
   void initState() {
@@ -67,6 +92,7 @@ class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
     if (widget.initialCopy != null) {
       copy = widget.initialCopy!;
     }
+    byLine = widget.forceByLine || (widget.allowByLine && widget.initialByLine);
   }
 
   @override
@@ -88,7 +114,9 @@ class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
     void submit() {
       final metres = _validMetres();
       if (metres != null) {
-        Navigator.of(context).pop(BimElementOffsetOptions(metres, copy));
+        Navigator.of(context).pop(
+          BimElementOffsetOptions(metres, copy, byLine: byLine),
+        );
       }
     }
 
@@ -145,7 +173,7 @@ class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
                 keyboardType: TextInputType.none,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  labelText: widget.wallAxes
+                  labelText: widget.wallAxes && !byLine
                       ? l.architectWallAxisSpacing
                       : l.bimOffsetDistance,
                   suffixText: widget.unitSymbol,
@@ -164,14 +192,53 @@ class _ElementOffsetDialogState extends State<_ElementOffsetDialog> {
                   );
                 }),
               ),
-              CheckboxListTile(
-                key: const ValueKey('architect-offset-copy'),
-                value: copy,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(l.bimOffsetCopy),
-                onChanged: (v) => setState(() => copy = v ?? true),
+              const SizedBox(height: 4),
+              Material(
+                color: copy
+                    ? Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer.withValues(alpha: 0.35)
+                    : Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(
+                    color: copy
+                        ? Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.6)
+                        : Theme.of(context).dividerColor,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: CheckboxListTile(
+                  key: const ValueKey('architect-offset-copy'),
+                  value: copy,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  visualDensity: VisualDensity.compact,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    l.bimOffsetCopy,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => copy = v ?? true),
+                ),
               ),
+              if (widget.allowByLine || widget.forceByLine)
+                CheckboxListTile(
+                  key: const ValueKey('architect-offset-by-line'),
+                  value: byLine,
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(l.bimOffsetByLine),
+                  onChanged: widget.forceByLine
+                      ? null
+                      : (v) => setState(() => byLine = v ?? false),
+                ),
             ],
           ),
         ),

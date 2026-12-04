@@ -545,6 +545,7 @@ class ArchitectProject {
   final List<ArchitectSection> sections;
   final ArchitectSectionVisibility sectionVisibility;
   final List<ArchitectElevation> elevations;
+  final List<ArchitectElevationMarker> elevationMarkers3d;
   final ArchitectNorthSymbol? northSymbol;
   final Map<String, int> slabCompositionNumbers;
   final bool showDecorativeOnPlan;
@@ -583,6 +584,7 @@ class ArchitectProject {
     this.sections = const [],
     this.sectionVisibility = const ArchitectSectionVisibility(),
     this.elevations = const [],
+    this.elevationMarkers3d = const [],
     this.northSymbol,
     this.slabCompositionNumbers = const {},
     this.showDecorativeOnPlan = false,
@@ -1079,6 +1081,7 @@ class ArchitectProject {
     List<ArchitectSection>? sections,
     ArchitectSectionVisibility? sectionVisibility,
     List<ArchitectElevation>? elevations,
+    List<ArchitectElevationMarker>? elevationMarkers3d,
     ArchitectNorthSymbol? northSymbol,
     bool clearNorthSymbol = false,
     Map<String, int>? slabCompositionNumbers,
@@ -1119,6 +1122,7 @@ class ArchitectProject {
     sections: sections ?? this.sections,
     sectionVisibility: sectionVisibility ?? this.sectionVisibility,
     elevations: elevations ?? this.elevations,
+    elevationMarkers3d: elevationMarkers3d ?? this.elevationMarkers3d,
     northSymbol: clearNorthSymbol ? null : northSymbol ?? this.northSymbol,
     slabCompositionNumbers:
         slabCompositionNumbers ?? this.slabCompositionNumbers,
@@ -1167,6 +1171,8 @@ class ArchitectProject {
     'sections': sections.map((a) => a.toJson()).toList(),
     'sectionVisibility': sectionVisibility.toJson(),
     'elevations': elevations.map((a) => a.toJson()).toList(),
+    if (elevationMarkers3d.isNotEmpty)
+      'elevationMarkers3d': elevationMarkers3d.map((m) => m.toJson()).toList(),
     if (northSymbol != null) 'northSymbol': northSymbol!.toJson(),
     'slabCompositionNumbers': slabCompositionNumbers,
     if (showDecorativeOnPlan) 'showDecorativeOnPlan': true,
@@ -1259,6 +1265,9 @@ class ArchitectProject {
           (a) =>
               ArchitectElevation.fromJson(Map<String, dynamic>.from(a as Map)),
         )
+        .toList(),
+    elevationMarkers3d: (json['elevationMarkers3d'] as List? ?? [])
+        .map((m) => ArchitectElevationMarker.fromJson(m as Map<String, dynamic>))
         .toList(),
     northSymbol: json['northSymbol'] == null
         ? null

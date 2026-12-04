@@ -28,9 +28,11 @@ import 'architect_elements_painter_helper.dart';
 import 'architect_polygon_painter.dart';
 import '../models/architect_elements.dart';
 import 'architect_grid_axis_painter_helper.dart';
+import 'architect_line_pattern.dart';
 import 'architect_zone_painter_helper.dart';
 import 'architect_scene_geometry.dart';
 import 'architect_wall_network.dart';
+import 'architect_wall_arc_guide.dart';
 import 'architect_wall_exterior_painter.dart';
 import 'architect_wall_layers.dart';
 import 'architect_wall_hatch.dart';
@@ -86,6 +88,7 @@ enum ArchitectTool {
   drag,
   axis,
   zone,
+  apartment,
   zoneTable,
   wall,
   door,
@@ -143,6 +146,8 @@ enum ArchitectTool {
 
   bool get usesComponent => this == component || this == services;
 
+  bool get isZoneTool => this == zone || this == apartment;
+
   bool get isUnderlayTool => this == cadUnderlay || this == rasterUnderlay;
 
   bool get isDecorativeTool =>
@@ -184,6 +189,9 @@ class Architect2dPainter extends CustomPainter {
   final bool activeWallCurved;
   final Offset? activeDraftStart;
   final Offset? activeDraftEnd;
+  final ArchitectLineEndCap activeLeaderArrowStyle;
+  final double activeLeaderArrowSize;
+  final RoofSlopeDirection activeRoofSlopeDirection;
   final ArchitectCadPrimitive? activeEllipsePreview;
   final ArchitectStair? stairPreview;
   final double activeWallThickness;
@@ -247,6 +255,7 @@ class Architect2dPainter extends CustomPainter {
   final Offset? axisDraftStart;
   final Offset? axisDraftEnd;
   final String? axisDraftSnapLabel;
+  final bool drawAxisNeighborLabels;
 
   // Point-by-point zone drafting
   final List<Offset> zoneDraftingPoints;
@@ -291,6 +300,8 @@ class Architect2dPainter extends CustomPainter {
   final String? Function(String)? localizeSnap;
   final bool polygonEditInvalid;
   final int? polygonEditHoleIndex;
+  final String? polygonEditId;
+  final String? newPointTargetId;
   final (Offset, Offset)? polygonLeaderLine;
   final double handleOffsetLength;
   final (Offset, Offset)? wallEndpointLeaderLine;
@@ -343,6 +354,9 @@ class Architect2dPainter extends CustomPainter {
     this.activeWallCurved = false,
     this.activeDraftStart,
     this.activeDraftEnd,
+    this.activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled,
+    this.activeLeaderArrowSize = 2.5,
+    this.activeRoofSlopeDirection = RoofSlopeDirection.downslope,
     this.activeEllipsePreview,
     this.stairPreview,
     this.activeWallThickness = 0.25,
@@ -398,6 +412,7 @@ class Architect2dPainter extends CustomPainter {
     this.axisDraftStart,
     this.axisDraftEnd,
     this.axisDraftSnapLabel,
+    this.drawAxisNeighborLabels = true,
     this.zoneDraftingPoints = const [],
     this.zoneDraftingCandidate,
     this.zoneOrthoGuide,
@@ -429,6 +444,8 @@ class Architect2dPainter extends CustomPainter {
     this.landscapeTool,
     this.polygonEditInvalid = false,
     this.polygonEditHoleIndex,
+    this.polygonEditId,
+    this.newPointTargetId,
     this.polygonLeaderLine,
     this.handleOffsetLength = 50.0,
     this.wallEndpointLeaderLine,
@@ -754,7 +771,11 @@ class Architect2dPainter extends CustomPainter {
       }
       for(final id in newPointCandidate != null ? const <String>[]
           : selectionPreviewActive?selectionPreviewIds:selectedElementIds) {
-        final outline=ArchitectSelection.outline(project,id);
+        final outline = ArchitectSelection.outline(
+          project,
+          id,
+          renderScale: zoomScale,
+        );
         if(selectionPreviewActive && selectionPreviewAddedIds.contains(id)) {
           ArchitectSelectionPainter.preview(canvas,outline,zoomScale,palette);
         } else {
@@ -763,7 +784,13 @@ class Architect2dPainter extends CustomPainter {
       }
       if(selectionPreviewActive) {
         for(final id in selectionPreviewRemovedIds) {
-          ArchitectSelectionPainter.preview(canvas,ArchitectSelection.outline(project,id),zoomScale,palette,removed:true);
+          ArchitectSelectionPainter.preview(
+            canvas,
+            ArchitectSelection.outline(project, id, renderScale: zoomScale),
+            zoomScale,
+            palette,
+            removed: true,
+          );
         }
       }
       ArchitectElementsPainterHelper.drawActiveElementsDrafting(
@@ -823,6 +850,7 @@ class Architect2dPainter extends CustomPainter {
         zoomScale: zoomScale,
         palette: palette,
         visibleRect: viewport?.visibleRect,
+        drawLabels: drawAxisNeighborLabels,
       );
       if (activeTool == ArchitectTool.hatch && slabDraftPoints.length >= 2 &&
           (slabCandidatePoint != null || slabDraftPoints.length >= 3)) {
@@ -1514,7 +1542,11 @@ class Architect2dPainter extends CustomPainter {
       if (roof.id == targetId) { polygon = roof.points; holes = roof.holes; }
     }
     for (final zone in _project.activeStorey.zones) {
-      if (zone.id == targetId && !zone.isAutoBoundary) polygon = zone.polygon;
+      if (zone.id == targetId &&
+          !zone.isAutoBoundary &&
+          (zone.id == polygonEditId || zone.id == newPointTargetId)) {
+        polygon = zone.polygon;
+      }
     }
     for (final opening in _project.activeStorey.openings) {
       if (opening.id == targetId) polygon = opening.boundary;
@@ -1755,7 +1787,7 @@ class Architect2dPainter extends CustomPainter {
   }
 
   void _drawZoneDrafting(Canvas canvas) {
-    if (activeTool == ArchitectTool.zone && zoneDraftingPoints.isNotEmpty) {
+    if (activeTool.isZoneTool && zoneDraftingPoints.isNotEmpty) {
       ArchitectElementsPainterHelper.drawSlabDrafting(
         canvas: canvas,
         points: zoneDraftingPoints,
@@ -2394,7 +2426,9 @@ class Architect2dPainter extends CustomPainter {
         (activeTool == ArchitectTool.wall ||
             activeTool == ArchitectTool.cadLine ||
             activeTool == ArchitectTool.select ||
-            activeTool == ArchitectTool.dimension)) {
+            activeTool == ArchitectTool.dimension ||
+            activeTool == ArchitectTool.level ||
+            activeTool == ArchitectTool.terrain)) {
       // Exact aim point sits at the tip, ahead of the offset pointer/ruler.
       final aim = activeDraftEnd ?? cursorPosition!;
       canvas.drawCircle(
@@ -2574,7 +2608,7 @@ class Architect2dPainter extends CustomPainter {
         selectedElementId: columnPreview!.id,
       );
     }
-    if (activeTool == ArchitectTool.zone &&
+    if (activeTool.isZoneTool &&
         activeDraftStart != null &&
         activeDraftEnd != null) {
       ArchitectZonePainterHelper.drawActiveZoneDrag(
@@ -2642,7 +2676,24 @@ class Architect2dPainter extends CustomPainter {
       );
       canvas.drawCircle(p2, 2 / draftingScale, Paint()..color = Colors.cyanAccent);
       // The interactive overlay owns the rise/radius dimension for arc drafts.
-      if (activeWallCurved || activeWallArcEnd != null) return;
+      if (activeWallCurved || activeWallArcEnd != null) {
+        if (activeWallArcEnd != null) {
+          final arc = ArchitectWallArc(p1, p2, wall.arcBulge);
+          ArchitectWallArcGuide.paint(
+            canvas,
+            p1: p1,
+            p2: p2,
+            chordMid: arc.chordMidpoint,
+            apex: arc.midpoint,
+            fallbackTarget: activeDraftEnd,
+            isCurved: wall.isCurved,
+            unitScale: 1 / zoomScale,
+            chordColor: const Color(0xAA00E5FF),
+            arrowColor: const Color(0xFF00E5FF),
+          );
+        }
+        return;
+      }
       // Keep a single target marker and a length-only badge outside the body.
       final textSpan = TextSpan(
         text: project.formatLength(wall.length),
@@ -2711,6 +2762,21 @@ class Architect2dPainter extends CustomPainter {
           zoomScale: zoomScale,
           dimensionScale: _project.dimensionScale,
         );
+        if (activeWallArcEnd != null) {
+          final arc = ArchitectWallArc(p1, p2, bulge);
+          ArchitectWallArcGuide.paint(
+            canvas,
+            p1: p1,
+            p2: p2,
+            chordMid: arc.chordMidpoint,
+            apex: arc.midpoint,
+            fallbackTarget: activeDraftEnd,
+            isCurved: bulge.abs() > 1e-6,
+            unitScale: 1 / zoomScale,
+            chordColor: const Color(0xAA00E5FF),
+            arrowColor: const Color(0xFF00E5FF),
+          );
+        }
       }
     }
 
@@ -2738,9 +2804,12 @@ class Architect2dPainter extends CustomPainter {
           id: 'leader-preview',
           position: p2,
           text: '',
+          bordered: true,
           hasLeader: true,
           leaderArrowPoint: p1,
           leaderLandingPoint: p2,
+          leaderArrowStyle: activeLeaderArrowStyle,
+          leaderArrowSize: activeLeaderArrowSize,
           leaderLandingLength: 0.30,
         );
         ArchitectElementsPainterHelper.drawAnnotations(
@@ -2753,14 +2822,15 @@ class Architect2dPainter extends CustomPainter {
     }
 
     if (activeTool == ArchitectTool.roofSlope && cursorPosition != null) {
+      var matchedRoof = false;
       for (final plane in _project.activeStorey.roofs) {
         if (plane.containsPoint(cursorPosition!)) {
           final arrow = ArchitectRoofSlopeArrow(
             id: 'preview-arrow',
             roofPlaneId: plane.id,
             position: cursorPosition!,
-            direction: RoofSlopeDirection.downslope,
-            format: RoofSlopeFormat.percent,
+            direction: activeRoofSlopeDirection,
+            format: RoofSlopeFormat.both,
           );
           ArchitectRoofPainterHelper.drawPlacedSlopeArrow(
             canvas: canvas,
@@ -2769,7 +2839,30 @@ class Architect2dPainter extends CustomPainter {
             scale: zoomScale,
             color: const Color(0xFF00E5FF),
           );
+          matchedRoof = true;
           break;
+        }
+      }
+      if (!matchedRoof) {
+        for (final pathway in _project.activeStorey.pathways) {
+          if (pathway.containsPoint(cursorPosition!)) {
+            final arrow = ArchitectRoofSlopeArrow(
+              id: 'preview-arrow',
+              roofPlaneId: pathway.id,
+              position: cursorPosition!,
+              direction: activeRoofSlopeDirection,
+              format: RoofSlopeFormat.both,
+            );
+            ArchitectRoofPainterHelper.drawPathwaySlopeArrow(
+              canvas: canvas,
+              pathway: pathway,
+              arrow: arrow,
+              project: _project,
+              scale: zoomScale,
+              color: const Color(0xFF00E5FF),
+            );
+            break;
+          }
         }
       }
     }
@@ -2853,19 +2946,15 @@ class Architect2dPainter extends CustomPainter {
     Paint paint,
     double zoomScale,
   ) {
-    final diff = p2 - p1;
-    final totalLen = diff.distance;
-    if (totalLen <= 0.0001) return;
-    final dir = diff / totalLen;
     final effectiveScale = math.max(zoomScale, minDraftingScale);
-    final dashLen = 8.0 / effectiveScale;
-    final gapLen = 5.0 / effectiveScale;
-    double current = 0.0;
-    while (current < totalLen) {
-      final next = math.min(current + dashLen, totalLen);
-      canvas.drawLine(p1 + dir * current, p1 + dir * next, paint);
-      current += dashLen + gapLen;
-    }
+    ArchitectLinePattern.drawLine(
+      canvas,
+      p1,
+      p2,
+      paint,
+      [8.0 / effectiveScale, 5.0 / effectiveScale],
+      clip: canvas is! ArchitectVectorCanvas,
+    );
   }
 
 // === SECTION: [SEC-10-CORE] CORE OPERATIONS & HELPERS ===
@@ -2887,6 +2976,8 @@ class Architect2dPainter extends CustomPainter {
         selectedZoneId != oldDelegate.selectedZoneId ||
         selectedAxisId != oldDelegate.selectedAxisId ||
         selectedElementId != oldDelegate.selectedElementId ||
+        polygonEditId != oldDelegate.polygonEditId ||
+        newPointTargetId != oldDelegate.newPointTargetId ||
         !setEquals(selectedElementIds, oldDelegate.selectedElementIds) ||
         activeOvershoot != oldDelegate.activeOvershoot ||
         showUpperOverhangs != oldDelegate.showUpperOverhangs ||

@@ -32,6 +32,7 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
     ArchitectTool.component => l.architectToolComponent,
     ArchitectTool.services => l.architectServiceBodies,
     ArchitectTool.zone => l.architectToolZone,
+    ArchitectTool.apartment => l.architectToolApartment,
     ArchitectTool.dimension => l.architectToolDimension,
     ArchitectTool.level => l.architectToolLevel,
     ArchitectTool.text => l.architectToolText,

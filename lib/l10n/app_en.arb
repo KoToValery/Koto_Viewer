@@ -2720,8 +2720,10 @@
   "@architectResetView": { "description": "Reset camera view action" },
   "architectCreateProject": "Create Project",
   "@architectCreateProject": { "description": "Button to create architectural project" },
-  "architectToolZone": "Zones",
-  "@architectToolZone": { "description": "Functional zones tool" },
+  "architectToolZone": "Rooms",
+  "@architectToolZone": { "description": "Rooms zone tool" },
+  "architectToolApartment": "Apartments",
+  "@architectToolApartment": { "description": "Apartment zone boundary tool" },
   "architectZoneDragPrompt": "Drag to draw room zone",
   "@architectZoneDragPrompt": { "description": "Guidance prompt when zone tool is active" },
   "architectZoneDrawPrompt": "Points → close",
@@ -2934,7 +2936,7 @@
   "@architectZoneTablePendingHint": { "description": "Hint shown while room schedule table placement is pending" },
   "architectZoneContextMenu": "Room Options",
   "@architectZoneContextMenu": { "description": "Title for room zone context menu" },
-  "architectZoneEditContour": "Edit Contour",
+  "architectZoneEditContour": "Edit",
   "@architectZoneEditContour": { "description": "Menu action to edit room zone contour" },
   "architectZonePresetsDialogTitle": "Room presets",
   "@architectZonePresetsDialogTitle": { "description": "Title for predefined room types dialog" },
@@ -3147,8 +3149,12 @@
   "@architectRoofSlopeBoth": { "description": "Roof slope in degrees and percent" },
   "architectRoofSlopeReverse": "Reverse Direction",
   "@architectRoofSlopeReverse": { "description": "Reverse slope arrow direction" },
-  "architectRoofSlopeHint": "Tap on a roof plane to place a slope arrow",
-  "@architectRoofSlopeHint": { "description": "Hint to place roof slope arrow" },
+  "architectRoofSlopeDownslope": "Downslope",
+  "@architectRoofSlopeDownslope": { "description": "Slope arrow pointing downslope along fall" },
+  "architectRoofSlopeUpslope": "Upslope",
+  "@architectRoofSlopeUpslope": { "description": "Slope arrow pointing upslope towards ridge" },
+  "architectRoofSlopeHint": "Tap on a roof plane or pathway to place a slope arrow",
+  "@architectRoofSlopeHint": { "description": "Hint to place roof/pathway slope arrow" },
   "architectEllipseMajorRadius": "Major Radius",
   "@architectEllipseMajorRadius": { "description": "Ellipse major radius" },
   "architectEllipseMinorRadius": "Minor Radius",
@@ -4544,6 +4550,10 @@
   "@cad3dPan": {"description": "3D pan navigation tooltip"},
   "cad3dWalk": "Walk",
   "@cad3dWalk": {"description": "3D walkthrough navigation tooltip"},
+  "cad3dFirstPoint": "First point",
+  "@cad3dFirstPoint": {"description": "First point status in the 3D distance tool"},
+  "cad3dSecondPoint": "Second point",
+  "@cad3dSecondPoint": {"description": "Second point status in the 3D distance tool"},
   "cad3dNativeDepthOn": "Accelerated 3D",
   "@cad3dNativeDepthOn": {"description": "Prefer GPU texture rendering with native depth fallback"},
   "cad3dNativeDepthOff": "Compatibility mode",
@@ -4669,6 +4679,10 @@
   "wallArcPickThrough": "Set h and arc direction",
   "wallArcInvalidRadius": "Radius is too small for this wall.",
   "wallArcPickStart": "Pick the start of the arc",
+  "wallArcFlipDirection": "Flip curve",
+  "@wallArcFlipDirection": {"description": "Action label to reverse an arc curve to the opposite side"},
+  "wallArcFlipDirectionTooltip": "Reverse curve direction to the opposite side",
+  "@wallArcFlipDirectionTooltip": {"description": "Tooltip explaining that reversing flips the curve to the opposite side of the chord"},
   "wallPlinthEnabled": "Enabled",
   "wallArcMode": "Arc",
   "architectZonePresets": "Zone presets",
@@ -5151,7 +5165,9 @@
   "bimGroupDone": "Done",
   "bimGroupLabel": "Group",
   "bimOffsetDistance": "Distance",
-  "bimOffsetCopy": "Copy",
+  "bimOffsetCopy": "Create copy (keep original)",
+  "bimOffsetByLine": "Offset by line",
+  "@bimOffsetByLine": { "description": "Option to offset selected elements relative to a picked reference line" },
   "bimOffsetSide": "Pick a side",
   "bimOffsetInvalid": "Cannot offset. Check the selection, distance and side.",
   "bimOffsetHelp": "Enter a distance and pick a side. Copy creates parallel elements; uncheck it to change the selection. Connected segments meet at shared corners. Openings in closed contours stay in place. Copying a whole group creates a new group; copies made while editing a group stay in it. For branched chains or groups containing text and symbols, use Edit group to select applicable segments without branches. For walls, the distance is measured between core axes, independently of the drawing reference.",
@@ -6364,6 +6380,10 @@
   "architectLevelSymbol": "Symbol",
   "architectLevelPlan": "Plan",
   "architectLevelElevation": "Elevation / section",
+  "architectLevelElevationFilled": "Filled triangle",
+  "architectLevelHalfFilled": "Half-filled triangle",
+  "architectLevelTarget": "Target quadrants",
+  "architectLevelDiamond": "Benchmark diamond",
   "architectInheritProject": "Use project setting",
   "architectPrecision": "Decimal places",
   "architectTextPaperHeight": "Text height (mm on paper)",
@@ -6377,6 +6397,7 @@
   "architectTextBold": "Bold",
   "architectTextItalic": "Italic",
   "architectTextUnderline": "Underline",
+  "architectTextBorder": "Border line",
   "architectPolylineClose": "Close contour",
   "architectPolylineOpen": "Open contour",
   "architectPolylineEdge": "Move segment",
@@ -8194,5 +8215,57 @@
     "placeholders": {
       "count": { "type": "int" }
     }
+  },
+  "architect3dSpotZHint": "Tap Spot Z to edit, or tap terrain to add",
+  "@architect3dSpotZHint": {
+    "description": "Status hint in 3D view when Spot Z editing mode is active"
+  },
+  "architect3dSpotZMoveHint": "Tap terrain to move Spot Z",
+  "@architect3dSpotZMoveHint": {
+    "description": "Status hint in 3D view while picking a new terrain position for a Spot Z point"
+  },
+  "architect3dLevelMoveHint": "Tap 3D surface to move level mark",
+  "@architect3dLevelMoveHint": {
+    "description": "Status hint in 3D view while picking a new 3D surface point for an elevation mark"
+  },
+  "architectAxisAutoAlignExtents": "Align Extents",
+  "@architectAxisAutoAlignExtents": {
+    "description": "Toggle for aligning parallel grid axis extents"
+  },
+  "architectAxisAutoAlignExtentsHelp": "Automatically align parallel axis extents",
+  "@architectAxisAutoAlignExtentsHelp": {
+    "description": "Tooltip for toggling automatic extent alignment of parallel axes"
+  },
+  "architectAxisAlignPromptTitle": "Align Axis?",
+  "@architectAxisAlignPromptTitle": {
+    "description": "Title of confirmation prompt after drawing a new grid axis"
+  },
+  "architectAxisAlignPromptMessage": "Align the new axis extents with parallel axes?",
+  "@architectAxisAlignPromptMessage": {
+    "description": "Message asking whether to align a newly drawn axis to parallel axes"
+  },
+  "architectAxisAlignConfirm": "Align",
+  "@architectAxisAlignConfirm": {
+    "description": "Confirm button to align newly drawn axis extents"
+  },
+  "architectAxisKeepDrawn": "Keep",
+  "@architectAxisKeepDrawn": {
+    "description": "Button to keep newly drawn axis extents as drawn"
+  },
+  "architectAxisDistance": "Axis Distance",
+  "@architectAxisDistance": {
+    "description": "Title for editing dynamic distance between parallel axes"
+  },
+  "architectAxisBubbleStart": "Start Bubble",
+  "@architectAxisBubbleStart": {
+    "description": "Toggle for showing bubble at axis start"
+  },
+  "architectAxisBubbleEnd": "End Bubble",
+  "@architectAxisBubbleEnd": {
+    "description": "Toggle for showing bubble at axis end"
+  },
+  "architectAxesFromWalls": "From Walls",
+  "@architectAxesFromWalls": {
+    "description": "Short label for generating axes from wall cores"
   }
 }

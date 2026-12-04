@@ -53,7 +53,11 @@ class ArchitectGridAxisTool extends ChangeNotifier {
   double _offsetDistanceMeters = 3.0;
   double _currentOffsetSign = 1.0;
 
+  // Global Auto-Align Extents State
+  bool _autoAlignExtents = true;
+
   // Getters
+  bool get autoAlignExtents => _autoAlignExtents;
   bool get isDrafting => _isDrafting;
   Offset? get draftStart => _draftStart;
   Offset? get draftEnd => _draftEnd;
@@ -83,6 +87,14 @@ class ArchitectGridAxisTool extends ChangeNotifier {
     if (_selectedAxisId == null) return null;
     return project.gridAxes.where((a) => a.id == _selectedAxisId).firstOrNull;
   }
+
+  void setAutoAlignExtents(bool value) {
+    if (_autoAlignExtents == value) return;
+    _autoAlignExtents = value;
+    notifyListeners();
+  }
+
+  void toggleAutoAlignExtents() => setAutoAlignExtents(!_autoAlignExtents);
 
   // === SECTION: HIT TESTING & SELECTION ===
 
@@ -214,15 +226,8 @@ class ArchitectGridAxisTool extends ChangeNotifier {
       }
     }
 
-    final raw = StructuralGridAxis(
-      id: 'preview',
-      name: '',
-      start: _draftAnchor!,
-      end: candidate,
-    );
-    final aligned = alignNewAxis(raw, project.gridAxes);
-    _draftStart = aligned.start;
-    _draftEnd = aligned.end;
+    _draftStart = _draftAnchor;
+    _draftEnd = candidate;
     _draftSnapLabel = label;
     notifyListeners();
   }
@@ -231,6 +236,7 @@ class ArchitectGridAxisTool extends ChangeNotifier {
     required ArchitectProject project,
     required bool isBulgarian,
     double parallelToleranceRad = .01,
+    bool alignExtents = false,
   }) {
     if (!_isDrafting || _draftStart == null || _draftEnd == null) {
       cancelDrafting();
@@ -261,12 +267,13 @@ class ArchitectGridAxisTool extends ChangeNotifier {
       bubbleAtEnd: true,
     );
 
-    // Auto-align extents if a parallel axis exists
-    final alignedAxis = alignNewAxis(
-      rawAxis,
-      project.gridAxes,
-      toleranceRad: parallelToleranceRad,
-    );
+    final alignedAxis = alignExtents
+        ? alignNewAxis(
+            rawAxis,
+            project.gridAxes,
+            toleranceRad: parallelToleranceRad,
+          )
+        : rawAxis;
 
     final updatedAxes = resequenceAxes([
       ...project.gridAxes,
@@ -323,7 +330,13 @@ class ArchitectGridAxisTool extends ChangeNotifier {
             end: _moveOriginalAxis!.end + _moveCurrentDelta!,
           )
         : null;
-    return reference == null ? axes : alignParallelAxes(axes, reference);
+    if (reference == null) return axes;
+    if (!_autoAlignExtents) {
+      return [
+        for (final axis in axes) axis.id == reference.id ? reference : axis,
+      ];
+    }
+    return alignParallelAxes(axes, reference);
   }
 
   (ArchitectProject, StructuralGridAxis)? placeOnWall({
@@ -355,6 +368,7 @@ class ArchitectGridAxisTool extends ChangeNotifier {
       project: project,
       isBulgarian: isBulgarian,
       parallelToleranceRad: 1e-8,
+      alignExtents: _autoAlignExtents,
     );
   }
 
@@ -482,7 +496,12 @@ class ArchitectGridAxisTool extends ChangeNotifier {
       cancelHandleDrag();
       return null;
     }
-    final newAxes = alignParallelAxes(project.gridAxes, updated);
+    final newAxes = _autoAlignExtents
+        ? alignParallelAxes(project.gridAxes, updated)
+        : [
+            for (final axis in project.gridAxes)
+              axis.id == updated.id ? updated : axis,
+          ];
     _isDraggingHandle = false;
     _draggedAxisSnapshot = null;
     _handleOriginalAxis = null;
@@ -522,7 +541,10 @@ class ArchitectGridAxisTool extends ChangeNotifier {
         _moveOriginalAxis == null) {
       return;
     }
-    final rawDelta = rawModelPoint - _moveStartPoint!;
+    // Lock normal drag to move strictly parallel to the axis's current line.
+    final normal = _moveOriginalAxis!.normal;
+    final rawOffset = rawModelPoint - _moveStartPoint!;
+    final rawDelta = normal * ArchitectAxisGeometry.dot(rawOffset, normal);
     final wallSnap = magnetic
         ? ArchitectAxisGeometry.snapToWall(
             axis: _moveOriginalAxis!,
@@ -559,7 +581,12 @@ class ArchitectGridAxisTool extends ChangeNotifier {
       end: orig.end + delta,
     );
 
-    final updatedAxes = alignParallelAxes(project.gridAxes, movedAxis);
+    final updatedAxes = _autoAlignExtents
+        ? alignParallelAxes(project.gridAxes, movedAxis)
+        : [
+            for (final axis in project.gridAxes)
+              axis.id == movedAxis.id ? movedAxis : axis,
+          ];
     final resequenced = resequenceAxes(updatedAxes, isBulgarian);
 
     _isMovingAxis = false;
@@ -614,7 +641,10 @@ class ArchitectGridAxisTool extends ChangeNotifier {
 
   /// Aligns extents of all parallel groups across the project.
   ArchitectProject alignAllAxes(ArchitectProject project, bool isBulgarian) {
-    final aligned = ProjectGridAxes.alignExtents(project.gridAxes);
+    final aligned = ProjectGridAxes.alignExtents(
+      project.gridAxes,
+      automaticOnly: false,
+    );
     final resequenced = resequenceAxes(aligned, isBulgarian);
     notifyListeners();
     return project.copyWithGridAxes(resequenced);

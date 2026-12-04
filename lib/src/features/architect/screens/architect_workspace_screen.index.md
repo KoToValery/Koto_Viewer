@@ -95,6 +95,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab on-canvas angle constraint |
 | [TAG:VIEW_3D] | 3D viewport and publication preview |
 | [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. `build3dOpeningSettings` also shows the 2D palette settings for picked doors and windows. |
+| [TAG:VIEW_3D_LEVELS] | `_place3dLevel` commits a level mark at the snapped 3D coordinates with model history and autosave. The viewport owns the two-point distance tool and delegates edge snapping and the offset pointer to `Cad3DViewport`. |
 
 ## 3. Tool archetypes and reference flows
 
@@ -492,6 +493,14 @@ snaps and never enter the wall distance checkpoint.
 to the same live contour preview and keypad confirmation. The keypad keeps any
 staged roof edit as its starting geometry and commits it through the normal
 geometry command, history and autosave when confirmed.
+
+Zone and Apartment selection show the selected outline. `_handleRadialAction`
+starts contour Edit with `_enterPolygonEditing`, which enables the shared
+polygon grips and edge dimensions. For automatic zones, Edit enables a manual
+contour in `editPreview`. `_commitActiveHandleDrag` stages valid changes on
+release, and Apply publishes them. Selecting another element or cancelling
+discards the preview. See `architect_zone_modes_test.dart` for touch and mouse
+coverage.
 
 ### Project snapshots and editable underlay crops
 

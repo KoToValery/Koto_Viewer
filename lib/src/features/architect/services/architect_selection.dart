@@ -1,6 +1,8 @@
 import 'architect_ellipse_geometry.dart';
 import 'architect_spline_geometry.dart';
 import '../rendering/architect_annotation_layout.dart';
+import '../rendering/architect_elements_painter_helper.dart';
+import '../rendering/architect_roof_painter_helper.dart';
 import '../widgets/architect_elevation_labels.dart';
 import '../models/architect_contour.dart';
 import 'architect_roof_drainage_geometry.dart';
@@ -77,7 +79,7 @@ class ArchitectSelection {
       final list = entry.value as List;
       for (final e in list.cast<Map<String, dynamic>>()) {
         yield e;
-        for (final key in ['doors', 'windows']) {
+        for (final key in ['doors', 'windows', 'slopeArrows']) {
           for (final opening in (e[key] as List? ?? [])) {
             yield opening as Map<String, dynamic>;
           }
@@ -138,7 +140,8 @@ class ArchitectSelection {
       fields['clearHeight'] = (e['clearHeight'] as num?)?.toDouble() ?? 2.60;
       fields['targetArea'] = (e['targetArea'] as num?)?.toDouble() ?? 0;
     }
-    if (e.containsKey('referenceLine') ||
+    final isWall = project.activeStorey.walls.any((w) => w.id == id);
+    if (isWall ||
         project.activeStorey.columns.any((c) => c.id == id) ||
         project.activeStorey.beams.any((b) => b.id == id)) {
       fields['baseOffset'] = (e['baseOffset'] as num?)?.toDouble() ?? 0.0;
@@ -146,7 +149,7 @@ class ArchitectSelection {
     if (project.activeStorey.beams.any((b) => b.id == id)) {
       fields['slopeDegrees'] = (e['slopeDegrees'] as num?)?.toDouble() ?? 0.0;
     }
-    if (e.containsKey('referenceLine')) {
+    if (isWall) {
       final wall = ArchitectWall.fromJson(e);
       if (wall.isCurved) fields['arcRadius'] = wall.arc!.radius;
       fields['coreThickness'] = wall.coreThickness;
@@ -165,6 +168,24 @@ class ArchitectSelection {
           a,
           project: project,
         ).getBounds();
+    }
+    for (final r in s.roofs) {
+      for (final arrow in r.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.slopeArrowBounds(r, arrow);
+        }
+      }
+    }
+    for (final p in s.pathways) {
+      for (final arrow in p.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.pathwaySlopeArrowBounds(
+            p,
+            arrow,
+            project: project,
+          );
+        }
+      }
     }
     for (final axis in project.gridAxes) {
       if (axis.id == id) {
@@ -212,7 +233,21 @@ class ArchitectSelection {
     }
     for (final d in s.dimensions) {
       if (d.id == id) {
+        if (d.isCurved && d.arc != null) {
+          return ArchitectSceneGeometry.boundsOf([
+            for (var i = 0; i <= 16; i++) d.arcPointAt(i / 16),
+          ]).inflate(.02);
+        }
         return Rect.fromPoints(d.lineStart, d.lineEnd).inflate(.02);
+      }
+    }
+    for (final m in s.elevationMarkers) {
+      if (m.id == id) {
+        return ArchitectElementsPainterHelper.elevationMarkerBounds(
+          m,
+          storey: s,
+          project: project,
+        );
       }
     }
     for (final sec in project.sections) {
@@ -268,11 +303,20 @@ class ArchitectSelection {
 
   static Path columnOutline(ArchitectColumn column) => column.outlinePath();
 
-  static Path outline(ArchitectProject project, String id) {
+  static Path outline(
+    ArchitectProject project,
+    String id, {
+    double renderScale = 1,
+  }) {
     final s = project.activeStorey;
     for (final a in s.annotations) {
-      if (a.id == id)
-        return ArchitectAnnotationLayout.outline(a, project: project);
+      if (a.id == id) {
+        return ArchitectAnnotationLayout.outline(
+          a,
+          project: project,
+          renderScale: renderScale,
+        );
+      }
     }
 
     final path = Path();
@@ -288,6 +332,14 @@ class ArchitectSelection {
     }
     for (final d in s.dimensions) {
       if (d.id == id) {
+        if (d.isCurved && d.arc != null) {
+          final arc = d.arc!;
+          return path..addArc(
+            Rect.fromCircle(center: arc.center, radius: d.arcRadius),
+            arc.startAngle,
+            arc.sweep,
+          );
+        }
         return path
           ..moveTo(d.lineStart.dx, d.lineStart.dy)
           ..lineTo(d.lineEnd.dx, d.lineEnd.dy);
@@ -326,6 +378,15 @@ class ArchitectSelection {
       if (slab.id == id) return ArchitectContour.path(slab.polygon, slab.holes);
     }
     for (final roof in s.roofs) {
+      for (final arrow in roof.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.slopeArrowOutline(
+            roof,
+            arrow,
+            scale: renderScale,
+          );
+        }
+      }
       if (roof.id == id) {
         return Path.combine(
           PathOperation.union,
@@ -348,6 +409,16 @@ class ArchitectSelection {
       if (stair.id == id) return stair.plan.path;
     }
     for (final pathway in s.pathways) {
+      for (final arrow in pathway.slopeArrows) {
+        if (arrow.id == id) {
+          return ArchitectRoofPainterHelper.pathwaySlopeArrowOutline(
+            pathway,
+            arrow,
+            project: project,
+            scale: renderScale,
+          );
+        }
+      }
       if (pathway.id == id && pathway.pavingPolygon.length >= 3) {
         return path..addPolygon(pathway.pavingPolygon, true);
       }
@@ -441,6 +512,16 @@ class ArchitectSelection {
       }
       if (p.id == id && p.isPolygon) {
         return ArchitectContour.path(p.polygonCorners, p.holes);
+      }
+    }
+    for (final m in s.elevationMarkers) {
+      if (m.id == id) {
+        return ArchitectElementsPainterHelper.elevationMarkerOutline(
+          m,
+          storey: s,
+          project: project,
+          renderScale: renderScale,
+        );
       }
     }
     for (final segments in [
@@ -609,6 +690,10 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
       }
     }
     final json = project.toJson();
+    final targetStorey = project.storeys.firstWhere(
+      (s) => s.id == storeyId,
+      orElse: () => project.activeStorey,
+    );
     final entries = ArchitectSelection.records(
       json,
       storeyId,
@@ -645,6 +730,13 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         final isText = project.activeStorey.annotations.any(
           (a) => a.id == e['id'],
         );
+        final isSlopeArrow =
+            project.activeStorey.roofs.any(
+              (r) => r.slopeArrows.any((a) => a.id == e['id']),
+            ) ||
+            project.activeStorey.pathways.any(
+              (p) => p.slopeArrows.any((a) => a.id == e['id']),
+            );
         final isLevel = project.activeStorey.elevationMarkers.any(
           (a) => a.id == e['id'],
         );
@@ -695,6 +787,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
               'fontWeight',
               'italic',
               'underline',
+              'bordered',
               'textColor',
             }.contains(value.key)) {
           switch (value.key) {
@@ -719,9 +812,32 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           }
           continue;
         }
+        if (isSlopeArrow &&
+            {'direction', 'format', 'textColor'}.contains(value.key)) {
+          switch (value.key) {
+            case 'direction':
+              if (!RoofSlopeDirection.values.any((d) => d.name == value.value))
+                throw ArgumentError('Invalid slope direction');
+              e['direction'] = value.value;
+            case 'format':
+              if (!RoofSlopeFormat.values.any((f) => f.name == value.value))
+                throw ArgumentError('Invalid slope format');
+              e['format'] = value.value;
+            case 'textColor':
+              final n = int.tryParse(value.value);
+              if (n == null || n < 0 || n > 0xFFFFFFFF)
+                throw ArgumentError('Invalid color');
+              e['colorValue'] = n;
+          }
+          continue;
+        }
         if (isLevel &&
-            {'symbol', 'levelUnits', 'levelDecimals'}.contains(value.key)) {
-          if (value.key == 'symbol') {
+            {'symbol', 'levelUnits', 'levelDecimals', 'label'}.contains(
+              value.key,
+            )) {
+          if (value.key == 'label') {
+            e['label'] = value.value.trim().isEmpty ? null : value.value;
+          } else if (value.key == 'symbol') {
             if (!ArchitectLevelSymbol.values.any((s) => s.name == value.value))
               throw ArgumentError('Invalid level symbol');
             e['symbol'] = value.value;
@@ -741,6 +857,9 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         }
 
         if (value.key == 'wallPanelPlacement') {
+          if (!targetStorey.walls.any((w) => w.id == e['id'])) {
+            throw ArgumentError('Panel supports require a panel wall');
+          }
           final wall = ArchitectWall.fromJson(e);
           if (!wall.system.isPanel) {
             throw ArgumentError('Panel supports require a panel wall');
@@ -814,6 +933,16 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
             catalog.removeWhere((s) => (s as Map)['id'] == style.id);
             catalog.add(style.toJson());
           }
+          continue;
+        }
+        if (project.gridAxes.any((a) => a.id == e['id']) &&
+            {'alignExtents', 'bubbleAtStart', 'bubbleAtEnd'}.contains(
+              value.key,
+            )) {
+          if (value.value != 'true' && value.value != 'false') {
+            throw ArgumentError('Invalid boolean');
+          }
+          e[value.key] = value.value == 'true';
           continue;
         }
         if ((!e.containsKey(value.key) &&
@@ -927,12 +1056,17 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
                 )) {
           throw ArgumentError('Invalid wall material');
         }
+        final isWall = targetStorey.walls.any((w) => w.id == e['id']);
         if (value.key == 'referenceLine' &&
-                !WallReferenceLine.values.any((r) => r.name == value.value) ||
+                (!isWall ||
+                    !WallReferenceLine.values.any(
+                      (r) => r.name == value.value,
+                    )) ||
             value.key == 'exteriorSide' &&
-                !WallExteriorSide.values.any(
-                  (side) => side.name == value.value,
-                )) {
+                (!isWall ||
+                    !WallExteriorSide.values.any(
+                      (side) => side.name == value.value,
+                    ))) {
           throw ArgumentError('Invalid side or reference');
         }
       }
@@ -948,7 +1082,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           e['specId'] = updatedSpec;
         }
       }
-      if (e.containsKey('referenceLine')) {
+      if (targetStorey.walls.any((w) => w.id == e['id'])) {
         if (textValues.containsKey('location') &&
             !textValues.containsKey('locationMode')) {
           e['locationMode'] = 'manual';
@@ -957,7 +1091,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
             !textValues.containsKey('exteriorSideMode')) {
           e['exteriorSideMode'] = 'manual';
         }
-        final old = project.activeStorey.walls.firstWhere(
+        final old = targetStorey.walls.firstWhere(
           (w) => w.id == e['id'],
         );
         if (values.containsKey('height') &&
@@ -965,7 +1099,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           e['followStoreyHeight'] = false;
         }
         if (e['followStoreyHeight'] == true && !old.isParapet) {
-          e['height'] = project.activeStorey.height;
+          e['height'] = targetStorey.height;
         }
         final insulation =
             values['insulationThicknessOverride'] ?? old.insulationThickness;
