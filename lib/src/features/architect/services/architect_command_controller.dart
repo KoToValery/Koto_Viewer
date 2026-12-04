@@ -126,6 +126,7 @@ class OffsetArchitectElements extends ArchitectModelCommand {
   final Set<String> elementIds;
   final double distance;
   final Offset side;
+  final (Offset, Offset)? referenceLine;
   final Map<String, String> idMap, groupIdMap;
   final String? editingGroupId;
   const OffsetArchitectElements({
@@ -133,6 +134,7 @@ class OffsetArchitectElements extends ArchitectModelCommand {
     required this.elementIds,
     required this.distance,
     required this.side,
+    this.referenceLine,
     this.idMap = const {},
     this.groupIdMap = const {},
     this.editingGroupId,
@@ -156,6 +158,58 @@ class OffsetArchitectElements extends ArchitectModelCommand {
     }
     for (final id in generated) {
       ArchitectModelCommand.newId(project, id);
+    }
+    if (referenceLine case final line?) {
+      final delta = ArchitectOffset.byLineDelta(
+        project,
+        elementIds,
+        referenceLine: line,
+        distance: distance,
+        side: side,
+      );
+      if (idMap.isEmpty) {
+        var movedProject = MoveArchitectElements(
+          storeyId: storeyId,
+          elementIds: elementIds,
+          delta: delta,
+        ).apply(project);
+        if (storey.walls.any((w) => elementIds.contains(w.id))) {
+          final movedStorey = ArchitectModelCommand.storey(
+            movedProject,
+            storeyId,
+          );
+          movedProject = ArchitectModelCommand.replace(
+            movedProject,
+            movedStorey.copyWith(
+              zones: [
+                for (final zone in movedStorey.zones)
+                  zone.isAutoBoundary
+                      ? ArchitectRoomDetector.automaticZone(
+                              zone,
+                              movedStorey.walls,
+                            ) ??
+                            zone
+                      : zone,
+              ],
+            ),
+          );
+        }
+        return movedProject;
+      }
+      final next = ArchitectOffset.applyByLineCopy(
+        storey,
+        elementIds,
+        delta: delta,
+        idMap: idMap,
+        groupIdMap: groupIdMap,
+        editingGroupId: editingGroupId,
+      );
+      return ArchitectModelCommand.replace(
+        project.copyWith(
+          document: project.document.copyElementOverrides(idMap),
+        ),
+        next,
+      );
     }
     var next = ArchitectOffset.apply(
       storey,

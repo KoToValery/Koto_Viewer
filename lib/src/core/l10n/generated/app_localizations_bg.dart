@@ -8785,6 +8785,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get bimOffsetCopy => 'Копие';
 
   @override
+  String get bimOffsetByLine => 'Отместване по линия';
+
+  @override
   String get bimOffsetSide => 'Посочи страна';
 
   @override

@@ -8992,6 +8992,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     setState(() {
       _offsetOptions = null;
+      _offsetReferenceLine = null;
+      _offsetHoveredLine = null;
       _offsetSide = null;
       _offsetSidePlaced = false;
       _elementMovePreview = null;
@@ -9894,6 +9896,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   Set<String> _offsetIds = {};
 
   Map<String, String> _offsetIdMap = {}, _offsetGroupIdMap = {};
+
+  (Offset, Offset)? _offsetReferenceLine;
+
+  (Offset, Offset)? _offsetHoveredLine;
 
   Offset? _offsetSide;
 
@@ -12712,13 +12718,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_offsetOptions != null) {
-
+      if (_offsetOptions!.byLine && _offsetReferenceLine == null) {
+        _updateOffsetReferenceHover(
+          _screenToModel(_placementPosition(event.localPosition)),
+          isTouch: _touchInput,
+        );
+        return;
+      }
       _offsetSidePlaced = false;
-
       _previewOffset(_screenToModel(_placementPosition(event.localPosition)));
-
       return;
-
     }
 
     if (_newPointTargetId != null) {
@@ -15293,11 +15302,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_offsetOptions != null) {
-
+      if (_offsetOptions!.byLine && _offsetReferenceLine == null) {
+        _updateOffsetReferenceHover(rawModel, isTouch: _touchInput);
+        return;
+      }
       _previewOffset(rawModel);
-
       return;
-
     }
 
     _updateMidpointReferences(rawModel);
@@ -17712,6 +17722,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _offsetSource = null;
 
+    _offsetReferenceLine = null;
+
+    _offsetHoveredLine = null;
+
     _offsetSide = null;
 
     _offsetSidePlaced = false;
@@ -18436,15 +18450,27 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_offsetOptions != null) {
-
+      if (_offsetOptions!.byLine && _offsetReferenceLine == null) {
+        final picked =
+            _pickOffsetReferenceLine(rawModel, isTouch: _touchInput) ??
+            _offsetHoveredLine;
+        if (picked != null) {
+          setState(() {
+            _offsetReferenceLine = picked;
+            _offsetHoveredLine = null;
+            _offsetSide = null;
+            _offsetSidePlaced = false;
+            _offsetValid = false;
+          });
+          HapticFeedback.selectionClick();
+          _repaintPreview();
+        }
+        return;
+      }
       _previewOffset(rawModel);
-
       setState(() => _offsetSidePlaced = true);
-
       _repaintPreview();
-
       return;
-
     }
 
     if (_pickingCeilingOrigin && _selectedCeiling != null) {
@@ -26133,9 +26159,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     color: color,
 
     tooltip: action == BimEditAction.offset &&
-
-        ArchitectOffset.supports(_project.activeStorey, _effectiveSelection)
-
+        (ArchitectOffset.supports(_project.activeStorey, _effectiveSelection) ||
+            ArchitectOffset.supportsByLine(
+              _project.activeStorey,
+              _effectiveSelection,
+            ))
         ? context.l10n.bimOffsetHelp
 
         : action == BimEditAction.rename
@@ -26176,7 +26204,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
     }
 
-    if (!_is3DView && ArchitectOffset.supports(_project.activeStorey, _effectiveSelection)) {
+    if (!_is3DView &&
+        (ArchitectOffset.supports(_project.activeStorey, _effectiveSelection) ||
+            ArchitectOffset.supportsByLine(
+              _project.activeStorey,
+              _effectiveSelection,
+            ))) {
       items.add(_radialItem(action: ArchitectRadialAction.offset, color: const Color(0xFF80CBC4)));
     }
 
@@ -28357,12 +28390,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (action == ArchitectRadialAction.offset &&
-        ArchitectOffset.supports(_project.activeStorey, _effectiveSelection)) {
-
+        (ArchitectOffset.supports(_project.activeStorey, _effectiveSelection) ||
+            ArchitectOffset.supportsByLine(
+              _project.activeStorey,
+              _effectiveSelection,
+            ))) {
       _startOffset();
-
       return;
-
     }
 
 
@@ -32096,7 +32130,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Widget _buildOffsetFloatingOverlay() {
-    final anchor = _offsetSide ?? _cursorModel ?? Offset.zero;
+    final anchor =
+        _offsetSide ??
+        _offsetReferenceLine?.$1 ??
+        _cursorModel ??
+        (_offsetSource != null
+            ? ArchitectOffset.selectionAnchor(_offsetSource!, _offsetIds)
+            : null) ??
+        Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
     final clamped = _clampOverlayPosition(screenPos, width: 100);
     final viewportWidth = _viewport.size.width > 0 ? _viewport.size.width : null;
@@ -33521,13 +33562,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Future<void> _startOffset() async {
     final ids = Set<String>.of(_effectiveSelection);
-    if (!ArchitectOffset.supports(_project.activeStorey, ids)) return;
+    final supportsStandard = ArchitectOffset.supports(_project.activeStorey, ids);
+    final supportsByLine = ArchitectOffset.supportsByLine(_project.activeStorey, ids);
+    if (!supportsStandard && !supportsByLine) return;
     _beginGeometryCommand(ArchitectRadialAction.offset);
     _cancelActiveDrags();
     final source = _project;
     final epoch = _offsetEpoch;
     final options = await showBimElementOffsetDialog(context,
       unitToMeters: source.units.scaleToMeters, unitSymbol: source.units.symbol,
+      allowByLine: supportsByLine,
+      forceByLine: !supportsStandard,
       wallAxes: ids.every((id) => source.activeStorey.walls.any((w) => w.id == id)),
     );
     if (!mounted) return;
@@ -33537,62 +33582,71 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     setState(() {
-
       _offsetOptions = options;
-
       _offsetSource = source;
-
       _offsetIds = ids;
-
       _offsetIdMap = options.copy
-
           ? {for (final id in ids) id: ArchitectElementId.next('offset')} : {};
-
       _offsetGroupIdMap = options.copy && _editingGroupId == null
-
           ? {for (final g in source.activeStorey.groups.where((g) => ids.containsAll(g.elementIds),
               ))
-
               g.id: ArchitectElementId.next('group'),
             } : {};
-
+      _offsetReferenceLine = null;
+      _offsetHoveredLine = null;
       _offsetSide = null;
-
       _offsetSidePlaced = false;
-
       _offsetValid = false;
-    _pendingDetachWallIds = null;
-    _wallAttachSourceId = null;
-    _wallAttachPointer = null;
-
+      _pendingDetachWallIds = null;
+      _wallAttachSourceId = null;
+      _wallAttachPointer = null;
       _polygonEditId = null;
-
       _polygonSelectedEdge = null;
-
       _moveSelection = false;
-
       _transverseMove = false;
-
       _zoneTool.cancelAll();
-
       _placingWithHold = false;
-
       _touchPosition = null;
-
     });
 
     _focusWorkspace();
+  }
 
+  (Offset, Offset)? _pickOffsetReferenceLine(
+    Offset rawModel, {
+    required bool isTouch,
+  }) {
+    final source = _offsetSource;
+    if (source == null) return null;
+    final tol = (isTouch ? 18.0 : 12.0) / math.max(_currentScale, 1e-4);
+    final underlay = _siteUnderlaySegments(rawModel, isTouch);
+    return ArchitectOffset.nearbyReferenceLines(
+      source,
+      rawModel,
+      tolerance: tol,
+      underlaySegments: underlay,
+    ).firstOrNull;
+  }
+
+  void _updateOffsetReferenceHover(Offset rawModel, {required bool isTouch}) {
+    _cursorModel = rawModel;
+    final next = _pickOffsetReferenceLine(rawModel, isTouch: isTouch);
+    if (next != _offsetHoveredLine) {
+      _offsetHoveredLine = next;
+    }
+    _repaintPreview();
   }
 
   OffsetArchitectElements _offsetCommand(Offset side) => OffsetArchitectElements(
-
-    storeyId: _offsetSource!.activeStoreyId, elementIds: _offsetIds,
-
-    distance: _offsetOptions!.distance, side: side, idMap: _offsetIdMap,
-
-    groupIdMap: _offsetGroupIdMap, editingGroupId: _editingGroupId,
-      );
+    storeyId: _offsetSource!.activeStoreyId,
+    elementIds: _offsetIds,
+    distance: _offsetOptions!.distance,
+    side: side,
+    referenceLine: _offsetReferenceLine,
+    idMap: _offsetIdMap,
+    groupIdMap: _offsetGroupIdMap,
+    editingGroupId: _editingGroupId,
+  );
 
 
 
@@ -44848,20 +44902,47 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _buildMirrorFloatingOverlay(),
       ],
       if (_offsetOptions != null) ...[
-        Positioned.fill(child: IgnorePointer(child: AnimatedBuilder(
-          animation: Listenable.merge([_viewport, _previewRevision]),
-          builder: (_, _) => CustomPaint(
-            key: const ValueKey('architect-offset-direction'),
-            painter: _offsetSide == null ? null : ArchitectOffsetDirectionPainter(
-              start: _viewport.toScreen(ArchitectOffset.directionAnchor(
-                _offsetSource!.activeStorey, _offsetIds, _offsetSide!,
-                          ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_viewport, _previewRevision]),
+              builder: (_, _) {
+                final refLine = _offsetReferenceLine ?? _offsetHoveredLine;
+                final start = _offsetSide == null
+                    ? null
+                    : (_offsetReferenceLine != null
+                          ? ArchitectOffset.lineDirectionAnchor(
+                              _offsetReferenceLine!,
+                              _offsetSide!,
+                            )
+                          : ArchitectOffset.directionAnchor(
+                              _offsetSource!.activeStorey,
+                              _offsetIds,
+                              _offsetSide!,
+                            ));
+                return CustomPaint(
+                  key: const ValueKey('architect-offset-direction'),
+                  painter: (_offsetSide == null && refLine == null)
+                      ? null
+                      : ArchitectOffsetDirectionPainter(
+                          start: start == null ? null : _viewport.toScreen(start),
+                          side: _offsetSide == null
+                              ? null
+                              : _viewport.toScreen(_offsetSide!),
+                          referenceLine: refLine == null
+                              ? null
+                              : (
+                                  _viewport.toScreen(refLine.$1),
+                                  _viewport.toScreen(refLine.$2),
+                                ),
+                          referenceLineConfirmed: _offsetReferenceLine != null,
+                          color: (_offsetSide == null || _offsetValid)
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.error,
                         ),
-              side: _viewport.toScreen(_offsetSide!),
-              color: _offsetValid ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
+                );
+              },
             ),
-          ),
-        ),
           ),
         ),
         _buildOffsetFloatingOverlay(),

@@ -15737,6 +15737,12 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get bimOffsetCopy;
 
+  /// Option to offset selected elements relative to a picked reference line
+  ///
+  /// In en, this message translates to:
+  /// **'Offset by line'**
+  String get bimOffsetByLine;
+
   /// No description provided for @bimOffsetSide.
   ///
   /// In en, this message translates to:

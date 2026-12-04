@@ -1,10 +1,13 @@
 import 'dart:ui';
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_offset_geometry.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
+import '../adapters/architect_element_adapters.dart';
 import '../models/architect_contour.dart';
 import '../models/architect_elements.dart';
 import '../models/architect_project.dart';
 import '../models/architect_wall.dart';
+import 'architect_selection.dart';
 import 'architect_wall_operation_axis.dart';
 
 /// Native offsets in model metres. Groups are selection metadata, never a
@@ -23,6 +26,394 @@ class ArchitectOffset {
 
   static bool supports(ArchitectStorey s, Set<String> ids) =>
       ids.isNotEmpty && supportedIds(s).containsAll(ids);
+
+  static Set<String> supportedByLineIds(ArchitectStorey s) => {
+    ...supportedIds(s),
+    ...s.columns.map((e) => e.id),
+    ...s.ceilings.map((e) => e.id),
+    ...s.components.where((e) => !e.isLocked).map((e) => e.id),
+    ...s.decorativeElements.map((e) => e.id),
+    ...s.annotations.map((e) => e.id),
+    ...s.elevationMarkers.map((e) => e.id),
+  };
+
+  static bool supportsByLine(ArchitectStorey s, Set<String> ids) =>
+      ids.isNotEmpty && supportedByLineIds(s).containsAll(ids);
+
+  /// Representative anchor for positioning [ids] relative to a reference line.
+  static Offset? selectionAnchor(ArchitectProject project, Set<String> ids) {
+    if (ids.isEmpty) return null;
+    final s = project.activeStorey;
+    if (ids.length == 1) {
+      final id = ids.single;
+      final wall = s.walls.where((e) => e.id == id).firstOrNull;
+      if (wall != null) {
+        return ArchitectWallOperationAxis.core(wall).referencePointAt(0.5);
+      }
+      final beam = s.beams.where((e) => e.id == id).firstOrNull;
+      if (beam != null) return (beam.startPoint + beam.endPoint) / 2;
+      final stair = s.stairs.where((e) => e.id == id).firstOrNull;
+      if (stair != null) return (stair.startPoint + stair.endPoint) / 2;
+      final cadLine = s.cadPrimitives
+          .where((e) => e.id == id && e.type == CadPrimitiveType.line)
+          .firstOrNull;
+      if (cadLine != null) return (cadLine.startPoint + cadLine.endPoint) / 2;
+      final col = s.columns.where((e) => e.id == id).firstOrNull;
+      if (col != null) return col.position;
+      final comp = s.components.where((e) => e.id == id).firstOrNull;
+      if (comp != null) return comp.position;
+      final ann = s.annotations.where((e) => e.id == id).firstOrNull;
+      if (ann != null) return ann.position;
+      final marker = s.elevationMarkers.where((e) => e.id == id).firstOrNull;
+      if (marker != null) return marker.position;
+      final decor = s.decorativeElements.where((e) => e.id == id).firstOrNull;
+      if (decor != null) return decor.origin;
+    }
+    final rects = <Rect>[
+      for (final id in ids) ?ArchitectSelection.bounds(project, id),
+    ];
+    if (rects.isEmpty) return null;
+    return rects.reduce((a, b) => a.expandToInclude(b)).center;
+  }
+
+  /// Translation putting [ids]' anchor at perpendicular [distance] from [referenceLine]
+  /// on the side containing [side].
+  static Offset byLineDelta(
+    ArchitectProject project,
+    Set<String> ids, {
+    required (Offset, Offset) referenceLine,
+    required double distance,
+    required Offset side,
+  }) {
+    final seg = referenceLine.$2 - referenceLine.$1;
+    if (!supportsByLine(project.activeStorey, ids) ||
+        !distance.isFinite ||
+        distance <= 0 ||
+        !side.dx.isFinite ||
+        !side.dy.isFinite ||
+        !seg.distance.isFinite ||
+        seg.distance <= 1e-6) {
+      throw ArgumentError('Invalid offset-by-line parameters');
+    }
+    final anchor = selectionAnchor(project, ids);
+    if (anchor == null) {
+      throw ArgumentError('Cannot resolve offset anchor');
+    }
+    final t = seg / seg.distance;
+    final n = Offset(-t.dy, t.dx);
+    final sign = BimPolygonGeometry.cross(t, side - referenceLine.$1) >= 0
+        ? 1.0
+        : -1.0;
+    final u = n * sign;
+    final proj =
+        referenceLine.$1 +
+        t * BimPolygonGeometry.dot(anchor - referenceLine.$1, t);
+    return proj + u * distance - anchor;
+  }
+
+  /// Closest point on the infinite [line] to [side], used as the direction arrow origin.
+  static Offset lineDirectionAnchor((Offset, Offset) line, Offset side) {
+    final seg = line.$2 - line.$1;
+    final len = seg.distance;
+    if (len <= 1e-9) return line.$1;
+    final t = seg / len;
+    return line.$1 + t * BimPolygonGeometry.dot(side - line.$1, t);
+  }
+
+  /// Straight reference lines near [point] across drawing elements and underlay segments.
+  static List<(Offset, Offset)> nearbyReferenceLines(
+    ArchitectProject project,
+    Offset point, {
+    required double tolerance,
+    List<(Offset, Offset)> underlaySegments = const [],
+  }) {
+    if (!point.dx.isFinite || !point.dy.isFinite || tolerance <= 0) {
+      return const [];
+    }
+    final s = project.activeStorey;
+    final candidates = <(double, (Offset, Offset))>[];
+    final seen = <((double, double), (double, double))>{};
+
+    void addSegment(Offset a, Offset b) {
+      final delta = b - a;
+      if (!delta.distance.isFinite || delta.distance <= 1e-6) return;
+      final hit = BimLineGeometry.closest(point, a, b);
+      final dist = (point - hit).distance;
+      if (dist > tolerance) return;
+      final ordered = a.dx < b.dx || (a.dx == b.dx && a.dy <= b.dy)
+          ? (a, b)
+          : (b, a);
+      final key = (
+        (
+          (ordered.$1.dx * 1e5).roundToDouble(),
+          (ordered.$1.dy * 1e5).roundToDouble(),
+        ),
+        (
+          (ordered.$2.dx * 1e5).roundToDouble(),
+          (ordered.$2.dy * 1e5).roundToDouble(),
+        ),
+      );
+      if (!seen.add(key)) return;
+      candidates.add((dist, ordered));
+    }
+
+    void addRing(List<Offset> pts, {bool closed = true}) {
+      if (pts.length < 2) return;
+      final count = closed ? pts.length : pts.length - 1;
+      for (var i = 0; i < count; i++) {
+        addSegment(pts[i], pts[(i + 1) % pts.length]);
+      }
+    }
+
+    for (final axis in project.gridAxes) {
+      addSegment(axis.start, axis.end);
+    }
+    for (final w in s.walls) {
+      if (w.isCurved) continue;
+      addSegment(w.coreCenterStart, w.coreCenterEnd);
+      final corners = w.polygonCorners;
+      if (corners.length >= 4) {
+        addSegment(corners[0], corners[1]);
+        addSegment(corners[3], corners[2]);
+      }
+    }
+    for (final b in s.beams) {
+      addSegment(b.startPoint, b.endPoint);
+    }
+    for (final st in s.stairs) {
+      addSegment(st.startPoint, st.endPoint);
+    }
+    for (final sl in s.slabs) {
+      addRing(sl.polygon);
+      for (final hole in sl.holes) {
+        addRing(hole);
+      }
+    }
+    for (final c in s.ceilings) {
+      addRing(c.polygon);
+      for (final hole in c.holes) {
+        addRing(hole);
+      }
+    }
+    for (final r in s.roofs) {
+      addRing(r.points);
+      for (final hole in r.holes) {
+        addRing(hole);
+      }
+    }
+    for (final o in s.openings) {
+      addRing(o.boundary);
+    }
+    for (final z in s.zones) {
+      addRing(z.polygon);
+    }
+    for (final p in s.cadPrimitives) {
+      if (p.type == CadPrimitiveType.line) {
+        addSegment(p.startPoint, p.endPoint);
+      } else if (p.type == CadPrimitiveType.polyline) {
+        addRing(p.linePoints, closed: false);
+      } else if (p.isPolygon) {
+        addRing(p.polygonCorners);
+        for (final hole in p.holes) {
+          addRing(hole);
+        }
+      }
+    }
+    for (final path in s.pathways) {
+      if (!path.isCurved) {
+        addRing(path.points, closed: path.closed);
+      }
+    }
+    if (s.siteParcel case final parcel?) {
+      addRing(parcel.vertices);
+    }
+    for (final seg in underlaySegments) {
+      addSegment(seg.$1, seg.$2);
+    }
+    candidates.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, seg) in candidates) seg];
+  }
+
+  /// Creates translated copies of [ids] by [delta] using caller-supplied [idMap].
+  static ArchitectStorey applyByLineCopy(
+    ArchitectStorey s,
+    Set<String> ids, {
+    required Offset delta,
+    required Map<String, String> idMap,
+    String? editingGroupId,
+    Map<String, String> groupIdMap = const {},
+  }) {
+    if (!supportsByLine(s, ids) ||
+        !delta.dx.isFinite ||
+        !delta.dy.isFinite ||
+        idMap.length != ids.length ||
+        !ids.every(idMap.containsKey) ||
+        idMap.values.toSet().length != ids.length) {
+      throw ArgumentError('Invalid offset-by-line copy parameters');
+    }
+    String id(String source) => idMap[source]!;
+    final next = s.copyWith(
+      walls: [
+        ...s.walls,
+        for (final w in s.walls.where((e) => ids.contains(e.id)))
+          const ArchitectWallEditingAdapter().translate(
+            w.copyWith(
+              id: id(w.id),
+              doors: [
+                for (final d in w.doors)
+                  d.copyWith(
+                    id: '${id(w.id)}_door_${d.id}',
+                    uuid: '${id(w.id)}_uuid_${d.id}',
+                    wallId: id(w.id),
+                  ),
+              ],
+              windows: [
+                for (final win in w.windows)
+                  win.copyWith(
+                    id: '${id(w.id)}_window_${win.id}',
+                    uuid: '${id(w.id)}_uuid_${win.id}',
+                    wallId: id(w.id),
+                  ),
+              ],
+            ),
+            delta,
+          ),
+      ],
+      columns: [
+        ...s.columns,
+        for (final c in s.columns.where((e) => ids.contains(e.id)))
+          const ArchitectColumnEditingAdapter().translate(
+            c.copyWith(id: id(c.id)),
+            delta,
+          ),
+      ],
+      beams: [
+        ...s.beams,
+        for (final b in s.beams.where((e) => ids.contains(e.id)))
+          const ArchitectBeamEditingAdapter().translate(
+            b.copyWith(id: id(b.id)),
+            delta,
+          ),
+      ],
+      stairs: [
+        ...s.stairs,
+        for (final st in s.stairs.where((e) => ids.contains(e.id)))
+          const ArchitectStairEditingAdapter().translate(
+            st.copyWith(id: id(st.id)),
+            delta,
+          ),
+      ],
+      slabs: [
+        ...s.slabs,
+        for (final sl in s.slabs.where((e) => ids.contains(e.id)))
+          const ArchitectSlabEditingAdapter().translate(
+            sl.copyWith(id: id(sl.id)),
+            delta,
+          ),
+      ],
+      ceilings: [
+        ...s.ceilings,
+        for (final c in s.ceilings.where((e) => ids.contains(e.id)))
+          const ArchitectCeilingEditingAdapter().translate(
+            c.copyWith(id: id(c.id), isAutoBoundary: false),
+            delta,
+          ),
+      ],
+      roofs: [
+        ...s.roofs,
+        for (final r in s.roofs.where((e) => ids.contains(e.id)))
+          const ArchitectRoofEditingAdapter().translate(
+            r.copyWith(
+              id: id(r.id),
+              roofGroupId: r.roofGroupId == null
+                  ? null
+                  : 'offset_roof_${id(s.roofs.firstWhere((e) => ids.contains(e.id) && e.roofGroupId == r.roofGroupId).id)}',
+            ),
+            delta,
+          ),
+      ],
+      openings: [
+        ...s.openings,
+        for (final o in s.openings.where((e) => ids.contains(e.id)))
+          const ArchitectOpeningEditingAdapter().translate(
+            o.copyWith(id: id(o.id)),
+            delta,
+          ),
+      ],
+      zones: [
+        ...s.zones,
+        for (final z in s.zones.where((e) => ids.contains(e.id)))
+          const ArchitectZoneEditingAdapter().translate(
+            z.copyWith(
+              id: id(z.id),
+              isAutoBoundary: false,
+              clearScheduleOrigin: true,
+            ),
+            delta,
+          ),
+      ],
+      cadPrimitives: [
+        ...s.cadPrimitives,
+        for (final p in s.cadPrimitives.where((e) => ids.contains(e.id)))
+          const ArchitectCadEditingAdapter().translate(
+            p.copyWith(id: id(p.id)),
+            delta,
+          ),
+      ],
+      components: [
+        ...s.components,
+        for (final c in s.components.where((e) => ids.contains(e.id)))
+          c.copyWith(id: id(c.id), position: c.position + delta),
+      ],
+      decorativeElements: [
+        ...s.decorativeElements,
+        for (final d in s.decorativeElements.where((e) => ids.contains(e.id)))
+          d.copyWith(id: id(d.id), clearHostWallId: true).translatedInPlan(delta),
+      ],
+      annotations: [
+        ...s.annotations,
+        for (final a in s.annotations.where((e) => ids.contains(e.id)))
+          a.copyWith(id: id(a.id), position: a.position + delta),
+      ],
+      elevationMarkers: [
+        ...s.elevationMarkers,
+        for (final m in s.elevationMarkers.where((e) => ids.contains(e.id)))
+          m.copyWith(id: id(m.id), position: m.position + delta),
+      ],
+    );
+    if (editingGroupId != null) {
+      if (!s.groups.any(
+        (g) => g.id == editingGroupId && g.elementIds.containsAll(ids),
+      )) {
+        throw ArgumentError('Offset selection escaped the edited group');
+      }
+      return next.copyWith(
+        groups: [
+          for (final g in s.groups)
+            g.id == editingGroupId
+                ? ArchitectElementGroup(
+                    id: g.id,
+                    elementIds: {...g.elementIds, ...idMap.values},
+                  )
+                : g,
+        ],
+      );
+    }
+    return next.copyWith(
+      groups: [
+        ...s.groups,
+        for (final g in s.groups.where(
+          (g) => g.elementIds.every(idMap.containsKey),
+        ))
+          ArchitectElementGroup(
+            id:
+                groupIdMap[g.id] ??
+                (throw ArgumentError('Missing offset group ID')),
+            elementIds: g.elementIds.map((e) => idMap[e]!).toSet(),
+          ),
+      ],
+    );
+  }
 
   /// Nearest selected boundary is the visual origin of the direction arrow.
   static Offset directionAnchor(

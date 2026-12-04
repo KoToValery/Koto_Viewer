@@ -21,6 +21,7 @@ import 'package:kotoview/src/features/bim_editing/geometry/bim_offset_geometry.d
 import 'package:kotoview/src/features/bim_editing/geometry/bim_polygon_geometry.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_offset_dialog.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_edit_actions.dart';
+import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_element_group_test.dart' as groups;
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -872,6 +873,143 @@ void main() {
       await editing.acceptGeometryCommand(tester);
       expect(model.project.activeStorey.walls, hasLength(2));
       expect(model.project.activeStorey.walls.last.startPoint.dy, closeTo(1.0, 1e-8));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'OffsetArchitectElements with referenceLine moves/copies elements to exact perpendicular distance',
+    () {
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: '',
+          walls: const [
+            ArchitectWall(
+              id: 'w1',
+              startPoint: Offset(1, 5),
+              endPoint: Offset(5, 5),
+            ),
+          ],
+          columns: const [
+            ArchitectColumn(id: 'c1', position: Offset(2, 4)),
+          ],
+          cadPrimitives: const [
+            ArchitectCadPrimitive(
+              id: 'ref',
+              type: CadPrimitiveType.line,
+              startPoint: Offset.zero,
+              endPoint: Offset(10, 0),
+            ),
+          ],
+        ),
+      );
+      addTearDown(model.dispose);
+
+      // Copy column at exact 1.5 m above reference line y = 0.
+      model.execute(
+        const OffsetArchitectElements(
+          storeyId: 's',
+          elementIds: {'c1'},
+          distance: 1.5,
+          side: Offset(2, 2),
+          referenceLine: (Offset.zero, Offset(10, 0)),
+          idMap: {'c1': 'c1_copy'},
+        ),
+      );
+      expect(model.project.activeStorey.columns, hasLength(2));
+      expect(
+        model.project.activeStorey.columns.last.position.dx,
+        closeTo(2.0, 1e-8),
+      );
+      expect(
+        model.project.activeStorey.columns.last.position.dy,
+        closeTo(1.5, 1e-8),
+      );
+
+      // Move wall to exact 2.0 m below reference line y = 0, then undo.
+      model.execute(
+        const OffsetArchitectElements(
+          storeyId: 's',
+          elementIds: {'w1'},
+          distance: 2.0,
+          side: Offset(3, -3),
+          referenceLine: (Offset.zero, Offset(10, 0)),
+        ),
+      );
+      final movedWall = model.project.activeStorey.walls.single;
+      expect(movedWall.startPoint.dy, closeTo(-2.0, 1e-8));
+      expect(movedWall.endPoint.dy, closeTo(-2.0, 1e-8));
+      model.undo();
+      expect(model.project.activeStorey.walls.single.startPoint.dy, closeTo(5.0, 1e-8));
+    },
+  );
+
+  testWidgets(
+    'Offset by line picks a CAD underlay reference line, flips sides, and commits column offset',
+    (tester) async {
+      final doc = DxfDocument(
+        entities: [
+          DxfLine(layer: '0', p1: Offset.zero, p2: const Offset(10, 0)),
+        ],
+        layers: {'0': DxfLayer(name: '0')},
+        blocks: const {},
+        bounds: const Rect.fromLTWH(0, 0, 10, 1),
+        entityStats: const {},
+        headerVars: const {},
+      );
+      final model = editing.seeded(
+        const ArchitectStorey(
+          id: 's',
+          name: '',
+          columns: [ArchitectColumn(id: 'col', position: Offset(4, 4))],
+        ),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model, underlays: {'s': doc});
+      workspace.camera(tester).fit(const Rect.fromLTRB(-2, -4, 12, 7));
+      await tester.pumpAndSettle();
+
+      await editing.contextHold(tester, const Offset(4, 4));
+      await groups.action(tester, BimEditAction.offset);
+
+      // Columns only support offset-by-line, so the checkbox is pre-checked.
+      final byLineCheckbox = tester.widget<CheckboxListTile>(
+        find.byKey(const ValueKey('architect-offset-by-line')),
+      );
+      expect(byLineCheckbox.value, isTrue);
+
+      await enterOffset(tester, '1.5');
+      await tester.tap(find.byKey(const ValueKey('architect-offset-start')));
+      await tester.pumpAndSettle();
+
+      // Step 1: Pick the CAD underlay line at y = 0.
+      await tester.tapAt(workspace.screen(tester, const Offset(5, 0)));
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.columns, hasLength(1));
+
+      // Step 2: Aim/tap above and then below the reference line.
+      await tester.tapAt(workspace.screen(tester, const Offset(4, 2)));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).project.activeStorey.columns, hasLength(2));
+      expect(
+        workspace.overlay(tester).project.activeStorey.columns.last.position.dy,
+        closeTo(1.5, 1e-8),
+      );
+
+      await tester.tapAt(workspace.screen(tester, const Offset(4, -2)));
+      await tester.pumpAndSettle();
+      expect(
+        workspace.overlay(tester).project.activeStorey.columns.last.position.dy,
+        closeTo(-1.5, 1e-8),
+      );
+
+      await editing.acceptGeometryCommand(tester);
+      expect(model.project.activeStorey.columns, hasLength(2));
+      expect(
+        model.project.activeStorey.columns.last.position,
+        const Offset(4, -1.5),
+      );
       expect(tester.takeException(), isNull);
     },
   );
