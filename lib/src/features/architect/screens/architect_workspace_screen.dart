@@ -373,7 +373,6 @@ import '../widgets/architect_zone_drafting_bar.dart';
 
 import '../widgets/architect_zone_schedule_dialog.dart';
 
-import '../widgets/architect_zone_table_bar.dart';
 import '../widgets/architect_zone_presets_dialog.dart';
 
 import '../rendering/architect_zone_painter_helper.dart';
@@ -425,6 +424,8 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides
 //   ↳ [SUB]        [TAG:TOUCH_UP] _onPointerUp Input Dispatch & Tool Commits
 // [SEC-05-ZONES]   [TAG:ZONE_LOGIC] Zone Updates, Schedules & Presets
+//   ↳ [SUB]        [TAG:ZONE_STAMP_DRAG] Direct repositioning of a selected room or apartment stamp
+//   ↳ [SUB]        [TAG:ZONE_TABLE_PLACEMENT] Placement preview and selection of room schedules
 // [SEC-06-WALLS]   [TAG:WALL_DRAFT] Wall Concept Drafting & Chain Grouping
 // [SEC-07-SPLIT]   [TAG:WALL_SPLIT] Wall Splitting, Cut Sessions & Clearances
 //   ↳ [SUB]        [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof edge input and single confirmation
@@ -4319,6 +4320,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   List<Offset>? _zoneMovePreviewPolygon;
 
+  ({String storeyId, String zoneId, Offset pointerStart, Offset center})?
+      _zoneStampDrag;
+  Offset? _zoneStampPreviewCenter;
+
   Offset _axisHandleGrabOffset = Offset.zero;
 
   List<(Offset, Offset)> _activeMagneticGuides = [];
@@ -4395,9 +4400,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   // Zone Schedule Table Placement & Drag State
 
+  static const _zoneScheduleContextId = 'zone-schedule';
   String? _selectedZoneTableId;
-
-  bool _isZoneTableSelected = false;
+  bool get _isZoneTableSelected =>
+      _selectedZoneTableId != null &&
+      _project.activeStorey.zoneScheduleOrigin != null;
 
   bool _isDraggingZoneTable = false;
 
@@ -4405,7 +4412,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset? _zoneTablePreviewOrigin;
   Offset? _pendingZoneTableOrigin;
-  Offset? _originalZoneTableOrigin;
+  bool _placingZoneTables = false;
+  String? _zoneTableMoveId;
+
+  bool get _isZoneTablePlacementActive =>
+      _activeTool == ArchitectTool.zoneTable &&
+      _canPickZoneSchedule &&
+      _project.activeStorey.zones.isNotEmpty &&
+      (_placingZoneTables ||
+          _zoneTableMoveId != null ||
+          _project.activeStorey.zoneScheduleOrigin == null);
+
+  Offset? get _zoneTableGroupPreview =>
+      _isZoneTablePlacementActive && _zoneTableMoveId == null
+      ? _zoneTablePreviewOrigin ?? _pendingZoneTableOrigin ?? _cursorModel
+      : null;
+
+  Offset? get _zoneTableSinglePreview =>
+      _isZoneTablePlacementActive
+      ? (_zoneTableMoveId == null
+            ? null
+            : _zoneTablePreviewOrigin ?? _pendingZoneTableOrigin ?? _cursorModel)
+      : _zoneTablePreviewOrigin;
 
 
 
@@ -7266,6 +7294,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_commandPreview != null) { _cancelGeometryCommand(); return; }
+    if (_activeTool == ArchitectTool.zoneTable) {
+      _activeTool = ArchitectTool.select;
+    }
+    _resetZoneTableSelection();
     _touchCandidates = null;
 
     _editingGroupId = null;
@@ -7602,7 +7634,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _selectedSectionRoofId = null;
 
-    _isZoneTableSelected = false;
+    _resetZoneTableSelection();
 
     _isCadUnderlaySelected = false;
     _selectedRasterId = null;
@@ -7643,7 +7675,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _selectedZoneId = null;
 
-      _isZoneTableSelected = false;
+      _resetZoneTableSelection();
 
       _selectedSectionRoofId = null;
 
@@ -8484,6 +8516,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   List<Rect> get _radialElementBounds => [
+    if (_selectedZoneSchedule case final table?)
+      _zoneTableScreenBounds(table.bounds),
 
     for (final id in _effectiveSelection)
 
@@ -8752,6 +8786,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           (_multiSelect && !_explicitSelectionOperation)) &&
       _dragController.isIdle &&
       !_marqueeTool.isDrafting &&
+      !_isZoneTablePlacementActive &&
       !_is3DView &&
       _radialMenuScreenPosition == null &&
       _newPointTargetId == null &&
@@ -9127,7 +9162,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _commitColumnPlacement();
       return true;
     }
-    if (_activeTool == ArchitectTool.zoneTable &&
+    if (_isZoneTablePlacementActive &&
         _pendingZoneTableOrigin != null) {
       _confirmZoneTablePlacement();
       return true;
@@ -9224,8 +9259,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() {});
       return true;
     }
-    if (_activeTool == ArchitectTool.zoneTable &&
-        _pendingZoneTableOrigin != null) {
+    if (_isZoneTablePlacementActive) {
       _cancelZoneTablePlacement();
       return true;
     }
@@ -9266,8 +9300,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _pendingDetachWallIds != null ||
         _hasStagedComponentPlacement ||
         _hasStagedColumnPlacement ||
-        (_activeTool == ArchitectTool.zoneTable &&
-            _pendingZoneTableOrigin != null) ||
+        _isZoneTablePlacementActive ||
         _canFinishActiveDraft) {
       return false;
     }
@@ -9403,7 +9436,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     setState(() {
       _isCadUnderlaySelected = false;
       _selectedRasterId = null;
-      _isZoneTableSelected = false;
+      _resetZoneTableSelection();
       _polygonEditId = null;
       _polygonSelectedEdge = null;
       _selectionIds
@@ -12639,6 +12672,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _handleMoved = false;
       return;
     }
+    if (!_draftOverlayContains(event.localPosition) &&
+        (_tryStartZoneTableDrag(event) || _tryStartZoneStampDrag(event))) {
+      return;
+    }
     if (_interactionMode == ArchitectInteractionMode.navigation &&
         !_terrainDrafting &&
         !_hasActiveCanvasEditSession &&
@@ -13840,38 +13877,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-    // 2. Zone Schedule Table hit check (drag table or select it)
-    if ((_activeTool == ArchitectTool.zoneTable ||
-            _activeTool.isZoneTool ||
-            _activeTool == ArchitectTool.select) &&
-        _project.activeStorey.zoneScheduleOrigin != null) {
-      final tables = ArchitectZonePainterHelper.scheduleTables(
-        project: _modelCommands.project, storey: _project.activeStorey,
-        l10n: context.l10n, viewKey: _workspaceViewKey, zoomScale: _currentScale,
-      );
-      for (final table in tables.reversed) {
-        if (!table.bounds.contains(rawModel)) continue;
-        _selectedZoneTableId = table.group.id;
-        _isDraggingZoneTable = true;
-        _isHandleEngaged = true;
-        _zoneTableDragOffset = table.origin - rawModel;
-        _zoneTablePreviewOrigin = table.origin;
-        setState(() {
-          _isZoneTableSelected = true;
-          _selectedZoneId = null;
-          _selectedElementId = null;
-          if (!_multiSelect) {
-            _selectionIds.clear();
-          }
-        });
-        HapticFeedback.selectionClick();
-        return;
-      }
-
-    }
-
-
-
     if (!_splitActive &&
 
         _effectiveSelection.isNotEmpty &&
@@ -13930,6 +13935,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_commandReady) return;
+    if (_zoneStampDrag != null) {
+      _updateZoneStampDrag(event.localPosition);
+      _repaintPreview();
+      return;
+    }
     if (_underlayCropEditor.active) {
       if (_handlePointerDown != null && !_handleMoved &&
           (event.localPosition - _handlePointerDown!).distance < 6) return;
@@ -16762,6 +16772,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _repaintPreview();
       return;
     }
+    if (_isZoneTablePlacementActive) {
+      _cursorModel = rawModel;
+      _repaintPreview();
+      return;
+    }
 
     // 5. Wall drafting preview
 
@@ -17454,6 +17469,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_commandReady) return;
+    if (_zoneStampDrag != null) {
+      _finishZoneStampDrag(event.localPosition);
+      return;
+    }
     if (_underlayCropEditor.active) {
       if (_handleMoved) _updateUnderlayCrop(_screenToModel(event.localPosition));
       _finishUnderlayCrop();
@@ -17548,6 +17567,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
+    if (_isDraggingZoneTable && !_handleMoved) {
+      _cancelActiveDrags();
+      _repaintPreview();
+      return;
+    }
     if (_isDraggingVertexOrHandle && !_handleMoved) {
 
       if (_sectionRoofDragStartModelY != null) {
@@ -17866,6 +17890,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _zoneMoveOriginalPolygon = null;
 
     _zoneMovePreviewPolygon = null;
+    _zoneStampDrag = null;
+    _zoneStampPreviewCenter = null;
 
     _activeMagneticGuides = [];
 
@@ -17920,45 +17946,29 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_isDraggingZoneTable && _zoneTablePreviewOrigin != null) {
-
-      final newOrigin = _zoneTablePreviewOrigin!;
-
+      final origin = _zoneTablePreviewOrigin!;
       final tableId = _selectedZoneTableId;
-
-      final current = _project.activeStorey;
-
-      final tables = ArchitectZonePainterHelper.scheduleTables(project: _project,
-
-        storey: current, l10n: context.l10n, viewKey: _workspaceViewKey, zoomScale: _currentScale,
-      );
-
-      final origins = {for (final t in tables) t.group.id: t.origin};
-
+      final staging = _isZoneTablePlacementActive;
+      final oldOrigin = staging
+          ? _pendingZoneTableOrigin
+          : _zoneScheduleTables(preview: false)
+              .where((table) => table.group.id == tableId)
+              .firstOrNull?.origin;
       _cancelActiveDrags();
-
-      setState(() {
-
-        _project = _project.updateActiveStorey(current.copyWith(
-
-          zoneScheduleOrigin: tableId == 'unassigned' ? newOrigin : current.zoneScheduleOrigin,
-
-          zones: [for (final z in current.zones) z.isApartment
-
-            ? z.copyWith(scheduleOrigin: z.id == tableId ? newOrigin : origins[z.id],
-                      ) : z,
-            ],
-
-        ),
-        );
-
-      });
-
-      _saveBiMProjectIfAttached();
-
-      HapticFeedback.mediumImpact();
-
+      if (origin != oldOrigin) {
+        setState(() {
+          if (staging) {
+            _pendingZoneTableOrigin = origin;
+          } else if (tableId != null) {
+            _project = _project.updateActiveStorey(
+              _placedZoneSchedules(origin, tableId: tableId),
+            );
+          }
+        });
+        if (!staging) _saveBiMProjectIfAttached();
+        HapticFeedback.mediumImpact();
+      }
       return;
-
     }
 
     if (_sectionRoofDragStartModelY != null &&
@@ -18367,6 +18377,29 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _handleTap(Offset rawModel) {
     if (_commandReady) return;
     _modelCommands.exteriorReviewWallIds = const {};
+    if (_isZoneTablePlacementActive) {
+      setState(() => _pendingZoneTableOrigin = rawModel);
+      _repaintPreview();
+      HapticFeedback.lightImpact();
+      return;
+    }
+    if (_isZoneTableSelected) {
+      setState(() {
+        _resetZoneTableSelection();
+        _radialMenuScreenPosition = null;
+        _radialMenuElementId = null;
+      });
+      _repaintPreview();
+      if (_activeTool.isZoneTool || _activeTool == ArchitectTool.zoneTable) {
+        return;
+      }
+    }
+    if (_activeTool == ArchitectTool.zoneTable) {
+      if (_project.activeStorey.zones.isEmpty) {
+        _showShortcutToast(context.l10n.architectZoneScheduleNoRooms);
+      }
+      return;
+    }
     if (_activeTool == ArchitectTool.select && _marqueeTool.isDrafting) {
       if (_marqueeTool.mode == ArchitectSelectMode.rectangle) {
         _commitMarquee(rectangleEnd: rawModel);
@@ -19836,22 +19869,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-    // 3. In Zone Table tool: Place or reposition schedule table
-    if (_activeTool == ArchitectTool.zoneTable) {
-      final updatedStorey = _placedZoneSchedules(rawModel);
-      setState(() {
-        _pendingZoneTableOrigin = rawModel;
-        _zoneTablePreviewOrigin = rawModel;
-        _project = _project.updateActiveStorey(updatedStorey);
-        _isZoneTableSelected = true;
-        _selectedZoneId = null;
-        _selectedElementId = null;
-        _selectionIds.clear();
-      });
-      HapticFeedback.lightImpact();
-      return;
-    }
-
     if (_activeTool == ArchitectTool.cadUnderlay) {
       final hitCfg = _hitCadUnderlayConfig(rawModel);
       if (hitCfg != null || _cadUnderlayContains(rawModel)) {
@@ -19901,14 +19918,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         });
       }
       return;
-    }
-
-
-
-    if (_isZoneTableSelected) {
-
-      setState(() => _isZoneTableSelected = false);
-
     }
 
 
@@ -20951,6 +20960,78 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  // --- SUBSECTION: [TAG:ZONE_STAMP_DRAG] Direct repositioning of a selected room or apartment stamp ---
+  bool _tryStartZoneStampDrag(PointerDownEvent event) {
+    final zone = _selectedZone;
+    if (zone == null ||
+        zone.polygon.length < 3 ||
+        !_commands.isPlan ||
+        (_commands.planMode == ArchitectPlanMode.ceilingServices &&
+            _project.activeStorey.isBuildingStorey) ||
+        _printPreview ||
+        _multiSelect ||
+        _moveSelection ||
+        _zoneTool.isDrafting ||
+        _polygonEditId != null ||
+        _commandPreview != null ||
+        _radialMenuScreenPosition != null ||
+        _hasActiveCanvasEditSession ||
+        !_project.isLayerVisible(
+          _project.elementLayerId(zone.id, ArchitectLayer.zoneLayerId),
+        )) {
+      return false;
+    }
+    final bounds = ArchitectTextScope(
+      _project.document,
+      _workspaceViewKey,
+      _publicationScale,
+      _currentScale,
+      units: _project.units,
+      decimals: _project.distanceDecimals,
+    ).run(() => ArchitectZonePainterHelper.roomStampBounds(zone));
+    final touch = event.kind == PointerDeviceKind.touch;
+    final raw = _screenToModel(event.localPosition);
+    if (bounds.isEmpty ||
+        !bounds.inflate((touch ? 8 : 4) / _currentScale).contains(raw)) {
+      return false;
+    }
+    _zoneStampDrag = (
+      storeyId: _project.activeStoreyId,
+      zoneId: zone.id,
+      pointerStart: raw,
+      center: bounds.center,
+    );
+    _touchInput = touch;
+    _isHandleEngaged = true;
+    return true;
+  }
+
+  void _updateZoneStampDrag(Offset screenPosition) {
+    final drag = _zoneStampDrag!;
+    final delta = _screenToModel(screenPosition) - drag.pointerStart;
+    if (_zoneStampPreviewCenter == null &&
+        delta.distance * _currentScale <= (_touchInput ? 6 : 2)) {
+      return;
+    }
+    _zoneStampPreviewCenter = drag.center + delta;
+  }
+
+  void _finishZoneStampDrag(Offset screenPosition) {
+    final drag = _zoneStampDrag!;
+    _updateZoneStampDrag(screenPosition);
+    final center = _zoneStampPreviewCenter;
+    final zone = _selectedZone;
+    _cancelActiveDrags();
+    if (center != null &&
+        (center - drag.center).distanceSquared > 1e-12 &&
+        drag.storeyId == _project.activeStoreyId &&
+        zone != null &&
+        zone.id == drag.zoneId) {
+      _updateZone(zone.copyWith(stampOffset: center - zone.centroid));
+    }
+    _repaintPreview();
+  }
+
   void _updateZone(ArchitectZone updated) {
 
     final activeStorey = _project.activeStorey;
@@ -21033,32 +21114,144 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  ArchitectStorey _placedZoneSchedules(Offset origin) {
+  // --- SUBSECTION: [TAG:ZONE_TABLE_PLACEMENT] Placement preview and selection of room schedules ---
+  List<ArchitectZoneScheduleTable> _zoneScheduleTables({bool preview = true}) =>
+      ArchitectZonePainterHelper.scheduleTables(
+        project: _withDrawingScale(_project),
+        storey: _project.activeStorey,
+        l10n: context.l10n,
+        viewKey: _workspaceViewKey,
+        zoomScale: _currentScale,
+        baseOrigin: preview ? _zoneTableGroupPreview : null,
+        previewTableId: _selectedZoneTableId,
+        previewOrigin: preview ? _zoneTableSinglePreview : null,
+      );
 
-    final current = _project.activeStorey;
+  ArchitectZoneScheduleTable? get _selectedZoneSchedule =>
+      !_isZoneTableSelected
+      ? null
+      : _zoneScheduleTables()
+          .where((table) => table.group.id == _selectedZoneTableId)
+          .firstOrNull;
 
-    final base = current.copyWith(zoneScheduleOrigin: origin, zones: [for (final z in current.zones)
+  Rect _zoneTableScreenBounds(Rect bounds) => ArchitectSceneGeometry.boundsOf([
+    _viewport.toScreen(bounds.topLeft),
+    _viewport.toScreen(bounds.topRight),
+    _viewport.toScreen(bounds.bottomLeft),
+    _viewport.toScreen(bounds.bottomRight),
+  ]);
 
-      z.isApartment ? z.copyWith(clearScheduleOrigin: true) : z,
-      ],
-    );
+  bool get _canPickZoneSchedule =>
+      _commands.isPlan &&
+      !_printPreview &&
+      !_is3DView &&
+      !_multiSelect &&
+      !_moveSelection &&
+      !_zoneTool.isDrafting &&
+      _polygonEditId == null &&
+      _commandPreview == null &&
+      !(_commands.planMode == ArchitectPlanMode.ceilingServices &&
+          _project.activeStorey.isBuildingStorey) &&
+      _project.isLayerVisible(ArchitectLayer.zoneLayerId) &&
+      (_activeTool == ArchitectTool.pan ||
+          _activeTool == ArchitectTool.select ||
+          _activeTool == ArchitectTool.zoneTable ||
+          _activeTool.isZoneTool);
 
-    final tables = ArchitectZonePainterHelper.scheduleTables(project: _project,
+  ArchitectZoneScheduleTable? _hitZoneSchedule(Offset point) =>
+      _zoneScheduleTables()
+          .reversed
+          .where((table) => table.bounds.contains(point))
+          .firstOrNull;
 
-      storey: base, l10n: context.l10n, viewKey: _workspaceViewKey, zoomScale: _currentScale,
-    );
-
-    final origins = {for (final t in tables) t.group.id: t.origin};
-
-    return base.copyWith(zones: [for (final z in base.zones)
-
-      z.isApartment ? z.copyWith(scheduleOrigin: origins[z.id]) : z,
-      ],
-    );
-
+  void _selectZoneSchedule(String? id) {
+    _selectedZoneTableId = id;
+    _selectedZoneId = null;
+    _selectedElementId = null;
+    _selectionIds.clear();
+    _selectedRasterId = null;
+    _isCadUnderlaySelected = false;
+    _axisTool.deselect();
   }
 
+  void _resetZoneTableSelection() {
+    _selectedZoneTableId = null;
+    _placingZoneTables = false;
+    _zoneTableMoveId = null;
+    _pendingZoneTableOrigin = null;
+  }
 
+  bool _tryStartZoneTableDrag(PointerDownEvent event) {
+    if (!_canPickZoneSchedule ||
+        _hasActiveCanvasEditSession ||
+        (_isZoneTablePlacementActive && _pendingZoneTableOrigin == null)) {
+      return false;
+    }
+    final raw = _screenToModel(event.localPosition);
+    final table = _hitZoneSchedule(raw);
+    if (table == null ||
+        (_zoneTableMoveId != null && table.group.id != _zoneTableMoveId)) {
+      return false;
+    }
+    final origin = _pendingZoneTableOrigin ?? table.origin;
+    setState(() {
+      if (!_isZoneTablePlacementActive) _selectZoneSchedule(table.group.id);
+      _radialMenuScreenPosition = null;
+      _radialMenuElementId = null;
+      _touchInput = event.kind == PointerDeviceKind.touch;
+      _handlePointerDown = event.localPosition;
+      _handleMoved = false;
+      _isDraggingZoneTable = true;
+      _isHandleEngaged = true;
+      _zoneTableDragOffset = origin - raw;
+      _zoneTablePreviewOrigin = origin;
+    });
+    _repaintPreview();
+    return true;
+  }
+
+  void _startZoneTablePlacement({String? tableId, Offset? origin}) {
+    if (_project.activeStorey.zones.isEmpty) return;
+    _changeTool(ArchitectTool.zoneTable, toggle: false);
+    setState(() {
+      _selectZoneSchedule(tableId);
+      _placingZoneTables = tableId == null;
+      _zoneTableMoveId = tableId;
+      _pendingZoneTableOrigin = origin ??
+          (tableId == null ? _project.activeStorey.zoneScheduleOrigin : null);
+      _cursorModel = null;
+    });
+    _repaintPreview();
+  }
+
+  ArchitectStorey _placedZoneSchedules(Offset origin, {String? tableId}) {
+    final current = _project.activeStorey;
+    final tables = tableId == null
+        ? ArchitectZonePainterHelper.scheduleTables(
+            project: _withDrawingScale(_project),
+            storey: current,
+            l10n: context.l10n,
+            viewKey: _workspaceViewKey,
+            zoomScale: _currentScale,
+            baseOrigin: origin,
+          )
+        : _zoneScheduleTables(preview: false);
+    final origins = {for (final table in tables) table.group.id: table.origin};
+    return current.copyWith(
+      zoneScheduleOrigin: tableId == null || tableId == 'unassigned'
+          ? origin
+          : current.zoneScheduleOrigin,
+      zones: [
+        for (final zone in current.zones)
+          if (zone.isApartment)
+            zone.copyWith(
+              scheduleOrigin: zone.id == tableId ? origin : origins[zone.id],
+            )
+          else
+            zone,
+      ],
+    );
+  }
 
   void _showRoomScheduleDialog() {
     ArchitectZoneScheduleDialog.show(
@@ -21066,20 +21259,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       context: context,
       storey: _project.activeStorey,
       units: _project.units,
-      initialApartmentId: _selectedZone?.isApartment == true ? _selectedZoneId : _selectedZone?.apartmentId,
+      initialApartmentId: _selectedZoneTableId ??
+          (_selectedZone?.isApartment == true
+              ? _selectedZoneId
+              : _selectedZone?.apartmentId),
       onZoneUpdated: _updateZone,
       onPresetsChanged: (newPresets) {
         setState(() => _zonePresets = newPresets);
         _saveZonePresets(newPresets);
       },
       onTableOriginChanged: (origin) {
-        setState(() {
-          _project = _project.updateActiveStorey(origin == null
-            ? _project.activeStorey.copyWith(clearZoneScheduleOrigin: true)
-            : _placedZoneSchedules(origin),
-          );
-        });
-        _saveBiMProjectIfAttached();
+        if (origin == null) {
+          _removeZoneScheduleTable();
+        } else {
+          _startZoneTablePlacement(origin: origin);
+        }
       },
     );
   }
@@ -21103,63 +21297,52 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _confirmZoneTablePlacement() {
-    final origin = _pendingZoneTableOrigin ?? _project.activeStorey.zoneScheduleOrigin;
-    if (origin == null) return;
-    final updatedStorey = _placedZoneSchedules(origin);
+    final origin = _pendingZoneTableOrigin;
+    if (!_isZoneTablePlacementActive || origin == null) return;
+    final tableId = _zoneTableMoveId;
+    final updatedStorey = _placedZoneSchedules(origin, tableId: tableId);
     setState(() {
-      _commands.commit(
-        _project.updateActiveStorey(updatedStorey),
-        applyDraftingDefaults: true,
-      );
-      _pendingZoneTableOrigin = null;
-      _zoneTablePreviewOrigin = null;
-      _originalZoneTableOrigin = origin;
-      _isZoneTableSelected = true;
+      _commands.commit(_project.updateActiveStorey(updatedStorey));
+      _cancelActiveDrags();
+      _resetZoneTableSelection();
+      _activeTool = ArchitectTool.select;
+      _selectedZoneTableId = tableId ??
+          ArchitectApartmentZones.groups(updatedStorey).firstOrNull?.id;
     });
+    _repaintPreview();
     _saveBiMProjectIfAttached();
     HapticFeedback.mediumImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.architectZoneTablePlaced),
-        duration: const Duration(seconds: 1),
-      ),
-    );
   }
 
   void _cancelZoneTablePlacement() {
+    final tableId = _zoneTableMoveId;
     setState(() {
-      if (_originalZoneTableOrigin != null) {
-        final restoredStorey = _placedZoneSchedules(_originalZoneTableOrigin!);
-        _project = _project.updateActiveStorey(restoredStorey);
-      } else {
-        _project = _project.updateActiveStorey(
-          _project.activeStorey.copyWith(clearZoneScheduleOrigin: true),
-        );
-      }
-      _pendingZoneTableOrigin = null;
-      _zoneTablePreviewOrigin = null;
-      _isZoneTableSelected = false;
-      _activeTool = ArchitectTool.zone;
+      _cancelActiveDrags();
+      _resetZoneTableSelection();
+      _activeTool = ArchitectTool.select;
+      _selectedZoneTableId = tableId;
     });
+    _repaintPreview();
     HapticFeedback.lightImpact();
   }
 
   void _removeZoneScheduleTable() {
+    final storey = _project.activeStorey;
+    if (storey.zoneScheduleOrigin == null) return;
     setState(() {
-      final updatedStorey = _project.activeStorey.copyWith(
-        clearZoneScheduleOrigin: true,
+      _project = _project.updateActiveStorey(
+        storey.copyWith(clearZoneScheduleOrigin: true),
       );
-      _project = _project.updateActiveStorey(updatedStorey);
-      _isZoneTableSelected = false;
-      _pendingZoneTableOrigin = null;
-      _originalZoneTableOrigin = null;
-      _zoneTablePreviewOrigin = null;
+      _cancelActiveDrags();
+      _resetZoneTableSelection();
+      if (_activeTool == ArchitectTool.zoneTable) {
+        _activeTool = ArchitectTool.select;
+      }
     });
+    _repaintPreview();
     _saveBiMProjectIfAttached();
     HapticFeedback.mediumImpact();
   }
-
-
 
   Future<void> _checkZoneMergeAfterWallDelete(ArchitectStorey newStorey) async {
 
@@ -25670,7 +25853,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _onContextHold(Offset screenPoint) {
     _dismissTouchCandidates();
-    if ((_zoneContourEditActive && _polygonEditor.active) ||
+    if (_isZoneTablePlacementActive ||
+        _zoneStampDrag != null ||
+        (_zoneContourEditActive && _polygonEditor.active) ||
         _cutOpeningTargetId != null ||
         _marqueeTool.isDrafting ||
         _curvingEdgeElementId != null ||
@@ -25706,6 +25891,41 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final raw = _screenToModel(screenPoint);
 
+    final table = _canPickZoneSchedule && !_dragController.isActive
+        ? _hitZoneSchedule(raw)
+        : null;
+    if (table != null) {
+      setState(() {
+        _cancelActiveDrags();
+        _selectZoneSchedule(table.group.id);
+        _radialMenuScreenPosition = screenPoint;
+        _radialMenuElementId = _zoneScheduleContextId;
+        _radialMenuItems = [
+          _radialItem(
+            action: ArchitectRadialAction.move,
+            color: const Color(0xFF40C4FF),
+          ),
+          _radialItem(
+            action: ArchitectRadialAction.schedule,
+            color: const Color(0xFF80CBC4),
+          ),
+          _radialItem(
+            action: ArchitectRadialAction.delete,
+            color: Colors.redAccent,
+          ),
+        ];
+      });
+      _repaintPreview();
+      return true;
+    }
+    if (_isZoneTableSelected) {
+      setState(() {
+        _resetZoneTableSelection();
+        _radialMenuScreenPosition = null;
+        _radialMenuElementId = null;
+      });
+      _repaintPreview();
+    }
     final candidates = _selectionCandidates(raw);
     final overModelElement = candidates.any(
       (id) => id != 'underlay_cad' && !id.startsWith('underlay_raster_'),
@@ -28270,6 +28490,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     });
 
     if (id == null) return;
+    if (id == _zoneScheduleContextId) {
+      switch (action) {
+        case ArchitectRadialAction.move:
+          if (_selectedZoneTableId case final tableId?) {
+            _startZoneTablePlacement(tableId: tableId);
+          }
+        case ArchitectRadialAction.schedule:
+          _showRoomScheduleDialog();
+        case ArchitectRadialAction.delete:
+          _removeZoneScheduleTable();
+        default:
+          break;
+      }
+      return;
+    }
     if (id == 'underlay_cad' || id.startsWith('underlay_cad:')) {
       if (id.startsWith('underlay_cad:')) {
         _selectedCadUnderlayId = id.substring('underlay_cad:'.length);
@@ -31813,10 +32048,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     List<Rect> objectBounds, {
     double width = 132.0,
     double height = 60.0,
+    bool preferVertical = false,
   }) {
     final canvasSize = _viewport.size;
     final safe = (Offset.zero & canvasSize).deflate(8);
+    final maxLeft = math.max(safe.left, safe.right - width - 1);
     final candidates = [
+      if (preferVertical)
+        for (final bounds in objectBounds) ...[
+          Offset(
+            bounds.left.clamp(safe.left, maxLeft),
+            bounds.top - height - 8,
+          ),
+          Offset(
+            bounds.left.clamp(safe.left, maxLeft),
+            bounds.bottom + 8,
+          ),
+        ],
       // Do not turn a tap near object bounds into an accidental Cancel.
       for (final bounds in objectBounds) ...[
         Offset(bounds.right + 8, bounds.top),
@@ -31943,6 +32191,33 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       },
     );
   }
+
+  Widget _buildZoneTablePlacementOverlay() => AnimatedBuilder(
+    animation: Listenable.merge([_viewport, _previewRevision]),
+    builder: (context, _) {
+      final origin = _pendingZoneTableOrigin;
+      final position = origin == null
+          ? const Offset(8, 8)
+          : _placeOverlayClearOfBounds(
+              _viewport.toScreen(origin),
+              _zoneScheduleTables()
+                  .map((table) => _zoneTableScreenBounds(table.bounds))
+                  .toList(),
+              width: 100,
+              height: 48,
+              preferVertical: true,
+            );
+      return ArchitectFloatingCommandOverlay(
+        surfaceKey: const ValueKey('architect-zone-table-placement-overlay'),
+        position: position,
+        label: '',
+        maxWidth: _viewport.size.width,
+        showConfirm: origin != null,
+        onCancel: _cancelZoneTablePlacement,
+        onConfirm: _confirmZoneTablePlacement,
+      );
+    },
+  );
 
   Widget _buildCutFloatingOverlay() {
     final l = context.l10n;
@@ -33277,6 +33552,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_isZoneTableSelected) {
       _removeZoneScheduleTable();
+      return;
     }
 
     final ids = _selectionIds.isNotEmpty ? Set<String>.of(_selectionIds) : _effectiveSelection;
@@ -35349,8 +35625,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return ArchitectSelectionActionBar(
         actions: [
           action(
+            'architect-selection-move',
+            l.architectRadialMove,
+            Icons.open_with,
+            () => _startZoneTablePlacement(tableId: _selectedZoneTableId),
+            primary: true,
+          ),
+          action(
+            'architect-selection-schedule',
+            l.architectZoneScheduleTitle,
+            Icons.table_chart_outlined,
+            _showRoomScheduleDialog,
+            primary: true,
+          ),
+          action(
             'architect-selection-delete',
-            l.delete,
+            l.architectZoneScheduleRemoveFromDrawing,
             Icons.delete_outline,
             _deleteSelection,
             primary: true,
@@ -38083,6 +38373,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                         _effectiveSelection.length <= 1 &&
 
+                        !_isZoneTableSelected &&
                         (_selectedZone == null ||
 
                             _polygonEditId != _selectedZone!.id) &&
@@ -38183,124 +38474,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                           ),
 
-                          onPlaceTable: () => setState(() {
-
-                            _originalZoneTableOrigin =
-
-                                _project.activeStorey.zoneScheduleOrigin;
-
-                            _pendingZoneTableOrigin = null;
-
-                            _activeTool = ArchitectTool.zoneTable;
-
-                          }),
-
-                        ),
-
-                      ),
-
-                    if (!_dragController.isActive && _activeTool == ArchitectTool.zoneTable &&
-                        !_is3DView &&
-                        _radialMenuScreenPosition == null &&
-                        _newPointTargetId == null) ...[
-                      Positioned(
-                        bottom: 12,
-                        left: 0,
-                        right: 0,
-                        child: ArchitectZoneTableBar(
-                          isTablePlaced:
-                              _project.activeStorey.zoneScheduleOrigin != null,
-                          hasPendingPlacement: _pendingZoneTableOrigin != null,
-                          onConfirmPlacement: _confirmZoneTablePlacement,
-                          onCancelPlacement: _cancelZoneTablePlacement,
-                          onBackToZones: () => setState(() {
-                            if (_pendingZoneTableOrigin != null) {
-                              _cancelZoneTablePlacement();
-                            } else {
-                              _activeTool = ArchitectTool.zone;
-                            }
-                          }),
-                          onOpenScheduleDialog: _showRoomScheduleDialog,
-                          onRemoveTable: _removeZoneScheduleTable,
-                          onClose: () => setState(() {
-                            if (_pendingZoneTableOrigin != null) {
-                              _cancelZoneTablePlacement();
-                            } else {
-                              _activeTool = ArchitectTool.pan;
-                            }
-                          }),
+                          onPlaceTable: _startZoneTablePlacement,
                         ),
                       ),
-                      if (_pendingZoneTableOrigin != null) ...[
-                        () {
-                          final screenPos =
-                              _modelToScreen(_pendingZoneTableOrigin!);
-                          final screenW = _viewport.size.width;
-                          final left = math.max(
-                            12.0,
-                            math.min(screenW - 120.0, screenPos.dx),
-                          );
-                          final top = math.max(60.0, screenPos.dy - 44.0);
-                          return Positioned(
-                            left: left,
-                            top: top,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xEE161A26),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: const Color(0xFF00E676),
-                                  width: 1.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x66000000),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const AppIcon(
-                                      AppIconId.confirm,
-                                      color: Color(0xFF00E676),
-                                      size: 18,
-                                    ),
-                                    tooltip:
-                                        l10n.architectZoneTableConfirmPlacement,
-                                    onPressed: _confirmZoneTablePlacement,
-                                    padding: const EdgeInsets.all(4),
-                                    constraints: const BoxConstraints(),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  IconButton(
-                                    icon: const AppIcon(
-                                      AppIconId.close,
-                                      color: Colors.redAccent,
-                                      size: 18,
-                                    ),
-                                    tooltip:
-                                        l10n.architectZoneTableCancelPlacement,
-                                    onPressed: _cancelZoneTablePlacement,
-                                    padding: const EdgeInsets.all(4),
-                                    constraints: const BoxConstraints(),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }(),
-                      ],
-                    ],
 
                     if (!_dragController.isActive && (_activeTool == ArchitectTool.roof ||
 
@@ -43101,6 +43277,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ),
         ),
         ),
+      if (_isZoneTablePlacementActive) _buildZoneTablePlacementOverlay(),
       if (_radialMenuScreenPosition != null && _radialMenuItems.isNotEmpty)
 
         Positioned.fill(
@@ -43110,6 +43287,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             center: _radialMenuScreenPosition!,
 
             items: _radialMenuItems,
+            availableOnly: _radialMenuElementId == _zoneScheduleContextId,
 
             elementBounds: _radialElementBounds,
 
@@ -46186,6 +46364,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     selectionPreviewRemovedIds: layer == ArchitectPaintLayer.interaction ? _selectionPreview.removed : const {},
 
     selectedZoneId: _dragController.isActive ? null : _selectedZoneId,
+    selectedZoneStampPreviewCenter: _zoneStampPreviewCenter,
 
     activeZoneCategory: _activeZoneCategory,
 
@@ -46267,7 +46446,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     selectedZoneTableId: _selectedZoneTableId,
 
-    zoneTableDragPreviewOrigin: _zoneTablePreviewOrigin,
+    zoneTableDragPreviewOrigin: _zoneTableSinglePreview,
+    zoneTablePlacementOrigin: _zoneTableGroupPreview,
 
 
 

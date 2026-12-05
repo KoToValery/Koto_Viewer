@@ -4,6 +4,7 @@ import 'dart:ui';
 import '../models/architect_project.dart';
 import '../models/architect_elements.dart';
 import '../models/architect_wall.dart';
+import 'architect_zone_painter_helper.dart';
 
 class ArchitectSceneGeometry {
   static final _wallBounds = Expando<Rect>();
@@ -36,7 +37,10 @@ class ArchitectSceneGeometry {
     for (final a in project.gridAxes) ...[a.start, a.end],
     for (final s in project.storeys) ...[
       for (final w in s.walls) ...w.polygonCorners,
-      for (final z in s.zones) ...z.polygon,
+      for (final z in s.zones) ...[
+        ...z.polygon,
+        ?z.manualStampCenter,
+      ],
       for (final c in s.columns) ...[
         c.position - Offset(c.width, c.depth),
         c.position + Offset(c.width, c.depth),
@@ -112,7 +116,16 @@ class ArchitectSceneGeometry {
       walls: s.walls
           .where((e) => wallBounds(e).inflate(1e-9).overlaps(expanded))
           .toList(),
-      zones: s.zones.where((e) => intersects(e.polygon)).toList(),
+      zones: s.zones
+          .where(
+            (zone) =>
+                intersects(zone.polygon) ||
+                (zone.stampOffset != null &&
+                    ArchitectZonePainterHelper.roomStampBounds(
+                      zone,
+                    ).overlaps(expanded)),
+          )
+          .toList(),
       columns: s.columns
           .where((e) => intersects([e.position], math.max(e.width, e.depth)))
           .toList(),

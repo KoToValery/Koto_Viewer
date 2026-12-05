@@ -80,6 +80,12 @@ class ArchitectZone {
   final ArchitectZoneKind kind;
   final String? apartmentId;
   final Offset? scheduleOrigin;
+
+  /// Manual displacement of the stamp centre from the zone centroid.
+  final Offset? stampOffset;
+  Offset? get manualStampCenter =>
+      stampOffset == null ? null : centroid + stampOffset!;
+
   bool get isApartment => kind == ArchitectZoneKind.apartment;
   final String id;
   final String
@@ -113,6 +119,7 @@ class ArchitectZone {
     this.kind = ArchitectZoneKind.room,
     String? apartmentId,
     this.scheduleOrigin,
+    this.stampOffset,
     this.seedPoint,
     this.targetArea,
     this.customColorValue,
@@ -411,6 +418,7 @@ class ArchitectZone {
     bool clearApartmentId = false,
     Offset? scheduleOrigin,
     bool clearScheduleOrigin = false,
+    Offset? stampOffset,
     String? number,
     String? name,
     ArchitectZoneCategory? category,
@@ -432,6 +440,7 @@ class ArchitectZone {
       scheduleOrigin: clearScheduleOrigin
           ? null
           : scheduleOrigin ?? this.scheduleOrigin,
+      stampOffset: stampOffset ?? this.stampOffset,
       number: number ?? this.number,
       name: name ?? this.name,
       category: category ?? this.category,
@@ -453,6 +462,8 @@ class ArchitectZone {
     if (apartmentId != null) 'apartmentId': apartmentId,
     if (scheduleOrigin != null)
       'scheduleOrigin': {'x': scheduleOrigin!.dx, 'y': scheduleOrigin!.dy},
+    if (stampOffset != null)
+      'stampOffset': {'x': stampOffset!.dx, 'y': stampOffset!.dy},
     'number': number,
     'name': name,
     'category': category.name,
@@ -502,6 +513,12 @@ class ArchitectZone {
           ? Offset(
               (json['scheduleOrigin']['x'] as num).toDouble(),
               (json['scheduleOrigin']['y'] as num).toDouble(),
+            )
+          : null,
+      stampOffset: json['stampOffset'] is Map
+          ? Offset(
+              (json['stampOffset']['x'] as num).toDouble(),
+              (json['stampOffset']['y'] as num).toDouble(),
             )
           : null,
       number: json['number'] as String? ?? '1',

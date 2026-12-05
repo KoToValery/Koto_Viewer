@@ -8,6 +8,7 @@ import '../models/architect_zone_presets.dart';
 import '../services/architect_zone_tool.dart';
 import 'architect_dialog.dart';
 import 'architect_numeric_keypad.dart';
+import 'architect_room_number_dialog.dart';
 import 'architect_zone_preset_field.dart';
 
 /// Unified top toolbar for Rooms and Apartments in the modern Material theme.
@@ -400,25 +401,38 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        InkWell(
-          key: const ValueKey('zone-bar-number'),
-          onTap: updated == null
-              ? null
-              : () => _showQuickEditDialog(context, zone, updated),
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colors.outlineVariant),
-            ),
-            child: Text(
-              '№ ${zone.number}',
-              style: TextStyle(
-                color: colors.onSurface,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+        Tooltip(
+          message: l10n.architectZoneNumber,
+          child: InkWell(
+            key: const ValueKey('zone-bar-number'),
+            onTap: updated == null
+                ? null
+                : () async {
+                    final number = await showArchitectRoomNumberDialog(
+                      context,
+                      zone.number,
+                    );
+                    if (context.mounted &&
+                        number != null &&
+                        number != zone.number) {
+                      updated(zone.copyWith(number: number));
+                    }
+                  },
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: Text(
+                '${l10n.architectZoneNumberPrompt} ${zone.number}',
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

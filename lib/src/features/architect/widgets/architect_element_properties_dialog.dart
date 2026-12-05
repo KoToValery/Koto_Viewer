@@ -31,6 +31,7 @@ import 'architect_properties_shell.dart';
 import 'architect_numeric_keypad.dart';
 import 'architect_property_number_field.dart';
 import 'architect_properties_plan_preview.dart';
+import 'architect_room_number_dialog.dart';
 import 'architect_wall_composition_editor.dart';
 import 'architect_wall_type_label.dart';
 import 'architect_wall_type_picker.dart';
@@ -457,6 +458,9 @@ class _ArchitectElementPropertiesDialogState
   }
 
   Widget _zoneNumberAndNameFields(AppLocalizations l) {
+    final isApartment = records.every(
+      (record) => record['kind'] == ArchitectZoneKind.apartment.name,
+    );
     final currentNumber =
         texts['number'] ??
         (records.map((e) => e['number']).toSet().length == 1
@@ -475,6 +479,15 @@ class _ArchitectElementPropertiesDialogState
       'name',
       () => TextEditingController(text: currentName),
     );
+    void updateNumber(String value) {
+      texts['number'] = value;
+      _inputDirty = true;
+      _timer?.cancel();
+      _timer = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) _preview();
+      });
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -485,6 +498,23 @@ class _ArchitectElementPropertiesDialogState
               'architect-property-number-${_initialText("number")}',
             ),
             controller: numberController,
+            readOnly: !isApartment,
+            enableInteractiveSelection: isApartment,
+            onTap: isApartment
+                ? null
+                : () async {
+                    final number = await showArchitectRoomNumberDialog(
+                      context,
+                      numberController.text,
+                    );
+                    if (!mounted ||
+                        number == null ||
+                        number == numberController.text) {
+                      return;
+                    }
+                    numberController.text = number;
+                    updateNumber(number);
+                  },
             decoration: InputDecoration(
               labelText: l.architectZoneNumberPrompt,
               isDense: true,
@@ -493,14 +523,7 @@ class _ArchitectElementPropertiesDialogState
                 vertical: 10,
               ),
             ),
-            onChanged: (v) {
-              texts['number'] = v;
-              _inputDirty = true;
-              _timer?.cancel();
-              _timer = Timer(const Duration(milliseconds: 300), () {
-                if (mounted) _preview();
-              });
-            },
+            onChanged: isApartment ? updateNumber : null,
           ),
         ),
         const SizedBox(width: 10),

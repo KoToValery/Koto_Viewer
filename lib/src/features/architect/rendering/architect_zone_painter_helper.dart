@@ -7,38 +7,48 @@ import '../models/architect_project.dart';
 import '../models/architect_zone.dart';
 import 'architect_canvas_palette.dart';
 
+// ============================================================================
+// MASTER ARCHITECT ZONE PAINTER HELPER LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_zone_painter_helper.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-ZONE-SCHEDULES]  Grouped Room Schedules
+// [SEC-02-ZONE-STAMPS]  Zone Contours And Stamps
+//   ↳ [SUB]        [TAG:ZONE_STAMP_LAYOUT] Room and apartment stamp placement and drawing
+// [SEC-03-ZONE-DRAFT]  Contour Drafting And Editing Previews
+// [SEC-04-ZONE-TABLES]  Room Schedule Table Layout
+// ============================================================================
+
+
+typedef ArchitectZoneScheduleTable = ({
+  ArchitectZoneScheduleGroup group,
+  ArchitectStorey storey,
+  Offset origin,
+  Rect bounds,
+});
+
 /// Architectural room stamps, zone fills, schedules, and drafting previews.
 /// Manual contour handles are rendered by the shared polygon painter.
 class ArchitectZonePainterHelper {
-  static List<
-    ({
-      ArchitectZoneScheduleGroup group,
-      ArchitectStorey storey,
-      Offset origin,
-      Rect bounds,
-    })
-  >
-  scheduleTables({
+  // === SECTION: [SEC-01-ZONE-SCHEDULES] GROUPED ROOM SCHEDULES ===
+  static List<ArchitectZoneScheduleTable> scheduleTables({
     required ArchitectStorey storey,
     required double zoomScale,
     ArchitectProject? project,
     AppLocalizations? l10n,
     String? viewKey,
     Offset? baseOrigin,
+    String? previewTableId,
+    Offset? previewOrigin,
   }) {
     final base = baseOrigin ?? storey.zoneScheduleOrigin;
     if (base == null) return [];
     var next = base;
-    final result =
-        <
-          ({
-            ArchitectZoneScheduleGroup group,
-            ArchitectStorey storey,
-            Offset origin,
-            Rect bounds,
-          })
-        >[];
-    for (final group in ArchitectApartmentZones.groups(storey)) {
+    final result = <ArchitectZoneScheduleTable>[];
+    final groups = ArchitectApartmentZones.groups(storey);
+    final movedId = previewTableId ?? groups.firstOrNull?.id;
+    for (final group in groups) {
       final tableStorey = l10n == null
           ? storey.copyWith(
               zones: group.rooms,
@@ -46,7 +56,8 @@ class ArchitectZonePainterHelper {
             )
           : group.tableStorey(storey, l10n);
       final origin =
-          group.apartment?.scheduleOrigin ??
+          (group.id == movedId ? previewOrigin : null) ??
+          (baseOrigin == null ? group.apartment?.scheduleOrigin : null) ??
           (group.apartment == null ? base : next);
       final bounds = getZoneTableBounds(
         storey: tableStorey,
@@ -85,45 +96,28 @@ class ArchitectZonePainterHelper {
       storey: storey,
       zoomScale: zoomScale,
       l10n: l10n,
+      baseOrigin: tableGhostOrigin,
+      previewTableId: selectedTableId,
+      previewOrigin: isTableSelected ? tableDragPreviewOrigin : null,
     );
-    if (tables.isNotEmpty) {
-      for (final table in tables) {
-        final selected =
-            isTableSelected &&
-            (selectedTableId ?? tables.first.group.id) == table.group.id;
-        drawZoneScheduleTable(
-          canvas: canvas,
-          storey: table.storey,
-          origin: selected
-              ? tableDragPreviewOrigin ?? table.origin
-              : table.origin,
-          zoomScale: zoomScale,
-          palette: palette,
-          isSelected: selected,
-          l10n: l10n,
-          apartment: table.group.apartment,
-        );
-      }
-    } else if (tableGhostOrigin != null) {
-      for (final table in scheduleTables(
-        storey: storey,
+    for (final table in tables) {
+      final selected =
+          isTableSelected &&
+          (selectedTableId ?? tables.first.group.id) == table.group.id;
+      drawZoneScheduleTable(
+        canvas: canvas,
+        storey: table.storey,
+        origin: table.origin,
         zoomScale: zoomScale,
+        palette: palette,
+        isSelected: selected,
         l10n: l10n,
-        baseOrigin: tableGhostOrigin,
-      )) {
-        drawZoneScheduleTable(
-          canvas: canvas,
-          storey: table.storey,
-          origin: table.origin,
-          zoomScale: zoomScale,
-          palette: palette,
-          l10n: l10n,
-          apartment: table.group.apartment,
-        );
-      }
+        apartment: table.group.apartment,
+      );
     }
   }
 
+  // === SECTION: [SEC-02-ZONE-STAMPS] ZONE CONTOURS AND STAMPS ===
   /// Renders all functional zones for the active storey.
   static void drawZones({
     ArchitectCanvasPalette palette = const ArchitectCanvasPalette.light(),
@@ -131,6 +125,7 @@ class ArchitectZonePainterHelper {
     required ArchitectProject project,
     required double zoomScale,
     String? selectedZoneId,
+    Offset? selectedStampPreviewCenter,
     int? draggingVertexIndex,
     Offset? draggingVertexPoint,
     int? mergeCandidateIndex,
@@ -150,6 +145,7 @@ class ArchitectZonePainterHelper {
         zone: zone,
         isSelected: isSelected,
         zoomScale: zoomScale,
+        stampPreviewCenter: isSelected ? selectedStampPreviewCenter : null,
         draggingVertexIndex: isSelected ? draggingVertexIndex : null,
         draggingVertexPoint: isSelected ? draggingVertexPoint : null,
         mergeCandidateIndex: isSelected ? mergeCandidateIndex : null,
@@ -168,6 +164,7 @@ class ArchitectZonePainterHelper {
     required ArchitectZone zone,
     required bool isSelected,
     required double zoomScale,
+    Offset? stampPreviewCenter,
     int? draggingVertexIndex,
     Offset? draggingVertexPoint,
     int? mergeCandidateIndex,
@@ -218,37 +215,23 @@ class ArchitectZonePainterHelper {
       ..style = PaintingStyle.stroke;
     canvas.drawPath(path, borderPaint);
 
-    // Keep the stamp and its area attached to the live contour preview.
-    final stampZone = zone.copyWith(polygon: poly);
-    _drawRoomStamp(
+    _layoutRoomStamp(
       canvas: canvas,
-      zone: stampZone,
-      // The apartment stamp stays outside its rooms, so their labels do not
-      // become an overlapping block of text in the published plan.
-      centroid: stampZone.isApartment
-          ? Offset(
-              stampZone.bounds.center.dx,
-              stampZone.bounds.top -
-                  (ArchitectTextScope.current?.height(
-                            stampZone.id,
-                            ArchitectAnnotationRole.roomName,
-                          ) ??
-                          .22) *
-                      3,
-            )
-          : stampZone.centroid,
-      zoomScale: zoomScale,
+      zone: zone.copyWith(polygon: poly),
+      previewCenter: stampPreviewCenter,
       isSelected: isSelected,
     );
   }
 
-  /// Draws the compact architectural room badge with sequence number, name, and area.
-  static void _drawRoomStamp({
-    required Canvas canvas,
+  // --- SUBSECTION: [TAG:ZONE_STAMP_LAYOUT] Room and apartment stamp placement and drawing ---
+  /// Model bounds using the same text scope and layout as the painted stamp.
+  static Rect roomStampBounds(ArchitectZone zone) => _layoutRoomStamp(zone: zone);
+
+  static Rect _layoutRoomStamp({
+    Canvas? canvas,
     required ArchitectZone zone,
-    required Offset centroid,
-    required double zoomScale,
-    required bool isSelected,
+    Offset? previewCenter,
+    bool isSelected = false,
   }) {
     final scope = ArchitectTextScope.current;
     final roomScale = scope == null
@@ -295,15 +278,33 @@ class ArchitectZonePainterHelper {
     final frameHeight = nameRowHeight + metaRowHeight;
     final leftCellWidth = minLeftWidth * (frameWidth / minMetaWidth);
     final paddedSize = Size(frameWidth, frameHeight);
-    final placement = zone.isApartment
-        ? (centroid, 1.0)
-        : _fitRoomStamp(zone, centroid, paddedSize * roomScale);
+    // Keep the default apartment stamp clear of the rooms it contains.
+    final (autoCenter, fitScale) = zone.isApartment
+        ? (
+            Offset(
+              zone.bounds.center.dx,
+              zone.bounds.top -
+                  (scope?.height(zone.id, ArchitectAnnotationRole.roomName) ??
+                          .22) *
+                      3,
+            ),
+            1.0,
+          )
+        : _fitRoomStamp(zone, zone.centroid, paddedSize * roomScale);
+    final center = previewCenter ?? zone.manualStampCenter ?? autoCenter;
+    final scale = roomScale * fitScale;
+    final bounds = Rect.fromCenter(
+      center: center,
+      width: frameWidth * scale,
+      height: frameHeight * scale,
+    );
+    if (canvas == null) return bounds;
 
     canvas.save();
-    canvas.translate(placement.$1.dx, placement.$1.dy);
+    canvas.translate(center.dx, center.dy);
     // Fit in model space, never enlarge with camera zoom. Publication and the
     // workspace use the same compact layout and retain selectable vector text.
-    canvas.scale(roomScale * placement.$2);
+    canvas.scale(scale);
 
     final halfW = frameWidth / 2;
     final halfH = frameHeight / 2;
@@ -350,6 +351,7 @@ class ArchitectZonePainterHelper {
       ),
     );
     canvas.restore();
+    return bounds;
   }
 
   /// Reserve at most 6% of the room for its stamp, including selection padding.
@@ -416,6 +418,7 @@ class ArchitectZonePainterHelper {
     return (bestPoint, bestScale);
   }
 
+  // === SECTION: [SEC-03-ZONE-DRAFT] CONTOUR DRAFTING AND EDITING PREVIEWS ===
   static void _drawEdgeDimension(
     Canvas canvas,
     Offset p1,
@@ -1020,9 +1023,7 @@ class ArchitectZonePainterHelper {
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 
-  // ===========================================================================
-  // SECTION: COMPACT ZONE FINISH SCHEDULE TABLE
-  // ===========================================================================
+  // === SECTION: [SEC-04-ZONE-TABLES] ROOM SCHEDULE TABLE LAYOUT ===
 
   static const double zoneTableTotalWidth = 590.0;
 

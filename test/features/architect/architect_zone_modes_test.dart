@@ -196,6 +196,60 @@ void main() {
     });
   }
 
+  testWidgets('Room number opens a focused modal and saves one undo step', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final model = editing.seeded(
+      const ArchitectStorey(id: 's', name: 'Floor', zones: [zone], walls: walls),
+    );
+    addTearDown(model.dispose);
+    final before = model.project.activeStorey.zones.single;
+    await workspace.open(tester, model);
+    await tool_ui.choose(tester, Icons.space_dashboard_rounded);
+    await workspace.wallTap(tester, const Offset(2, 2));
+    await tester.pumpAndSettle();
+
+    final badge = find.byKey(const ValueKey('zone-bar-number'));
+    final input = find.byKey(const ValueKey('architect-room-number-input'));
+    final l = lookupAppLocalizations(const Locale('en'));
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    expect(find.text(l.architectZoneNumber), findsOneWidget);
+    final field = tester.widget<EditableText>(
+      find.descendant(of: input, matching: find.byType(EditableText)),
+    );
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(field.controller.text, before.number);
+    expect(
+      field.controller.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+    await tester.enterText(input, 'discard');
+    await tester.tap(find.text(l.architectZoneCancel));
+    await tester.pumpAndSettle();
+    expect(model.project.activeStorey.zones.single.toJson(), before.toJson());
+    expect(model.undoCount, 0);
+
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    await tester.enterText(input, ' 0101-A ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final updated = before.copyWith(number: '0101-A');
+    expect(model.project.activeStorey.zones.single.toJson(), updated.toJson());
+    expect(model.undoCount, 1);
+    model.undo();
+    await tester.pumpAndSettle();
+    expect(model.project.activeStorey.zones.single.number, before.number);
+    model.redo();
+    await tester.pumpAndSettle();
+    expect(model.project.activeStorey.zones.single.number, updated.number);
+  });
+
   testWidgets('Mode checkbox restores full room and supports Undo', (
     tester,
   ) async {
@@ -355,7 +409,7 @@ void main() {
     },
   );
 
-  testWidgets('Automatic zones offer no contour or movement actions', (
+  testWidgets('Dragging an automatic zone away from its stamp cannot move it', (
     tester,
   ) async {
     final model = editing.seeded(
@@ -385,13 +439,14 @@ void main() {
       findsNothing,
     );
     final drag = await tester.startGesture(
-      workspace.screen(tester, const Offset(2, 2)),
+      workspace.screen(tester, const Offset(1.15, 2.85)),
     );
     await tester.pump(const Duration(milliseconds: 281));
     await drag.moveBy(const Offset(30, 10));
     await drag.up();
     await tester.pumpAndSettle();
     expect(model.project.activeStorey.zones.single.polygon, zone.polygon);
+    expect(model.project.activeStorey.zones.single.stampOffset, isNull);
     expect(model.undoCount, 0);
     expect(tester.takeException(), isNull);
   });

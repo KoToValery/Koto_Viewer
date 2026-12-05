@@ -106,6 +106,7 @@ void main() {
     'ArchitectElementPropertiesDialog renders all zone properties and actions',
     (tester) async {
       bool scheduleOpened = false;
+      Map<String, String>? appliedTexts;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -121,7 +122,10 @@ void main() {
                       project: testProject,
                       elementIds: {'zone-1'},
                       onScheduleTable: () => scheduleOpened = true,
-                      onApply: (v, t) => true,
+                      onApply: (_, texts) {
+                        appliedTexts = texts;
+                        return true;
+                      },
                     ),
                   );
                 },
@@ -209,6 +213,21 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(scheduleOpened, isTrue);
+
+      final number = find.byKey(const ValueKey('architect-property-number-1'));
+      await tester.ensureVisible(number);
+      await tester.tap(number);
+      await tester.pumpAndSettle();
+      final input = find.byKey(const ValueKey('architect-room-number-input'));
+      expect(input, findsOneWidget);
+      await tester.enterText(input, '12-B');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(appliedTexts, isNull);
+      expect(tester.widget<TextFormField>(number).controller!.text, '12-B');
+      await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
+      await tester.pumpAndSettle();
+      expect(appliedTexts?['number'], '12-B');
     },
   );
 }

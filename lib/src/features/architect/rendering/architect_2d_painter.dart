@@ -228,6 +228,7 @@ class Architect2dPainter extends CustomPainter {
   final String? activeSnapLabel;
   final String? selectedElementId;
   final String? selectedZoneId;
+  final Offset? selectedZoneStampPreviewCenter;
   final ArchitectZoneCategory? activeZoneCategory;
   final int? draggingVertexIndex;
   final Offset? draggingVertexPoint;
@@ -283,6 +284,7 @@ class Architect2dPainter extends CustomPainter {
   final String? selectedZoneTableId;
   final bool isZoneTableSelected;
   final Offset? zoneTableDragPreviewOrigin;
+  final Offset? zoneTablePlacementOrigin;
 
   // CAD Underlay state
   final DxfDocument? underlayDoc;
@@ -393,6 +395,7 @@ class Architect2dPainter extends CustomPainter {
     this.activeSnapLabel,
     this.selectedElementId,
     this.selectedZoneId,
+    this.selectedZoneStampPreviewCenter,
     this.activeZoneCategory,
     this.draggingVertexIndex,
     this.draggingVertexPoint,
@@ -433,6 +436,7 @@ class Architect2dPainter extends CustomPainter {
     this.isZoneTableSelected = false,
     this.selectedZoneTableId,
     this.zoneTableDragPreviewOrigin,
+    this.zoneTablePlacementOrigin,
     this.underlayDoc,
     this.underlayLayerVisibility = const {},
     this.slabDraftPoints = const [],
@@ -1731,6 +1735,7 @@ class Architect2dPainter extends CustomPainter {
       project: _zoneLayerProject,
       zoomScale: zoomScale,
       selectedZoneId: selectedZoneId,
+      selectedStampPreviewCenter: selectedZoneStampPreviewCenter,
       draggingVertexIndex: draggingVertexIndex,
       draggingVertexPoint: draggingVertexPoint,
       mergeCandidateIndex: mergeCandidateIndex,
@@ -1746,7 +1751,7 @@ class Architect2dPainter extends CustomPainter {
     if (!_project.isLayerVisible(ArchitectLayer.zoneLayerId)) return;
     final isDraggingOrGhostingTable =
         zoneTableDragPreviewOrigin != null ||
-        (activeTool == ArchitectTool.zoneTable && cursorPosition != null);
+        zoneTablePlacementOrigin != null;
 
     final shouldDrawTableInThisLayer =
         layer == ArchitectPaintLayer.all ||
@@ -1766,8 +1771,7 @@ class Architect2dPainter extends CustomPainter {
       isTableSelected: isZoneTableSelected,
       selectedTableId: selectedZoneTableId,
       tableDragPreviewOrigin: zoneTableDragPreviewOrigin,
-      tableGhostOrigin:
-          activeTool == ArchitectTool.zoneTable ? cursorPosition : null,
+      tableGhostOrigin: zoneTablePlacementOrigin,
       l10n: l10n,
     );
   }
@@ -2985,6 +2989,8 @@ class Architect2dPainter extends CustomPainter {
         planMode != oldDelegate.planMode ||
         upperOverhangs != oldDelegate.upperOverhangs ||
         isZoneTableSelected != oldDelegate.isZoneTableSelected ||
+        (zoneTablePlacementOrigin == null) !=
+            (oldDelegate.zoneTablePlacementOrigin == null) ||
         _zoomScale != oldDelegate._zoomScale ||
         underlayDoc != oldDelegate.underlayDoc ||
         dragController != oldDelegate.dragController ||

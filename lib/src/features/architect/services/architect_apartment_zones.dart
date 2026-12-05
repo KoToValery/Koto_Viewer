@@ -32,12 +32,33 @@ class ArchitectApartmentZones {
     double tolerance,
   ) {
     Offset? best;
-    var distance = tolerance;
-    final nearby = <(Offset, Offset)>[];
+    var bestScore = double.infinity;
+    final priorityMargin = tolerance / 4;
+    final nearby = <({Offset start, Offset end, bool exterior})>[];
+
+    void consider(
+      Offset point,
+      double distance, {
+      required bool exterior,
+      bool junction = false,
+    }) {
+      // Favour a nearby exterior face. A junction gets only a small advantage
+      // over a projection so it cannot pull the pointer far along the face.
+      final score =
+          distance +
+          (exterior ? 0 : priorityMargin) -
+          (junction ? priorityMargin : 0);
+      if (score <= bestScore) {
+        best = point;
+        bestScore = score;
+      }
+    }
+
     for (final wall in walls) {
+      final exterior = wall.isExterior;
       final offset =
           wall.centerLineOffset +
-          (wall.isExterior
+          (exterior
               ? wall.exteriorSign * wall.thickness / 2
               : -wall.exteriorSign * wall.coreAsymmetry / 2);
       final arc = wall.arc;
@@ -50,32 +71,32 @@ class ArchitectApartmentZones {
       final point = arc == null
           ? BimLineGeometry.closest(raw, a, b)
           : arc.pointAt(arc.parameter(raw).clamp(0.0, 1.0), leftOffset: offset);
-      final d = (point - raw).distance;
-      if (d <= distance) {
-        best = point;
-        distance = d;
+      final distance = (point - raw).distance;
+      if (distance > tolerance) continue;
+      consider(point, distance, exterior: exterior);
+      if (arc == null) {
+        nearby.add((start: a, end: b, exterior: exterior));
       }
-      if (arc == null && d <= tolerance) nearby.add((a, b));
     }
-    Offset? junction;
-    var junctionDistance = tolerance;
     for (var i = 0; i < nearby.length; i++) {
+      final first = nearby[i];
       for (var j = i + 1; j < nearby.length; j++) {
-        final q = BimLineGeometry.intersection(
-          nearby[i].$1,
-          nearby[i].$2,
-          nearby[j].$1,
-          nearby[j].$2,
-          firstFinite: false,
-          secondFinite: false,
+        final second = nearby[j];
+        final exterior = first.exterior || second.exterior;
+        final point = BimLineGeometry.intersection(
+          first.start,
+          first.end,
+          second.start,
+          second.end,
         );
-        if (q != null && (q - raw).distance <= junctionDistance) {
-          junction = q;
-          junctionDistance = (q - raw).distance;
+        if (point == null) continue;
+        final distance = (point - raw).distance;
+        if (distance <= (exterior ? tolerance : tolerance / 2)) {
+          consider(point, distance, exterior: exterior, junction: true);
         }
       }
     }
-    return junction ?? best;
+    return best;
   }
 
   static List<ArchitectZoneScheduleGroup> groups(ArchitectStorey storey) {

@@ -505,6 +505,20 @@ release, and Apply publishes them. Selecting another element or cancelling
 discards the preview. See `architect_zone_modes_test.dart` for touch and mouse
 coverage.
 
+`[TAG:ZONE_STAMP_DRAG]` uses the viewport's handle capture for direct drags on
+the selected stamp. `ArchitectZonePainterHelper.roomStampBounds` shares layout
+with the plan and publication renderer. The interaction layer follows
+`_zoneStampPreviewCenter` during the drag. Release commits `stampOffset`
+through `_updateZone`, and viewport cancellation discards the preview.
+
+`[TAG:ZONE_TABLE_PLACEMENT]` shares table bounds between pointer hits and
+the placement preview. Initial placement and menu-driven Move stage an origin
+for one `ArchitectFloatingCommandOverlay`. Confirm records it in history and
+Cancel drops the preview. Direct dragging preserves the point grabbed within
+the table. Selection uses `ArchitectSelectionActionBar` and
+`ArchitectRadialMenu`. A canvas tap outside the saved tables clears the
+table selection.
+
 ### Project snapshots and editable underlay crops
 
 `_underlayOwnerId` is the attached manifest ID or standalone model ID.

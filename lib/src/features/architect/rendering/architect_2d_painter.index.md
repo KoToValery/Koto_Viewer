@@ -57,6 +57,12 @@ clearance dimensions while retaining parcel and setback lines.
 | `_drawActiveDrafting`, `_drawDraftMarker`, `_drawDashedLine` | `[TAG:ARCH_PAINTER_DRAW_ACTIVE]` | Active tool rubber-bands, snap markers, and previews |
 | `shouldRepaint` | `[TAG:ARCH_PAINTER_SHOULD_REPAINT]` | Repaint diffing across all painter inputs |
 
+`_drawZones` passes `selectedZoneStampPreviewCenter` to the shared stamp
+layout. The saved position lives in `ArchitectZone.stampOffset`.
+
+`_drawZoneSchedule` draws a group placement or a single-table drag in the
+interaction layer. Both pass their preview origins to the shared schedule layout.
+
 ## 5. Key painter inputs & controllers
 
 - Document & viewport: `_project`, `_visibleProject`, `project`, `viewport`, `layer`, `paintGrid`, `palette`, `l10n`, `drawingViewKey`, `publicationWallLayers`

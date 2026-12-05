@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,8 @@ import 'package:kotoview/src/features/architect/rendering/architect_zone_painter
 import 'package:kotoview/src/features/architect/widgets/architect_zone_properties_card.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_schedule_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_apartment_rooms_sheet.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
+import 'package:kotoview/src/features/bim_editing/geometry/bim_grid_axis.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_tool_test_helper.dart' as tool_ui;
@@ -304,6 +307,43 @@ void main() {
         ], .2),
         const Offset(-.125, .125),
       );
+
+      const divider = ArchitectWall(
+        id: 'divider',
+        startPoint: Offset(2, -3),
+        endPoint: Offset(2, 0),
+        location: ArchitectWallLocation.interior,
+      );
+      // A sweep along the outside face can pass the divider without being
+      // pulled sideways. Its precise junction is still available.
+      expect(
+        ArchitectApartmentZones.snapBoundary(const Offset(2.13, .14), [
+          outer,
+          divider,
+        ], .2),
+        const Offset(2.13, .125),
+      );
+      expect(
+        ArchitectApartmentZones.snapBoundary(const Offset(2.02, .113), [
+          outer,
+          divider,
+        ], .2),
+        const Offset(2, .125),
+      );
+      expect(
+        ArchitectApartmentZones.snapBoundary(const Offset(2.13, -.04), [
+          internal,
+          divider,
+        ], .2),
+        const Offset(2.13, 0),
+      );
+      expect(
+        ArchitectApartmentZones.snapBoundary(const Offset(2.03, -.03), [
+          internal,
+          divider,
+        ], .2),
+        const Offset(2, 0),
+      );
     },
   );
 
@@ -503,12 +543,100 @@ void main() {
     });
   }
 
+  testWidgets('Apartment draft follows the outer face past axis crossings', (
+    tester,
+  ) async {
+    final model = editing.seeded(
+      ArchitectStorey(
+        id: 's',
+        name: 'Floor',
+        walls: [
+          const ArchitectWall(
+            id: 'exterior',
+            startPoint: Offset(0, 2),
+            endPoint: Offset(6, 2),
+            thickness: .25,
+            location: ArchitectWallLocation.exterior,
+            locationMode: WallResolutionMode.manual,
+            exteriorSideMode: WallResolutionMode.manual,
+          ),
+          for (final x in [1.0, 4.0])
+            ArchitectWall(
+              id: 'divider-$x',
+              startPoint: Offset(x, -1),
+              endPoint: Offset(x, 2),
+              location: ArchitectWallLocation.interior,
+              locationMode: WallResolutionMode.manual,
+            ),
+        ],
+      ),
+      axes: [
+        const BimGridAxis(
+          id: 'horizontal',
+          name: 'A',
+          start: Offset(-2, 2),
+          end: Offset(8, 2),
+        ),
+        for (final x in [1.0, 4.0])
+          BimGridAxis(
+            id: 'axis-$x',
+            name: '$x',
+            start: Offset(x, -3),
+            end: Offset(x, 5),
+          ),
+      ],
+    );
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    await tool_ui.choose(tester, Icons.home_rounded);
+    await tester.pumpAndSettle();
+    await tool_ui.setMagnetic(tester, true);
+    workspace
+        .camera(tester)
+        .fit(const Rect.fromLTWH(-6, -4, 16, 12), padding: 180);
+    await tester.pumpAndSettle();
+
+    void expectOnExteriorFace(Offset point, double x) {
+      expect(point.dx, closeTo(x, 1e-8));
+      expect(point.dy, closeTo(2.125, 1e-8));
+    }
+
+    const first = Offset(1.11, 2.137);
+    const second = Offset(4.12, 2.14);
+    await workspace.wallTap(tester, first);
+    expectOnExteriorFace(
+      workspace.overlay(tester).zoneDraftingPoints.single,
+      first.dx,
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: workspace.screen(tester, first));
+    await mouse.moveTo(workspace.screen(tester, second));
+    await tester.pump();
+    expectOnExteriorFace(
+      workspace.overlay(tester).zoneDraftingCandidate!,
+      second.dx,
+    );
+    await mouse.removePointer();
+
+    await workspace.wallTap(tester, second);
+    await workspace.wallTap(tester, const Offset(3.2, 4.2));
+    await tester.tap(find.byKey(const ValueKey('zone-draft-close')));
+    await tester.pumpAndSettle();
+    final zone = model.project.activeStorey.zones.single;
+    expect(zone.isApartment, isTrue);
+    expectOnExteriorFace(zone.polygon[0], first.dx);
+    expectOnExteriorFace(zone.polygon[1], second.dx);
+    expect(model.undoCount, 1);
+  });
+
   testWidgets(
     'Drawing an apartment assigns its rooms immediately and undo restores the previous drawing',
     (tester) async {
       final room = rectangle('room', 1);
+      final secondRoom = rectangle('room-2', 3);
       final model = editing.seeded(
-        ArchitectStorey(id: 's', name: 'Floor', zones: [room]),
+        ArchitectStorey(id: 's', name: 'Floor', zones: [room, secondRoom]),
       );
       addTearDown(model.dispose);
       await workspace.open(tester, model);
@@ -533,17 +661,51 @@ void main() {
           .where((z) => z.isApartment)
           .single;
       expect(apartment.isAutoBoundary, isFalse);
-      expect(model.project.activeStorey.zones.first.apartmentId, apartment.id);
+      expect(
+        model.project.activeStorey.zones.take(2).map((z) => z.apartmentId),
+        [apartment.id, apartment.id],
+      );
       await tester.tap(find.byKey(const ValueKey('apartment-rooms')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('apartment-room-room')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('apartment-room-room-2')),
+        findsOneWidget,
+      );
       expect(find.byType(CheckboxListTile), findsNothing);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(model.project.activeStorey.zones.first.apartmentId, apartment.id);
+      final l = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.byTooltip(l.architectZoneScheduleTitle).first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<DataTable>(find.byType(DataTable)).rows,
+        hasLength(2),
+      );
+      final roomNumber = find.byKey(
+        ValueKey('zone-schedule-number-${secondRoom.id}'),
+      );
+      await tester.tap(roomNumber);
+      await tester.pumpAndSettle();
+      final input = find.byKey(const ValueKey('architect-room-number-input'));
+      expect(input, findsOneWidget);
+      await tester.enterText(input, '002-B');
+      await tester.tap(find.text(l.architectZoneSave));
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.zones[1].number, '002-B');
+      expect(find.text('002-B'), findsOneWidget);
+      await tester.tap(find.text(l.close));
+      await tester.pumpAndSettle();
       model.undo();
       await tester.pumpAndSettle();
-      expect(model.project.activeStorey.zones.first.apartmentId, isNull);
+      expect(model.project.activeStorey.zones[1].number, secondRoom.number);
+      model.undo();
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.zones.map((z) => z.apartmentId), [
+        null,
+        null,
+      ]);
       expect(tester.takeException(), isNull);
     },
   );
@@ -594,4 +756,162 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Schedule placement uses one standard confirm and cancel pair', (
+    tester,
+  ) async {
+    final model = editing.seeded(
+      scene().copyWith(clearZoneScheduleOrigin: true),
+    );
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    workspace
+        .camera(tester)
+        .fit(const Rect.fromLTWH(-6, -8, 36, 24), padding: 32);
+    await tester.pumpAndSettle();
+
+    final overlay = find.byKey(
+      const ValueKey('architect-zone-table-placement-overlay'),
+    );
+    final apply = find.byKey(const ValueKey('architect-command-apply'));
+    final cancel = find.byKey(const ValueKey('architect-command-cancel'));
+    Future<void> startPlacement() async {
+      await tool_ui.prepare(tester, Icons.space_dashboard_rounded);
+      await tester.tap(find.byKey(const ValueKey('architect-tool-zoneTable')));
+      await tester.pumpAndSettle();
+      expect(overlay, findsOneWidget);
+    }
+
+    await startPlacement();
+    const first = Offset(13, -2);
+    await workspace.wallTap(tester, first);
+    await tester.pumpAndSettle();
+    expect(apply, findsOneWidget);
+    expect(cancel, findsOneWidget);
+    expect(model.project.activeStorey.zoneScheduleOrigin, isNull);
+    expect(model.undoCount, 0);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(overlay, findsNothing);
+    expect(model.project.activeStorey.zoneScheduleOrigin, isNull);
+    expect(model.undoCount, 0);
+
+    await startPlacement();
+    await workspace.wallTap(tester, first);
+    const second = Offset(8, -2);
+    await workspace.wallTap(tester, second);
+    await tester.pumpAndSettle();
+    expect(model.project.activeStorey.zoneScheduleOrigin, isNull);
+    final panel = tester.getRect(overlay);
+    final viewport = tester.getRect(
+      find.byKey(const ValueKey('architect-viewport-input')),
+    );
+    expect(viewport.contains(panel.topLeft), isTrue);
+    expect(viewport.contains(panel.bottomRight), isTrue);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(
+      (model.project.activeStorey.zoneScheduleOrigin! - second).distance,
+      lessThan(1e-8),
+    );
+    expect(model.undoCount, 1);
+    expect(overlay, findsNothing);
+    expect(workspace.overlay(tester).isZoneTableSelected, isTrue);
+    await workspace.wallTap(tester, const Offset(-2, -4));
+    await tester.pumpAndSettle();
+    expect(workspace.overlay(tester).isZoneTableSelected, isFalse);
+    expect(
+      find.byKey(const ValueKey('architect-selection-schedule')),
+      findsNothing,
+    );
+    expect(model.undoCount, 1);
+  });
+
+  testWidgets('Schedule uses standard quick actions and context menu', (
+    tester,
+  ) async {
+    final model = editing.seeded(scene());
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    await tool_ui.choose(tester, Icons.near_me_outlined);
+    await tester.pumpAndSettle();
+    workspace
+        .camera(tester)
+        .fit(const Rect.fromLTWH(0, -8, 34, 24), padding: 140);
+    await tester.pumpAndSettle();
+    final before = model.project.activeStorey;
+    final tables = ArchitectZonePainterHelper.scheduleTables(
+      storey: before,
+      project: model.project,
+      zoomScale: workspace.camera(tester).scale,
+      l10n: lookupAppLocalizations(const Locale('en')),
+    );
+    final target = tables.firstWhere((table) => table.group.id == 'b');
+    final targetScreen = workspace.screen(tester, target.bounds.center);
+    await tester.tapAt(targetScreen);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('architect-selection-move')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('architect-selection-schedule')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('architect-selection-schedule')),
+    );
+    await tester.pumpAndSettle();
+    final group = tester.widget<DropdownButton<String>>(
+      find.byKey(const ValueKey('zone-schedule-group')),
+    );
+    expect(group.value, 'b');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(
+      targetScreen,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ArchitectRadialMenu), findsOneWidget);
+    await workspace.wallTap(tester, const Offset(3, -4));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArchitectRadialMenu), findsNothing);
+    expect(workspace.overlay(tester).isZoneTableSelected, isFalse);
+
+    final longPress = await tester.startGesture(targetScreen);
+    await tester.pump(const Duration(milliseconds: 720));
+    await longPress.up();
+    await tester.pumpAndSettle();
+    final menu = tester.widget<ArchitectRadialMenu>(
+      find.byType(ArchitectRadialMenu),
+    );
+    expect(menu.items.map((item) => item.action), [
+      BimEditAction.move,
+      BimEditAction.schedule,
+      BimEditAction.delete,
+    ]);
+    await tester.tap(find.byKey(const ValueKey('architect-radial-move')));
+    await tester.pumpAndSettle();
+    const destination = Offset(25, 4);
+    await workspace.wallTap(tester, destination);
+    await tester.pumpAndSettle();
+    expect(model.project.activeStorey.zones[1].scheduleOrigin, target.origin);
+    expect(model.undoCount, 0);
+    await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+    await tester.pumpAndSettle();
+    final after = model.project.activeStorey;
+    expect(
+      (after.zones[1].scheduleOrigin! - destination).distance,
+      lessThan(1e-8),
+    );
+    expect(after.zoneScheduleOrigin, before.zoneScheduleOrigin);
+    expect(after.zones.first.scheduleOrigin, before.zones.first.scheduleOrigin);
+    expect(model.undoCount, 1);
+  });
 }

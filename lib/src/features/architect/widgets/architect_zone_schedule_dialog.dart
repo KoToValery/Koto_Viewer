@@ -9,6 +9,7 @@ import '../models/architect_project.dart';
 import '../models/architect_zone.dart';
 import '../models/architect_zone_presets.dart';
 import 'architect_numeric_keypad.dart';
+import 'architect_room_number_dialog.dart';
 import 'architect_zone_preset_field.dart';
 
 // =============================================================================
@@ -129,15 +130,31 @@ class _ArchitectZoneScheduleDialogState
   }
 
   void _togglePlacementOnDrawing() {
-    widget.onTableOriginChanged(
-      _placed
-          ? null
-          : Offset(
-              widget.storey.zones.first.bounds.right + 1,
-              widget.storey.zones.first.bounds.top,
-            ),
-    );
-    setState(() => _placed = !_placed);
+    if (_placed) {
+      widget.onTableOriginChanged(null);
+      setState(() => _placed = false);
+      return;
+    }
+    final bounds = _zones
+        .map((zone) => zone.bounds)
+        .reduce((a, b) => a.expandToInclude(b));
+    Navigator.of(context).pop();
+    widget.onTableOriginChanged(Offset(bounds.right + 1, bounds.top));
+  }
+
+  Future<void> _editRoomNumber(ArchitectZone room) async {
+    final number = await showArchitectRoomNumberDialog(context, room.number);
+    if (!mounted || number == null || number == room.number) return;
+    _updateZone(room.copyWith(number: number));
+  }
+
+  void _updateZone(ArchitectZone updated) {
+    widget.onZoneUpdated(updated);
+    setState(() {
+      _zones = [
+        for (final zone in _zones) zone.id == updated.id ? updated : zone,
+      ];
+    });
   }
 
   void _editZoneFinishes(ArchitectZone zone) {
@@ -304,12 +321,8 @@ class _ArchitectZoneScheduleDialogState
                     : ceilingController.text.trim(),
                 clearHeight: newH,
               );
-              widget.onZoneUpdated(updated);
-              _zones = [
-                for (final z in _zones) z.id == updated.id ? updated : z,
-              ];
+              _updateZone(updated);
               Navigator.pop(ctx);
-              setState(() {});
             },
             child: Text(l10n.architectZoneSave),
           ),
@@ -417,7 +430,14 @@ class _ArchitectZoneScheduleDialogState
                           for (final room in rows)
                             DataRow(
                               cells: [
-                                DataCell(Text(room.number)),
+                                DataCell(
+                                  Text(
+                                    room.number,
+                                    key: ValueKey('zone-schedule-number-${room.id}'),
+                                  ),
+                                  showEditIcon: true,
+                                  onTap: () => _editRoomNumber(room),
+                                ),
                                 DataCell(
                                   Text(room.name),
                                   onTap: () => _editZoneFinishes(room),
