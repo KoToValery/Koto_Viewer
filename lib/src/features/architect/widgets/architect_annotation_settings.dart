@@ -36,12 +36,14 @@ class ArchitectTypographyProfilePanel extends StatefulWidget {
   final Map<String, double> profileMm;
   final ValueChanged<Map<String, double>> onChanged;
   final int initialScale;
+  final Set<int> projectScales;
 
   const ArchitectTypographyProfilePanel({
     super.key,
     required this.profileMm,
     required this.onChanged,
     this.initialScale = 100,
+    this.projectScales = const {},
   });
 
   @override
@@ -51,28 +53,26 @@ class ArchitectTypographyProfilePanel extends StatefulWidget {
 
 class _ArchitectTypographyProfilePanelState
     extends State<ArchitectTypographyProfilePanel> {
-  late int _scale = ArchitectDrawingScale.presets.contains(widget.initialScale)
-      ? widget.initialScale
-      : ArchitectDimensionScale.forDenominator(widget.initialScale).denominator;
+  late int _scale = widget.initialScale > 0 ? widget.initialScale : 100;
 
   bool _hasScaleOverride(int scale) =>
       widget.profileMm.keys.any((k) => k.startsWith('$scale/'));
 
-  double _valueFor(ArchitectAnnotationRole role) =>
-      widget.profileMm['$_scale/${role.name}'] ??
-      ArchitectDrawingScale.defaultMmFor(role, _scale);
+  double _valueFor(ArchitectAnnotationRole role) => ArchitectDocument(
+    profileMm: widget.profileMm,
+  ).textMm('', '', role, _scale);
 
   bool _isCustom(ArchitectAnnotationRole role) =>
       widget.profileMm.containsKey('$_scale/${role.name}');
 
   void _setRole(ArchitectAnnotationRole role, double value) {
     final rounded = (value.clamp(0.5, 20.0) * 100).round() / 100;
-    final def = ArchitectDrawingScale.defaultMmFor(role, _scale);
-    final next = Map<String, double>.from(widget.profileMm);
     final key = '$_scale/${role.name}';
-    if ((rounded - def).abs() < 1e-4) {
-      next.remove(key);
-    } else {
+    final next = Map<String, double>.of(widget.profileMm)..remove(key);
+    final inherited = ArchitectDocument(
+      profileMm: next,
+    ).textMm('', '', role, _scale);
+    if ((rounded - inherited).abs() >= 1e-4) {
       next[key] = rounded;
     }
     widget.onChanged(next);
@@ -105,12 +105,9 @@ class _ArchitectTypographyProfilePanelState
       decimals: 2,
       min: 0.5,
       max: 20.0,
+      onApplied: (text) => _setRole(role, double.parse(text)),
     );
-    final parsed = double.tryParse(controller.text.replaceAll(',', '.'));
     controller.dispose();
-    if (parsed != null && parsed.isFinite && parsed > 0) {
-      _setRole(role, parsed);
-    }
   }
 
   @override
@@ -119,6 +116,15 @@ class _ArchitectTypographyProfilePanelState
     final theme = Theme.of(context);
     final hasScaleCustom = _hasScaleOverride(_scale);
     final hasAnyCustom = widget.profileMm.isNotEmpty;
+    final scales = {
+      ...ArchitectDrawingScale.presets,
+      ...widget.projectScales.where((scale) => scale > 0),
+      _scale,
+      for (final key in widget.profileMm.keys)
+        if (int.tryParse(key.split('/').first) case final int scale
+            when scale > 0)
+          scale,
+    }.toList()..sort();
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -138,12 +144,12 @@ class _ArchitectTypographyProfilePanelState
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
           items: [
-            for (final preset in ArchitectDrawingScale.presets)
+            for (final scale in scales)
               DropdownMenuItem<int>(
-                key: ValueKey('architect-font-scale-$preset'),
-                value: preset,
+                key: ValueKey('architect-font-scale-$scale'),
+                value: scale,
                 child: Text(
-                  _hasScaleOverride(preset) ? '1:$preset •' : '1:$preset',
+                  _hasScaleOverride(scale) ? '1:$scale •' : '1:$scale',
                 ),
               ),
           ],
@@ -168,7 +174,9 @@ class _ArchitectTypographyProfilePanelState
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: custom ? FontWeight.w600 : FontWeight.w400,
+                          fontWeight: custom
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                           color: custom ? theme.colorScheme.primary : null,
                         ),
                       ),
@@ -185,10 +193,7 @@ class _ArchitectTypographyProfilePanelState
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: value <= 0.5
                           ? null
-                          : () => _setRole(
-                              role,
-                              math.max(0.5, value - 0.1),
-                            ),
+                          : () => _setRole(role, math.max(0.5, value - 0.1)),
                     ),
                     InkWell(
                       key: ValueKey('architect-font-val-$_scale-${role.name}'),
@@ -208,7 +213,7 @@ class _ArchitectTypographyProfilePanelState
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          '${value.toStringAsFixed(1)} mm',
+                          '${value.toStringAsFixed(2)} mm',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w600,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -228,10 +233,7 @@ class _ArchitectTypographyProfilePanelState
                       icon: const Icon(Icons.add_circle_outline),
                       onPressed: value >= 20.0
                           ? null
-                          : () => _setRole(
-                              role,
-                              math.min(20.0, value + 0.1),
-                            ),
+                          : () => _setRole(role, math.min(20.0, value + 0.1)),
                     ),
                     SizedBox(
                       width: 28,
@@ -290,7 +292,14 @@ Future<void> showArchitectTypographySettings(
   int initialScale = 100,
 }) async {
   final l = context.l10n;
-  var draft = Map<String, double>.from(controller.project.document.profileMm);
+  final document = controller.project.document;
+  var draft = Map<String, double>.of(document.profileMm);
+  final projectScales = {
+    ...document.viewScales.values,
+    for (final drawing in document.drawings) drawing.scale,
+    for (final sheet in document.sheets)
+      for (final placement in sheet.placements) placement.scale,
+  };
   final saved = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -302,6 +311,7 @@ Future<void> showArchitectTypographySettings(
             child: ArchitectTypographyProfilePanel(
               profileMm: draft,
               initialScale: initialScale,
+              projectScales: projectScales,
               onChanged: (next) => update(() => draft = next),
             ),
           ),

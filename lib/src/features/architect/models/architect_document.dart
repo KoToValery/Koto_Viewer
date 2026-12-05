@@ -29,6 +29,7 @@ enum ArchitectAnnotationRole {
     section,
     title,
     roomName,
+    area,
     dimension,
     projectLevel,
     contourLevel,
@@ -703,6 +704,10 @@ class ArchitectDocument {
             : overrideMm['$view/$element/${legacyRole.name}/$scale']) ??
         profileMm['$scale/${role.name}'];
     if (specific != null) return specific;
+    // Older room stamps used the room-name size for their area as well.
+    if (role == ArchitectAnnotationRole.area) {
+      return textMm(view, element, ArchitectAnnotationRole.roomName, scale);
+    }
     if (role == ArchitectAnnotationRole.axis ||
         role == ArchitectAnnotationRole.section) {
       final legacy =

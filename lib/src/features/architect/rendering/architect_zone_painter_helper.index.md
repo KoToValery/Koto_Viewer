@@ -20,7 +20,7 @@
 | `[SEC-00-IMPORTS]` | `[TAG:ARCH_PAINTER_IMPORTS]` | Package, model, service, and widget imports |
 | `[SEC-01-ZONE-SCHEDULES]` | — | Grouped Room Schedules |
 | `[SEC-02-ZONE-STAMPS]` | — | Zone Contours And Stamps |
-| ↳ `[SUB]` | `[TAG:ZONE_STAMP_LAYOUT]` | Room and apartment stamp placement and drawing |
+| ↳ `[SUB]` | `[TAG:ZONE_STAMP_LAYOUT]` | Room and apartment stamp placement, shared bounds, and separate room-name and area typography |
 | `[SEC-03-ZONE-DRAFT]` | — | Contour Drafting And Editing Previews |
 | `[SEC-04-ZONE-TABLES]` | — | Room Schedule Table Layout |
 

@@ -108,9 +108,12 @@ void main() {
     expect(const ArchitectDrawingScale(50).paperToModel(1.5), .075);
   });
   test('profiles and element overrides apply only at their scale', () {
-    const d = ArchitectDocument(overrideMm: {'plan:s/z/area/50': 1.3});
+    const d = ArchitectDocument(
+      profileMm: {'100/roomName': 1.7},
+      overrideMm: {'plan:s/z/area/50': 1.3},
+    );
     expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, 50), 1.3);
-    expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, 100), 1.5);
+    expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, 100), 1.7);
     expect(
       d.textMm('plan:s', 'z', ArchitectAnnotationRole.roomName, 50),
       closeTo(1.6, 1e-10),
@@ -133,11 +136,15 @@ void main() {
       expect(label50, isNotEmpty);
       expect(label50.any((e) => e.size > 0), isTrue);
       expect(label100, isNotEmpty);
-      final stamp50 = label50.where((e) => e.role == 'roomName').toList();
-      final stamp100 = label100.where((e) => e.role == 'roomName').toList();
-      expect(label50.where((e) => e.role == 'area'), isEmpty);
-      expect(stamp50.length, greaterThanOrEqualTo(2));
-      expect(stamp100.length, greaterThanOrEqualTo(2));
+      final stamp50 = label50
+          .where((e) => e.role == 'roomName' || e.role == 'area')
+          .toList();
+      final stamp100 = label100
+          .where((e) => e.role == 'roomName' || e.role == 'area')
+          .toList();
+      expect(label50.singleWhere((e) => e.role == 'area').text, endsWith('m²'));
+      expect(stamp50, hasLength(3));
+      expect(stamp100, hasLength(3));
       for (final t in stamp50) {
         expect(t.size * ArchitectDrawingScale.fontCapRatio, closeTo(1.6, 1e-8));
         expect(t.size, closeTo(stamp50.first.size, 1e-8));
@@ -169,6 +176,36 @@ void main() {
       );
     },
   );
+  test('room area paper size follows the exact placement scale', () {
+    const placement = ArchitectDrawingPlacement(
+      id: 'place',
+      drawingId: 'plan:s',
+      frame: Rect.fromLTWH(10, 10, 160, 120),
+      anchor: Offset.zero,
+      scale: 75,
+    );
+    final p = fixture().copyWith(
+      document: const ArchitectDocument(drawings: [drawing]),
+    );
+    final customized = p.copyWith(
+      document: p.document.copyWith(profileMm: {'75/area': .9}),
+    );
+    double size(ArchitectProject project, int scale, String role) =>
+        ArchitectSheetComposer.placementContent(
+              project,
+              placement.copyWith(scale: scale),
+              l,
+            ).operations
+            .whereType<ArchitectVectorText>()
+            .singleWhere(
+              (e) => e.role == role && (role == 'area' || e.text.startsWith('№')),
+            )
+            .size *
+        ArchitectDrawingScale.fontCapRatio;
+    expect(size(customized, 75, 'area'), closeTo(.9, 1e-8));
+    expect(size(customized, 75, 'roomName'), size(p, 75, 'roomName'));
+    expect(size(customized, 50, 'area'), size(p, 50, 'area'));
+  });
   test(
     'schedule resolves all default finishes in both languages and scales',
     () async {
@@ -730,7 +767,27 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final controller = ArchitectCommandController(fixture());
+        final controller = ArchitectCommandController(
+          fixture().copyWith(
+            document: ArchitectDocument(
+              drawings: const [drawing],
+              sheets: [
+                ArchitectSheet(
+                  id: 'sheet',
+                  placements: const [
+                    ArchitectDrawingPlacement(
+                      id: 'place',
+                      drawingId: 'plan:s',
+                      frame: Rect.fromLTWH(10, 10, 160, 120),
+                      anchor: Offset.zero,
+                      scale: 75,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
         addTearDown(controller.dispose);
         final labels = await AppLocalizations.delegate.load(Locale(language));
         await tester.pumpWidget(
@@ -776,6 +833,16 @@ void main() {
         expect(sheetsFonts, findsOneWidget);
         await tester.tap(sheetsFonts);
         await tester.pumpAndSettle();
+        final area = find.byKey(const ValueKey('architect-font-dec-75-area'));
+        expect(find.text(labels.architectAnnotationArea), findsOneWidget);
+        await tester.tap(area);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('architect-font-scale-dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('1:100').last);
+        await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('architect-font-inc-100-axis')),
         );
@@ -784,6 +851,8 @@ void main() {
           find.byKey(const ValueKey('architect-layout-fonts-save')),
         );
         await tester.pumpAndSettle();
+        expect(controller.project.document.profileMm['75/area'], 1.4);
+        expect(controller.project.document.profileMm['100/area'], isNull);
         expect(controller.project.document.profileMm['100/axis'], closeTo(3.1, 1e-6));
         expect(tester.takeException(), isNull);
       },

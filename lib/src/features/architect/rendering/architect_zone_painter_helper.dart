@@ -243,9 +243,12 @@ class ArchitectZonePainterHelper {
         scope?.area(zone.area) ??
         '${BimDistanceUnit.trimZeros(zone.area.toStringAsFixed(2))} m²';
 
-    ArchitectTextPainter label(String text) => ArchitectTextPainter(
+    ArchitectTextPainter label(
+      String text, {
+      ArchitectAnnotationRole role = ArchitectAnnotationRole.roomName,
+    }) => ArchitectTextPainter(
       elementId: zone.id,
-      role: ArchitectAnnotationRole.roomName,
+      role: role,
       modelScale: roomScale,
       text: TextSpan(
         text: text,
@@ -262,7 +265,7 @@ class ArchitectZonePainterHelper {
     );
 
     final number = label(numberText)..layout();
-    final area = label(areaText)..layout();
+    final area = label(areaText, role: ArchitectAnnotationRole.area)..layout();
     final name = label(nameText)..layout();
 
     // Top cell: Name; bottom row: two separate cells [ Number | Area ].
