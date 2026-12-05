@@ -173,7 +173,6 @@ class _ArchitectWorkspaceSettingsDialogState
           child: _tab == 1
               ? ArchitectTypographyProfilePanel(
                   profileMm: profileMm,
-                  initialScale: dimensionScale.denominator,
                   onChanged: (next) => setState(() => profileMm = next),
                 )
               : Column(

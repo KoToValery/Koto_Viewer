@@ -711,8 +711,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           _modelCommands,
 
-          initialScale: _publicationScale,
-
         );
 
       }

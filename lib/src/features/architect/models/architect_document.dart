@@ -569,14 +569,53 @@ class ArchitectDocument {
     templates: templates ?? this.templates,
     dossier: dossier ?? this.dossier,
   );
+  static final _commonProfiles = Expando<Map<String, double>>();
+  static final _commonOverrides = Expando<Map<String, double>>();
+
+  Map<String, double> get commonProfileMm =>
+      _commonProfiles[profileMm] ??= _commonTypography(profileMm);
+
+  Map<String, double> get commonOverrideMm => _commonOverrides[overrideMm] ??=
+      _commonTypography(overrideMm, elementOverrides: true);
+
+  static Map<String, double> _commonTypography(
+    Map<String, double> sizes, {
+    bool elementOverrides = false,
+  }) {
+    final result = <String, double>{};
+    final legacyRanks = <String, int>{};
+    final commonLength = elementOverrides ? 3 : 1;
+    for (final entry in sizes.entries) {
+      final parts = entry.key.split('/');
+      if (parts.length == commonLength) {
+        result[entry.key] = entry.value;
+        legacyRanks.remove(entry.key);
+        continue;
+      }
+      if (parts.length != commonLength + 1) continue;
+      final scale = int.tryParse(elementOverrides ? parts.last : parts.first);
+      if (scale == null || scale <= 0) continue;
+      final key = elementOverrides ? parts.take(3).join('/') : parts.last;
+      // Prefer 1:100. For equal distances choose the larger drawing scale.
+      final rank = (scale - 100).abs() * 2 + (scale > 100 ? 1 : 0);
+      final previous = legacyRanks[key];
+      if (!result.containsKey(key) ||
+          (previous != null && rank < previous)) {
+        result[key] = entry.value;
+        legacyRanks[key] = rank;
+      }
+    }
+    return Map.unmodifiable(result);
+  }
+
   ArchitectDocument copyElementOverrides(Map<String, String> ids) {
     final sizes = Map<String, double>.of(overrideMm);
-    for (final entry in overrideMm.entries) {
+    for (final entry in commonOverrideMm.entries) {
       final parts = entry.key.split('/');
-      if (parts.length != 4) continue;
+      if (parts.length != 3) continue;
       final id = ids[parts[1]];
       if (id != null) {
-        sizes['${parts[0]}/$id/${parts[2]}/${parts[3]}'] = entry.value;
+        sizes['${parts[0]}/$id/${parts[2]}'] = entry.value;
       }
     }
     return copyWith(overrideMm: sizes);
@@ -595,12 +634,14 @@ class ArchitectDocument {
       ArchitectAnnotationRole.contourLevel => ArchitectAnnotationRole.site,
       _ => null,
     };
+    final overrides = commonOverrideMm;
+    final profiles = commonProfileMm;
     final specific =
-        overrideMm['$view/$element/${role.name}/$scale'] ??
+        overrides['$view/$element/${role.name}'] ??
         (legacyRole == null
             ? null
-            : overrideMm['$view/$element/${legacyRole.name}/$scale']) ??
-        profileMm['$scale/${role.name}'];
+            : overrides['$view/$element/${legacyRole.name}']) ??
+        profiles[role.name];
     if (specific != null) return specific;
     // Older room stamps used the room-name size for their area as well.
     if (role == ArchitectAnnotationRole.area) {
@@ -608,9 +649,7 @@ class ArchitectDocument {
     }
     if (role == ArchitectAnnotationRole.axis ||
         role == ArchitectAnnotationRole.section) {
-      final legacy =
-          overrideMm['$view/$element/symbol/$scale'] ??
-          profileMm['$scale/symbol'];
+      final legacy = overrides['$view/$element/symbol'] ?? profiles['symbol'];
       if (legacy != null) return legacy;
     }
     return ArchitectDrawingScale.defaultMmFor(role, scale);

@@ -29,8 +29,8 @@ options for fitting, the viewport and exports, including the default hidden
 setback dimensions and parcel area on Site Plan placements. In
 `[TAG:ARCH_SHEETS_BUILD_LAYOUT]`, the retained viewport uses
 `buildSourceContent` with the resolved rotation to keep paper labels upright.
-The typography dialog starts with the selected placement's scale, or the first
-placement's scale when none is selected, and edits the project's scale profiles.
+The typography dialog edits one project-wide paper height per annotation role.
+Placement scale determines model-to-paper conversion for the drawing geometry.
 
 `[TAG:ARCH_SHEETS_TITLE_BLOCKS]` opens `ArchitectTitleBlockPicker` and
 `ArchitectProjectDossierDialog`. These dialogs follow `sheetProperties`:

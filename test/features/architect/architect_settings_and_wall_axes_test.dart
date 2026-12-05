@@ -523,32 +523,18 @@ void main() {
         await tester.tap(find.text(l.architectSettingsTabFonts));
         await tester.pumpAndSettle();
 
-        final scaleDropdown = find.byKey(
-          const ValueKey('architect-font-scale-dropdown'),
+        expect(
+          find.byKey(const ValueKey('architect-font-scale-dropdown')),
+          findsNothing,
         );
-        Future<void> selectScale(int preset) async {
-          await tester.ensureVisible(scaleDropdown);
-          await tester.pumpAndSettle();
-          await tester.tap(scaleDropdown);
-          await tester.pumpAndSettle();
-          final item = find.text('1:$preset').last;
-          await tester.ensureVisible(item);
-          await tester.pumpAndSettle();
-          await tester.tap(item);
-          await tester.pumpAndSettle();
-        }
-
-        await selectScale(50);
-        await selectScale(500);
-        await selectScale(100);
         final incAxis = find.byKey(
-          const ValueKey('architect-font-inc-100-axis'),
+          const ValueKey('architect-font-inc-axis'),
         );
         await tester.ensureVisible(incAxis);
         await tester.tap(incAxis);
         await tester.pumpAndSettle();
         final decRoom = find.byKey(
-          const ValueKey('architect-font-dec-100-roomName'),
+          const ValueKey('architect-font-dec-roomName'),
         );
         await tester.ensureVisible(decRoom);
         await tester.tap(decRoom);
@@ -557,10 +543,10 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('architect-settings-save')));
         await tester.pumpAndSettle();
 
-        expect(model.project.document.profileMm['100/axis'], closeTo(3.1, 1e-6));
+        expect(model.project.document.profileMm['axis'], closeTo(5.1, 1e-6));
         expect(
-          model.project.document.profileMm['100/roomName'],
-          closeTo(1.4, 1e-6),
+          model.project.document.profileMm['roomName'],
+          closeTo(2.4, 1e-6),
         );
         expect(tester.takeException(), isNull);
       },

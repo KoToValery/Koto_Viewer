@@ -30,6 +30,9 @@
 `[TAG:ARCH_WALL_TEXTURES]` adds the wall finish tab to the shared properties
 shell. The surface choices use the same draft and save path as wall properties.
 
+The paper text controls use `_textFields` and write per-element heights through
+`ArchitectDocument.commonOverrideMm`, independently of the view scale.
+
 `[TAG:ARCH_PROPS_ZONE_ROOMS]` opens `showArchitectRoomNumberDialog` for direct
 room number entry. The result joins the staged properties and is applied by
 `_save`. The selection bar and room schedule use the same input dialog.

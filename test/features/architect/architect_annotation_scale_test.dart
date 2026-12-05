@@ -600,7 +600,7 @@ void main() {
           viewKey: 'plan:s',
           dimensionScale: ArchitectDimensionScale.scale100,
         ),
-        closeTo(.46, 1e-9),
+        closeTo(.44, 1e-9),
       );
       final noViewScale = document.copyWith(viewScales: {});
       expect(

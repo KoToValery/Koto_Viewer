@@ -107,17 +107,24 @@ void main() {
     }
     expect(const ArchitectDrawingScale(50).paperToModel(1.5), .075);
   });
-  test('profiles and element overrides apply only at their scale', () {
+  test('Legacy profiles and element overrides resolve to a common paper height', () {
     const d = ArchitectDocument(
-      profileMm: {'100/roomName': 1.7},
+      profileMm: {
+        '100/roomName': 1.7,
+        '75/roomName': 2.6,
+        '50/table': 2.3,
+        '150/table': 2.4,
+        'axis': 5.2,
+        '100/axis': 4,
+      },
       overrideMm: {'plan:s/z/area/50': 1.3},
     );
-    expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, 50), 1.3);
-    expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, 100), 1.7);
-    expect(
-      d.textMm('plan:s', 'z', ArchitectAnnotationRole.roomName, 50),
-      closeTo(2.5, 1e-10),
-    );
+    for (final scale in [50, 75, 100, 200]) {
+      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, scale), 1.3);
+      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.roomName, scale), 1.7);
+      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.table, scale), 2.3);
+      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.axis, scale), 5.2);
+    }
   });
   test(
     'scenes retain vector text, sources, full table values and correct paper size',
@@ -176,7 +183,7 @@ void main() {
       );
     },
   );
-  test('room area paper size follows the exact placement scale', () {
+  test('Room area retains its custom paper size across placement scales', () {
     const placement = ArchitectDrawingPlacement(
       id: 'place',
       drawingId: 'plan:s',
@@ -204,7 +211,7 @@ void main() {
         ArchitectDrawingScale.fontCapRatio;
     expect(size(customized, 75, 'area'), closeTo(.9, 1e-8));
     expect(size(customized, 75, 'roomName'), size(p, 75, 'roomName'));
-    expect(size(customized, 50, 'area'), size(p, 50, 'area'));
+    expect(size(customized, 50, 'area'), closeTo(.9, 1e-8));
   });
   test(
     'schedule resolves all default finishes in both languages and scales',
@@ -833,27 +840,24 @@ void main() {
         expect(sheetsFonts, findsOneWidget);
         await tester.tap(sheetsFonts);
         await tester.pumpAndSettle();
-        final area = find.byKey(const ValueKey('architect-font-dec-75-area'));
+        final area = find.byKey(const ValueKey('architect-font-dec-area'));
         expect(find.text(labels.architectAnnotationArea), findsOneWidget);
         await tester.tap(area);
         await tester.pumpAndSettle();
-        await tester.tap(
+        expect(
           find.byKey(const ValueKey('architect-font-scale-dropdown')),
+          findsNothing,
         );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('1:100').last);
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const ValueKey('architect-font-inc-100-axis')),
-        );
+        final axis = find.byKey(const ValueKey('architect-font-inc-axis'));
+        await tester.ensureVisible(axis);
+        await tester.tap(axis);
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('architect-layout-fonts-save')),
         );
         await tester.pumpAndSettle();
-        expect(controller.project.document.profileMm['75/area'], 2.4);
-        expect(controller.project.document.profileMm['100/area'], isNull);
-        expect(controller.project.document.profileMm['100/axis'], closeTo(5.1, 1e-6));
+        expect(controller.project.document.profileMm['area'], 2.4);
+        expect(controller.project.document.profileMm['axis'], closeTo(5.1, 1e-6));
         expect(tester.takeException(), isNull);
       },
     );

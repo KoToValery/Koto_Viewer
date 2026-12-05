@@ -988,8 +988,6 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                   : () => showArchitectTypographySettings(
                       context,
                       widget.controller,
-                      initialScale:
-                          p?.scale ?? s?.placements.firstOrNull?.scale ?? 100,
                     ),
               icon: const AppIcon(AppIconId.text),
             ),

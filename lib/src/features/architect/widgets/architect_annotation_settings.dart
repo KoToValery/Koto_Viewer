@@ -31,76 +31,56 @@ String architectAnnotationRoleLabel(
   ArchitectAnnotationRole.symbol => l.architectAnnotationSymbol,
 };
 
-/// Compact per-scale paper font size matrix shared by Main Settings and Layout.
-class ArchitectTypographyProfilePanel extends StatefulWidget {
+/// Paper text heights shared by Main Settings and Layout.
+class ArchitectTypographyProfilePanel extends StatelessWidget {
   final Map<String, double> profileMm;
   final ValueChanged<Map<String, double>> onChanged;
-  final int initialScale;
-  final Set<int> projectScales;
 
   const ArchitectTypographyProfilePanel({
     super.key,
     required this.profileMm,
     required this.onChanged,
-    this.initialScale = 100,
-    this.projectScales = const {},
   });
 
-  @override
-  State<ArchitectTypographyProfilePanel> createState() =>
-      _ArchitectTypographyProfilePanelState();
-}
-
-class _ArchitectTypographyProfilePanelState
-    extends State<ArchitectTypographyProfilePanel> {
-  late int _scale = widget.initialScale > 0 ? widget.initialScale : 100;
-
-  bool _hasScaleOverride(int scale) =>
-      widget.profileMm.keys.any((k) => k.startsWith('$scale/'));
+  Map<String, double> get _profile =>
+      ArchitectDocument(profileMm: profileMm).commonProfileMm;
 
   double _valueFor(ArchitectAnnotationRole role) => ArchitectDocument(
-    profileMm: widget.profileMm,
-  ).textMm('', '', role, _scale);
+    profileMm: profileMm,
+  ).textMm('', '', role, 100);
 
   bool _isCustom(ArchitectAnnotationRole role) =>
-      widget.profileMm.containsKey('$_scale/${role.name}');
+      _profile.containsKey(role.name);
 
   void _setRole(ArchitectAnnotationRole role, double value) {
     final rounded = (value.clamp(0.5, 20.0) * 100).round() / 100;
-    final key = '$_scale/${role.name}';
-    final next = Map<String, double>.of(widget.profileMm)..remove(key);
+    final key = role.name;
+    final next = Map<String, double>.of(_profile)..remove(key);
     final inherited = ArchitectDocument(
       profileMm: next,
-    ).textMm('', '', role, _scale);
-    if ((rounded - inherited).abs() >= 1e-4) {
-      next[key] = rounded;
-    }
-    widget.onChanged(next);
+    ).textMm('', '', role, 100);
+    onChanged(
+      (rounded - inherited).abs() >= 1e-4 ? {...next, key: rounded} : next,
+    );
   }
 
   void _resetRole(ArchitectAnnotationRole role) {
-    final next = Map<String, double>.from(widget.profileMm)
-      ..remove('$_scale/${role.name}');
-    widget.onChanged(next);
+    final next = Map<String, double>.of(_profile)..remove(role.name);
+    onChanged(next);
   }
 
-  void _resetScale() {
-    final prefix = '$_scale/';
-    final next = Map<String, double>.from(widget.profileMm)
-      ..removeWhere((k, _) => k.startsWith(prefix));
-    widget.onChanged(next);
-  }
-
-  void _resetAll() => widget.onChanged(const {});
-
-  Future<void> _editExact(ArchitectAnnotationRole role, String label) async {
+  Future<void> _editExact(
+    BuildContext context,
+    ArchitectAnnotationRole role,
+    String label,
+  ) async {
     final controller = TextEditingController(
       text: _valueFor(role).toStringAsFixed(2),
     );
     await openArchitectNumericKeypad(
       context: context,
       controller: controller,
-      title: '$label · 1:$_scale',
+      title: label,
       unitLabel: 'mm',
       decimals: 2,
       min: 0.5,
@@ -114,50 +94,10 @@ class _ArchitectTypographyProfilePanelState
   Widget build(BuildContext context) {
     final l = context.l10n;
     final theme = Theme.of(context);
-    final hasScaleCustom = _hasScaleOverride(_scale);
-    final hasAnyCustom = widget.profileMm.isNotEmpty;
-    final scales = {
-      ...ArchitectDrawingScale.presets,
-      ...widget.projectScales.where((scale) => scale > 0),
-      _scale,
-      for (final key in widget.profileMm.keys)
-        if (int.tryParse(key.split('/').first) case final int scale
-            when scale > 0)
-          scale,
-    }.toList()..sort();
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButtonFormField<int>(
-          key: const ValueKey('architect-font-scale-dropdown'),
-          initialValue: _scale,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: l.architectSheetScale,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          items: [
-            for (final scale in scales)
-              DropdownMenuItem<int>(
-                key: ValueKey('architect-font-scale-$scale'),
-                value: scale,
-                child: Text(
-                  _hasScaleOverride(scale) ? '1:$scale •' : '1:$scale',
-                ),
-              ),
-          ],
-          onChanged: (preset) {
-            if (preset != null) setState(() => _scale = preset);
-          },
-        ),
-        const SizedBox(height: 8),
         for (final role in ArchitectAnnotationRole.editableRoles) ...[
           Builder(
             builder: (context) {
@@ -182,7 +122,7 @@ class _ArchitectTypographyProfilePanelState
                       ),
                     ),
                     IconButton(
-                      key: ValueKey('architect-font-dec-$_scale-${role.name}'),
+                      key: ValueKey('architect-font-dec-${role.name}'),
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(
                         minWidth: 32,
@@ -196,9 +136,9 @@ class _ArchitectTypographyProfilePanelState
                           : () => _setRole(role, math.max(0.5, value - 0.1)),
                     ),
                     InkWell(
-                      key: ValueKey('architect-font-val-$_scale-${role.name}'),
+                      key: ValueKey('architect-font-val-${role.name}'),
                       borderRadius: BorderRadius.circular(6),
-                      onTap: () => _editExact(role, roleLabel),
+                      onTap: () => _editExact(context, role, roleLabel),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -222,7 +162,7 @@ class _ArchitectTypographyProfilePanelState
                       ),
                     ),
                     IconButton(
-                      key: ValueKey('architect-font-inc-$_scale-${role.name}'),
+                      key: ValueKey('architect-font-inc-${role.name}'),
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(
                         minWidth: 32,
@@ -240,7 +180,7 @@ class _ArchitectTypographyProfilePanelState
                       child: custom
                           ? IconButton(
                               key: ValueKey(
-                                'architect-font-reset-$_scale-${role.name}',
+                                'architect-font-reset-${role.name}',
                               ),
                               visualDensity: VisualDensity.compact,
                               constraints: const BoxConstraints(
@@ -249,7 +189,7 @@ class _ArchitectTypographyProfilePanelState
                               ),
                               padding: EdgeInsets.zero,
                               iconSize: 16,
-                              tooltip: l.architectLayoutFontsResetScale,
+                              tooltip: l.architectAnnotationReset,
                               icon: const Icon(Icons.undo),
                               onPressed: () => _resetRole(role),
                             )
@@ -261,23 +201,14 @@ class _ArchitectTypographyProfilePanelState
             },
           ),
         ],
-        if (hasScaleCustom || hasAnyCustom) ...[
+        if (_profile.isNotEmpty) ...[
           const Divider(height: 12),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 8,
-            children: [
-              if (hasScaleCustom)
-                TextButton(
-                  onPressed: _resetScale,
-                  child: Text(l.architectLayoutFontsResetScale),
-                ),
-              if (hasAnyCustom)
-                TextButton(
-                  onPressed: _resetAll,
-                  child: Text(l.architectLayoutFontsResetAll),
-                ),
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () => onChanged(const {}),
+              child: Text(l.architectLayoutFontsResetAll),
+            ),
           ),
         ],
       ],
@@ -288,18 +219,11 @@ class _ArchitectTypographyProfilePanelState
 /// Opens the standalone layout typography profile dialog (used from Layout).
 Future<void> showArchitectTypographySettings(
   BuildContext context,
-  ArchitectCommandController controller, {
-  int initialScale = 100,
-}) async {
+  ArchitectCommandController controller,
+) async {
   final l = context.l10n;
   final document = controller.project.document;
   var draft = Map<String, double>.of(document.profileMm);
-  final projectScales = {
-    ...document.viewScales.values,
-    for (final drawing in document.drawings) drawing.scale,
-    for (final sheet in document.sheets)
-      for (final placement in sheet.placements) placement.scale,
-  };
   final saved = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -310,8 +234,6 @@ Future<void> showArchitectTypographySettings(
           child: SingleChildScrollView(
             child: ArchitectTypographyProfilePanel(
               profileMm: draft,
-              initialScale: initialScale,
-              projectScales: projectScales,
               onChanged: (next) => update(() => draft = next),
             ),
           ),
@@ -378,11 +300,11 @@ Future<void> showArchitectAnnotationSettings(
           }
           final doc = controller.project.document;
           final sizes = Map<String, double>.from(
-            element == null ? doc.profileMm : doc.overrideMm,
+            element == null ? doc.commonProfileMm : doc.commonOverrideMm,
           );
           final key = element == null
-              ? '$scale/${role.name}'
-              : '${drawing.sourceKey}/$element/${role.name}/$scale';
+              ? role.name
+              : '${drawing.sourceKey}/$element/${role.name}';
           if (reset) {
             sizes.remove(key);
           } else {
@@ -402,7 +324,7 @@ Future<void> showArchitectAnnotationSettings(
         }
 
         return architectAlertDialog(
-          title: Text('${l.architectAnnotationSettings} · 1:$scale'),
+          title: Text(l.architectAnnotationSettings),
           content: SizedBox(
             width: 430,
             child: SingleChildScrollView(

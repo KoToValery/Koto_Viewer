@@ -850,14 +850,14 @@ class _ArchitectElementPropertiesDialogState
       }
     }
     if (_paperTextMm != null || _resetTextSize) {
-      final sizes = Map<String, double>.of(next.document.overrideMm);
+      final sizes = Map<String, double>.of(next.document.commonOverrideMm);
       for (final id in widget.elementIds) {
         final role = _annotationRole(id);
-        final key = '$_viewKey/$id/${role.name}/$_scale';
+        final key = '$_viewKey/$id/${role.name}';
         if (_resetTextSize) {
           sizes.remove(key);
           if (role == ArchitectAnnotationRole.leaderNote) {
-            sizes.remove('$_viewKey/$id/ordinary/$_scale');
+            sizes.remove('$_viewKey/$id/ordinary');
           }
         } else {
           sizes[key] = _paperTextMm!;

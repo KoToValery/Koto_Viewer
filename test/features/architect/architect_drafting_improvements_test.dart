@@ -402,7 +402,7 @@ void main() {
           ArchitectAnnotationRole.ordinary,
           50,
         ),
-        2.5,
+        3.5,
       );
       expect(
         ArchitectProject.fromJson(
