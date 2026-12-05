@@ -14651,6 +14651,12 @@ abstract class AppLocalizations {
   /// **'Draw manually along internal wall axes and the exterior faces of exterior walls.'**
   String get architectApartmentBoundaryHelp;
 
+  /// No description provided for @architectApartmentEditContour.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit contour'**
+  String get architectApartmentEditContour;
+
   /// No description provided for @architectApartmentGross.
   ///
   /// In en, this message translates to:

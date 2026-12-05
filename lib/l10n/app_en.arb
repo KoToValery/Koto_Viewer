@@ -4974,6 +4974,7 @@
   "architectApartmentAutoAssignment": "Auto",
   "architectApartmentNoRooms": "No rooms within the outline.",
   "architectApartmentBoundaryHelp": "Draw manually along internal wall axes and the exterior faces of exterior walls.",
+  "architectApartmentEditContour": "Edit contour",
   "architectApartmentGross": "Contour area",
   "architectApartmentNet": "Room area",
   "architectApartmentRoomsHelp": "Rooms are assigned automatically by the largest overlapping area with an apartment. Each room is counted in full only once. Equal areas retain the current apartment. Rooms outside all apartments stay unassigned.",

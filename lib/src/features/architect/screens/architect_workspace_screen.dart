@@ -28490,6 +28490,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     });
 
     if (id == null) return;
+    _handleElementAction(action, id, pick: pick);
+  }
+
+  void _handleElementAction(
+    ArchitectRadialAction action,
+    String id, {
+    Offset? pick,
+  }) {
     if (id == _zoneScheduleContextId) {
       switch (action) {
         case ArchitectRadialAction.move:
@@ -38427,6 +38435,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                                     _project.activeStorey.zones,
 
                                   ),
+
+                          onEditContour:
+                              _selectedZone?.isApartment == true &&
+                                  _commands.isPlan &&
+                                  !_printPreview &&
+                                  _commandPreview == null &&
+                                  !_hasActiveDraft
+                              ? () => _handleElementAction(
+                                  ArchitectRadialAction.edit,
+                                  _selectedZone!.id,
+                                )
+                              : null,
 
                           onOpenProperties:
 

@@ -29,6 +29,7 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
   final BimDistanceUnit units;
   final ValueChanged<ArchitectZone>? onZoneUpdated;
   final VoidCallback? onManageApartmentRooms;
+  final VoidCallback? onEditContour;
   final VoidCallback? onOpenProperties;
   final VoidCallback onClose;
   final VoidCallback onUndo;
@@ -49,6 +50,7 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
     this.units = BimDistanceUnit.meters,
     this.onZoneUpdated,
     this.onManageApartmentRooms,
+    this.onEditContour,
     this.onOpenProperties,
     required this.onClose,
     required this.onUndo,
@@ -584,6 +586,14 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
               ? null
               : () => _showQuickEditDialog(context, zone, updated),
         ),
+        if (onEditContour != null)
+          IconButton.filledTonal(
+            key: const ValueKey('apartment-edit-contour'),
+            tooltip: l10n.architectApartmentEditContour,
+            icon: const AppIcon(AppIconId.polyline, size: 19),
+            visualDensity: VisualDensity.compact,
+            onPressed: onEditContour,
+          ),
         _metricPill(
           colors: colors,
           icon: Icons.crop_free_rounded,

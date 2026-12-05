@@ -9,6 +9,7 @@ import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_material_layer.dart';
 import 'package:kotoview/src/features/architect/services/architect_apartment_zones.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/services/architect_polygon_editor.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_zone_painter_helper.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_properties_card.dart';
@@ -706,6 +707,71 @@ void main() {
         null,
         null,
       ]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Apartment toolbar edits the contour with cancel, apply and undo',
+    (tester) async {
+      final apartment = rectangle('a', 0, apartment: true);
+      final room = rectangle('room', 6);
+      final model = editing.seeded(
+        ArchitectStorey(id: 's', name: 'Floor', zones: [apartment, room]),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await tool_ui.choose(tester, Icons.home_rounded);
+      await tester.pumpAndSettle();
+      await tool_ui.setMagnetic(tester, false);
+      workspace.camera(tester).fit(
+        const Rect.fromLTWH(0, 0, 9, 5),
+        padding: 200,
+      );
+      await tester.pumpAndSettle();
+      await workspace.wallTap(tester, const Offset(2.5, 2.5));
+      await tester.pumpAndSettle();
+
+      final edit = find.byKey(const ValueKey('apartment-edit-contour'));
+      final apply = find.byKey(const ValueKey('architect-command-apply'));
+      final cancel = find.byKey(const ValueKey('architect-command-cancel'));
+      final scale = workspace.camera(tester).scale;
+      final grip = ArchitectPolygonEditor.offsetEdgeHandle(
+        apartment.polygon,
+        1,
+        scale,
+      );
+
+      Future<void> extendContour() async {
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        final gesture = await tester.startGesture(workspace.screen(tester, grip));
+        await tester.pump(const Duration(milliseconds: 281));
+        await gesture.moveBy(Offset(3 * scale, 0));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(apply, findsOneWidget);
+        expect(model.project.activeStorey.zones.first.polygon, apartment.polygon);
+        expect(model.undoCount, 0);
+      }
+
+      await extendContour();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.zones.last.apartmentId, isNull);
+
+      await extendContour();
+      await tester.tap(apply);
+      await tester.pumpAndSettle();
+      final storey = model.project.activeStorey;
+      expect(storey.zones.first.bounds.right, closeTo(8, .03));
+      expect(storey.zones.last.apartmentId, apartment.id);
+      expect(model.undoCount, 1);
+      model.undo();
+      await tester.pumpAndSettle();
+      expect(model.project.activeStorey.zones.first.polygon, apartment.polygon);
+      expect(model.project.activeStorey.zones.last.apartmentId, isNull);
       expect(tester.takeException(), isNull);
     },
   );

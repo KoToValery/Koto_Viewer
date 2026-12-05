@@ -8179,6 +8179,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Draw manually along internal wall axes and the exterior faces of exterior walls.';
 
   @override
+  String get architectApartmentEditContour => 'Edit contour';
+
+  @override
   String get architectApartmentGross => 'Contour area';
 
   @override

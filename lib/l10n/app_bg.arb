@@ -1302,6 +1302,7 @@
   "architectZoneTablePendingHint": "Докоснете за преместване, или потвърдете със зеленото тикче",
   "architectZoneContextMenu": "Опции за помещението",
   "architectZoneEditContour": "Редакция",
+  "architectApartmentEditContour": "Редакция на контура",
   "architectZonePresetsDialogTitle": "Помещения",
   "architectZonePresetsDialogSubtitle": "Име и настилки по подразбиране за всяка категория",
   "architectZonePresetsResetCategory": "Възстанови стандартните за категорията",

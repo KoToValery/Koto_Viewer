@@ -8205,6 +8205,9 @@ class AppLocalizationsBg extends AppLocalizations {
       'Начертайте ръчно по осите на вътрешните стени и външните лица на външните стени.';
 
   @override
+  String get architectApartmentEditContour => 'Редакция на контура';
+
+  @override
   String get architectApartmentGross => 'Площ по контур';
 
   @override
