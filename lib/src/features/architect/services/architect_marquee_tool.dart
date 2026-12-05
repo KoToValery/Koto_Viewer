@@ -355,7 +355,10 @@ class ArchitectMarqueeTool {
       final scope = ArchitectTextScope(
         project.document,
         viewKey,
-        project.dimensionScale.denominator,
+        project.document.annotationScaleFor(
+          viewKey,
+          project.dimensionScale.denominator,
+        ),
         1,
         units: project.units,
         decimals: project.distanceDecimals,

@@ -592,7 +592,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectProject _withDrawingScale(ArchitectProject source) {
 
-    final n = _publicationScale;
+    final n = _annotationScale;
 
     if (source.dimensionScale.denominator == n) return source;
 
@@ -622,11 +622,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       );
 
+  int get _annotationScale =>
+      _modelCommands.project.document.annotationScaleFor(
+        _workspaceViewKey,
+        _project.dimensionScale.denominator,
+      );
+
   int get _publicationScale =>
-
       _modelCommands.project.document.viewScales[_workspaceViewKey] ??
-
-      _project.dimensionScale.denominator;
+      _annotationScale;
 
   ArchitectSavedDrawing get _publicationView => ArchitectSavedDrawing(
 
@@ -1744,7 +1748,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _workspaceViewKey,
 
-      _publicationScale,
+      _annotationScale,
 
       _viewport.scale,
 
@@ -21031,7 +21035,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   Rect _zoneStampBounds(ArchitectZone zone) => ArchitectTextScope(
     _project.document,
     _workspaceViewKey,
-    _publicationScale,
+    _annotationScale,
     _currentScale,
     units: _project.units,
     decimals: _project.distanceDecimals,
@@ -23694,7 +23698,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         final scope = ArchitectTextScope(
           _withTypography(project).document,
           _workspaceViewKey,
-          _publicationScale,
+          _annotationScale,
           scale,
           units: project.units,
           decimals: project.distanceDecimals,
@@ -31152,7 +31156,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         viewKey: modelProject == null
             ? _workspaceViewKey
             : 'plan:${original.activeStoreyId}',
-        drawingScale: modelProject == null ? _publicationScale : null,
+        drawingScale: modelProject == null ? _annotationScale : null,
         project: original,
         elementIds: ids,
         isCurrent: () => identical(document, _modelCommands.project),

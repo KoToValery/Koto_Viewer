@@ -34,7 +34,8 @@ and can extend beyond the zone contour.
 previews. `baseOrigin` arranges all groups from the placement point.
 `previewTableId` and `previewOrigin` reposition a single group. The paper
 layout also returns `zoneHitBounds` for apartment titles and room numbers/names.
-The workspace uses the same wrapped row heights as the drawing for picking.
+The workspace uses the same row bounds for picking. `_paperTable` sizes each
+column to its widest cell and lays out each room on a single row.
 
 ---
 

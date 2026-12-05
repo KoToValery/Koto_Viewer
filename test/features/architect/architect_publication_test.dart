@@ -177,10 +177,8 @@ void main() {
                 e.text.contains(RegExp('Дълго|допълнителни|изпълнение')),
           )
           .toList();
-      expect(
-        tableLines.map((e) => e.position.dy).toSet().length,
-        greaterThan(1),
-      );
+      expect(tableLines, hasLength(1));
+      expect(tableLines.single.text, p.activeStorey.zones.single.floorFinish);
     },
   );
   test('Room area retains its custom paper size across placement scales', () {
@@ -260,6 +258,61 @@ void main() {
           }
         }
       }
+    },
+  );
+  test(
+    'schedule keeps long room cells on one line at the placement scale',
+    () {
+      final base = fixture();
+      final room = base.activeStorey.zones.single;
+      final p = base.copyWith(
+        document: const ArchitectDocument(
+          drawings: [drawing],
+          sheets: [
+            ArchitectSheet(
+              id: 'sheet',
+              placements: [
+                ArchitectDrawingPlacement(
+                  id: 'placement',
+                  drawingId: 'plan:s',
+                  frame: Rect.fromLTWH(10, 10, 250, 150),
+                  anchor: Offset.zero,
+                  scale: 50,
+                ),
+              ],
+            ),
+          ],
+        ),
+        storeys: [
+          base.activeStorey.copyWith(
+            zones: [room.copyWith(name: '${room.name}\nизток')],
+          ),
+        ],
+      );
+      final texts = ArchitectDrawingPublisher.build(p, drawing, 50, l)
+          .operations
+          .whereType<ArchitectVectorText>()
+          .where((text) => text.role == 'table');
+      expect(
+        texts.where((text) => text.text == '${room.name} изток'),
+        hasLength(1),
+      );
+
+      Rect tableBounds(ArchitectProject project) =>
+          ArchitectZonePainterHelper.getZoneTableBounds(
+            storey: project.activeStorey,
+            origin: Offset.zero,
+            zoomScale: 20,
+            project: project,
+            l10n: l,
+          );
+      final workingBounds = tableBounds(p);
+      final unplacedBounds = tableBounds(
+        p.copyWith(document: p.document.copyWith(sheets: const [])),
+      );
+      final tolerance = const ArchitectDrawingScale(50).paperToModel(.05);
+      expect(workingBounds.width, closeTo(unplacedBounds.width / 2, tolerance));
+      expect(workingBounds.height, closeTo(unplacedBounds.height / 2, tolerance));
     },
   );
   test(
@@ -787,7 +840,7 @@ void main() {
                       drawingId: 'plan:s',
                       frame: Rect.fromLTWH(10, 10, 160, 120),
                       anchor: Offset.zero,
-                      scale: 75,
+                      scale: 50,
                     ),
                   ],
                 ),
@@ -826,9 +879,9 @@ void main() {
         expect(picker, findsOneWidget);
         await tester.tap(picker);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('1:50').last);
+        await tester.tap(find.text('1:100').last);
         await tester.pumpAndSettle();
-        expect(controller.project.document.viewScales['plan:s'], 50);
+        expect(controller.project.document.viewScales['plan:s'], 100);
         expect(modelPainter.viewport!.scale, zoom);
         expect(controller.canUndo, isFalse);
         await tester.tap(find.byTooltip(labels.architectSheets));

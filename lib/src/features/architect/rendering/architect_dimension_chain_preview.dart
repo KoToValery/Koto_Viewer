@@ -36,7 +36,10 @@ class ArchitectDimensionChainPreview extends CustomPainter {
     canvas.save();
     viewport.applyToCanvas(canvas);
     final key = viewKey ?? 'plan:${storey?.id ?? 'preview'}';
-    final denominator = document.viewScales[key] ?? dimensionScale.denominator;
+    final denominator = document.annotationScaleFor(
+      key,
+      dimensionScale.denominator,
+    );
     ArchitectTextScope(
       document,
       key,

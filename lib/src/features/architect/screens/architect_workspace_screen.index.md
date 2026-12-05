@@ -20,6 +20,9 @@ print preview dialogs. `_withTypography` applies the draft to rendering only.
 The plan painter, projection text scope and publication preview use that same
 profile. The dialogs clear the draft on close, and Save commits the shared
 document profile used by both the workspace and sheets.
+The workspace resolves the paper-to-model conversion with `_annotationScale`
+and `ArchitectDocument.annotationScaleFor`. An actual layout placement takes
+precedence over the project's default scale.
 
 ### Freeform stair reference
 

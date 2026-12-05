@@ -35,7 +35,7 @@ class ArchitectDimensionLayout {
     final view = viewKey ?? scope?.view ?? '';
     final denominator = document == null && scope != null
         ? scope.denominator
-        : doc.viewScales[view] ?? dimensionScale?.denominator ?? 100;
+        : doc.annotationScaleFor(view, dimensionScale?.denominator ?? 100);
     final height = doc.textMm(
       view,
       dimension.id,

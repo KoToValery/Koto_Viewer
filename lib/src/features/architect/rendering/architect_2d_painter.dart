@@ -467,7 +467,10 @@ class Architect2dPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (ArchitectTextScope.current == null) {
       final key = drawingViewKey ?? 'plan:${_project.activeStoreyId}';
-      final denominator = _project.document.viewScales[key] ?? _project.dimensionScale.denominator;
+      final denominator = _project.document.annotationScaleFor(
+        key,
+        _project.dimensionScale.denominator,
+      );
       ArchitectTextScope(
         _project.document,
         key,

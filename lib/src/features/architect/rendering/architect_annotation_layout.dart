@@ -82,7 +82,7 @@ class ArchitectAnnotationLayout {
     return ArchitectTextScope(
       project.document,
       key,
-      project.document.viewScales[key] ?? project.dimensionScale.denominator,
+      project.document.annotationScaleFor(key, project.dimensionScale.denominator),
       renderScale,
     ).run(body);
   }

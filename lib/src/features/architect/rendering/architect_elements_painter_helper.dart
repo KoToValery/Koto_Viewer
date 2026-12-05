@@ -769,7 +769,7 @@ class ArchitectElementsPainterHelper {
     return ArchitectTextScope(
       project.document,
       key,
-      project.document.viewScales[key] ?? project.dimensionScale.denominator,
+      project.document.annotationScaleFor(key, project.dimensionScale.denominator),
       renderScale <= 0 ? 1.0 : renderScale,
     ).run(body);
   }

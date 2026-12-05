@@ -1047,11 +1047,15 @@ class ArchitectZonePainterHelper {
       );
     }
 
+    if (ArchitectTextScope.current != null && l10n != null) {
+      return paperLayout(l10n);
+    }
     if (project != null && l10n != null) {
       final key = viewKey ?? 'plan:${storey.id}';
-      final n =
-          project.document.viewScales[key] ??
-          project.dimensionScale.denominator;
+      final n = project.document.annotationScaleFor(
+        key,
+        project.dimensionScale.denominator,
+      );
       return ArchitectTextScope(
         project.document,
         key,
@@ -1060,9 +1064,6 @@ class ArchitectZonePainterHelper {
         units: project.units,
         decimals: project.distanceDecimals,
       ).run(() => paperLayout(l10n));
-    }
-    if (ArchitectTextScope.current != null && l10n != null) {
-      return paperLayout(l10n);
     }
     final totalHeight =
         getZoneTableTotalHeight(storey.zones.length) +
@@ -1418,8 +1419,8 @@ class ArchitectZonePainterHelper {
     canvas.restore();
   }
 
-  /// Measure the complete schedule once, sharing exactly the same wrapping and
-  /// row sizes between publication and model-space picking.
+  /// Fit columns to their contents so each room has one line of text per cell.
+  /// Publication and model-space picking share the measured table.
   static (Rect, List<void Function(Canvas)>, Map<String, Rect>) _paperTable(
     ArchitectStorey storey,
     AppLocalizations l, {
@@ -1438,10 +1439,10 @@ class ArchitectZonePainterHelper {
       l.architectZoneScheduleColWalls,
       l.architectZoneScheduleColCeiling,
     ];
-    final maxColWidth = u(26.0);
     final colPadH = u(0.7);
     final rowPadV = u(0.35);
-    final colWidths = List<double>.filled(headers.length, u(3.5));
+    final minColWidth = u(3.5);
+    final colWidths = List<double>.filled(headers.length, minColWidth);
 
     ArchitectTextPainter measureCell(
       String text, {
@@ -1463,6 +1464,7 @@ class ArchitectZonePainterHelper {
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: maxWidth ?? double.infinity);
 
+    final lineBreaks = RegExp(r'[\r\n\u0085\u2028\u2029]+');
     final rowMatrix = <(String, List<String>)>[
       for (final z in rows)
         (
@@ -1474,7 +1476,7 @@ class ArchitectZonePainterHelper {
             z.resolvedFloorFinish(l),
             z.resolvedWallFinish(l),
             z.resolvedCeilingFinish(l),
-          ],
+          ].map((value) => value.replaceAll(lineBreaks, ' ')).toList(),
         ),
     ];
 
@@ -1486,7 +1488,7 @@ class ArchitectZonePainterHelper {
           measureCell(values[i], id: id).width + colPadH,
         );
       }
-      colWidths[i] = w.clamp(u(3.5), maxColWidth);
+      colWidths[i] = math.max(w, minColWidth);
     }
 
     final width = colWidths.reduce((a, b) => a + b);
@@ -1502,15 +1504,11 @@ class ArchitectZonePainterHelper {
       final painters = <ArchitectTextPainter>[];
       var height = 0.0;
       for (var i = 0; i < values.length; i++) {
-        final maxW = math.max(
-          u(1.0),
-          (fullWidth ? width : colWidths[i]) - colPadH,
-        );
         final tp = measureCell(
           values[i],
           id: id,
           heading: heading,
-          maxWidth: maxW,
+          maxWidth: fullWidth ? width - colPadH : null,
         );
         painters.add(tp);
         height = math.max(height, tp.height + rowPadV);

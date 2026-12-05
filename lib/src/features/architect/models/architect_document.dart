@@ -569,6 +569,36 @@ class ArchitectDocument {
     templates: templates ?? this.templates,
     dossier: dossier ?? this.dossier,
   );
+
+  static final _placedScales = Expando<Map<String, int>>();
+
+  /// Match the scale of a placed source view in the model workspace.
+  /// If the source is on several sheets, prefer the view's own scale when it
+  /// matches a placement, otherwise use the first placement in sheet order.
+  int annotationScaleFor(String viewKey, int fallback) =>
+      (_placedScales[this] ??= _indexPlacedScales())[viewKey] ??
+      viewScales[viewKey] ??
+      fallback;
+
+  Map<String, int> _indexPlacedScales() {
+    final sourceKeys = {
+      for (final drawing in drawings) drawing.id: drawing.sourceKey,
+    };
+    final scales = <String, int>{};
+    for (final sheet in sheets) {
+      for (final placement in sheet.placements) {
+        final key = sourceKeys[placement.drawingId];
+        if (key == null || placement.scale <= 0) continue;
+        if (viewScales[key] == placement.scale) {
+          scales[key] = placement.scale;
+        } else {
+          scales.putIfAbsent(key, () => placement.scale);
+        }
+      }
+    }
+    return scales;
+  }
+
   static final _commonProfiles = Expando<Map<String, double>>();
   static final _commonOverrides = Expando<Map<String, double>>();
 

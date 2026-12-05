@@ -282,7 +282,24 @@ void main() {
           createdAt: DateTime(2026),
           updatedAt: DateTime(2026),
           activeStoreyId: 's',
-          document: ArchitectDocument(viewScales: {'plan:s': denominator}),
+          document: ArchitectDocument(
+            viewScales: const {'plan:s': 100},
+            drawings: const [drawing],
+            sheets: [
+              ArchitectSheet(
+                id: 'sheet',
+                placements: [
+                  ArchitectDrawingPlacement(
+                    id: 'placement',
+                    drawingId: drawing.id,
+                    frame: const Rect.fromLTWH(10, 10, 100, 100),
+                    anchor: Offset.zero,
+                    scale: denominator,
+                  ),
+                ],
+              ),
+            ],
+          ),
           sections: const [
             ArchitectSection(
               id: 'secA',
@@ -716,7 +733,7 @@ void main() {
     );
   });
 
-  for (final denominator in [50, 100, 500]) {
+  for (final denominator in [50, 75, 100, 500]) {
     test(
       '1:$denominator working text, zones, symbols and dimensions match publication at readable zoom',
       () {
