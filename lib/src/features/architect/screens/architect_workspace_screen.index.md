@@ -499,6 +499,9 @@ geometry command, history and autosave when confirmed.
 
 Zone and Apartment selection show the selected outline. The context menu and
 the selected apartment toolbar both dispatch Edit through `_handleElementAction`.
+Clicks and context gestures on stamps or schedule labels use
+`_selectZoneAnnotation` and the standard selection path. Schedule placement
+and dragging still use `_tryStartZoneTableDrag`.
 It starts contour Edit with `_enterPolygonEditing`, which enables the shared
 polygon grips and edge dimensions. For automatic zones, Edit enables a manual
 contour in `editPreview`. `_commitActiveHandleDrag` stages valid changes on
@@ -506,6 +509,10 @@ release, and `_editPolygonDistance` stages a keypad edit on save. Subsequent
 edits use the staged contour because `_commandReviewOnly` leaves zone input
 active. Apply publishes all edits at once, and Cancel discards them. See
 `architect_zone_modes_test.dart` and `architect_apartment_zones_test.dart`.
+
+`_snapZoneBoundary` prioritizes connected exterior wall mitres in both manual
+zone drafting and contour grip edits. Apartments also use exterior faces and
+interior core axes when the pointer is outside the corner tolerance.
 
 `[TAG:ZONE_STAMP_DRAG]` uses the viewport's handle capture for direct drags on
 the selected stamp. `ArchitectZonePainterHelper.roomStampBounds` shares layout

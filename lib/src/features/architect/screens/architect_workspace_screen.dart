@@ -15569,8 +15569,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           _updateMidpointReferences(point);
 
-          final aptSnap = _snapApartmentEditPoint(point);
-          if (aptSnap != null) return aptSnap;
+          final zone = _selectedZone;
+          if (zone != null) {
+            final zoneSnap = _snapZoneBoundary(
+              point,
+              apartment: zone.isApartment,
+            );
+            if (zoneSnap != null) return zoneSnap;
+          }
 
           final freeSnap = ArchitectSnapHelper.snapFree(
 
@@ -17163,20 +17169,37 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  ArchitectSnapResult? _snapApartmentEditPoint(Offset point) {
-
-    if (!_magnetEnabled || _selectedZone?.isApartment != true) return null;
-
-    final snapped = ArchitectApartmentZones.snapBoundary(point,
-
-      _project.activeStorey.walls, math.min(18 / _currentScale, .25),
+  ArchitectSnapResult? _snapZoneBoundary(
+    Offset point, {
+    required bool apartment,
+  }) {
+    if (!_magnetEnabled) return null;
+    final walls = _project.activeStorey.walls;
+    final corner = ArchitectApartmentZones.snapExteriorCorner(
+      point,
+      walls,
+      math.min((_touchInput ? 28 : 22) / _currentScale, .75),
     );
-
-    return snapped == null ? null : ArchitectSnapResult(point: snapped,
-
-      isSnapped: true, snapLabel: context.l10n.architectApartment,
+    if (corner != null) {
+      return ArchitectSnapResult(
+        point: corner,
+        isSnapped: true,
+        snapLabel: 'Corner',
+      );
+    }
+    if (!apartment) return null;
+    final snapped = ArchitectApartmentZones.snapBoundary(
+      point,
+      walls,
+      math.min(18 / _currentScale, .25),
+    );
+    return snapped == null
+        ? null
+        : ArchitectSnapResult(
+            point: snapped,
+            isSnapped: true,
+            snapLabel: context.l10n.architectApartment,
           );
-
   }
 
 
@@ -17334,22 +17357,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   Offset _resolveContourPoint(List<Offset> points, Offset raw) {
-
-    if (_activeTool == ArchitectTool.apartment && _magnetEnabled) {
-
-      final boundary = ArchitectApartmentZones.snapBoundary(raw, _project.activeStorey.walls, math.min(18 / _currentScale, .25),
+    if (points.length >= 3 &&
+        (raw - points.first).distance <= math.min(16 / _currentScale, .20)) {
+      _activeSnapLabel = context.l10n.architectZonePointSnapStart;
+      _activeMagneticGuides = [];
+      return points.first;
+    }
+    if (_activeTool.isZoneTool) {
+      final boundary = _snapZoneBoundary(
+        raw,
+        apartment: _activeTool == ArchitectTool.apartment,
       );
-
       if (boundary != null) {
-
-        _activeSnapLabel = context.l10n.architectApartment;
-
+        _activeSnapLabel = boundary.snapLabel;
         _activeMagneticGuides = [];
-
-        return boundary;
-
+        return boundary.point;
       }
-
     }
 
     final snap = _snapElement(raw, anchor: points.lastOrNull);
@@ -17359,17 +17382,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         snap.snapLabel == 'Midpoint alignment';
 
     if (points.length >= 3) {
-
-      if ((raw - points.first).distance <= math.min(16 / _currentScale, .20)) {
-
-        _activeSnapLabel = context.l10n.architectZonePointSnapStart;
-
-        _activeMagneticGuides = [];
-
-        return points.first;
-
-      }
-
       final closure =
 
           BimContourDraftingGeometry.calculatePolygonClosureOrthoSnap(
@@ -17581,6 +17593,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (_isDraggingZoneTable && !_handleMoved) {
       _cancelActiveDrags();
+      final point = _screenToModel(event.localPosition);
+      _selectZoneAnnotation(
+        _hitZoneScheduleAnnotation(_hitZoneSchedule(point), point),
+        point,
+      );
       _repaintPreview();
       return;
     }
@@ -18397,6 +18414,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() => _pendingZoneTableOrigin = rawModel);
       _repaintPreview();
       HapticFeedback.lightImpact();
+      return;
+    }
+    if (_canPickZoneSchedule &&
+        !_hasActiveCanvasEditSession &&
+        _selectZoneAnnotation(_hitZoneStamp(rawModel), rawModel)) {
       return;
     }
     if (_isZoneTableSelected) {
@@ -20977,6 +20999,53 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   // --- SUBSECTION: [TAG:ZONE_STAMP_DRAG] Direct repositioning of a selected room or apartment stamp ---
+  bool _isVisibleZoneAnnotation(String id) =>
+      (_editingGroup?.elementIds.contains(id) ?? true) &&
+      _project.isLayerVisible(
+        _project.elementLayerId(id, ArchitectLayer.zoneLayerId),
+      );
+
+  Rect _zoneStampBounds(ArchitectZone zone) => ArchitectTextScope(
+    _project.document,
+    _workspaceViewKey,
+    _publicationScale,
+    _currentScale,
+    units: _project.units,
+    decimals: _project.distanceDecimals,
+  ).run(() => ArchitectZonePainterHelper.roomStampBounds(zone));
+
+  String? _hitZoneStamp(Offset point) {
+    if (_activeTool == ArchitectTool.zoneTable) return null;
+    final selected = _selectedZone;
+    for (final zone in [
+      if (selected != null) selected,
+      ..._project.activeStorey.zones.reversed.where((z) => z.id != selected?.id),
+    ]) {
+      if (zone.polygon.length >= 3 &&
+          _isVisibleZoneAnnotation(zone.id) &&
+          _zoneStampBounds(zone).contains(point)) {
+        return zone.id;
+      }
+    }
+    return null;
+  }
+
+  bool _selectZoneAnnotation(
+    String? id,
+    Offset point, {
+    bool invalidateGesture = true,
+  }) {
+    if (id == null || !_isVisibleZoneAnnotation(id)) return false;
+    _resetZoneTableSelection();
+    return _applySelectionId(
+      id,
+      point,
+      direct: true,
+      fromZoneAnnotation: true,
+      invalidateGesture: invalidateGesture,
+    );
+  }
+
   bool _tryStartZoneStampDrag(PointerDownEvent event) {
     final zone = _selectedZone;
     if (zone == null ||
@@ -20997,14 +21066,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         )) {
       return false;
     }
-    final bounds = ArchitectTextScope(
-      _project.document,
-      _workspaceViewKey,
-      _publicationScale,
-      _currentScale,
-      units: _project.units,
-      decimals: _project.distanceDecimals,
-    ).run(() => ArchitectZonePainterHelper.roomStampBounds(zone));
+    final bounds = _zoneStampBounds(zone);
     final touch = event.kind == PointerDeviceKind.touch;
     final raw = _screenToModel(event.localPosition);
     if (bounds.isEmpty ||
@@ -21179,6 +21241,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           .reversed
           .where((table) => table.bounds.contains(point))
           .firstOrNull;
+
+  String? _hitZoneScheduleAnnotation(
+    ArchitectZoneScheduleTable? table,
+    Offset point,
+  ) {
+    if (table == null || _activeTool == ArchitectTool.zoneTable) return null;
+    return table.zoneHitBounds.entries
+        .where((entry) => entry.value.contains(point))
+        .firstOrNull
+        ?.key;
+  }
 
   void _selectZoneSchedule(String? id) {
     _selectedZoneTableId = id;
@@ -25646,6 +25719,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_dimensionAnchors.isNotEmpty) return false;
 
     final raw = _screenToModel(screenPoint);
+    if (_canPickZoneSchedule && _hitZoneStamp(raw) != null) return true;
 
     if (_effectiveSelection.isNotEmpty) {
       for (final selId in _effectiveSelection) {
@@ -25873,7 +25947,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _onContextHold(Offset screenPoint) {
     _dismissTouchCandidates();
     if (_isZoneTablePlacementActive ||
-        _zoneStampDrag != null ||
+        _zoneStampPreviewCenter != null ||
         _hasStagedZoneContour ||
         (_zoneContourEditActive && _polygonEditor.active) ||
         _cutOpeningTargetId != null ||
@@ -25911,9 +25985,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final raw = _screenToModel(screenPoint);
 
-    final table = _canPickZoneSchedule && !_dragController.isActive
-        ? _hitZoneSchedule(raw)
+    final canPickZone = _canPickZoneSchedule && !_dragController.isActive;
+    final table = canPickZone ? _hitZoneSchedule(raw) : null;
+    final zoneId = canPickZone
+        ? (table == null
+            ? _hitZoneStamp(raw)
+            : _hitZoneScheduleAnnotation(table, raw))
         : null;
+    if (zoneId != null &&
+        _selectZoneAnnotation(zoneId, raw, invalidateGesture: false)) {
+      setState(() {
+        _radialMenuScreenPosition = screenPoint;
+        _radialMenuElementId = zoneId;
+        _radialMenuItems = _buildRadialMenuItems(zoneId);
+      });
+      _repaintPreview();
+      return true;
+    }
     if (table != null) {
       setState(() {
         _cancelActiveDrags();
@@ -29386,6 +29474,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _applySelectionId(String id, Offset point, {
     bool invalidateGesture = true, bool toggle = false, bool direct = false,
+    bool fromZoneAnnotation = false,
   }) {
     if (_zoneContourEditActive) _discardGeometryCommand();
     if (id == 'underlay_cad' || id.startsWith('underlay_cad:')) {
@@ -29423,7 +29512,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return true;
     }
 
-    if (!_acceptsAnySelection &&
+    if (!_acceptsAnySelection && !fromZoneAnnotation &&
 
         !_isElementAllowedForTool(id, _activeTool)) {
 
@@ -29477,7 +29566,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final shouldMulti = _multiSelect;
 
-    final adoptTool = _canAdoptPickedTool;
+    final adoptTool = _canAdoptPickedTool ||
+        (fromZoneAnnotation && _activeTool.isZoneTool);
 
     setState(() {
 

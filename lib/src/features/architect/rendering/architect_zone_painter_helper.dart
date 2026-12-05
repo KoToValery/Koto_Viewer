@@ -26,6 +26,7 @@ typedef ArchitectZoneScheduleTable = ({
   ArchitectStorey storey,
   Offset origin,
   Rect bounds,
+  Map<String, Rect> zoneHitBounds,
 });
 
 /// Architectural room stamps, zone fills, schedules, and drafting previews.
@@ -59,7 +60,7 @@ class ArchitectZonePainterHelper {
           (group.id == movedId ? previewOrigin : null) ??
           (baseOrigin == null ? group.apartment?.scheduleOrigin : null) ??
           (group.apartment == null ? base : next);
-      final bounds = getZoneTableBounds(
+      final (bounds, zoneHitBounds) = _zoneTableLayout(
         storey: tableStorey,
         origin: origin,
         zoomScale: zoomScale,
@@ -73,6 +74,7 @@ class ArchitectZonePainterHelper {
         storey: tableStorey,
         origin: origin,
         bounds: bounds,
+        zoneHitBounds: zoneHitBounds,
       ));
       // Reserve a separate slot even if a table was moved away from its default.
       next = Offset(base.dx, next.dy + bounds.height + .4);
@@ -1064,7 +1066,37 @@ class ArchitectZonePainterHelper {
     AppLocalizations? l10n,
     String? viewKey,
     ArchitectZone? apartment,
+  }) => _zoneTableLayout(
+    storey: storey,
+    origin: origin,
+    zoomScale: zoomScale,
+    project: project,
+    l10n: l10n,
+    viewKey: viewKey,
+    apartment: apartment,
+  ).$1;
+
+  static (Rect, Map<String, Rect>) _zoneTableLayout({
+    required ArchitectStorey storey,
+    required Offset origin,
+    required double zoomScale,
+    ArchitectProject? project,
+    AppLocalizations? l10n,
+    String? viewKey,
+    ArchitectZone? apartment,
   }) {
+    (Rect, Map<String, Rect>) paperLayout(AppLocalizations labels) {
+      final (bounds, _, zoneHitBounds) = _paperTable(
+        storey,
+        labels,
+        apartment: apartment,
+      );
+      return (
+        bounds.shift(origin),
+        zoneHitBounds.map((id, bounds) => MapEntry(id, bounds.shift(origin))),
+      );
+    }
+
     if (project != null && l10n != null) {
       final key = viewKey ?? 'plan:${storey.id}';
       final n =
@@ -1077,19 +1109,20 @@ class ArchitectZonePainterHelper {
         zoomScale,
         units: project.units,
         decimals: project.distanceDecimals,
-      ).run(
-        () => _paperTable(storey, l10n, apartment: apartment).$1.shift(origin),
-      );
+      ).run(() => paperLayout(l10n));
     }
     if (ArchitectTextScope.current != null && l10n != null) {
-      return _paperTable(storey, l10n, apartment: apartment).$1.shift(origin);
+      return paperLayout(l10n);
     }
     final totalHeight =
         getZoneTableTotalHeight(storey.zones.length) +
         (apartment == null ? 0 : zoneTableFooterHeight);
     final widthModel = zoneTableTotalWidth / zoneTableDrawingScale;
     final heightModel = totalHeight / zoneTableDrawingScale;
-    return Rect.fromLTWH(origin.dx, origin.dy, widthModel, heightModel);
+    return (
+      Rect.fromLTWH(origin.dx, origin.dy, widthModel, heightModel),
+      const {},
+    );
   }
 
   /// Renders a publication-ready compact architectural room finish schedule table
@@ -1109,7 +1142,7 @@ class ArchitectZonePainterHelper {
         if (apartment != null) apartment.id,
         ...storey.zones.map((z) => z.id),
       }, 'zoneSchedule');
-      final (bounds, operations) = _paperTable(
+      final (bounds, operations, _) = _paperTable(
         storey,
         l10n,
         apartment: apartment,
@@ -1437,7 +1470,7 @@ class ArchitectZonePainterHelper {
 
   /// Measure the complete schedule once, sharing exactly the same wrapping and
   /// row sizes between publication and model-space picking.
-  static (Rect, List<void Function(Canvas)>) _paperTable(
+  static (Rect, List<void Function(Canvas)>, Map<String, Rect>) _paperTable(
     ArchitectStorey storey,
     AppLocalizations l, {
     ArchitectZone? apartment,
@@ -1508,6 +1541,7 @@ class ArchitectZonePainterHelper {
 
     final width = colWidths.reduce((a, b) => a + b);
     final operations = <void Function(Canvas)>[];
+    final zoneHitBounds = <String, Rect>{};
     double y = 0;
     void row(
       List<String> values, {
@@ -1580,9 +1614,19 @@ class ArchitectZonePainterHelper {
       heading: true,
       fullWidth: true,
     );
+    if (apartment != null) {
+      zoneHitBounds[apartment.id] = Rect.fromLTWH(0, 0, width, y);
+    }
     row(headers, heading: true);
     for (final (id, values) in rowMatrix) {
+      final top = y;
       row(values, id: id);
+      zoneHitBounds[id] = Rect.fromLTWH(
+        0,
+        top,
+        colWidths[0] + colWidths[1],
+        y - top,
+      );
     }
     if (apartment != null) {
       row(
@@ -1598,7 +1642,7 @@ class ArchitectZonePainterHelper {
       heading: true,
       fullWidth: true,
     );
-    return (Rect.fromLTWH(0, 0, width, y), operations);
+    return (Rect.fromLTWH(0, 0, width, y), operations, zoneHitBounds);
   }
 
   /// Draws a lightweight ghost placement preview following cursor when placing the table.

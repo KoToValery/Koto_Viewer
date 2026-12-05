@@ -21,6 +21,7 @@ import 'architect_editing_test.dart' as editing;
 import 'architect_polygon_editor_test.dart' as shapes;
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_tool_test_helper.dart' as tool_ui;
+import 'architect_zone_modes_test.dart' show tapZoneEdit;
 
 ArchitectZone rectangle(
   String id,
@@ -545,6 +546,74 @@ void main() {
     });
   }
 
+  for (final apartment in [false, true]) {
+    testWidgets('Manual zone snaps to exterior mitres over axes (apartment=$apartment)', (
+      tester,
+    ) async {
+      ArchitectWall exterior(String id, Offset from, Offset to, WallExteriorSide side) =>
+          ArchitectWall(
+            id: id,
+            startPoint: from,
+            endPoint: to,
+            thickness: .5,
+            insulationThicknessOverride: .1,
+            location: ArchitectWallLocation.exterior,
+            locationMode: WallResolutionMode.manual,
+            exteriorSide: side,
+            exteriorSideMode: WallResolutionMode.manual,
+          );
+      final model = editing.seeded(
+        ArchitectStorey(
+          id: 's',
+          name: 'Floor',
+          walls: [
+            exterior('front', Offset.zero, const Offset(8, 0), WallExteriorSide.right),
+            exterior('left', Offset.zero, const Offset(0, 6), WallExteriorSide.left),
+            exterior('right', const Offset(8, 0), const Offset(8, 6), WallExteriorSide.right),
+          ],
+        ),
+        axes: [
+          const BimGridAxis(id: 'x', name: 'X', start: Offset(-2, 0), end: Offset(12, 0)),
+          for (final x in [0.0, 8.0])
+            BimGridAxis(id: 'axis-$x', name: '$x', start: Offset(x, -4), end: Offset(x, 8)),
+        ],
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await tool_ui.choose(tester, apartment ? Icons.home_rounded : Icons.space_dashboard_rounded);
+      await tester.pumpAndSettle();
+      if (!apartment) {
+        await tester.tap(find.text(lookupAppLocalizations(const Locale('en')).architectZoneModeManual));
+        await tester.pumpAndSettle();
+      }
+      await tool_ui.setMagnetic(tester, true);
+      workspace.camera(tester).fit(const Rect.fromLTWH(-9, -9, 32, 24), padding: 140);
+      await tester.pumpAndSettle();
+
+      await workspace.wallTap(tester, Offset.zero);
+      expect(
+        (workspace.overlay(tester).zoneDraftingPoints.single - const Offset(-.3, -.3)).distance,
+        lessThan(1e-8),
+      );
+      const axisCrossing = Offset(8, 0);
+      const corner = Offset(8.3, -.3);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: workspace.screen(tester, const Offset(7, 0)));
+      await mouse.moveTo(workspace.screen(tester, axisCrossing));
+      await tester.pump();
+      expect(
+        (workspace.overlay(tester).zoneDraftingCandidate! - corner).distance,
+        lessThan(1e-8),
+      );
+      await mouse.removePointer();
+      await workspace.wallTap(tester, axisCrossing);
+      expect(
+        (workspace.overlay(tester).zoneDraftingPoints.last - corner).distance,
+        lessThan(1e-8),
+      );
+    });
+  }
+
   testWidgets('Apartment draft follows the outer face past axis crossings', (
     tester,
   ) async {
@@ -711,6 +780,58 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Stamp and schedule select zones and open contour Edit', (tester) async {
+    final model = editing.seeded(scene());
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    workspace.camera(tester).fit(const Rect.fromLTWH(-2, -8, 29, 21), padding: 140);
+    await tester.pumpAndSettle();
+    final storey = model.project.activeStorey;
+    final project = model.project;
+    final scale = workspace.camera(tester).scale;
+    final apartment = storey.zones.first;
+    final stamp = ArchitectTextScope(
+      project.document,
+      'plan:s',
+      project.dimensionScale.denominator,
+      scale,
+      units: project.units,
+      decimals: project.distanceDecimals,
+    ).run(() => ArchitectZonePainterHelper.roomStampBounds(apartment)).center;
+    expect(apartment.containsPoint(stamp), isFalse);
+    await workspace.wallTap(tester, stamp);
+    expect(workspace.overlay(tester).selectedZoneId, apartment.id);
+
+    final hold = await tester.startGesture(workspace.screen(tester, stamp));
+    await tester.pump(const Duration(milliseconds: 720));
+    await hold.up();
+    await tester.pumpAndSettle();
+    await tapZoneEdit(tester);
+    expect(workspace.overlay(tester).polygonEditId, apartment.id);
+    await tester.tap(find.byKey(const ValueKey('architect-command-cancel')));
+    await tester.pumpAndSettle();
+
+    final schedule = ArchitectZonePainterHelper.scheduleTables(
+      storey: storey, project: project, zoomScale: scale,
+      l10n: lookupAppLocalizations(const Locale('en')),
+    ).firstWhere((table) => table.group.id == 'b');
+    final heading = schedule.zoneHitBounds['b']!.center;
+    await workspace.wallTap(tester, heading);
+    expect(workspace.overlay(tester).selectedZoneId, 'b');
+    final roomName = schedule.zoneHitBounds['r2']!.center;
+    await workspace.wallTap(tester, roomName);
+    expect(workspace.overlay(tester).selectedZoneId, 'r2');
+    await tester.tapAt(
+      workspace.screen(tester, roomName),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tapZoneEdit(tester);
+    expect(workspace.overlay(tester).polygonEditId, 'r2');
+    expect(model.undoCount, 0);
+  });
 
   testWidgets(
     'Apartment contour accumulates drag and keypad edits until cancel or apply',

@@ -25,12 +25,15 @@
 | `[SEC-04-ZONE-TABLES]` | — | Room Schedule Table Layout |
 
 `roomStampBounds` and `drawZones` share stamp placement. The workspace uses
-the bounds for pointer capture, and the renderer uses the saved offset or the
-live drag position. A missing offset uses automatic placement.
+the bounds to select the zone, open its context menu, and capture stamp drags.
+The renderer uses the saved offset or the live drag position. A missing offset
+uses automatic placement.
 
 `scheduleTables` computes bounds for the saved layouts and the two placement
 previews. `baseOrigin` arranges all groups from the placement point.
-`previewTableId` and `previewOrigin` reposition a single group.
+`previewTableId` and `previewOrigin` reposition a single group. The paper
+layout also returns `zoneHitBounds` for apartment titles and room numbers/names.
+The workspace uses the same wrapped row heights as the drawing for picking.
 
 ---
 

@@ -244,10 +244,10 @@ void main() {
             ? PointerDeviceKind.touch
             : PointerDeviceKind.mouse,
       );
+      await tester.pump(const Duration(milliseconds: 281));
+      await drag.moveTo(workspace.screen(tester, target));
       await tester.pump(const Duration(milliseconds: 750));
       expect(find.byType(ArchitectRadialMenu), findsNothing);
-      await drag.moveTo(workspace.screen(tester, target));
-      await tester.pump();
       final preview = workspace.overlay(tester).selectedZoneStampPreviewCenter!;
       expect((preview - target).distance, lessThan(1e-8));
       expect(model.project.activeStorey.zones.single.stampOffset, isNull);

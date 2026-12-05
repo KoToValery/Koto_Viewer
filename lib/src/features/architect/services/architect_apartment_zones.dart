@@ -4,6 +4,7 @@ import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_zone.dart';
 import '../models/architect_project.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../rendering/architect_wall_network.dart';
 
 class ArchitectZoneScheduleGroup {
   final ArchitectZone? apartment;
@@ -24,6 +25,64 @@ class ArchitectZoneScheduleGroup {
 }
 
 class ArchitectApartmentZones {
+  static final _exteriorCorners = Expando<List<Offset>>();
+
+  static double _exteriorFaceOffset(ArchitectWall wall) =>
+      wall.centerLineOffset + wall.exteriorSign * wall.thickness / 2;
+
+  /// Match the mitres of the rendered wall body, including asymmetric finish.
+  static Offset? snapExteriorCorner(
+    Offset raw,
+    List<ArchitectWall> walls,
+    double tolerance,
+  ) {
+    final corners = _exteriorCorners[walls] ??= _wallExteriorCorners(walls);
+    Offset? nearest;
+    var closest = tolerance * tolerance;
+    for (final corner in corners) {
+      final distance = (corner - raw).distanceSquared;
+      if (distance <= closest) {
+        nearest = corner;
+        closest = distance;
+      }
+    }
+    return nearest;
+  }
+
+  static List<Offset> _wallExteriorCorners(List<ArchitectWall> walls) {
+    final faces = [
+      for (final wall in walls)
+        if (wall.isExterior && !wall.isCurved && !wall.isDetached)
+          (
+            wall: wall,
+            start: wall.startPoint +
+                wall.normalVector * _exteriorFaceOffset(wall),
+            end: wall.endPoint +
+                wall.normalVector * _exteriorFaceOffset(wall),
+          ),
+    ];
+    final corners = <Offset>[];
+    for (var i = 0; i < faces.length; i++) {
+      final a = faces[i];
+      for (var j = i + 1; j < faces.length; j++) {
+        final b = faces[j];
+        final corner = BimLineGeometry.intersection(
+          a.start, a.end, b.start, b.end,
+        );
+        if (corner == null) continue;
+        final joins = ArchitectWallNetwork.junctions([a.wall, b.wall]);
+        if (joins.any(
+          (join) => join.$1.any(
+            (point) => (point - corner).distanceSquared < 1e-14,
+          ),
+        )) {
+          corners.add(corner);
+        }
+      }
+    }
+    return corners;
+  }
+
   /// Only the requested measurement lines participate: exterior faces and
   /// interior core axes. Do not silently snap a gross outline to a clear face.
   static Offset? snapBoundary(
@@ -56,11 +115,9 @@ class ArchitectApartmentZones {
 
     for (final wall in walls) {
       final exterior = wall.isExterior;
-      final offset =
-          wall.centerLineOffset +
-          (exterior
-              ? wall.exteriorSign * wall.thickness / 2
-              : -wall.exteriorSign * wall.coreAsymmetry / 2);
+      final offset = exterior
+          ? _exteriorFaceOffset(wall)
+          : wall.centerLineOffset - wall.exteriorSign * wall.coreAsymmetry / 2;
       final arc = wall.arc;
       final a =
           arc?.pointAt(0, leftOffset: offset) ??
