@@ -2665,6 +2665,7 @@
   "architectComponentView2d": "2D изглед",
   "architectComponentView3d": "3D изглед",
   "architectApartment": "Апартамент",
+  "architectApartmentScheduleNumber": "Апартамент № {number}",
   "architectRoom": "Помещение",
   "architectApartmentRooms": "Помещения",
   "architectUnassignedRooms": "Без апартамент",

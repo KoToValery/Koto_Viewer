@@ -988,7 +988,6 @@ class ArchitectZonePainterHelper {
   static const double zoneTableTitleHeight = 28.0;
   static const double zoneTableHeaderHeight = 24.0;
   static const double zoneTableRowHeight = 22.0;
-  static const double zoneTableFooterHeight = 24.0;
 
   static const List<double> zoneTableColWidths = [
     36.0, // №
@@ -1003,8 +1002,7 @@ class ArchitectZonePainterHelper {
     final rowCount = zoneCount > 0 ? zoneCount : 1;
     return zoneTableTitleHeight +
         zoneTableHeaderHeight +
-        (rowCount * zoneTableRowHeight) +
-        zoneTableFooterHeight;
+        (rowCount * zoneTableRowHeight);
   }
 
   /// Calculates the bounding rectangle of the table in model coordinates (meters).
@@ -1065,9 +1063,7 @@ class ArchitectZonePainterHelper {
         decimals: project.distanceDecimals,
       ).run(() => paperLayout(l10n));
     }
-    final totalHeight =
-        getZoneTableTotalHeight(storey.zones.length) +
-        (apartment == null ? 0 : zoneTableFooterHeight);
+    final totalHeight = getZoneTableTotalHeight(storey.zones.length);
     final widthModel = zoneTableTotalWidth / zoneTableDrawingScale;
     final heightModel = totalHeight / zoneTableDrawingScale;
     return (
@@ -1123,9 +1119,7 @@ class ArchitectZonePainterHelper {
       ..sort((a, b) => a.number.compareTo(b.number));
 
     final totalWidth = zoneTableTotalWidth;
-    final totalHeight =
-        getZoneTableTotalHeight(sortedZones.length) +
-        (apartment == null ? 0 : zoneTableFooterHeight);
+    final totalHeight = getZoneTableTotalHeight(sortedZones.length);
 
     canvas.save();
     canvas.translate(origin.dx, origin.dy);
@@ -1186,10 +1180,15 @@ class ArchitectZonePainterHelper {
       borderPaint,
     );
 
-    final titlePrefix =
-        l10n?.architectZoneScheduleTitle ?? 'ТАБЛИЦА НА ПОМЕЩЕНИЯТА';
-    final titleText =
-        '${titlePrefix.toUpperCase()} — ${storey.name.toUpperCase()}';
+    final titleText = apartment == null
+        ? storey.name
+        : l10n == null
+        ? '${apartment.name} · ${BimDistanceUnit.meters.formatArea(apartment.area)}'
+        : ArchitectZoneScheduleGroup.apartmentTitle(
+            apartment,
+            l10n,
+            BimDistanceUnit.meters.formatArea(apartment.area),
+          );
     final titleTp = ArchitectTextPainter(
       text: TextSpan(
         text: titleText,
@@ -1269,19 +1268,17 @@ class ArchitectZonePainterHelper {
       if (i < headers.length - 1) {
         canvas.drawLine(
           Offset(curX, zoneTableTitleHeight),
-          Offset(curX, totalHeight - zoneTableFooterHeight),
+          Offset(curX, totalHeight),
           gridLinePaint,
         );
       }
     }
 
     // 4. Room Rows
-    double totalNetArea = 0.0;
     double curY = zoneTableTitleHeight + zoneTableHeaderHeight;
 
     for (int rowIdx = 0; rowIdx < sortedZones.length; rowIdx++) {
       final z = sortedZones[rowIdx];
-      totalNetArea += z.area;
 
       // Alternating row background
       if (rowIdx % 2 == 1) {
@@ -1338,84 +1335,6 @@ class ArchitectZonePainterHelper {
       curY += zoneTableRowHeight;
     }
 
-    // 5. Total Footer Row
-    if (apartment != null && l10n != null) {
-      final gross = ArchitectTextPainter(
-        text: TextSpan(
-          text:
-              '${l10n.architectApartmentGross}: ${ArchitectTextScope.current?.area(apartment.area) ?? BimDistanceUnit.meters.formatArea(apartment.area)}',
-          style: const TextStyle(color: ArchitectPaperStyle.ink, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: totalWidth - 16);
-      gross.paint(canvas, Offset(12, curY + 4));
-      curY += zoneTableFooterHeight;
-    }
-    final footerRect = Rect.fromLTWH(
-      0,
-      curY,
-      totalWidth,
-      zoneTableFooterHeight,
-    );
-    final footerPaint = Paint()
-      ..color = ArchitectPaperStyle.wash
-      ..style = PaintingStyle.fill;
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        footerRect,
-        bottomLeft: const Radius.circular(6),
-        bottomRight: const Radius.circular(6),
-      ),
-      footerPaint,
-    );
-    canvas.drawLine(Offset(0, curY), Offset(totalWidth, curY), borderPaint);
-
-    final totalLabel =
-        l10n?.architectZoneScheduleTotalArea.toUpperCase() ?? 'ОБЩО';
-    final countLabel =
-        l10n?.architectZoneScheduleRoomCount.toUpperCase() ?? 'БРОЙ';
-    final footerTp = ArchitectTextPainter(
-      text: TextSpan(
-        children: [
-          TextSpan(
-            text: '$totalLabel: ',
-            style: const TextStyle(
-              color: ArchitectPaperStyle.ink,
-              fontFamily: 'ArchitectNoto',
-              fontSize: 10.0,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          TextSpan(
-            text:
-                ArchitectTextScope.current?.area(totalNetArea) ??
-                '${BimDistanceUnit.trimZeros(totalNetArea.toStringAsFixed(2))} m²',
-            style: const TextStyle(
-              color: ArchitectPaperStyle.ink,
-              fontFamily: 'ArchitectNoto',
-              fontSize: 11.0,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          TextSpan(
-            text: '   •   $countLabel: ${sortedZones.length}',
-            style: const TextStyle(
-              color: ArchitectPaperStyle.ink,
-              fontFamily: 'ArchitectNoto',
-              fontSize: 9.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: totalWidth - 16);
-
-    footerTp.paint(
-      canvas,
-      Offset(12.0, curY + (zoneTableFooterHeight - footerTp.height) / 2),
-    );
-
     canvas.restore();
   }
 
@@ -1439,8 +1358,8 @@ class ArchitectZonePainterHelper {
       l.architectZoneScheduleColWalls,
       l.architectZoneScheduleColCeiling,
     ];
-    final colPadH = u(0.7);
-    final rowPadV = u(0.35);
+    final cellPadX = u(1.0);
+    final cellPadY = u(0.6);
     final minColWidth = u(3.5);
     final colWidths = List<double>.filled(headers.length, minColWidth);
 
@@ -1448,7 +1367,6 @@ class ArchitectZonePainterHelper {
       String text, {
       String id = '',
       bool heading = false,
-      double? maxWidth,
     }) => ArchitectTextPainter(
       elementId: id,
       role: ArchitectAnnotationRole.table,
@@ -1462,9 +1380,16 @@ class ArchitectZonePainterHelper {
         ),
       ),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: maxWidth ?? double.infinity);
+    )..layout();
 
     final lineBreaks = RegExp(r'[\r\n\u0085\u2028\u2029]+');
+    final title = apartment == null
+        ? storey.name.replaceAll(lineBreaks, ' ')
+        : ArchitectZoneScheduleGroup.apartmentTitle(
+            apartment,
+            l,
+            scope.area(apartment.area),
+          ).replaceAll(lineBreaks, ' ');
     final rowMatrix = <(String, List<String>)>[
       for (final z in rows)
         (
@@ -1481,17 +1406,20 @@ class ArchitectZonePainterHelper {
     ];
 
     for (var i = 0; i < headers.length; i++) {
-      var w = measureCell(headers[i], heading: true).width + colPadH;
+      var w = measureCell(headers[i], heading: true).width + 2 * cellPadX;
       for (final (id, values) in rowMatrix) {
         w = math.max(
           w,
-          measureCell(values[i], id: id).width + colPadH,
+          measureCell(values[i], id: id).width + 2 * cellPadX,
         );
       }
       colWidths[i] = math.max(w, minColWidth);
     }
 
-    final width = colWidths.reduce((a, b) => a + b);
+    final columnsWidth = colWidths.reduce((a, b) => a + b);
+    final titleWidth = measureCell(title, heading: true).width + 2 * cellPadX;
+    final width = math.max(columnsWidth, titleWidth);
+    colWidths[1] += width - columnsWidth;
     final operations = <void Function(Canvas)>[];
     final zoneHitBounds = <String, Rect>{};
     double y = 0;
@@ -1504,14 +1432,9 @@ class ArchitectZonePainterHelper {
       final painters = <ArchitectTextPainter>[];
       var height = 0.0;
       for (var i = 0; i < values.length; i++) {
-        final tp = measureCell(
-          values[i],
-          id: id,
-          heading: heading,
-          maxWidth: fullWidth ? width - colPadH : null,
-        );
+        final tp = measureCell(values[i], id: id, heading: heading);
         painters.add(tp);
-        height = math.max(height, tp.height + rowPadV);
+        height = math.max(height, tp.height + 2 * cellPadY);
       }
       final top = y, h = height;
       if (heading) {
@@ -1526,7 +1449,7 @@ class ArchitectZonePainterHelper {
       for (var i = 0; i < painters.length; i++) {
         final tp = painters[i], colW = fullWidth ? width : colWidths[i];
         final centered = !fullWidth && i == 0;
-        final left = centered ? x + (colW - tp.width) / 2 : x + colPadH / 2;
+        final left = centered ? x + (colW - tp.width) / 2 : x + cellPadX;
         operations.add(
           (c) => tp.paint(c, Offset(left, top + (h - tp.height) / 2)),
         );
@@ -1557,11 +1480,9 @@ class ArchitectZonePainterHelper {
       );
     }
 
-    row(
-      ['${l.architectZoneScheduleTitle} — ${storey.name}'],
-      heading: true,
-      fullWidth: true,
-    );
+    if (title.isNotEmpty) {
+      row([title], heading: true, fullWidth: true);
+    }
     if (apartment != null) {
       zoneHitBounds[apartment.id] = Rect.fromLTWH(0, 0, width, y);
     }
@@ -1576,20 +1497,6 @@ class ArchitectZonePainterHelper {
         y - top,
       );
     }
-    if (apartment != null) {
-      row(
-        ['${l.architectApartmentGross}: ${scope.area(apartment.area)}'],
-        heading: true,
-        fullWidth: true,
-      );
-    }
-    row(
-      [
-        '${apartment == null ? l.architectZoneScheduleTotalArea : l.architectApartmentNet}: ${scope.area(rows.fold<double>(0, (v, z) => v + z.area))}   ${l.architectZoneScheduleRoomCount}: ${rows.length}',
-      ],
-      heading: true,
-      fullWidth: true,
-    );
     return (Rect.fromLTWH(0, 0, width, y), operations, zoneHitBounds);
   }
 

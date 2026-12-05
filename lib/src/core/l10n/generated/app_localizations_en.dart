@@ -8160,6 +8160,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectApartment => 'Apartment';
 
   @override
+  String architectApartmentScheduleNumber(String number) {
+    return 'Apartment № $number';
+  }
+
+  @override
   String get architectRoom => 'Room';
 
   @override

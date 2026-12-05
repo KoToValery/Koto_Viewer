@@ -547,16 +547,20 @@ void main() {
           l10n: l,
         );
       });
-      final text = canvas.operations
-          .whereType<ArchitectVectorText>()
-          .map((t) => t.text)
-          .join('\n');
+      final labels = canvas.operations.whereType<ArchitectVectorText>();
+      final text = labels.map((t) => t.text).join('\n');
       expect(text, contains('m²'));
       expect(text, isNot(contains('cm²')));
-      expect(text, contains(l.architectApartmentGross));
-      expect(text, contains(l.architectApartmentNet));
-      expect(text, contains('25 m²'));
+      expect(text, isNot(contains(l.architectApartmentGross)));
+      expect(text, isNot(contains(l.architectApartmentNet)));
+      expect(text, isNot(contains(l.architectZoneScheduleRoomCount)));
+      expect(text, isNot(contains(l.architectZoneScheduleTitle)));
       expect(text, contains('4 m²'));
+      final expectedTitle = '${l.architectApartmentScheduleNumber('a')} · 25 m² · a';
+      final title = labels.singleWhere((label) => label.text == expectedTitle);
+      final origin = scene().zones.first.scheduleOrigin!;
+      expect(title.position.dx - origin.dx, closeTo(.1, 1e-8));
+      expect(title.position.dy - origin.dy, closeTo(.06, .001));
     },
   );
 
@@ -642,6 +646,15 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('r2'), findsWidgets);
       expect(find.text('r1'), findsNothing);
+      final l = lookupAppLocalizations(Locale(locale));
+      expect(
+        find.text('${l.architectApartmentScheduleNumber('b')} · 25 m² · b'),
+        findsOneWidget,
+      );
+      expect(find.text(l.architectZoneScheduleTitle), findsNothing);
+      expect(find.textContaining(l.architectApartmentGross), findsNothing);
+      expect(find.textContaining(l.architectApartmentNet), findsNothing);
+      expect(find.textContaining(l.architectZoneScheduleRoomCount), findsNothing);
     });
   }
 

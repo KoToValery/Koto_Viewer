@@ -8186,6 +8186,11 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectApartment => 'Апартамент';
 
   @override
+  String architectApartmentScheduleNumber(String number) {
+    return 'Апартамент № $number';
+  }
+
+  @override
   String get architectRoom => 'Помещение';
 
   @override

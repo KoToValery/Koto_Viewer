@@ -35,7 +35,8 @@ previews. `baseOrigin` arranges all groups from the placement point.
 `previewTableId` and `previewOrigin` reposition a single group. The paper
 layout also returns `zoneHitBounds` for apartment titles and room numbers/names.
 The workspace uses the same row bounds for picking. `_paperTable` sizes each
-column to its widest cell and lays out each room on a single row.
+column to its widest cell with paper-space padding and lays out each room on a
+single row. Apartment headings include the contour area.
 
 ---
 
@@ -70,12 +71,11 @@ column to its widest cell and lays out each room on a single row.
 
 ---
 
-## 5. Key State Fields & Controllers Registry (7 fields)
+## 5. Key State Fields & Controllers Registry (6 fields)
 
 - `zoneTableTotalWidth` (`double`)
 - `zoneTableDrawingScale` (`double`) — Fixed conversion from table drafting units to model metres, matching the
 - `zoneTableTitleHeight` (`double`)
 - `zoneTableHeaderHeight` (`double`)
 - `zoneTableRowHeight` (`double`)
-- `zoneTableFooterHeight` (`double`)
 - `zoneTableColWidths` (`List<double>`)

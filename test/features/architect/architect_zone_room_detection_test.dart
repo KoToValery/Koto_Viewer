@@ -377,14 +377,13 @@ void main() {
   });
 
   group('ArchitectZoneScheduleTable Tests', () {
-    test('getZoneTableTotalHeight calculates exact sum of title, header, rows and footer', () {
+    test('getZoneTableTotalHeight calculates exact sum of title, header and rows', () {
       final height1 = ArchitectZonePainterHelper.getZoneTableTotalHeight(1);
       expect(
         height1,
         ArchitectZonePainterHelper.zoneTableTitleHeight +
             ArchitectZonePainterHelper.zoneTableHeaderHeight +
-            ArchitectZonePainterHelper.zoneTableRowHeight +
-            ArchitectZonePainterHelper.zoneTableFooterHeight,
+            ArchitectZonePainterHelper.zoneTableRowHeight,
       );
 
       final height3 = ArchitectZonePainterHelper.getZoneTableTotalHeight(3);

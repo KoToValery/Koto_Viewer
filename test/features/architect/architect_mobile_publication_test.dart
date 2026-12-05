@@ -77,7 +77,8 @@ void main() {
       );
       final result = ArchitectSheetLayout.fit(
         place,
-        const Rect.fromLTWH(10, 10, 260, 150),
+        // After rotation the height must accommodate the single-line schedule.
+        const Rect.fromLTWH(10, 10, 260, 270),
         (scale) =>
             ArchitectDrawingPublisher.build(p, publication.drawing, scale, l),
         title: (scale) => '1  План  1:$scale',

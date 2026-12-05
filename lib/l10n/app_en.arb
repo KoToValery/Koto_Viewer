@@ -4968,6 +4968,10 @@
   "architectComponentView2d": "2D view",
   "architectComponentView3d": "3D view",
   "architectApartment": "Apartment",
+  "architectApartmentScheduleNumber": "Apartment № {number}",
+  "@architectApartmentScheduleNumber": {
+    "placeholders": { "number": { "type": "String" } }
+  },
   "architectRoom": "Room",
   "architectApartmentRooms": "Rooms",
   "architectUnassignedRooms": "Unassigned rooms",

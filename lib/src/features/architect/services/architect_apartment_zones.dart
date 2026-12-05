@@ -12,14 +12,35 @@ class ArchitectZoneScheduleGroup {
   const ArchitectZoneScheduleGroup(this.apartment, this.rooms);
   String get id => apartment?.id ?? 'unassigned';
   double get netArea => rooms.fold(0, (area, room) => area + room.area);
-  String title(AppLocalizations l) => apartment == null
-      ? l.architectUnassignedRooms
-      : '${l.architectApartment} ${apartment!.number}${apartment!.name.isEmpty || apartment!.name == l.architectApartment ? '' : ' · ${apartment!.name}'}';
+  String title(AppLocalizations l, String Function(double) formatArea) {
+    final zone = apartment;
+    return zone == null
+        ? l.architectUnassignedRooms
+        : apartmentTitle(zone, l, formatArea(zone.area));
+  }
+
+  static String apartmentTitle(
+    ArchitectZone zone,
+    AppLocalizations l,
+    String area,
+  ) {
+    final number = zone.number.trim();
+    final heading = number.isEmpty
+        ? l.architectApartment
+        : l.architectApartmentScheduleNumber(number);
+    final name = zone.name.trim();
+    return [
+      heading,
+      area,
+      if (name.isNotEmpty && name != l.architectApartment) name,
+    ].join(' · ');
+  }
+
   ArchitectStorey tableStorey(ArchitectStorey storey, AppLocalizations l) =>
       storey.copyWith(
-        name: apartment == null && !storey.zones.any((z) => z.isApartment)
-            ? storey.name
-            : title(l),
+        name: apartment == null && storey.zones.any((z) => z.isApartment)
+            ? l.architectUnassignedRooms
+            : storey.name,
         zones: rooms,
       );
 }

@@ -14615,6 +14615,12 @@ abstract class AppLocalizations {
   /// **'Apartment'**
   String get architectApartment;
 
+  /// No description provided for @architectApartmentScheduleNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Apartment № {number}'**
+  String architectApartmentScheduleNumber(String number);
+
   /// No description provided for @architectRoom.
   ///
   /// In en, this message translates to:

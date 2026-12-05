@@ -91,7 +91,8 @@ class _ArchitectZoneScheduleDialogState
   void _copyScheduleToClipboard() {
     final l = context.l10n;
     final group = _group;
-    final buffer = StringBuffer(group.title(l))..writeln();
+    final buffer = StringBuffer(group.title(l, widget.units.formatArea))
+      ..writeln();
     buffer.writeln(
       [
         l.architectZoneNumberPrompt,
@@ -118,14 +119,6 @@ class _ArchitectZoneScheduleDialogState
         ].join('\t'),
       );
     }
-    if (group.apartment != null) {
-      buffer.writeln(
-        '${l.architectApartmentGross}\t${widget.units.formatArea(group.apartment!.area)}',
-      );
-    }
-    buffer.writeln(
-      '${l.architectApartmentNet}\t${widget.units.formatArea(group.netArea)}',
-    );
     Clipboard.setData(ClipboardData(text: buffer.toString()));
   }
 
@@ -347,9 +340,21 @@ class _ArchitectZoneScheduleDialogState
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      l.architectZoneScheduleTitle,
-                      style: Theme.of(context).textTheme.titleLarge,
+                    child: DropdownButton<String>(
+                      key: const ValueKey('zone-schedule-group'),
+                      isExpanded: true,
+                      value: group.id,
+                      items: [
+                        for (final g in _groups)
+                          DropdownMenuItem(
+                            value: g.id,
+                            child: Text(
+                              g.title(l, widget.units.formatArea),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (id) => setState(() => _groupId = id),
                     ),
                   ),
                   if (widget.onPresetsChanged != null)
@@ -369,26 +374,6 @@ class _ArchitectZoneScheduleDialogState
                       },
                     ),
                 ],
-              ),
-              DropdownButton<String>(
-                key: const ValueKey('zone-schedule-group'),
-                isExpanded: true,
-                value: group.id,
-                items: [
-                  for (final g in _groups)
-                    DropdownMenuItem(
-                      value: g.id,
-                      child: Text(g.title(l), overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (id) => setState(() => _groupId = id),
-              ),
-              if (group.apartment != null)
-                Text(
-                  '${l.architectApartmentGross}: ${widget.units.formatArea(group.apartment!.area)}',
-                ),
-              Text(
-                '${l.architectApartmentNet}: ${widget.units.formatArea(group.netArea)} · ${l.architectZoneScheduleRoomCount}: ${rows.length}',
               ),
               const SizedBox(height: 8),
               Expanded(
