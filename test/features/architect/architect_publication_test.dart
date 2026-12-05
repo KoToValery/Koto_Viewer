@@ -858,6 +858,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.project.document.profileMm['area'], 2.4);
         expect(controller.project.document.profileMm['axis'], closeTo(5.1, 1e-6));
+
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(labels.architectSheets));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(labels.architectModel));
+        await tester.pumpAndSettle();
+        final updatedPlan = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((w) => w.painter)
+            .whereType<Architect2dPainter>()
+            .firstWhere((p) => p.layer == ArchitectPaintLayer.model);
+        expect(updatedPlan.project.dimensionScale.denominator, 50);
+        expect(updatedPlan.project.document.profileMm['area'], 2.4);
+        expect(updatedPlan.project.document.profileMm['axis'], closeTo(5.1, 1e-6));
         expect(tester.takeException(), isNull);
       },
     );

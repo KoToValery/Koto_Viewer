@@ -13,6 +13,14 @@ localized tool browser. The palette owns category state and sends tool changes
 through `_changeTool`. During drag and freeform stair placement the controls
 hide while the left space keeps the viewport input origin stable.
 
+### Layout typography
+
+`_previewTypography` receives draft paper sizes from the workspace settings and
+print preview dialogs. `_withTypography` applies the draft to rendering only.
+The plan painter, projection text scope and publication preview use that same
+profile. The dialogs clear the draft on close, and Save commits the shared
+document profile used by both the workspace and sheets.
+
 ### Freeform stair reference
 
 New placement follows the wall drafting archetype: `ArchitectStairPerimeterDraft`

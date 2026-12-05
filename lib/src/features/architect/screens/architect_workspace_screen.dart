@@ -571,6 +571,25 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   final _scaledProjects = Expando<Map<int, ArchitectProject>>();
 
+  Map<String, double>? _typographyPreview;
+  var _typographyProjects = Expando<ArchitectProject>();
+
+  void _previewTypography(Map<String, double>? profile) {
+    if (!mounted || identical(profile, _typographyPreview)) return;
+    setState(() {
+      _typographyPreview = profile;
+      _typographyProjects = Expando<ArchitectProject>();
+    });
+  }
+
+  ArchitectProject _withTypography(ArchitectProject source) {
+    final profile = _typographyPreview;
+    if (profile == null) return source;
+    return _typographyProjects[source] ??= source.copyWith(
+      document: source.document.copyWith(profileMm: profile),
+    );
+  }
+
   ArchitectProject _withDrawingScale(ArchitectProject source) {
 
     final n = _publicationScale;
@@ -710,6 +729,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           context,
 
           _modelCommands,
+          onPreview: _previewTypography,
 
         );
 
@@ -1066,7 +1086,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final scene = ArchitectDrawingPublisher.build(
 
-      _modelCommands.project,
+      _withTypography(_modelCommands.project),
 
       _publicationView,
 
@@ -1720,7 +1740,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final scope = ArchitectTextScope(
 
-      _project.document,
+      _withTypography(_project).document,
 
       _workspaceViewKey,
 
@@ -3944,6 +3964,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         hasUnderlay: _underlaysByStorey.isNotEmpty,
 
         onWalls: _showWallTypes,
+        onTypographyPreview: _previewTypography,
 
         settings: ArchitectWorkspaceSettings(
 
@@ -3981,6 +4002,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     );
 
+    _previewTypography(null);
     if (result == null || !mounted) return;
 
     _canvasPreferenceChanged = true;
@@ -23670,7 +23692,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         final scale = _viewport.scale;
         if (!scale.isFinite || scale <= 0) return const SizedBox.shrink();
         final scope = ArchitectTextScope(
-          project.document,
+          _withTypography(project).document,
           _workspaceViewKey,
           _publicationScale,
           scale,
@@ -43184,7 +43206,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                       gridAxes: _project.gridAxes,
 
-                      document: _project.document,
+                      document: _withTypography(_project).document,
 
                       viewKey: _workspaceViewKey,
 
@@ -46252,7 +46274,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         : null,
 
-    project: _withDrawingScale(_drawingProject),
+    project: _withTypography(_withDrawingScale(_drawingProject)),
     siteSetbackPreview: _siteSetbackPreview,
 
     drawingViewKey: _workspaceViewKey,

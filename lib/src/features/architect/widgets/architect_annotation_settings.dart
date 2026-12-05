@@ -219,8 +219,9 @@ class ArchitectTypographyProfilePanel extends StatelessWidget {
 /// Opens the standalone layout typography profile dialog (used from Layout).
 Future<void> showArchitectTypographySettings(
   BuildContext context,
-  ArchitectCommandController controller,
-) async {
+  ArchitectCommandController controller, {
+  ValueChanged<Map<String, double>?>? onPreview,
+}) async {
   final l = context.l10n;
   final document = controller.project.document;
   var draft = Map<String, double>.of(document.profileMm);
@@ -234,7 +235,10 @@ Future<void> showArchitectTypographySettings(
           child: SingleChildScrollView(
             child: ArchitectTypographyProfilePanel(
               profileMm: draft,
-              onChanged: (next) => update(() => draft = next),
+              onChanged: (next) {
+                update(() => draft = next);
+                onPreview?.call(next);
+              },
             ),
           ),
         ),
@@ -252,6 +256,7 @@ Future<void> showArchitectTypographySettings(
       ),
     ),
   );
+  onPreview?.call(null);
   if (saved == true &&
       !mapEquals(draft, controller.project.document.profileMm)) {
     final doc = controller.project.document;

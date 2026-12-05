@@ -9,6 +9,7 @@ import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_grid_axis.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_ghost_storey_painter.dart';
 import 'package:kotoview/src/features/architect/services/architect_grid_axis_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -518,6 +519,35 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        Architect2dPainter planPainter() => tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((paint) => paint.painter)
+            .whereType<Architect2dPainter>()
+            .firstWhere((painter) => painter.layer == ArchitectPaintLayer.model);
+
+        final originalPainter = planPainter();
+        await tester.tap(find.byKey(const ValueKey('architect-settings')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.architectSettingsTabFonts));
+        await tester.pumpAndSettle();
+        final incAxis = find.byKey(
+          const ValueKey('architect-font-inc-axis'),
+        );
+        await tester.ensureVisible(incAxis);
+        await tester.tap(incAxis);
+        await tester.pumpAndSettle();
+        final draftPainter = planPainter();
+        expect(
+          draftPainter.project.document.profileMm['axis'],
+          closeTo(5.1, 1e-6),
+        );
+        expect(draftPainter.shouldRepaint(originalPainter), isTrue);
+        expect(model.project.document.profileMm, isEmpty);
+
+        await tester.tap(find.text(l.cancel));
+        await tester.pumpAndSettle();
+        expect(planPainter().project.document.profileMm, isEmpty);
+
         await tester.tap(find.byKey(const ValueKey('architect-settings')));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l.architectSettingsTabFonts));
@@ -526,9 +556,6 @@ void main() {
         expect(
           find.byKey(const ValueKey('architect-font-scale-dropdown')),
           findsNothing,
-        );
-        final incAxis = find.byKey(
-          const ValueKey('architect-font-inc-axis'),
         );
         await tester.ensureVisible(incAxis);
         await tester.tap(incAxis);
@@ -539,10 +566,13 @@ void main() {
         await tester.ensureVisible(decRoom);
         await tester.tap(decRoom);
         await tester.pumpAndSettle();
+        expect(planPainter().project.document.profileMm['roomName'], 2.4);
+        expect(model.project.document.profileMm, isEmpty);
 
         await tester.tap(find.byKey(const ValueKey('architect-settings-save')));
         await tester.pumpAndSettle();
 
+        expect(planPainter().project.document.profileMm['roomName'], 2.4);
         expect(model.project.document.profileMm['axis'], closeTo(5.1, 1e-6));
         expect(
           model.project.document.profileMm['roomName'],

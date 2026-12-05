@@ -45,10 +45,12 @@ class ArchitectWorkspaceSettingsDialog extends StatefulWidget {
   final ArchitectWorkspaceSettings settings;
   final bool hasUnderlay;
   final VoidCallback? onWalls;
+  final ValueChanged<Map<String, double>>? onTypographyPreview;
   const ArchitectWorkspaceSettingsDialog({
     super.key,
     required this.settings,
     required this.hasUnderlay, this.onWalls,
+    this.onTypographyPreview,
   });
   @override
   State<ArchitectWorkspaceSettingsDialog> createState() =>
@@ -173,7 +175,10 @@ class _ArchitectWorkspaceSettingsDialogState
           child: _tab == 1
               ? ArchitectTypographyProfilePanel(
                   profileMm: profileMm,
-                  onChanged: (next) => setState(() => profileMm = next),
+                  onChanged: (next) {
+                    setState(() => profileMm = next);
+                    widget.onTypographyPreview?.call(next);
+                  },
                 )
               : Column(
                   mainAxisSize: MainAxisSize.min,
