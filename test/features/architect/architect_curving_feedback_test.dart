@@ -107,6 +107,15 @@ void main() {
               );
             }
             if (pending) {
+              final hintRect = tester.getRect(find.byType(ArchitectCanvasHint));
+              final cancelRect = tester.getRect(
+                find.byKey(const ValueKey('architect-command-cancel')),
+              );
+              final applyRect = tester.getRect(
+                find.byKey(const ValueKey('architect-command-apply')),
+              );
+              expect(hintRect.bottom, lessThan(cancelRect.top));
+              expect(cancelRect.top, applyRect.top);
               await tester.tap(
                 find.byKey(const ValueKey('architect-command-apply')),
               );

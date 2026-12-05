@@ -23,7 +23,7 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
 
   const ArchitectFloatingCommandOverlay({
     super.key,
-    required this.label,
+    this.label = '',
     this.ready = true,
     required this.onCancel,
     this.onConfirm,
@@ -45,10 +45,77 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
     final l = context.l10n;
     final hasConfirm = showConfirm && onConfirm != null;
     final hasSecondary = onSecondaryAction != null && secondaryIcon != null;
+    final hasContext = label.isNotEmpty || customContent != null;
     final containerWidth = maxWidth ?? MediaQuery.sizeOf(context).width;
     final availableWidth = (containerWidth - position.dx - 8).clamp(
       (hasConfirm ? 100.0 : 48.0) + (hasSecondary ? 52.0 : 0.0),
       double.infinity,
+    );
+    final contextRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (label.isNotEmpty)
+          Flexible(
+            child: ArchitectCanvasHint(
+              message: label,
+              maxLines: 1,
+              maxWidth: 180,
+            ),
+          ),
+        if (label.isNotEmpty && customContent != null) const SizedBox(width: 4),
+        if (customContent != null)
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Material(
+                color: const Color(0xF02A333B),
+                borderRadius: BorderRadius.circular(7),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: customContent!,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasSecondary) ...[
+          _action(
+            key: secondaryKey ?? const ValueKey('architect-command-secondary'),
+            discKey: const ValueKey('architect-command-secondary-disc'),
+            tooltip: secondaryTooltip ?? '',
+            icon: secondaryIcon!,
+            color: const Color(0xFF00838F),
+            onPressed: onSecondaryAction,
+          ),
+          const SizedBox(width: 4),
+        ],
+        _action(
+          key: const ValueKey('architect-command-cancel'),
+          discKey: const ValueKey('architect-command-cancel-disc'),
+          tooltip: cancelTooltip ?? l.cancel,
+          icon: AppIconId.close,
+          color: const Color(0xFF65737E),
+          onPressed: onCancel,
+        ),
+        if (hasConfirm) ...[
+          const SizedBox(width: 4),
+          _action(
+            key: const ValueKey('architect-command-apply'),
+            discKey: const ValueKey('architect-command-apply-disc'),
+            tooltip: confirmTooltip ?? l.applyAction,
+            icon: AppIconId.confirm,
+            color: const Color(0xFF16A34A),
+            onPressed: ready ? onConfirm : null,
+          ),
+        ],
+      ],
     );
     return Positioned(
       left: position.dx,
@@ -58,73 +125,22 @@ class ArchitectFloatingCommandOverlay extends StatelessWidget {
         type: MaterialType.transparency,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: availableWidth),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (label.isNotEmpty) ...[
-                Flexible(
-                  child: ArchitectCanvasHint(
-                    message: label,
-                    maxLines: 1,
-                    maxWidth: 180,
-                  ),
+          child: !hasContext
+              ? actions
+              : hasConfirm
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [contextRow, const SizedBox(height: 4), actions],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: contextRow),
+                    const SizedBox(width: 4),
+                    actions,
+                  ],
                 ),
-                const SizedBox(width: 4),
-              ],
-              if (customContent != null) ...[
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Material(
-                      // Existing embedded editors use light text. Their small
-                      // surface stays independent of the two action buttons.
-                      color: const Color(0xF02A333B),
-                      borderRadius: BorderRadius.circular(7),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: customContent!,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-              ],
-              if (hasSecondary) ...[
-                _action(
-                  key: secondaryKey ??
-                      const ValueKey('architect-command-secondary'),
-                  discKey: const ValueKey('architect-command-secondary-disc'),
-                  tooltip: secondaryTooltip ?? '',
-                  icon: secondaryIcon!,
-                  color: const Color(0xFF00838F),
-                  onPressed: onSecondaryAction,
-                ),
-                const SizedBox(width: 4),
-              ],
-              _action(
-                key: const ValueKey('architect-command-cancel'),
-                discKey: const ValueKey('architect-command-cancel-disc'),
-                tooltip: cancelTooltip ?? l.cancel,
-                icon: AppIconId.close,
-                color: const Color(0xFF65737E),
-                onPressed: onCancel,
-              ),
-              if (hasConfirm) ...[
-                const SizedBox(width: 4),
-                _action(
-                  key: const ValueKey('architect-command-apply'),
-                  discKey: const ValueKey('architect-command-apply-disc'),
-                  tooltip: confirmTooltip ?? l.applyAction,
-                  icon: AppIconId.confirm,
-                  color: const Color(0xFF16A34A),
-                  onPressed: ready ? onConfirm : null,
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );

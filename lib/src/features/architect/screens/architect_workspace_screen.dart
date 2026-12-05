@@ -8859,6 +8859,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool get _commandReady => _commandPreview?.ready == true;
   bool get _zoneContourEditActive =>
       _commandAction == ArchitectRadialAction.edit && _zoneTool.isEditingZone;
+  bool get _commandReviewOnly => _commandReady && !_zoneContourEditActive;
+  bool get _hasStagedZoneContour => _zoneContourEditActive && _commandReady;
   bool get _commandCanConfirm =>
       _commandReady ||
       _commandLiveCandidate != null ||
@@ -9746,6 +9748,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _confirmGeometryCommand() {
+    if (_zoneContourEditActive && _polygonEditor.active) return;
     if (_newPointTargetId != null) {
       if (!_newPointValid) return;
       _commitNewPoint();
@@ -9804,6 +9807,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Offset _commandFloatingPosition(Size screenSize) {
+    if (_zoneContourEditActive) {
+      return Offset(math.max(8.0, _viewport.size.width - 108), 8);
+    }
     Offset? modelTarget;
     if (_newPointCandidate != null) {
       modelTarget = _newPointCandidate;
@@ -11969,8 +11975,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _elementMoveSession?.update(_elementMoveContext, (_) => normalized);
 
-      // Polygon grips stay live until release stages the validated contour.
-      if (_commandPreview != null && !_polygonEditor.active) {
+      // Grip drags and zone keypad edits stage only on release or save.
+      if (_commandPreview != null &&
+          !_polygonEditor.active &&
+          !(_zoneContourEditActive && _polygonDistanceOpen)) {
         _captureGeometryPreview(normalized);
       }
 
@@ -12658,7 +12666,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (!_touchInput) _aimFreeStair(event.localPosition);
       return;
     }
-    if (_commandReady) return;
+    if (_commandReviewOnly) return;
     _dismissTouchCandidates();
     if (_startUnderlayCrop(_screenToModel(event.localPosition))) {
       _touchInput = event.kind == PointerDeviceKind.touch;
@@ -13176,6 +13184,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     }
 
+    if (_zoneContourEditActive) return;
     if (_linearDraftTool && !_selectionContextActive) {
 
       _placingWithHold = !_touchInput;
@@ -13934,7 +13943,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _aimFreeStair(event.localPosition);
       return;
     }
-    if (_commandReady) return;
+    if (_commandReviewOnly) return;
     if (_zoneStampDrag != null) {
       _updateZoneStampDrag(event.localPosition);
       _repaintPreview();
@@ -15259,7 +15268,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _updatePointerPreview(Offset screenPosition) {
-    if (_commandReady) return;
+    if (_commandReviewOnly ||
+        (_zoneContourEditActive && !_polygonEditor.active)) {
+      return;
+    }
 
     if (_pendingShape != null) return;
 
@@ -17427,7 +17439,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _aimFreeStair(event.localPosition);
       return;
     }
-    if (_commandReady || _placementStaged) return;
+    if (_commandReviewOnly || _placementStaged) return;
     if (_newPointTargetId != null &&
         (_newPointPlaced || _newPointDistanceEditorOpen || _newPointExactPlacement)) {
       return;
@@ -17468,7 +17480,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _handlePointerDown = null;
       return;
     }
-    if (_commandReady) return;
+    if (_commandReviewOnly) return;
     if (_zoneStampDrag != null) {
       _finishZoneStampDrag(event.localPosition);
       return;
@@ -17592,7 +17604,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _cancelActiveDrags();
 
-      if (!hitPolygonEdge && !_moveSelection) {
+      if (!hitPolygonEdge && !_moveSelection && !_hasStagedZoneContour) {
         final candidates = _selectionCandidates(pos);
         final targetId = _polygonEditId ?? _selectedRoof?.id;
         final onlySamePolygon = targetId != null &&
@@ -18375,7 +18387,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _handleTap(Offset rawModel) {
-    if (_commandReady) return;
+    if (_commandReviewOnly) return;
+    if (_hasStagedZoneContour) {
+      _selectPolygonEdge(rawModel);
+      return;
+    }
     _modelCommands.exteriorReviewWallIds = const {};
     if (_isZoneTablePlacementActive) {
       setState(() => _pendingZoneTableOrigin = rawModel);
@@ -24304,7 +24320,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _commandAction != ArchitectRadialAction.edit) {
       return;
     }
-    if (!isRoofEdge) _beginGeometryCommand(ArchitectRadialAction.edit);
+    if (!isRoofEdge && !_zoneContourEditActive) {
+      _beginGeometryCommand(ArchitectRadialAction.edit);
+    }
 
     final polygon = _editablePolygon;
     final wholeRing = dimension == null && _hatchOrSlabSelected;
@@ -25589,6 +25607,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   bool _onSelectionHold(Offset screenPoint) {
+    if (_hasStagedZoneContour) return false;
     if (_placingComponent || _cutOpeningTargetId != null) return false;
     if (_marqueeTool.isDrafting || _curvingEdgeElementId != null) return false;
 
@@ -25855,6 +25874,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _dismissTouchCandidates();
     if (_isZoneTablePlacementActive ||
         _zoneStampDrag != null ||
+        _hasStagedZoneContour ||
         (_zoneContourEditActive && _polygonEditor.active) ||
         _cutOpeningTargetId != null ||
         _marqueeTool.isDrafting ||
@@ -31656,13 +31676,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Widget _buildDetachFloatingOverlay() {
-    final l = context.l10n;
     final anchor = _selectedLinearElement?.referencePointAt(0.5) ?? Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
     final clamped = _clampOverlayPosition(screenPos, width: 210);
     return ArchitectFloatingCommandOverlay(
       position: clamped,
-      label: l.architectWallDetach,
       ready: true,
       onCancel: _cancelWallDetach,
       onConfirm: _confirmWallDetach,
@@ -32321,7 +32339,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Widget _buildNewPointFloatingOverlay() {
-    final l = context.l10n;
     final anchor = _newPointCandidate ?? _cursorModel ?? Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
     final anchorOffset = _newPointGripDirection.dy < 0
@@ -32335,7 +32352,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return ArchitectFloatingCommandOverlay(
       surfaceKey: const ValueKey('architect-new-point-banner'),
       position: clamped,
-      label: l.bimNewPoint,
       ready: _newPointValid,
       maxWidth: viewportWidth,
       onCancel: _commandPreview != null
@@ -32351,9 +32367,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final l = context.l10n;
     final anchor = _mirrorAnchor ?? _mirrorCurrentPoint ?? _cursorModel ?? Offset.zero;
     final screenPos = _viewport.toScreen(anchor);
-    final clamped = _clampOverlayPosition(screenPos, width: 280);
+    final clamped = _clampOverlayPosition(
+      screenPos,
+      width: 280,
+      height: _mirrorReview ? 108 : 48,
+    );
     return ArchitectFloatingCommandOverlay(
       position: clamped,
+      maxWidth: _viewport.size.width > 0 ? _viewport.size.width : null,
       label: _mirrorReview ? '' : _mirrorAnchor == null
           ? l.architectMirrorPromptPickAnchor
           : l.architectMirrorPromptPickAxis,
@@ -45214,7 +45235,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ),
           ),
         ),
-      if (_commandReady &&
+      if (_commandReviewOnly &&
           !_mirrorActive &&
           _rotationSource == null &&
           _offsetOptions == null)
@@ -45242,7 +45263,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           !_polygonDistanceOpen)
         ArchitectFloatingCommandOverlay(
           surfaceKey: const ValueKey('architect-generic-command-overlay'),
-          label: BimEditActions.label(_commandAction!, context.l10n),
           ready: _commandCanConfirm,
           onCancel: _cancelGeometryCommand,
           onConfirm: _confirmGeometryCommand,
@@ -46055,7 +46075,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectProject get _drawingProject {
 
-    var project = (_polygonDistanceOpen ? _elementMovePreview : null) ??
+    final showLiveContour = _polygonDistanceOpen ||
+        (_zoneContourEditActive && _polygonEditor.active);
+    var project = (showLiveContour ? _elementMovePreview : null) ??
         (_commandReady
             ? _commandPreview!.preview
             : _duplicateMove?.preview ?? _elementMovePreview ?? _project);

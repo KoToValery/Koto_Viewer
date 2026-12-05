@@ -67,8 +67,9 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
           : 0.0;
       final width = math.min(
         available.width,
-        math.min(180, text.width + 16) + actionsWidth,
+        math.max(math.min(180.0, text.width + 16), actionsWidth),
       );
+      final hintHeight = math.max(30.0, text.height + 10);
       text.dispose();
       final delta = handlePos - chordMid;
       final outward = delta.distance > 1
@@ -77,7 +78,7 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
       final position = ArchitectClearanceBadgeLayout.place(
         preferred: gripPos + outward * 48,
         available: available,
-        size: Size(width, pendingConfirmation ? 48 : 30),
+        size: Size(width, pendingConfirmation ? hintHeight + 52 : hintHeight),
         excluded: [
           Rect.fromCircle(center: gripPos, radius: 24),
           Rect.fromCircle(center: handlePos, radius: 16),
@@ -117,6 +118,7 @@ class ArchitectCurvingEdgeOverlay extends StatelessWidget {
             ArchitectFloatingCommandOverlay(
               surfaceKey: const ValueKey('architect-curving-feedback'),
               position: position.topLeft,
+              maxWidth: constraints.maxWidth,
               label: message,
               onSecondaryAction: showFlip ? onFlip : null,
               secondaryKey: const ValueKey('architect-curving-flip'),

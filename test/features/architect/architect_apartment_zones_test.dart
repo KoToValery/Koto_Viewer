@@ -18,6 +18,7 @@ import 'package:kotoview/src/features/architect/widgets/architect_apartment_room
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
 import 'package:kotoview/src/features/bim_editing/geometry/bim_grid_axis.dart';
 import 'architect_editing_test.dart' as editing;
+import 'architect_polygon_editor_test.dart' as shapes;
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_tool_test_helper.dart' as tool_ui;
 
@@ -712,7 +713,7 @@ void main() {
   );
 
   testWidgets(
-    'Apartment toolbar edits the contour with cancel, apply and undo',
+    'Apartment contour accumulates drag and keypad edits until cancel or apply',
     (tester) async {
       final apartment = rectangle('a', 0, apartment: true);
       final room = rectangle('room', 6);
@@ -736,32 +737,78 @@ void main() {
       final apply = find.byKey(const ValueKey('architect-command-apply'));
       final cancel = find.byKey(const ValueKey('architect-command-cancel'));
       final scale = workspace.camera(tester).scale;
-      final grip = ArchitectPolygonEditor.offsetEdgeHandle(
-        apartment.polygon,
-        1,
-        scale,
-      );
+      ArchitectZone preview() =>
+          workspace.overlay(tester).project.activeStorey.zones.first;
+
+      Future<void> extendEdge(double expectedRight) async {
+        final grip = ArchitectPolygonEditor.offsetEdgeHandle(
+          preview().polygon,
+          1,
+          scale,
+          workspace.overlay(tester).handleOffsetLength,
+        );
+        final gesture = await tester.startGesture(
+          workspace.screen(tester, grip),
+        );
+        await tester.pump(const Duration(milliseconds: 281));
+        await gesture.moveBy(Offset(scale, 0));
+        await tester.pump();
+        expect(preview().bounds.right, closeTo(expectedRight, .03));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(preview().bounds.right, closeTo(expectedRight, .03));
+        expect(apply, findsOneWidget);
+        expect(
+          model.project.activeStorey.zones.first.polygon,
+          apartment.polygon,
+        );
+        expect(model.undoCount, 0);
+      }
 
       Future<void> extendContour() async {
         await tester.tap(edit);
         await tester.pumpAndSettle();
-        final gesture = await tester.startGesture(workspace.screen(tester, grip));
-        await tester.pump(const Duration(milliseconds: 281));
-        await gesture.moveBy(Offset(3 * scale, 0));
-        await tester.pump();
-        await gesture.up();
-        await tester.pumpAndSettle();
-        expect(apply, findsOneWidget);
-        expect(model.project.activeStorey.zones.first.polygon, apartment.polygon);
-        expect(model.undoCount, 0);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('architect-generic-command-overlay')),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
+        await extendEdge(6);
+        await workspace.wallTap(tester, const Offset(9, 3));
+        await extendEdge(7);
       }
 
       await extendContour();
       await tester.tap(cancel);
       await tester.pumpAndSettle();
+      expect(preview().polygon, apartment.polygon);
       expect(model.project.activeStorey.zones.last.apartmentId, isNull);
 
       await extendContour();
+      Future<void> enterOffset() async {
+        await tester.tap(find.byKey(const ValueKey('polygon-edge-offset')));
+        await tester.pumpAndSettle();
+        await shapes.enter(
+          tester,
+          model.project.units.toUnit(1).toStringAsFixed(0),
+        );
+        await tester.pumpAndSettle();
+        expect(preview().bounds.right, closeTo(8, .03));
+      }
+
+      await enterOffset();
+      await tester.tap(find.byKey(const ValueKey('shape-cancel')));
+      await tester.pumpAndSettle();
+      expect(preview().bounds.right, closeTo(7, .03));
+
+      await enterOffset();
+      await tester.tap(find.byKey(const ValueKey('shape-save')));
+      await tester.pumpAndSettle();
+      expect(preview().bounds.right, closeTo(8, .03));
+      expect(model.project.activeStorey.zones.first.polygon, apartment.polygon);
+      expect(model.undoCount, 0);
       await tester.tap(apply);
       await tester.pumpAndSettle();
       final storey = model.project.activeStorey;

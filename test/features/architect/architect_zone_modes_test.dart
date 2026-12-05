@@ -777,8 +777,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('architect-command-review-input')),
-        findsOneWidget,
+        findsNothing,
       );
+      expect(model.project.activeStorey.zones.first.isAutoBoundary, isTrue);
+      expect(model.undoCount, 0);
+
+      final nextGrip = grip + const Offset(1, 0);
+      final nextDrag = await tester.startGesture(
+        workspace.screen(tester, nextGrip),
+        kind: PointerDeviceKind.mouse,
+      );
+      await nextDrag.moveTo(
+        workspace.screen(tester, nextGrip + const Offset(1, 0)),
+      );
+      await tester.pump();
+      await nextDrag.up();
+      await tester.pumpAndSettle();
       expect(model.project.activeStorey.zones.first.isAutoBoundary, isTrue);
       expect(model.undoCount, 0);
 
@@ -786,7 +800,7 @@ void main() {
       await tester.pumpAndSettle();
       final edited = model.project.activeStorey.zones.first;
       expect(edited.isAutoBoundary, isFalse);
-      expect(edited.bounds.right, closeTo(7, .03));
+      expect(edited.bounds.right, closeTo(8, .03));
       expect(workspace.overlay(tester).polygonEditId, isNull);
       expect(model.undoCount, 1);
       model.undo();

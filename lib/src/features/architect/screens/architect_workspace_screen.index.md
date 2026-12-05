@@ -502,9 +502,10 @@ the selected apartment toolbar both dispatch Edit through `_handleElementAction`
 It starts contour Edit with `_enterPolygonEditing`, which enables the shared
 polygon grips and edge dimensions. For automatic zones, Edit enables a manual
 contour in `editPreview`. `_commitActiveHandleDrag` stages valid changes on
-release, and Apply publishes them. Selecting another element or cancelling
-discards the preview. See `architect_zone_modes_test.dart` for touch and mouse
-coverage.
+release, and `_editPolygonDistance` stages a keypad edit on save. Subsequent
+edits use the staged contour because `_commandReviewOnly` leaves zone input
+active. Apply publishes all edits at once, and Cancel discards them. See
+`architect_zone_modes_test.dart` and `architect_apartment_zones_test.dart`.
 
 `[TAG:ZONE_STAMP_DRAG]` uses the viewport's handle capture for direct drags on
 the selected stamp. `ArchitectZonePainterHelper.roomStampBounds` shares layout
