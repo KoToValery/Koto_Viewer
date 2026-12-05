@@ -378,6 +378,47 @@ void main() {
     },
   );
 
+  test('Apartment snap prefers the core within reach of the finished wall', () {
+    const horizontal = ArchitectWall(
+      id: 'horizontal',
+      startPoint: Offset.zero,
+      endPoint: Offset(6, 0),
+      thickness: .5,
+      insulationThicknessOverride: .1,
+      location: ArchitectWallLocation.exterior,
+    );
+    final walls = [
+      horizontal,
+      horizontal.copyWith(id: 'vertical', endPoint: const Offset(0, 6)),
+    ];
+    final corner = ArchitectApartmentZones.snapApartmentBoundary(
+      const Offset(-.3, .3),
+      walls,
+      cornerTolerance: .25,
+      faceTolerance: .15,
+    )!;
+    expect(corner.isCorner, isTrue);
+    expect((corner.point - const Offset(-.2, .2)).distance, lessThan(1e-8));
+
+    final face = ArchitectApartmentZones.snapApartmentBoundary(
+      const Offset(3, .3),
+      walls,
+      cornerTolerance: .25,
+      faceTolerance: .15,
+    )!;
+    expect(face.isCorner, isFalse);
+    expect(face.point.dy, closeTo(.2, 1e-8));
+
+    final finish = ArchitectApartmentZones.snapApartmentBoundary(
+      const Offset(3, .3),
+      walls,
+      cornerTolerance: .05,
+      faceTolerance: .05,
+    )!;
+    expect(finish.isCorner, isFalse);
+    expect(finish.point.dy, closeTo(.3, 1e-8));
+  });
+
   test('Room stamps have no opaque background or unselected fill', () {
     final model = editing.seeded(scene().copyWith(zones: [rectangle('r', 0)]));
     addTearDown(model.dispose);
@@ -590,13 +631,15 @@ void main() {
       workspace.camera(tester).fit(const Rect.fromLTWH(-9, -9, 32, 24), padding: 140);
       await tester.pumpAndSettle();
 
+      final faceOffset = apartment ? .2 : .3;
       await workspace.wallTap(tester, Offset.zero);
       expect(
-        (workspace.overlay(tester).zoneDraftingPoints.single - const Offset(-.3, -.3)).distance,
+        (workspace.overlay(tester).zoneDraftingPoints.single -
+                Offset(-faceOffset, -faceOffset)).distance,
         lessThan(1e-8),
       );
       const axisCrossing = Offset(8, 0);
-      const corner = Offset(8.3, -.3);
+      final corner = Offset(8 + faceOffset, -faceOffset);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: workspace.screen(tester, const Offset(7, 0)));
       await mouse.moveTo(workspace.screen(tester, axisCrossing));
@@ -614,7 +657,7 @@ void main() {
     });
   }
 
-  testWidgets('Apartment draft follows the outer face past axis crossings', (
+  testWidgets('Apartment draft follows the core face under insulation past axes', (
     tester,
   ) async {
     final model = editing.seeded(
@@ -627,6 +670,7 @@ void main() {
             startPoint: Offset(0, 2),
             endPoint: Offset(6, 2),
             thickness: .25,
+            insulationThicknessOverride: .1,
             location: ArchitectWallLocation.exterior,
             locationMode: WallResolutionMode.manual,
             exteriorSideMode: WallResolutionMode.manual,
@@ -669,11 +713,11 @@ void main() {
 
     void expectOnExteriorFace(Offset point, double x) {
       expect(point.dx, closeTo(x, 1e-8));
-      expect(point.dy, closeTo(2.125, 1e-8));
+      expect(point.dy, closeTo(2.075, 1e-8));
     }
 
-    const first = Offset(1.11, 2.137);
-    const second = Offset(4.12, 2.14);
+    const first = Offset(1.16, 2.175);
+    const second = Offset(4.16, 2.175);
     await workspace.wallTap(tester, first);
     expectOnExteriorFace(
       workspace.overlay(tester).zoneDraftingPoints.single,

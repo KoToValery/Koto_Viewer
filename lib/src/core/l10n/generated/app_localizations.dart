@@ -14648,7 +14648,7 @@ abstract class AppLocalizations {
   /// No description provided for @architectApartmentBoundaryHelp.
   ///
   /// In en, this message translates to:
-  /// **'Draw manually along internal wall axes and the exterior faces of exterior walls.'**
+  /// **'Snap prefers the outer face of exterior wall cores and the core axes of interior walls.'**
   String get architectApartmentBoundaryHelp;
 
   /// No description provided for @architectApartmentEditContour.

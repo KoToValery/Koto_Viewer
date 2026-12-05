@@ -510,9 +510,9 @@ edits use the staged contour because `_commandReviewOnly` leaves zone input
 active. Apply publishes all edits at once, and Cancel discards them. See
 `architect_zone_modes_test.dart` and `architect_apartment_zones_test.dart`.
 
-`_snapZoneBoundary` prioritizes connected exterior wall mitres in both manual
-zone drafting and contour grip edits. Apartments also use exterior faces and
-interior core axes when the pointer is outside the corner tolerance.
+`_snapZoneBoundary` is shared by manual drafting and contour grip edits.
+`ArchitectApartmentZones.snapApartmentBoundary` gives exterior core mitres,
+core faces and interior core axes priority over the finished exterior wall.
 
 `[TAG:ZONE_STAMP_DRAG]` uses the viewport's handle capture for direct drags on
 the selected stamp. `ArchitectZonePainterHelper.roomStampBounds` shares layout

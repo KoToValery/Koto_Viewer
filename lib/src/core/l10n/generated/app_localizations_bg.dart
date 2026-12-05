@@ -8202,7 +8202,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectApartmentBoundaryHelp =>
-      'Начертайте ръчно по осите на вътрешните стени и външните лица на външните стени.';
+      'Магнитът предпочита външното лице на ядрото на фасадните стени и оста на ядрото на вътрешните стени.';
 
   @override
   String get architectApartmentEditContour => 'Редакция на контура';

@@ -17175,30 +17175,33 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }) {
     if (!_magnetEnabled) return null;
     final walls = _project.activeStorey.walls;
-    final corner = ArchitectApartmentZones.snapExteriorCorner(
-      point,
-      walls,
-      math.min((_touchInput ? 28 : 22) / _currentScale, .75),
+    final cornerTolerance = math.min(
+      (_touchInput ? 28 : 22) / _currentScale,
+      .75,
     );
-    if (corner != null) {
-      return ArchitectSnapResult(
-        point: corner,
-        isSnapped: true,
-        snapLabel: 'Corner',
-      );
-    }
-    if (!apartment) return null;
-    final snapped = ArchitectApartmentZones.snapBoundary(
-      point,
-      walls,
-      math.min(18 / _currentScale, .25),
-    );
+    final snapped = apartment
+        ? ArchitectApartmentZones.snapApartmentBoundary(
+            point,
+            walls,
+            cornerTolerance: cornerTolerance,
+            faceTolerance: math.min(18 / _currentScale, .25),
+          )
+        : switch (ArchitectApartmentZones.snapExteriorCorner(
+            point,
+            walls,
+            cornerTolerance,
+          )) {
+            final corner? => (point: corner, isCorner: true),
+            null => null,
+          };
     return snapped == null
         ? null
         : ArchitectSnapResult(
-            point: snapped,
+            point: snapped.point,
             isSnapped: true,
-            snapLabel: context.l10n.architectApartment,
+            snapLabel: snapped.isCorner
+                ? 'Corner'
+                : context.l10n.architectApartment,
           );
   }
 

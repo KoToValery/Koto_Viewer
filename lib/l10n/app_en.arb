@@ -4973,7 +4973,7 @@
   "architectUnassignedRooms": "Unassigned rooms",
   "architectApartmentAutoAssignment": "Auto",
   "architectApartmentNoRooms": "No rooms within the outline.",
-  "architectApartmentBoundaryHelp": "Draw manually along internal wall axes and the exterior faces of exterior walls.",
+  "architectApartmentBoundaryHelp": "Snap prefers the outer face of exterior wall cores and the core axes of interior walls.",
   "architectApartmentEditContour": "Edit contour",
   "architectApartmentGross": "Contour area",
   "architectApartmentNet": "Room area",

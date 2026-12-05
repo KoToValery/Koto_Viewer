@@ -8176,7 +8176,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectApartmentBoundaryHelp =>
-      'Draw manually along internal wall axes and the exterior faces of exterior walls.';
+      'Snap prefers the outer face of exterior wall cores and the core axes of interior walls.';
 
   @override
   String get architectApartmentEditContour => 'Edit contour';
