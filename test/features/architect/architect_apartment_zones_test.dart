@@ -10,9 +10,11 @@ import 'package:kotoview/src/features/architect/models/architect_material_layer.
 import 'package:kotoview/src/features/architect/services/architect_apartment_zones.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_polygon_editor.dart';
+import 'package:kotoview/src/features/architect/services/architect_zone_tool.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_zone_painter_helper.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_properties_card.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_zone_drafting_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_zone_schedule_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_apartment_rooms_sheet.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
@@ -61,6 +63,62 @@ ArchitectStorey scene() => ArchitectStorey(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final language in ['bg', 'en']) {
+    testWidgets('Apartment panel aligns its fields on a phone in $language', (
+      tester,
+    ) async {
+      final locale = Locale(language);
+      final labels = lookupAppLocalizations(locale);
+      final tool = ArchitectZoneTool();
+      addTearDown(tool.dispose);
+      var edits = 0;
+      var roomOpens = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: 320,
+                child: ArchitectZoneDraftingBar(
+                  tool: tool,
+                  category: ArchitectZoneCategory.living,
+                  selectedZone: scene().zones.first.copyWith(
+                    name: 'Apartment 101 with a long name',
+                  ),
+                  allZones: scene().zones,
+                  onZoneUpdated: (_) {},
+                  onEditContour: () => edits++,
+                  onManageApartmentRooms: () => roomOpens++,
+                  onOpenScheduleTable: () {},
+                  onOpenProperties: () {},
+                  onClose: () {},
+                  onUndo: () {},
+                  onCancel: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final edit = find.text(labels.architectZoneEditContour);
+      final room = find.byKey(const ValueKey('apartment-rooms'));
+      final net = tester.getRect(find.text(labels.architectApartmentNet));
+      final gross = tester.getRect(find.text(labels.architectApartmentGross));
+      final rooms = tester.getRect(find.text(labels.architectApartmentRooms));
+      expect(net.top, gross.top);
+      expect(gross.top, rooms.top);
+      await tester.tap(edit);
+      await tester.tap(room);
+      expect(edits, 1);
+      expect(roomOpens, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test(
     'Apartment contours are manual and survive serialization with room ownership and table origins',

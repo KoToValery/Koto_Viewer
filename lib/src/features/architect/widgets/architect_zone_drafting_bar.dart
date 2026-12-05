@@ -567,77 +567,139 @@ class ArchitectZoneDraftingBar extends StatelessWidget {
     final roomCount = assignedRooms.length;
     final netArea = assignedRooms.fold<double>(0.0, (sum, r) => sum + r.area);
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        const AppIcon(AppIconId.home, size: 18),
-        ActionChip(
-          key: const ValueKey('zone-bar-name'),
-          visualDensity: VisualDensity.compact,
-          avatar: const AppIcon(AppIconId.edit, size: 15),
-          label: Text(
-            '№ ${zone.number} · ${zone.name}',
-            overflow: TextOverflow.ellipsis,
+    final title = '№ ${zone.number} · ${zone.name}';
+    const radius = BorderRadius.all(Radius.circular(8));
+    final outline = BorderSide(color: colors.outlineVariant);
+    final fieldButton = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: const RoundedRectangleBorder(borderRadius: radius),
+      side: outline,
+    );
+
+    Widget field(String label, String value) => Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.fromBorderSide(outline),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
           ),
-          tooltip: l10n.architectApartment,
-          onPressed: updated == null
-              ? null
-              : () => _showQuickEditDialog(context, zone, updated),
-        ),
-        if (onEditContour != null)
-          IconButton.filledTonal(
-            key: const ValueKey('apartment-edit-contour'),
-            tooltip: l10n.architectApartmentEditContour,
-            icon: const AppIcon(AppIconId.polyline, size: 19),
-            visualDensity: VisualDensity.compact,
-            onPressed: onEditContour,
-          ),
-        _metricPill(
-          colors: colors,
-          icon: Icons.crop_free_rounded,
-          label: '${l10n.architectApartmentNet}: ${units.formatArea(netArea)}',
-        ),
-        _metricPill(
-          colors: colors,
-          icon: Icons.square_foot_rounded,
-          label:
-              '${l10n.architectApartmentGross}: ${units.formatArea(zone.area)}',
-        ),
-        Tooltip(
-          message: l10n.architectApartmentRoomsHelp,
-          child: OutlinedButton.icon(
-            key: const ValueKey('apartment-rooms'),
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-              minimumSize: const Size(0, 32),
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: colors.onSurface,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
-            onPressed: onManageApartmentRooms,
-            icon: const AppIcon(AppIconId.checklist, size: 16),
-            label: Text('${l10n.architectApartmentRooms} · $roomCount'),
           ),
+        ],
+      ),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: title,
+                child: OutlinedButton(
+                  key: const ValueKey('zone-bar-name'),
+                  style: fieldButton.copyWith(
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
+                  onPressed: updated == null
+                      ? null
+                      : () => _showQuickEditDialog(context, zone, updated),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+            if (onEditContour != null) ...[
+              const SizedBox(width: 6),
+              Tooltip(
+                message: l10n.architectApartmentEditContour,
+                child: FilledButton.tonal(
+                  key: const ValueKey('apartment-edit-contour'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: const RoundedRectangleBorder(borderRadius: radius),
+                  ),
+                  onPressed: onEditContour,
+                  child: Text(l10n.architectZoneEditContour),
+                ),
+              ),
+            ],
+            if (onOpenScheduleTable != null)
+              IconButton(
+                tooltip: l10n.architectZoneScheduleTitle,
+                icon: const AppIcon(AppIconId.schedule, size: 19),
+                visualDensity: VisualDensity.compact,
+                onPressed: onOpenScheduleTable,
+              ),
+            if (onOpenProperties != null)
+              IconButton(
+                tooltip: l10n.architectProperties,
+                icon: const AppIcon(AppIconId.properties, size: 19),
+                visualDensity: VisualDensity.compact,
+                onPressed: onOpenProperties,
+              ),
+            IconButton(
+              tooltip: l10n.close,
+              icon: const AppIcon(AppIconId.close, size: 19),
+              visualDensity: VisualDensity.compact,
+              onPressed: onClose,
+            ),
+          ],
         ),
-        if (onOpenScheduleTable != null)
-          IconButton(
-            tooltip: l10n.architectZoneScheduleTitle,
-            icon: const AppIcon(AppIconId.schedule, size: 19),
-            visualDensity: VisualDensity.compact,
-            onPressed: onOpenScheduleTable,
+        const SizedBox(height: 6),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: field(l10n.architectApartmentNet, units.formatArea(netArea)),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: field(l10n.architectApartmentGross, units.formatArea(zone.area)),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Tooltip(
+                  message: l10n.architectApartmentRoomsHelp,
+                  child: Semantics(
+                    button: true,
+                    enabled: onManageApartmentRooms != null,
+                    child: InkWell(
+                      key: const ValueKey('apartment-rooms'),
+                      borderRadius: radius,
+                      onTap: onManageApartmentRooms,
+                      child: field(l10n.architectApartmentRooms, '$roomCount'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        if (onOpenProperties != null)
-          IconButton(
-            tooltip: l10n.architectProperties,
-            icon: const AppIcon(AppIconId.properties, size: 19),
-            visualDensity: VisualDensity.compact,
-            onPressed: onOpenProperties,
-          ),
-        IconButton(
-          tooltip: l10n.close,
-          icon: const AppIcon(AppIconId.close, size: 19),
-          visualDensity: VisualDensity.compact,
-          onPressed: onClose,
         ),
       ],
     );
