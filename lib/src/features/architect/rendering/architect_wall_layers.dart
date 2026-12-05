@@ -54,7 +54,36 @@ class ArchitectWallLayers {
         storeyElevation: project.activeStorey.elevation,
         storey: project.activeStorey,
         project: project,
+      )._cutPlanOpenings();
+
+  ArchitectWallLayers _cutPlanOpenings() {
+    var openings = Path();
+    for (final wall in walls) {
+      if (wall.doors.isEmpty && wall.windows.isEmpty) continue;
+      openings = Path.combine(
+        PathOperation.union,
+        openings,
+        wall.openingCutoutAt(null),
       );
+    }
+    if (openings.getBounds().isEmpty) return this;
+
+    // Both the viewport and published plans hatch the cut geometry.
+    Path cut(Path region) =>
+        Path.combine(PathOperation.difference, region, openings);
+    return ArchitectWallLayers(
+      cut(body),
+      cut(core),
+      cut(insulation),
+      uncutBody: uncutBody,
+      walls: walls,
+      coreRegions: coreRegions.map((id, region) => MapEntry(id, cut(region))),
+      materials: [
+        for (final region in materials)
+          ArchitectWallMaterialRegion(region.wall, region.layer, cut(region.path)),
+      ],
+    );
+  }
 
   static ArchitectWallLayers build(
     List<ArchitectWall> walls,

@@ -112,24 +112,25 @@ void main() {
 
   for (final zone in rooms) {
     for (final scale in [50, 100]) {
-      test('${zone.name} stays compact and inside its contour at 1:$scale', () {
+      test('${zone.name} uses the drawing text size at 1:$scale', () {
         final canvas = ArchitectVectorCanvas();
         draw(canvas, zone, scale: scale);
         final labels = canvas.operations
             .whereType<ArchitectVectorText>()
             .toList();
-        final bounds = textBounds(labels);
-        expect(bounds.height, greaterThan(.08));
+        final larger = ArchitectVectorCanvas();
+        draw(
+          larger,
+          zone.copyWith(
+            polygon: zone.polygon.map((point) => point * 10).toList(),
+          ),
+          scale: scale,
+        );
+        final largeLabels = larger.operations.whereType<ArchitectVectorText>();
         expect(
-          bounds.width * bounds.height,
-          lessThanOrEqualTo(zone.area * .061),
+          labels.map((label) => label.size),
+          orderedEquals(largeLabels.map((label) => closeTo(label.size, 1e-8))),
         );
-        final outside = Path.combine(
-          PathOperation.difference,
-          Path()..addRect(bounds),
-          Path()..addPolygon(zone.polygon, true),
-        );
-        expect(outside.computeMetrics(), isEmpty);
         expect(
           labels.map((e) => e.text).join().replaceAll(RegExp(r'\s'), ''),
           contains(zone.name.replaceAll(RegExp(r'\s'), '')),
@@ -153,6 +154,26 @@ void main() {
       });
     }
   }
+
+  test('A readable stamp can remain visible outside a tiny zone contour', () {
+    final tiny = room('Малко санитарно помещение с вентилационна шахта', const [
+      Offset.zero,
+      Offset(.05, 0),
+      Offset(.05, .05),
+      Offset(0, .05),
+    ]);
+    final drawing = project(tiny);
+    ArchitectTextScope(drawing.document, 'plan:s', 100, 800).run(() {
+      final stamp = ArchitectZonePainterHelper.roomStampBounds(tiny);
+      expect(stamp.left, lessThan(tiny.bounds.left));
+      final viewport = Rect.fromLTWH(stamp.left, stamp.top, .01, .01);
+      expect(viewport.inflate(.10).overlaps(tiny.bounds), isFalse);
+      expect(
+        ArchitectSceneGeometry.visible(drawing, viewport, 800).activeStorey.zones,
+        [tiny],
+      );
+    });
+  });
 
   test('camera zoom does not change stamp dimensions in the model', () {
     final near = ArchitectVectorCanvas(), far = ArchitectVectorCanvas();

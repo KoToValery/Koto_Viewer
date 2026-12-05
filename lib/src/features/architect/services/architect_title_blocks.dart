@@ -10,6 +10,8 @@ abstract final class ArchitectTitleBlocks {
   static const usId = 'usNcs';
   static const chinaId = 'chinaGb50001';
   static const bulgariaId = 'bulgariaInvestment';
+  // Give caption and value rows room at the shared 2.5 mm text height.
+  static const _rowHeightFactor = 1.4;
 
   static final _iso = ArchitectSheetTemplate(
     id: isoId,
@@ -47,7 +49,7 @@ abstract final class ArchitectTitleBlocks {
       _cell(ArchitectTitleField.checker, 55, 77, 47, 11),
       _cell(ArchitectTitleField.scale, 0, 88, 55, 10),
       _cell(ArchitectTitleField.discipline, 55, 88, 47, 10),
-      _cell(ArchitectTitleField.number, 102, 79, 42, 19, bold: true, size: 3.6),
+      _cell(ArchitectTitleField.number, 102, 79, 42, 19, bold: true),
     ],
   );
 
@@ -122,7 +124,6 @@ abstract final class ArchitectTitleBlocks {
       width - 25,
       7,
       caption: false,
-      size: 1.8,
     ),
   ];
 
@@ -134,14 +135,12 @@ abstract final class ArchitectTitleBlocks {
     double height, {
     bool caption = true,
     bool bold = false,
-    double? size,
   }) => ArchitectTitleItem(
     id: '${field.name}-$x-$y',
-    rect: Rect.fromLTWH(x, y, width, height),
+    rect: Rect.fromLTWH(x, y * _rowHeightFactor, width, height * _rowHeightFactor),
     field: field,
     caption: caption,
     emphasis: bold,
-    textMm: size ?? (bold ? 2.8 : 2),
   );
 
   static List<ArchitectSheetTemplate> available(ArchitectDocument document) => [

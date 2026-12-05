@@ -208,7 +208,7 @@ class ArchitectSheetComposer {
         final titleCapMm = p.document.textMm(
           drawing.sourceKey,
           '',
-          ArchitectAnnotationRole.title,
+          ArchitectSheetLayout.titleRole(drawing),
           place.scale,
         );
         final tp = ArchitectSheetLayout.textPainter(

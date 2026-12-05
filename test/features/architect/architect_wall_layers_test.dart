@@ -1,11 +1,17 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
+import 'package:kotoview/src/features/architect/models/architect_document.dart';
+import 'package:kotoview/src/features/architect/models/architect_door.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall_type.dart';
+import 'package:kotoview/src/features/architect/models/architect_window.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_wall_layers.dart';
+import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
 
 ArchitectWall exterior(
   String id,
@@ -22,6 +28,81 @@ ArchitectWall exterior(
 );
 
 void main() {
+  test('Plan wall hatches leave door and window voids on screen and on sheets', () {
+    final wall = exterior('w', Offset.zero, const Offset(8, 0)).copyWith(
+      doors: const [
+        ArchitectDoor(id: 'd', wallId: 'w', offsetRatio: .25, uuid: 'd'),
+      ],
+      windows: const [
+        ArchitectWindow(
+          id: 'win', wallId: 'w', offsetRatio: .75, uuid: 'win', sillHeight: 1.4,
+        ),
+      ],
+    );
+    final p = ArchitectProject(
+      id: 'p',
+      name: 'p',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      activeStoreyId: 's',
+      storeys: [ArchitectStorey(id: 's', name: 's', walls: [wall])],
+    );
+    void expectNoOverlap(ui.Path region, {double scale = 1}) {
+      for (final ratio in [.25, .75]) {
+        final gap = ui.Path()
+          ..addRect(
+            Rect.fromCenter(
+              center: wall.coreCenterStart.translate(8 * ratio, 0) * scale,
+              width: .8 * scale,
+              height: .20 * scale,
+            ),
+          );
+        expect(
+          ui.Path.combine(ui.PathOperation.intersect, region, gap).computeMetrics(),
+          isEmpty,
+        );
+      }
+    }
+
+    final layers = ArchitectWallLayers.forProject(p);
+    for (final region in [
+      layers.body,
+      layers.core,
+      layers.insulation,
+      ...layers.coreRegions.values,
+      ...layers.materials.map((material) => material.path),
+    ]) {
+      expectNoOverlap(region);
+    }
+    final l10n = lookupAppLocalizations(const Locale('bg'));
+    final model = ArchitectVectorCanvas();
+    Architect2dPainter(
+      project: p,
+      l10n: l10n,
+      activeTool: ArchitectTool.select,
+      paintGrid: false,
+      zoomScale: 100,
+    ).paint(model, const Size(800, 200));
+    final published = ArchitectDrawingPublisher.build(
+      p,
+      const ArchitectSavedDrawing(
+        id: 'plan', name: 'Plan', sourceId: 's', kind: ArchitectDrawingKind.plan,
+      ),
+      100,
+      l10n,
+    );
+    for (final (operations, scale) in [
+      (model.operations, 1.0),
+      (published.operations, 10.0),
+    ]) {
+      final hatches = operations.where((op) => op.role == 'wallHatch');
+      expect(hatches, isNotEmpty);
+      for (final op in hatches) {
+        expectNoOverlap(op.clip!, scale: scale);
+      }
+    }
+  });
+
   test(
     'Exterior layers retain 25 cm core and 12 cm insulation for every reference',
     () {

@@ -226,8 +226,25 @@ class ArchitectZonePainterHelper {
   }
 
   // --- SUBSECTION: [TAG:ZONE_STAMP_LAYOUT] Room and apartment stamp placement and drawing ---
+  static final _stampBounds = Expando<({Object? style, Rect rect})>();
+
   /// Model bounds using the same text scope and layout as the painted stamp.
-  static Rect roomStampBounds(ArchitectZone zone) => _layoutRoomStamp(zone: zone);
+  static Rect roomStampBounds(ArchitectZone zone) {
+    final scope = ArchitectTextScope.current;
+    final style = scope == null
+        ? null
+        : (
+            scope.height(zone.id, ArchitectAnnotationRole.roomName),
+            scope.height(zone.id, ArchitectAnnotationRole.area),
+            scope.units,
+            scope.decimals,
+          );
+    final cached = _stampBounds[zone];
+    if (cached != null && cached.style == style) return cached.rect;
+    final rect = _layoutRoomStamp(zone: zone);
+    _stampBounds[zone] = (style: style, rect: rect);
+    return rect;
+  }
 
   static Rect _layoutRoomStamp({
     Canvas? canvas,
@@ -282,34 +299,31 @@ class ArchitectZonePainterHelper {
     final frameWidth = math.max(name.width + cellPadH * 2, minMetaWidth);
     final frameHeight = nameRowHeight + metaRowHeight;
     final leftCellWidth = minLeftWidth * (frameWidth / minMetaWidth);
-    final paddedSize = Size(frameWidth, frameHeight);
     // Keep the default apartment stamp clear of the rooms it contains.
-    final (autoCenter, fitScale) = zone.isApartment
-        ? (
-            Offset(
-              zone.bounds.center.dx,
-              zone.bounds.top -
-                  (scope?.height(zone.id, ArchitectAnnotationRole.roomName) ??
-                          .22) *
-                      3,
-            ),
-            1.0,
+    final centroid = zone.centroid;
+    final autoCenter = zone.isApartment
+        ? Offset(
+            zone.bounds.center.dx,
+            zone.bounds.top -
+                (scope?.height(zone.id, ArchitectAnnotationRole.roomName) ??
+                        .22) *
+                    3,
           )
-        : _fitRoomStamp(zone, zone.centroid, paddedSize * roomScale);
+        : zone.containsPoint(centroid)
+        ? centroid
+        : zone.interiorPoint ?? centroid;
     final center = previewCenter ?? zone.manualStampCenter ?? autoCenter;
-    final scale = roomScale * fitScale;
     final bounds = Rect.fromCenter(
       center: center,
-      width: frameWidth * scale,
-      height: frameHeight * scale,
+      width: frameWidth * roomScale,
+      height: frameHeight * roomScale,
     );
     if (canvas == null) return bounds;
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
-    // Fit in model space, never enlarge with camera zoom. Publication and the
-    // workspace use the same compact layout and retain selectable vector text.
-    canvas.scale(scale);
+    // Both the viewport and publication use the configured paper scale.
+    canvas.scale(roomScale);
 
     final halfW = frameWidth / 2;
     final halfH = frameHeight / 2;
@@ -357,70 +371,6 @@ class ArchitectZonePainterHelper {
     );
     canvas.restore();
     return bounds;
-  }
-
-  /// Reserve at most 6% of the room for its stamp, including selection padding.
-  /// Check the actual polygon so labels also fit narrow and concave rooms.
-  static (Offset, double) _fitRoomStamp(
-    ArchitectZone zone,
-    Offset preferred,
-    Size size,
-  ) {
-    if (size.isEmpty || zone.area <= 0) return (preferred, 1);
-    final bounds = zone.bounds;
-    final limit = math.min(
-      1.0,
-      math.min(
-        math.sqrt(zone.area * .06 / (size.width * size.height)),
-        math.min(
-          bounds.width * .55 / size.width,
-          bounds.height * .22 / size.height,
-        ),
-      ),
-    );
-    final room = Path()..addPolygon(zone.polygon, true);
-    bool fits(Offset point, double scale) {
-      final rect = Rect.fromCenter(
-        center: point,
-        width: size.width * scale,
-        height: size.height * scale,
-      );
-      return Path.combine(
-        PathOperation.difference,
-        Path()..addRect(rect),
-        room,
-      ).computeMetrics().isEmpty;
-    }
-
-    if (fits(preferred, limit)) return (preferred, limit);
-    var bestPoint = preferred, bestScale = 0.0;
-    for (final point in [
-      preferred,
-      if (zone.interiorPoint != null) zone.interiorPoint!,
-      for (final x in [.1, .25, .5, .75, .9])
-        for (final y in [.1, .25, .5, .75, .9])
-          Offset(
-            bounds.left + bounds.width * x,
-            bounds.top + bounds.height * y,
-          ),
-    ]) {
-      if (!zone.containsPoint(point)) continue;
-      if (fits(point, limit)) return (point, limit);
-      var low = 0.0, high = limit;
-      for (var i = 0; i < 12; i++) {
-        final mid = (low + high) / 2;
-        if (fits(point, mid)) {
-          low = mid;
-        } else {
-          high = mid;
-        }
-      }
-      if (low > bestScale) {
-        bestPoint = point;
-        bestScale = low;
-      }
-    }
-    return (bestPoint, bestScale);
   }
 
   // === SECTION: [SEC-03-ZONE-DRAFT] CONTOUR DRAFTING AND EDITING PREVIEWS ===

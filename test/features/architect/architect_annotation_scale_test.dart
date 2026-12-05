@@ -541,19 +541,14 @@ void main() {
             for (var i = 0; i < texts.length; i++) {
               expect(texts[i].text, published[i].text);
               final pubModelHeight = published[i].size * denominator / 1000;
-              if (publication || zoom <= 5.5 * 1000 / denominator - 1e-6) {
-                expect(texts[i].size / zoom, closeTo(pubModelHeight, 1e-7));
-                expect(
-                  (texts[i].position / zoom -
-                          published[i].position * (denominator / 1000))
-                      .distance,
-                  lessThan(ArchitectDrawingScale(denominator).paperToModel(.1)),
-                  reason: texts[i].text,
-                );
-              } else {
-                // Working viewport caps oversized lettering when zoomed in.
-                expect(texts[i].size / zoom, lessThanOrEqualTo(pubModelHeight + 1e-7));
-              }
+              expect(texts[i].size / zoom, closeTo(pubModelHeight, 1e-7));
+              expect(
+                (texts[i].position / zoom -
+                        published[i].position * (denominator / 1000))
+                    .distance,
+                lessThan(ArchitectDrawingScale(denominator).paperToModel(.1)),
+                reason: texts[i].text,
+              );
             }
           }
         }
@@ -605,7 +600,7 @@ void main() {
           viewKey: 'plan:s',
           dimensionScale: ArchitectDimensionScale.scale100,
         ),
-        closeTo(.6, 1e-9),
+        closeTo(.46, 1e-9),
       );
       final noViewScale = document.copyWith(viewScales: {});
       expect(
@@ -614,7 +609,7 @@ void main() {
           document: noViewScale,
           viewKey: 'plan:s',
         ),
-        closeTo(1.1, 1e-9),
+        closeTo(.5866666667, 1e-9),
       );
       expect(
         ArchitectDimensionLayout.rowSpacingFor(
@@ -622,112 +617,46 @@ void main() {
           document: noViewScale,
           viewKey: 'plan:s',
         ),
-        closeTo(.825, 1e-9),
+        closeTo(.44, 1e-9),
       );
       // A sheet placement can use another scale from the saved working view.
       ArchitectTextScope(document, 'plan:s', 100, 30, publication: true).run(
         () {
           expect(
             ArchitectDimensionLayout.rowSpacingFor(dimension()),
-            closeTo(1.1, 1e-9),
+            closeTo(.5866666667, 1e-9),
           );
         },
       );
     },
   );
 
-  test(
-    'Optimal scale defaults keep plan text compact while axes and sections stand out',
-    () {
-      const document = ArchitectDocument();
-      // 1:50 working plan: crisp dimensions & openings, compact room stamps.
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.dimension, 50),
-        2.3,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.opening, 50),
-        2.0,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.roomName, 50),
-        1.6,
-      );
-      // 1:100 floor plan defaults preserved.
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.dimension, 100),
-        1.6,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.opening, 100),
-        1.5,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.roomName, 100),
-        1.5,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.axis, 100),
-        3.0,
-      );
-      // 1:500 situation & defaults across 1:5..1:1000.
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.dimension, 500),
-        2.4,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.ordinary, 500),
-        2.2,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.roomName, 500),
-        2.2,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.title, 500),
-        3.6,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.axis, 500),
-        3.5,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.section, 500),
-        3.5,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.site, 500),
-        1.35,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.opening, 500),
-        1.8,
-      );
-      expect(
-        document.textMm('plan:s', '', ArchitectAnnotationRole.table, 500),
-        2.1,
-      );
-      expect(ArchitectDrawingScale.presets, containsAll([5, 20, 50, 100, 200, 500, 1000]));
-      for (final denom in ArchitectDrawingScale.presets) {
+  test('Paper text heights stay at 3, 5 and 2.5 mm at every scale', () {
+    const document = ArchitectDocument();
+    for (final denominator in ArchitectDrawingScale.presets) {
+      for (final role in ArchitectAnnotationRole.values) {
+        final expected = switch (role) {
+          ArchitectAnnotationRole.axis ||
+          ArchitectAnnotationRole.siteAxis ||
+          ArchitectAnnotationRole.section => 5.0,
+          ArchitectAnnotationRole.table ||
+          ArchitectAnnotationRole.roomName ||
+          ArchitectAnnotationRole.area => 2.5,
+          _ => 3.0,
+        };
         expect(
-          document.textMm('plan:s', '', ArchitectAnnotationRole.axis, denom),
-          greaterThan(
-            document.textMm('plan:s', '', ArchitectAnnotationRole.roomName, denom),
-          ),
+          document.textMm('plan:s', '', role, denominator),
+          expected,
+          reason: '${role.name} at 1:$denominator',
         );
+        final view = ArchitectTextScope(document, 'plan:s', denominator, 320);
         expect(
-          document.textMm('plan:s', '', ArchitectAnnotationRole.section, denom),
-          greaterThan(
-            document.textMm('plan:s', '', ArchitectAnnotationRole.opening, denom),
-          ),
+          ArchitectDrawingScale(denominator).modelToPaper(view.height('', role)),
+          closeTo(expected, 1e-8),
         );
       }
-      expect(
-        ArchitectDimensionScale.scale500.textHeightMm,
-        const ArchitectDrawingScale(500).defaultTextMm,
-      );
-    },
-  );
+    }
+  });
 
   test('Slab omits area label, overhang omits text, terrain uses site role', () {
     final p = project();
@@ -783,7 +712,7 @@ void main() {
     expect(siteTexts.every((t) => t.role == 'site'), isTrue);
     expect(
       siteTexts.first.size / 5 * 2 * ArchitectDrawingScale.fontCapRatio,
-      closeTo(1.35, 1e-7),
+      closeTo(3, 1e-7),
     );
   });
 
@@ -826,19 +755,14 @@ void main() {
             expect(actual.role, expected.role);
             expect(actual.sources, expected.sources);
             final pubModelSize = expected.size * denominator / 1000;
-            if (zoom <= uncappedZoom) {
-              expect(actual.size / zoom, closeTo(pubModelSize, 1e-7));
-              expect(
-                (actual.position / zoom -
-                        expected.position * (denominator / 1000))
-                    .distance,
-                lessThan(.001),
-                reason: '${actual.role}: ${actual.text}',
-              );
-            } else {
-              // At deep zoom, dynamic working-view cap keeps labels from covering walls/rooms.
-              expect(actual.size / zoom, lessThanOrEqualTo(pubModelSize + 1e-7));
-            }
+            expect(actual.size / zoom, closeTo(pubModelSize, 1e-7));
+            expect(
+              (actual.position / zoom -
+                      expected.position * (denominator / 1000))
+                  .distance,
+              lessThan(.001),
+              reason: '${actual.role}: ${actual.text}',
+            );
           }
         }
       },
@@ -885,7 +809,7 @@ void main() {
       expect(lines.length, greaterThanOrEqualTo(3));
       expect(
         (rows[1].line.$1.dy - rows[0].line.$1.dy).abs(),
-        closeTo(1.1, 1e-9),
+        closeTo(.5866666667, 1e-9),
       );
     },
   );
@@ -976,7 +900,7 @@ void main() {
           document: preview.document,
           viewKey: preview.viewKey,
         ),
-        closeTo(1.1, 1e-9),
+        closeTo(.5866666667, 1e-9),
       );
       expect(tester.takeException(), isNull);
     },

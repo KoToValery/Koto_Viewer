@@ -116,7 +116,7 @@ void main() {
     expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, 100), 1.7);
     expect(
       d.textMm('plan:s', 'z', ArchitectAnnotationRole.roomName, 50),
-      closeTo(1.6, 1e-10),
+      closeTo(2.5, 1e-10),
     );
   });
   test(
@@ -146,13 +146,13 @@ void main() {
       expect(stamp50, hasLength(3));
       expect(stamp100, hasLength(3));
       for (final t in stamp50) {
-        expect(t.size * ArchitectDrawingScale.fontCapRatio, closeTo(1.6, 1e-8));
+        expect(t.size * ArchitectDrawingScale.fontCapRatio, closeTo(2.5, 1e-8));
         expect(t.size, closeTo(stamp50.first.size, 1e-8));
       }
       for (final t in stamp100) {
         expect(
           t.size * ArchitectDrawingScale.fontCapRatio,
-          inExclusiveRange(0, 1.5 + 1e-8),
+          closeTo(2.5, 1e-8),
         );
         expect(t.size, closeTo(stamp100.first.size, 1e-8));
       }
@@ -161,7 +161,7 @@ void main() {
           .whereType<ArchitectVectorText>()
           .map((e) => e.text)
           .join(' ');
-      expect(text, contains('допълнителни'));
+      expect(text.replaceAll(RegExp(r'\s+'), ''), contains('допълнителни'));
       expect(text, isNot(contains('…')));
       final tableLines = label50
           .where(
@@ -284,7 +284,7 @@ void main() {
       expect(
         table.every(
           (t) =>
-              (t.size * ArchitectDrawingScale.fontCapRatio - 1.9).abs() < 1e-8,
+              (t.size * ArchitectDrawingScale.fontCapRatio - 2.5).abs() < 1e-8,
         ),
         isTrue,
       );
@@ -302,7 +302,7 @@ void main() {
       );
       expect(
         const ArchitectDrawingScale(50).modelToPaper(bounds(10).height),
-        lessThan(25),
+        lessThan(35),
       );
     },
   );
@@ -851,9 +851,9 @@ void main() {
           find.byKey(const ValueKey('architect-layout-fonts-save')),
         );
         await tester.pumpAndSettle();
-        expect(controller.project.document.profileMm['75/area'], 1.4);
+        expect(controller.project.document.profileMm['75/area'], 2.4);
         expect(controller.project.document.profileMm['100/area'], isNull);
-        expect(controller.project.document.profileMm['100/axis'], closeTo(3.1, 1e-6));
+        expect(controller.project.document.profileMm['100/axis'], closeTo(5.1, 1e-6));
         expect(tester.takeException(), isNull);
       },
     );

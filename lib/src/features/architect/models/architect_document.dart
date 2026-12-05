@@ -149,120 +149,19 @@ class ArchitectDrawingScale {
   double paperToModel(double mm) => mm * denominator / 1000;
   String get ratio => '1:$denominator';
 
-  /// Default paper capital-letter height (mm) per annotation role and scale.
-  /// Plan texts remain compact to preserve space, while grid axes, section
-  /// cut markers and layout titles stand out larger.
+  /// Default paper capital-letter heights in millimetres at every scale.
   static double defaultMmFor(ArchitectAnnotationRole role, int denominator) =>
       switch (role) {
-        ArchitectAnnotationRole.axis || ArchitectAnnotationRole.section =>
-          denominator <= 10
-              ? 3.6
-              : denominator <= 20
-              ? 3.5
-              : denominator <= 50
-              ? 3.4
-              : denominator <= 200
-              ? 3.0
-              : denominator <= 250
-              ? 3.2
-              : denominator <= 500
-              ? 3.5
-              : 3.6,
-        ArchitectAnnotationRole.title =>
-          denominator <= 10
-              ? 3.8
-              : denominator <= 20
-              ? 3.6
-              : denominator <= 50
-              ? 3.5
-              : denominator <= 200
-              ? 3.2
-              : denominator <= 250
-              ? 3.4
-              : denominator <= 500
-              ? 3.6
-              : 3.8,
-        ArchitectAnnotationRole.roomName || ArchitectAnnotationRole.area =>
-          denominator <= 5
-              ? 2.0
-              : denominator <= 10
-              ? 1.9
-              : denominator <= 20
-              ? 1.8
-              : denominator <= 50
-              ? 1.6
-              : denominator <= 200
-              ? 1.5
-              : denominator <= 250
-              ? 1.8
-              : denominator <= 500
-              ? 2.2
-              : 2.3,
-        ArchitectAnnotationRole.opening =>
-          denominator <= 10
-              ? 2.2
-              : denominator <= 20
-              ? 2.1
-              : denominator <= 50
-              ? 2.0
-              : denominator <= 200
-              ? 1.5
-              : denominator <= 250
-              ? 1.6
-              : 1.8,
-        ArchitectAnnotationRole.dimension =>
-          denominator <= 10
-              ? 2.5
-              : denominator <= 20
-              ? 2.4
-              : denominator <= 50
-              ? 2.3
-              : denominator <= 200
-              ? 1.6
-              : denominator <= 250
-              ? 1.9
-              : denominator <= 500
-              ? 2.4
-              : 2.5,
-        ArchitectAnnotationRole.site => 1.35,
-        ArchitectAnnotationRole.siteAxis => 1.25,
-        ArchitectAnnotationRole.projectLevel => 1.35,
-        ArchitectAnnotationRole.contourLevel => 1.1,
-        ArchitectAnnotationRole.leaderNote => defaultMmFor(
-          ArchitectAnnotationRole.ordinary,
-          denominator,
-        ),
-        ArchitectAnnotationRole.ordinary =>
-          denominator <= 10
-              ? 2.2
-              : denominator <= 20
-              ? 2.0
-              : denominator <= 50
-              ? 1.9
-              : denominator <= 200
-              ? 1.6
-              : denominator <= 250
-              ? 1.8
-              : denominator <= 500
-              ? 2.2
-              : 2.3,
-        ArchitectAnnotationRole.table =>
-          denominator <= 10
-              ? 2.1
-              : denominator <= 20
-              ? 2.0
-              : denominator <= 50
-              ? 1.9
-              : denominator <= 200
-              ? 1.7
-              : denominator <= 250
-              ? 1.8
-              : denominator <= 500
-              ? 2.1
-              : 2.2,
-        ArchitectAnnotationRole.symbol =>
-          denominator >= 1000 ? 1.8 : 2.0,
+        ArchitectAnnotationRole.axis ||
+        ArchitectAnnotationRole.siteAxis ||
+        ArchitectAnnotationRole.section => 5,
+        ArchitectAnnotationRole.table ||
+        ArchitectAnnotationRole.roomName ||
+        ArchitectAnnotationRole.area => tableTextMm,
+        _ => 3,
       };
+
+  static const tableTextMm = 2.5;
 
   double get defaultTextMm =>
       defaultMmFor(ArchitectAnnotationRole.dimension, denominator);
@@ -468,7 +367,7 @@ class ArchitectTitleItem {
     required this.rect,
     this.field = ArchitectTitleField.text,
     this.text = '',
-    this.textMm = 2.2,
+    this.textMm = ArchitectDrawingScale.tableTextMm,
     this.border = true,
     this.caption = false,
     this.emphasis = false,
@@ -488,7 +387,7 @@ class ArchitectTitleItem {
     rect: _rect(j['rect']),
     field: ArchitectTitleField.values.byName(j['field'] as String),
     text: j['text'] as String? ?? '',
-    textMm: _number(j['textMm'], 2.2),
+    textMm: _number(j['textMm'], ArchitectDrawingScale.tableTextMm),
     border: j['border'] != false,
     caption: j['caption'] == true,
     emphasis: j['emphasis'] == true,
@@ -512,7 +411,6 @@ class ArchitectSheetTemplate {
         id: 'project',
         rect: Rect.fromLTWH(0, 0, 180, 10),
         field: ArchitectTitleField.project,
-        textMm: 3.3,
       ),
       ArchitectTitleItem(
         id: 'drawing',

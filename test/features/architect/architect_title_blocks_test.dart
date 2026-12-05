@@ -137,6 +137,12 @@ void main() {
             l,
           ).operations.whereType<ArchitectVectorText>().toList();
           expect(text.every((e) => e.role == 'sheet-title-block'), isTrue);
+          for (final line in text) {
+            expect(
+              line.size * ArchitectDrawingScale.fontCapRatio,
+              closeTo(2.5, 1e-8),
+            );
+          }
           expect(text.map((e) => e.text), contains(_dossier.objectName));
           final content = text.map((e) => e.text).join(' ');
           expect(content, isNot(contains(_dossier.clientEmail)));

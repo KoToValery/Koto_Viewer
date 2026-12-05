@@ -27,7 +27,8 @@
 `roomStampBounds` and `drawZones` share stamp placement. The workspace uses
 the bounds to select the zone, open its context menu, and capture stamp drags.
 The renderer uses the saved offset or the live drag position. A missing offset
-uses automatic placement.
+uses automatic placement. Stamp size follows the drawing's annotation scale
+and can extend beyond the zone contour.
 
 `scheduleTables` computes bounds for the saved layouts and the two placement
 previews. `baseOrigin` arranges all groups from the placement point.

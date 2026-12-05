@@ -245,28 +245,22 @@ class ArchitectSheetLayout {
     final value = fieldValue(p, s, item, l, chineseCaptions: chineseCaptions);
     final caption = label.isEmpty
         ? null
-        : textPainter(label, 1.4, width, color: const Color(0xFF414141));
+        : textPainter(
+            label,
+            ArchitectDrawingScale.tableTextMm,
+            width,
+            color: const Color(0xFF414141),
+          );
     final available = item.rect.height - 2 - (caption?.height ?? 0);
-    ArchitectTextPainter? body;
-    if (value.isNotEmpty) {
-      final caps = <double>{
-        item.textMm,
-        if (item.caption && item.textMm > 1.7) ...[
-          math.max(1.7, item.textMm * .85),
-          1.7,
-        ],
-      };
-      for (final cap in caps) {
-        body = textPainter(
-          value,
-          cap,
-          width,
-          bold: item.emphasis,
-          color: Colors.black,
-        );
-        if (body.height <= available) break;
-      }
-    }
+    final body = value.isEmpty
+        ? null
+        : textPainter(
+            value,
+            item.textMm,
+            width,
+            bold: item.emphasis,
+            color: Colors.black,
+          );
     final overflow =
         (caption != null || body != null) &&
         (width <= 0 || (body?.height ?? 0) > available);
@@ -289,6 +283,7 @@ class ArchitectSheetLayout {
             ? 'ArchitectNotoSC'
             : 'ArchitectNoto',
         fontSize: capMm / ArchitectDrawingScale.fontCapRatio,
+        height: 1,
         fontWeight: bold ? FontWeight.bold : FontWeight.normal,
         color: color,
       ),
@@ -296,12 +291,17 @@ class ArchitectSheetLayout {
     textDirection: TextDirection.ltr,
   )..layout(maxWidth: math.max(.1, width));
 
+  static ArchitectAnnotationRole titleRole(ArchitectSavedDrawing drawing) =>
+      drawing.kind == ArchitectDrawingKind.plan
+      ? ArchitectAnnotationRole.title
+      : ArchitectAnnotationRole.section;
+
   static double titleHeight(String title, double width, {double? mm}) =>
       textPainter(
         title,
         mm ??
             ArchitectDrawingScale.defaultMmFor(
-              ArchitectAnnotationRole.title,
+              ArchitectAnnotationRole.section,
               100,
             ),
         width,
@@ -377,7 +377,7 @@ class ArchitectSheetLayout {
             : p.document.textMm(
                 source.sourceKey,
                 '',
-                ArchitectAnnotationRole.title,
+                titleRole(source),
                 place.scale,
               ),
       );

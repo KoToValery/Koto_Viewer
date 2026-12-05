@@ -120,10 +120,9 @@ class ArchitectSceneGeometry {
           .where(
             (zone) =>
                 intersects(zone.polygon) ||
-                (zone.stampOffset != null &&
-                    ArchitectZonePainterHelper.roomStampBounds(
-                      zone,
-                    ).overlaps(expanded)),
+                ArchitectZonePainterHelper.roomStampBounds(
+                  zone,
+                ).overlaps(expanded),
           )
           .toList(),
       columns: s.columns

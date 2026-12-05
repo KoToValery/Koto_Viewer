@@ -441,10 +441,10 @@ void main() {
   test(
     'Dimension text has requested paper sizes and scale survives save and geometry undo',
     () {
-      expect(ArchitectDimensionScale.scale50.textHeight, closeTo(.115, 1e-9));
-      expect(ArchitectDimensionScale.scale100.textHeight, closeTo(.16, 1e-9));
-      expect(ArchitectDimensionScale.scale5.textHeight, closeTo(.0125, 1e-9));
-      expect(ArchitectDimensionScale.scale1000.textHeight, closeTo(2.5, 1e-9));
+      expect(ArchitectDimensionScale.scale50.textHeight, closeTo(.15, 1e-9));
+      expect(ArchitectDimensionScale.scale100.textHeight, closeTo(.30, 1e-9));
+      expect(ArchitectDimensionScale.scale5.textHeight, closeTo(.015, 1e-9));
+      expect(ArchitectDimensionScale.scale1000.textHeight, closeTo(3, 1e-9));
       final s = scene();
       final model = editing.seeded(s.copyWith(dimensions: [chain(s)]));
       addTearDown(model.dispose);

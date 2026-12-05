@@ -860,8 +860,9 @@ class ArchitectWall {
         const [],
   );
 
+  /// Without a cut height, include every opening shown in the wall's plan.
   Path openingCutoutAt(
-    double heightAboveBase, {
+    double? heightAboveBase, {
     Set<String> suppressedOpeningIds = const {},
   }) {
     final path = Path();
@@ -873,7 +874,8 @@ class ArchitectWall {
           .where((o) => !suppressedOpeningIds.contains(o.id))
           .map((o) => (o.offsetRatio, o.width, o.sillHeight, o.height)),
     ]) {
-      if (heightAboveBase <= op.$3 || heightAboveBase >= op.$3 + op.$4) {
+      if (heightAboveBase != null &&
+          (heightAboveBase <= op.$3 || heightAboveBase >= op.$3 + op.$4)) {
         continue;
       }
       final center = centerPointAt(op.$1),
