@@ -20,7 +20,8 @@ enum ArchitectAnnotationRole {
   siteAxis,
   leaderNote,
   projectLevel,
-  contourLevel;
+  contourLevel,
+  ceiling;
 
   /// Canonical role categories exposed in layout typography settings.
   static const List<ArchitectAnnotationRole> editableRoles = [
@@ -34,6 +35,7 @@ enum ArchitectAnnotationRole {
     projectLevel,
     contourLevel,
     opening,
+    ceiling,
     site,
     ordinary,
     leaderNote,
@@ -676,6 +678,10 @@ class ArchitectDocument {
     // Older room stamps used the room-name size for their area as well.
     if (role == ArchitectAnnotationRole.area) {
       return textMm(view, element, ArchitectAnnotationRole.roomName, scale);
+    }
+    // Existing ceiling labels used the ordinary text size.
+    if (role == ArchitectAnnotationRole.ceiling) {
+      return textMm(view, element, ArchitectAnnotationRole.ordinary, scale);
     }
     if (role == ArchitectAnnotationRole.axis ||
         role == ArchitectAnnotationRole.section) {

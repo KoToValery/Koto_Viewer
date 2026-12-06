@@ -115,6 +115,7 @@ class _ArchitectCeilingPropertiesDialogState
   Widget build(BuildContext context) {
     final l = context.l10n;
     final colors = Theme.of(context).colorScheme;
+    const defaultClearHeight = ArchitectSuspendedCeiling.defaultClearHeight;
     final metrics = ArchitectCeilingGeometry.computeMetrics(
       widget.project,
       widget.project.activeStorey,
@@ -379,23 +380,20 @@ class _ArchitectCeilingPropertiesDialogState
                 },
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final h in [2.40, 2.55, 2.70, 3.00])
-                    ChoiceChip(
-                      label: Text('${h.toStringAsFixed(2)} m'),
-                      selected: ((_working.clearHeight - h).abs() < 0.005),
-                      onSelected: (_) {
-                        _clearHeightCtrl.text = formatArchitectNumericValue(
-                          h,
-                          decimals: 3,
-                        );
-                        _commitNumeric(clearHeight: h);
-                      },
-                    ),
-                ],
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ChoiceChip(
+                  label: Text('${defaultClearHeight.toStringAsFixed(2)} m'),
+                  selected:
+                      (_working.clearHeight - defaultClearHeight).abs() < 0.005,
+                  onSelected: (_) {
+                    _clearHeightCtrl.text = formatArchitectNumericValue(
+                      defaultClearHeight,
+                      decimals: 3,
+                    );
+                    _commitNumeric(clearHeight: defaultClearHeight);
+                  },
+                ),
               ),
             ],
             const SizedBox(height: 14),

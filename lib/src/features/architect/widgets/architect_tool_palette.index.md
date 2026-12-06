@@ -23,6 +23,8 @@ and `_buildBottomTools` below it. The rail and the catalog search share the
 category state and view filtering. `_selectCategory` changes the visible tools
 and ends incompatible drawing via Pan. Individual tool buttons invoke the
 workspace's existing tool callbacks. Phone tool buttons use localized tooltips.
+When `wallsReadOnly` is active, the quick bar and catalog omit wall, door and
+window editing tools.
 
 Site Plan opens in Select. `_buildSiteQuickBar` shows alignment, parcel,
 setback, CAD visibility when available, and terrain commands for a selected

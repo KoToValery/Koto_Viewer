@@ -3,6 +3,11 @@ import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../rendering/architect_2d_painter.dart' show ArchitectTool;
 
+bool architectToolEditsWalls(ArchitectTool tool) =>
+    tool == ArchitectTool.wall ||
+    tool == ArchitectTool.door ||
+    tool == ArchitectTool.window;
+
 enum ArchitectToolCategory {
   plan,
   build,
@@ -216,11 +221,13 @@ class ArchitectToolBrowser extends StatefulWidget {
   final ArchitectToolCategory category;
   final ArchitectTool activeTool;
   final bool drawingOnly;
+  final bool wallsReadOnly;
   const ArchitectToolBrowser({
     super.key,
     required this.category,
     required this.activeTool,
     this.drawingOnly = false,
+    this.wallsReadOnly = false,
   });
 
   @override
@@ -239,9 +246,13 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
     final current = categories.contains(widget.category)
         ? widget.category
         : ArchitectToolCategory.drawing;
+    Iterable<ArchitectTool> toolsFor(ArchitectToolCategory category) =>
+        category.tools.where(
+          (tool) => !widget.wallsReadOnly || !architectToolEditsWalls(tool),
+        );
     final matches = [
       for (final c in categories)
-        for (final t in c.tools)
+        for (final t in toolsFor(c))
           if (query.isEmpty ||
               '${t.presentation(l).$2} ${c.label(l)}'.toLowerCase().contains(
                 query.trim().toLowerCase(),
@@ -343,7 +354,7 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
-                                              c.tools
+                                              toolsFor(c)
                                                   .map(
                                                     (t) => t.presentation(l).$2,
                                                   )
@@ -385,7 +396,7 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final t in query.isEmpty ? current.tools : matches)
+                        for (final t in query.isEmpty ? toolsFor(current) : matches)
                           OutlinedButton.icon(
                             key: ValueKey('architect-catalog-tool-${t.name}'),
                             style: OutlinedButton.styleFrom(

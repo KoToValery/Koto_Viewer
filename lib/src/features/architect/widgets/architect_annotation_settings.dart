@@ -23,6 +23,7 @@ String architectAnnotationRoleLabel(
   ArchitectAnnotationRole.projectLevel => l.architectAnnotationProjectLevels,
   ArchitectAnnotationRole.contourLevel => l.architectAnnotationContourLevels,
   ArchitectAnnotationRole.opening => l.architectAnnotationOpening,
+  ArchitectAnnotationRole.ceiling => l.architectCategoryCeilings,
   ArchitectAnnotationRole.site => l.architectAnnotationSite,
   ArchitectAnnotationRole.ordinary => l.architectAnnotationOrdinary,
   ArchitectAnnotationRole.leaderNote => l.architectAnnotationLeaderNotes,

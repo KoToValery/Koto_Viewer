@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import '../../bim_editing/commands/bim_edit_history.dart';
 import '../models/architect_project.dart';
 import '../models/architect_view_drawing.dart';
+import '../models/architect_wall.dart';
 import 'architect_command_controller.dart';
 
 enum ArchitectWorkspaceView { plan, elevation, section }
@@ -34,6 +36,41 @@ class ArchitectWorkspaceViewController extends ChangeNotifier {
       isPlan &&
       planMode == ArchitectPlanMode.ceilingServices &&
       source.project.activeStorey.isBuildingStorey;
+
+  static final _wallAndOpeningIds = Expando<Set<String>>();
+
+  Set<String> get readOnlyWallIds {
+    if (!isCeilingPlan) return const {};
+    final walls = source.project.activeStorey.walls;
+    return _wallAndOpeningIds[walls] ??= Set.unmodifiable({
+      for (final wall in walls) ...[
+        wall.id,
+        for (final door in wall.doors) door.id,
+        for (final window in wall.windows) window.id,
+      ],
+    });
+  }
+
+  bool allowsEdit(ArchitectProject next) {
+    if (!isCeilingPlan || identical(source.project.storeys, next.storeys)) {
+      return true;
+    }
+    final currentWalls = {
+      for (final storey in source.project.storeys) storey.id: storey.walls,
+    };
+    for (final storey in next.storeys) {
+      final before = currentWalls.remove(storey.id) ?? const <ArchitectWall>[];
+      final after = storey.walls;
+      if (!listEquals(before, after) &&
+          !bimValuesEqual(
+            before.map((wall) => wall.toJson()).toList(),
+            after.map((wall) => wall.toJson()).toList(),
+          )) {
+        return false;
+      }
+    }
+    return currentWalls.values.every((walls) => walls.isEmpty);
+  }
   bool get hasView => isPlan || drawing != null;
   ArchitectViewDrawing? get drawing => switch (view) {
     ArchitectWorkspaceView.plan => null,
@@ -110,6 +147,7 @@ class ArchitectWorkspaceViewController extends ChangeNotifier {
     if (applyDraftingDefaults) {
       next = prepareCreation?.call(documentProject, next) ?? next;
     }
+    if (!allowsEdit(next)) return;
     if (!applyDraftingDefaults && (previewEdit?.call(next) ?? false)) return;
     if (isPlan) {
       source.commit(next);

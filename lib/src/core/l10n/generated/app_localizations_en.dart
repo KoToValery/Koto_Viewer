@@ -5311,8 +5311,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Move the edge parallel to itself, with both endpoints.';
 
   @override
+  String get architectEdgeMove => 'Move edge';
+
+  @override
   String get architectEdgePullHint =>
       'Pull the edge and retain its original corners.';
+
+  @override
+  String get architectEdgePull => 'Pull edge';
 
   @override
   String get dragDuplicateAction => 'Drag+';

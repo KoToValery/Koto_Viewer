@@ -5335,8 +5335,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Мести ръба успоредно, заедно с двата му края.';
 
   @override
+  String get architectEdgeMove => 'Мести ръб';
+
+  @override
   String get architectEdgePullHint =>
       'Изтегли ръба със запазване на старите върхове.';
+
+  @override
+  String get architectEdgePull => 'Изтегли ръб';
 
   @override
   String get dragDuplicateAction => 'Drag+';

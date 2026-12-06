@@ -416,6 +416,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment
 //   ↳ [SUB]        [TAG:POLYGON_ANGLE_LOCK] Temporary on-canvas contour angle constraint
 //   ↳ [SUB]        [TAG:SLAB_DRAFT_CONTROLS] Manual slab defaults and contour actions
+//   ↳ [SUB]        [TAG:CEILING_GRID_ORIGIN] Suspended ceiling drafting and grid placement
 //   ↳ [SUB]        [TAG:STATE_LIFECYCLE] Lifecycle: initState & dispose
 // [SEC-03-XFORM]   [TAG:XFORM_COORDS] Screen <-> Model Space & Snapping
 // [SEC-04-TOUCH]   [TAG:TOUCH_DOWN] _onPointerDown Input Dispatch
@@ -428,7 +429,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ZONE_TABLE_PLACEMENT] Placement preview and selection of room schedules
 // [SEC-06-WALLS]   [TAG:WALL_DRAFT] Wall Concept Drafting & Chain Grouping
 // [SEC-07-SPLIT]   [TAG:WALL_SPLIT] Wall Splitting, Cut Sessions & Clearances
-//   ↳ [SUB]        [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof edge input and single confirmation
+//   ↳ [SUB]        [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof and ceiling contour input and single confirmation
 // [SEC-08-FENEST]  [TAG:FENEST_RADIAL] Door/Window Placement & Radial Context Menus
 //   ↳ [SUB]        [TAG:ROOF_DIRECTION_ACTIONS] Selected roof direction actions
 //   ↳ [SUB]        [TAG:STAIR_FREEFORM] Free stair session, preview and atomic commit
@@ -1197,7 +1198,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _commands.execute(
         ToggleArchitectCeilingPlan(storeyId: activeId, enabled: true),
       );
-      _commands.setPlanMode(ArchitectPlanMode.ceilingServices);
+      _selectWorkspaceView(ArchitectWorkspaceView.plan, 'ceiling:$activeId');
       _saveBiMProjectIfAttached();
       return;
     }
@@ -1207,7 +1208,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _commands.execute(
         ToggleArchitectCeilingPlan(storeyId: activeId, enabled: false),
       );
-      _commands.setPlanMode(ArchitectPlanMode.floor);
+      _selectWorkspaceView(ArchitectWorkspaceView.plan, activeId);
       _saveBiMProjectIfAttached();
       return;
     }
@@ -2374,6 +2375,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return true;
   }
 
+  bool _isWallReference(String id) => _commands.readOnlyWallIds.contains(id);
+
+  Set<String> _selectionMembers(String id) =>
+      _commands.isPlan && _editingGroupId == null
+      ? _project.activeStorey.expandGroups({id})
+          .difference(_commands.readOnlyWallIds)
+      : {id};
+
   List<String> _touchHits(Offset point) {
     final hits = ArchitectSelectionCandidates.planHits(
       _project,
@@ -2384,6 +2393,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       drawingViewKey: _workspaceViewKey,
       allowed: (id) =>
           (_editingGroup == null || _editingGroup!.elementIds.contains(id)) &&
+          !_isWallReference(id) &&
           _isVisibleInPlanMode(id) &&
           (_acceptsAnySelection || _isElementAllowedForTool(id, _activeTool)),
     );
@@ -2416,9 +2426,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   bool _candidateSelected(String id) {
-    final members = _commands.isPlan && _editingGroupId == null
-        ? _project.activeStorey.expandGroups({id})
-        : {id};
+    final members = _selectionMembers(id);
     return members.every(_effectiveSelection.contains);
   }
 
@@ -2465,7 +2473,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final group = _editingGroup;
 
-    return group == null ? candidates : candidates.where(group.elementIds.contains).toList();
+    return candidates.where((id) =>
+        !_isWallReference(id) &&
+        (group == null || group.elementIds.contains(id))).toList();
 
   }
 
@@ -3967,7 +3977,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         hasUnderlay: _underlaysByStorey.isNotEmpty,
 
-        onWalls: _showWallTypes,
+          onWalls: _commands.isCeilingPlan ? null : _showWallTypes,
         onTypographyPreview: _previewTypography,
 
         settings: ArchitectWorkspaceSettings(
@@ -7338,6 +7348,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _viewDraft = null;
 
+    _pickingCeilingOrigin = false;
     _placingDownpipe = false;
 
     _downpipeRoofId = null;
@@ -7460,6 +7471,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _landscapeTool.terrainMode != ArchitectTerrainDraftMode.boundaryRect;
 
   bool get _blocksElementPickOrContextMenu =>
+      _pickingCeilingOrigin ||
       _landscapeTool.isDrafting ||
       (_isDrawingFlatPad && !_selectionContextActive) ||
       _landscapeTool.isPickingContour(_activeTool.name) ||
@@ -7478,6 +7490,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _changeTool(ArchitectTool tool, {bool toggle = true}) {
+    if (_commands.isCeilingPlan && architectToolEditsWalls(tool)) return;
     // Move is a transient selection operation; preserve the drawing tool and
     // selection instead of clearing them during a tool switch.
     if (tool == ArchitectTool.drag) {
@@ -7669,6 +7682,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _clearSelection() {
+    _pickingCeilingOrigin = false;
     _wallAngleUnlockedId = null;
     _discardGeometryCommand();
     _touchCandidates = null;
@@ -8736,16 +8750,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       relation: _selectionRelation,
       drawingViewKey: _workspaceViewKey,
     );
+    final readOnlyIds = _commands.readOnlyWallIds;
+    hits.removeAll(readOnlyIds);
     final editingGroup = _editingGroup;
     if (editingGroup != null) return hits.intersection(editingGroup.elementIds);
     if (_selectionRelation == ArchitectSelectionRelation.contained) {
       for (final group in _project.activeStorey.groups) {
-        if (!hits.containsAll(group.elementIds)) {
-          hits.removeAll(group.elementIds);
+        final members = group.elementIds.where((id) => !readOnlyIds.contains(id));
+        if (!hits.containsAll(members)) {
+          hits.removeAll(members);
         }
       }
     }
-    return _project.activeStorey.expandGroups(hits);
+    return _project.activeStorey.expandGroups(hits).difference(readOnlyIds);
   }
 
   ({bool active, Set<String> result, Set<String> added, Set<String> removed})
@@ -9201,6 +9218,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   bool _cancelWithEscape() {
+    if (_pickingCeilingOrigin) {
+      _setCeilingOriginPicking(false);
+      return true;
+    }
     if (_radialMenuScreenPosition != null) {
       setState(() => _radialMenuScreenPosition = null);
       return true;
@@ -9614,6 +9635,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _beginGeometryCommand(ArchitectRadialAction action) {
+    if (_pickingCeilingOrigin) _setCeilingOriginPicking(false);
     if (_commandPreview != null && !_commandReady && _commandAction == action) {
       return;
     }
@@ -9652,6 +9674,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _discardGeometryCommand();
       return true;
     }
+    if (!_commands.allowsEdit(next)) return true;
     next = _prepareGeometryPreview(next);
     session.stage(_commandContext, next);
     _commands.editPreview = next;
@@ -9894,7 +9917,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final group = _editingGroup;
 
-    return group != null ? raw.where(group.elementIds.contains).toSet() : _project.activeStorey.expandGroups(raw);
+    final members = group != null
+        ? raw.where(group.elementIds.contains).toSet()
+        : _project.activeStorey.expandGroups(raw);
+    return members.difference(_commands.readOnlyWallIds);
 
   }
 
@@ -10126,6 +10152,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     builder: (context, _) {
       final polygon = _editablePolygon;
       if (!_commands.isPlan || _printPreview || !_hatchOrSlabSelected ||
+          _selectedCeiling != null ||
           polygon == null || polygon.length < 3 || _polygonPull ||
           _radialMenuScreenPosition != null || _newPointTargetId != null ||
           _moveSelection || _mirrorActive || _splitActive || _offsetOptions != null ||
@@ -10475,10 +10502,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     onProperties: _showSlabDraftProperties,
   );
 
+  // --- SUBSECTION: [TAG:CEILING_GRID_ORIGIN] Suspended ceiling drafting and grid placement ---
   SuspendedCeilingType _ceilingType = SuspendedCeilingType.armstrong;
   bool _ceilingFromRoom = true;
   ArchitectSuspendedCeiling? _ceilingDraftTemplate;
   bool _pickingCeilingOrigin = false;
+
+  void _setCeilingOriginPicking(bool value) {
+    setState(() {
+      _pickingCeilingOrigin = value;
+      _placingWithHold = false;
+      _touchPosition = null;
+      _cursorModel = null;
+      _activeSnapLabel = null;
+      _activeMagneticGuides = const [];
+    });
+    _repaintPreview();
+  }
 
   ArchitectSuspendedCeiling? get _selectedCeiling {
     if (_effectiveSelection.length != 1) return null;
@@ -10496,15 +10536,50 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return ArchitectSuspendedCeiling(id: '', polygon: const [], type: _ceilingType);
   }
 
+  void _updateSelectedCeiling(ArchitectSuspendedCeiling ceiling) {
+    if (_pickingCeilingOrigin) _setCeilingOriginPicking(false);
+    _commands.execute(
+      UpdateArchitectCeiling(
+        storeyId: _project.activeStoreyId,
+        ceiling: ceiling,
+      ),
+    );
+    _saveBiMProjectIfAttached();
+  }
+
+  Future<void> _editSelectedCeilingHeight(ArchitectSuspendedCeiling ceiling) async {
+    final contextAtOpen = _commandContext;
+    final isClear = ceiling.elevationAnchor == CeilingElevationAnchor.clearHeight;
+    final unit = _project.units;
+    final value = isClear ? ceiling.clearHeight : ceiling.dropFromUpperSlab;
+    final picked = await BimNumericKeypad.showInputDialog(
+      context,
+      title: isClear
+          ? context.l10n.architectCeilingClearHeightLabel
+          : context.l10n.architectCeilingDropLabel,
+      initialText: formatArchitectNumericValue(unit.toUnit(value), decimals: 3),
+      unitLabel: unit.symbol,
+      decimals: 3,
+      min: unit.toUnit(isClear ? 1.0 : .02),
+      max: unit.toUnit(isClear ? 12.0 : 3.0),
+    );
+    if (!mounted || picked == null || _commandContext != contextAtOpen ||
+        _selectedCeiling?.id != ceiling.id) return;
+    final meters = unit.fromUnit(picked);
+    if ((meters - value).abs() < 1e-8) return;
+    _updateSelectedCeiling(
+      isClear ? ceiling.copyWith(clearHeight: meters)
+          : ceiling.copyWith(dropFromUpperSlab: meters),
+    );
+  }
+
   Widget _ceilingControl() {
-    final selected = _selectedCeiling;
     final tmpl = _baseCeilingTemplate();
     final draftHasPoints = _elementTool.slabDraftPoints.length >= 3;
     final previewPoly = draftHasPoints
         ? _elementTool.slabDraftPoints
         : const [Offset.zero, Offset(4, 0), Offset(4, 4), Offset(0, 4)];
     final inferredNoUpperSlab =
-        selected == null &&
         _ceilingDraftTemplate == null &&
         ArchitectCeilingGeometry.upperStoreyOf(
               _project,
@@ -10512,147 +10587,59 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ) ==
             null &&
         (_project.roofStorey?.slabs.isEmpty ?? true);
-    final sample =
-        selected ??
-        tmpl.copyWith(
-          type: _ceilingType,
-          elevationAnchor: inferredNoUpperSlab
-              ? CeilingElevationAnchor.clearHeight
-              : tmpl.elevationAnchor,
-          polygon: previewPoly,
-        );
+    final sample = tmpl.copyWith(
+      type: _ceilingType,
+      elevationAnchor: inferredNoUpperSlab
+          ? CeilingElevationAnchor.clearHeight
+          : tmpl.elevationAnchor,
+      polygon: previewPoly,
+    );
     final metrics = ArchitectCeilingGeometry.computeMetrics(
       _project,
       _project.activeStorey,
       sample,
     );
     return ArchitectCeilingDraftingBar(
-      type: selected?.type ?? _ceilingType,
+      type: _ceilingType,
       fromRoom: _ceilingFromRoom,
       elevationAnchor: sample.elevationAnchor,
       dropFromUpperSlab: sample.dropFromUpperSlab,
       clearHeight: sample.clearHeight,
       pointCount: _elementTool.slabDraftPoints.length,
       canFinish: ArchitectPolygonGeometry.valid(_elementTool.slabDraftPoints),
-      selected: selected,
       metrics: metrics,
-      pickingGridOrigin: _pickingCeilingOrigin,
-      onTypeChanged: (t) {
-        if (selected != null) {
-          final defaultThick = t == SuspendedCeilingType.armstrong
-              ? 0.015
-              : 0.0125;
-          _commands.execute(
-            UpdateArchitectCeiling(
-              storeyId: _project.activeStoreyId,
-              ceiling: selected.copyWith(type: t, panelThickness: defaultThick),
-            ),
-          );
-          _saveBiMProjectIfAttached();
-        } else {
-          setState(() {
-            _ceilingType = t;
-            _ceilingDraftTemplate = tmpl.copyWith(type: t);
-          });
-        }
-      },
+      onTypeChanged: (t) => setState(() {
+        _ceilingType = t;
+        _ceilingDraftTemplate = tmpl.copyWith(type: t);
+      }),
       onFromRoomChanged: (r) => setState(() {
         _ceilingFromRoom = r;
         _elementTool.cancelSlabDrafting();
       }),
-      onAnchorChanged: (anchor) {
-        if (selected != null) {
-          final next = anchor == CeilingElevationAnchor.clearHeight
-              ? selected.copyWith(
-                  elevationAnchor: anchor,
-                  clearHeight: metrics.clearHeight.clamp(1.20, 10.0),
-                )
-              : selected.copyWith(
-                  elevationAnchor: anchor,
-                  dropFromUpperSlab: metrics.effectiveDrop.clamp(0.05, 3.0),
-                );
-          _commands.execute(
-            UpdateArchitectCeiling(
-              storeyId: _project.activeStoreyId,
-              ceiling: next,
-            ),
-          );
-          _saveBiMProjectIfAttached();
-        } else {
-          setState(() {
-            _ceilingDraftTemplate = anchor == CeilingElevationAnchor.clearHeight
-                ? tmpl.copyWith(
-                    elevationAnchor: anchor,
-                    clearHeight: metrics.clearHeight.clamp(1.20, 10.0),
-                  )
-                : tmpl.copyWith(
-                    elevationAnchor: anchor,
-                    dropFromUpperSlab: metrics.effectiveDrop.clamp(0.05, 3.0),
-                  );
-          });
-        }
-      },
-      onDropChanged: (drop) {
-        if (selected != null) {
-          _commands.execute(
-            UpdateArchitectCeiling(
-              storeyId: _project.activeStoreyId,
-              ceiling: selected.copyWith(
-                elevationAnchor: CeilingElevationAnchor.fromUpperSlab,
-                dropFromUpperSlab: drop,
-              ),
-            ),
-          );
-          _saveBiMProjectIfAttached();
-        } else {
-          setState(() {
-            _ceilingDraftTemplate = tmpl.copyWith(
-              elevationAnchor: CeilingElevationAnchor.fromUpperSlab,
-              dropFromUpperSlab: drop,
-            );
-          });
-        }
-      },
-      onClearHeightChanged: (clearH) {
-        if (selected != null) {
-          _commands.execute(
-            UpdateArchitectCeiling(
-              storeyId: _project.activeStoreyId,
-              ceiling: selected.copyWith(
-                elevationAnchor: CeilingElevationAnchor.clearHeight,
-                clearHeight: clearH,
-              ),
-            ),
-          );
-          _saveBiMProjectIfAttached();
-        } else {
-          setState(() {
-            _ceilingDraftTemplate = tmpl.copyWith(
-              elevationAnchor: CeilingElevationAnchor.clearHeight,
-              clearHeight: clearH,
-            );
-          });
-        }
-      },
-      onProperties: () => _showCeilingProperties(selected),
-      onCenterGrid: selected == null
-          ? null
-          : () {
-              _pickingCeilingOrigin = false;
-              _commands.execute(
-                UpdateArchitectCeiling(
-                  storeyId: _project.activeStoreyId,
-                  ceiling: selected.copyWith(
-                    gridCentered: true,
-                    clearGridOrigin: true,
-                  ),
-                ),
+      onAnchorChanged: (anchor) => setState(() {
+        _ceilingDraftTemplate = anchor == CeilingElevationAnchor.clearHeight
+            ? tmpl.copyWith(
+                elevationAnchor: anchor,
+                clearHeight: metrics.clearHeight.clamp(1.20, 10.0),
+              )
+            : tmpl.copyWith(
+                elevationAnchor: anchor,
+                dropFromUpperSlab: metrics.effectiveDrop.clamp(0.05, 3.0),
               );
-              _saveBiMProjectIfAttached();
-            },
-      onTogglePickOrigin: selected == null
-          ? null
-          : () => setState(() => _pickingCeilingOrigin = !_pickingCeilingOrigin),
+      }),
+      onDropChanged: (drop) => setState(() {
+        _ceilingDraftTemplate = tmpl.copyWith(
+          elevationAnchor: CeilingElevationAnchor.fromUpperSlab,
+          dropFromUpperSlab: drop,
+        );
+      }),
+      onClearHeightChanged: (clearH) => setState(() {
+        _ceilingDraftTemplate = tmpl.copyWith(
+          elevationAnchor: CeilingElevationAnchor.clearHeight,
+          clearHeight: clearH,
+        );
+      }),
+      onProperties: _showCeilingProperties,
       onUndo: () => setState(() {
         if (_elementTool.slabDraftPoints.isNotEmpty) {
           _elementTool.slabDraftPoints.removeLast();
@@ -10713,6 +10700,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     ArchitectSuspendedCeiling? ceiling,
     ArchitectProject? modelProject,
   ]) {
+    if (_pickingCeilingOrigin) _setCeilingOriginPicking(false);
     final document = _modelCommands.project;
     final original = modelProject ?? _commands.documentProject;
     final isDefaults = ceiling == null;
@@ -11279,10 +11267,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_activeTool == ArchitectTool.select) {
       return [
         ..._project.activeStorey.beams.map(ArchitectLineEditing.beamSegment),
-        ..._project.activeStorey.walls,
+        if (!_commands.isCeilingPlan) ..._project.activeStorey.walls,
       ];
     }
-    return _project.activeStorey.walls;
+    return _commands.isCeilingPlan ? const [] : _project.activeStorey.walls;
   }
 
 
@@ -11659,7 +11647,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectWall? get _selectedWall {
 
-    if (_effectiveSelection.length > 1) return null;
+    if (_commands.isCeilingPlan || _effectiveSelection.length > 1) return null;
 
     if (_activeTool != ArchitectTool.select &&
 
@@ -11709,7 +11697,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   ArchitectWallOvershoot? get _activeOvershoot {
-    if (_is3DView || _commandPreview != null) return null;
+    if (_is3DView || _commands.isCeilingPlan || _commandPreview != null) return null;
     final all = ArchitectWallOvershootDetector.detectInStorey(
       _project.activeStorey, ignoredIds: _dismissedOvershoots,
     );
@@ -12692,6 +12680,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     if (_commandReviewOnly) return;
     _dismissTouchCandidates();
+    if (_pickingCeilingOrigin) {
+      _touchInput = event.kind == PointerDeviceKind.touch;
+      if (_draftOverlayContains(event.localPosition)) {
+        _draftCancelPointer = event.pointer;
+      }
+      return;
+    }
     if (_startUnderlayCrop(_screenToModel(event.localPosition))) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
@@ -12971,7 +12966,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _wallAttachSourceId != null ||
         _splitActive ||
         _cutOpeningTargetId != null ||
-        _pickingCeilingOrigin ||
         _placingDownpipe) {
       return;
     }
@@ -14081,7 +14075,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     if (!_canPlaceWithMarker) return;
 
-    if (_effectiveSelection.isNotEmpty &&
+    if (!_pickingCeilingOrigin &&
+        _effectiveSelection.isNotEmpty &&
 
         _wallCutIds.isEmpty &&
 
@@ -14125,30 +14120,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   bool get _canPlaceWithMarker =>
-      (_stairDraft == null || _stairDraft is ArchitectStairPerimeterDraft) && (_dragController.isActive ||
-          (_activeTool != ArchitectTool.select && _activeTool != ArchitectTool.pan && !_selectionContextActive) ||
-
-          _mirrorActive ||
-
-          _offsetOptions != null ||
-
-          _splitActive ||
-
-          _newPointTargetId != null) &&
-
-      !_wallDirectionLocked &&
-
-      !_pickingCeilingOrigin &&
-
-      _polygonEditId == null &&
-
-      _pendingShape == null &&
-
-      _wallJoinSourceId == null &&
-
-      _wallCutIds.isEmpty &&
-
-      _wallExtendId == null;
+      _pickingCeilingOrigin ||
+      ((_stairDraft == null || _stairDraft is ArchitectStairPerimeterDraft) &&
+          (_dragController.isActive ||
+              (_activeTool != ArchitectTool.select &&
+                  _activeTool != ArchitectTool.pan &&
+                  !_selectionContextActive) ||
+              _mirrorActive ||
+              _offsetOptions != null ||
+              _splitActive ||
+              _newPointTargetId != null) &&
+          !_wallDirectionLocked &&
+          _polygonEditId == null &&
+          _pendingShape == null &&
+          _wallJoinSourceId == null &&
+          _wallCutIds.isEmpty &&
+          _wallExtendId == null);
 
 
 
@@ -14340,6 +14327,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_stairDraft case ArchitectStairPerimeterDraft chain) return chain.target;
 
     if (_dragController.isActive) return _dragController.currentPointModel;
+    if (_pickingCeilingOrigin) return _cursorModel;
 
     final raw = _cursorModel;
 
@@ -15300,6 +15288,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_pendingShape != null) return;
 
     final rawModel = _screenToModel(screenPosition);
+
+    if (_pickingCeilingOrigin) {
+      _updateMidpointReferences(rawModel);
+      _cursorModel = _snapElement(rawModel).point;
+      _repaintPreview();
+      return;
+    }
 
     // An active edit command takes priority over the adopted drawing tool.
     // Otherwise an idle Wall tool consumes movement before the point preview.
@@ -18432,6 +18427,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _handleTap(Offset rawModel) {
     if (_commandReviewOnly) return;
+    if (_pickingCeilingOrigin) {
+      final ceiling = _selectedCeiling;
+      if (ceiling != null) {
+        final snapped = _snapElement(rawModel).point;
+        _commands.execute(
+          UpdateArchitectCeiling(
+            storeyId: _project.activeStoreyId,
+            ceiling: ceiling.copyWith(gridOrigin: snapped, gridCentered: false),
+          ),
+        );
+        _saveBiMProjectIfAttached();
+        HapticFeedback.lightImpact();
+      }
+      _setCeilingOriginPicking(false);
+      return;
+    }
     if (_hasStagedZoneContour) {
       _selectPolygonEdge(rawModel);
       return;
@@ -18527,21 +18538,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _previewOffset(rawModel);
       setState(() => _offsetSidePlaced = true);
       _repaintPreview();
-      return;
-    }
-
-    if (_pickingCeilingOrigin && _selectedCeiling != null) {
-      final ceiling = _selectedCeiling!;
-      final snapped = _snapElement(rawModel).point;
-      _commands.execute(
-        UpdateArchitectCeiling(
-          storeyId: _project.activeStoreyId,
-          ceiling: ceiling.copyWith(gridOrigin: snapped, gridCentered: false),
-        ),
-      );
-      setState(() => _pickingCeilingOrigin = false);
-      _saveBiMProjectIfAttached();
-      HapticFeedback.lightImpact();
       return;
     }
 
@@ -23855,7 +23851,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
               ),
 
-            if (_polygonEditId != null)
+            if (_polygonEditId != null && _selectedCeiling == null)
 
               Positioned(
 
@@ -24161,8 +24157,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
-  // --- SUBSECTION: [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof edge input and single confirmation ---
-  void _applyRoofEdgeInput(ArchitectProject? candidate) {
+  // --- SUBSECTION: [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof and ceiling contour input and single confirmation ---
+  void _applyExactPolygonCandidate(ArchitectProject? candidate) {
     if (candidate != null) _commands.commit(candidate);
     if (_commandAction == ArchitectRadialAction.edit && _commandReady) {
       _confirmGeometryCommand();
@@ -24181,6 +24177,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final isRoofEdge =
         drag.edge && holeIndex == null &&
         source.activeStorey.roofs.any((r) => r.id == id);
+    final isCeiling = source.activeStorey.ceilings.any((c) => c.id == id);
     final previousEdge = _polygonSelectedEdge;
     final unit = source.units;
     // The initial preview uses exactly the value displayed by the keypad.
@@ -24257,9 +24254,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                     _polygonDisplacementLine = null;
                     final changed =
                         meters.abs() > ArchitectPolygonGeometry.epsilon;
-                    if (isRoofEdge) {
+                    if (isRoofEdge || isCeiling) {
                       try {
-                        _applyRoofEdgeInput(changed ? next : null);
+                        _applyExactPolygonCandidate(changed ? next : null);
                       } on ArgumentError {
                         candidate = null;
                         dialogSetState(() {});
@@ -24415,12 +24412,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ? _project.activeStorey.roofs.where((r) => r.id == targetId).firstOrNull
         : null;
     final isRoofEdge = roof != null;
-    if (isRoofEdge &&
+    final isCeiling =
+        _project.activeStorey.ceilings.any((ceiling) => ceiling.id == targetId);
+    if ((isRoofEdge || isCeiling) &&
         _commandPreview != null &&
         _commandAction != ArchitectRadialAction.edit) {
       return;
     }
-    if (!isRoofEdge && !_zoneContourEditActive) {
+    if (!isRoofEdge && !isCeiling && !_zoneContourEditActive) {
       _beginGeometryCommand(ArchitectRadialAction.edit);
     }
 
@@ -24607,9 +24606,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   _elementMovePreview = null;
                   final changed =
                       displacement.abs() > ArchitectPolygonGeometry.epsilon;
-                  if (isRoofEdge) {
+                  if (isRoofEdge || isCeiling) {
                     try {
-                      _applyRoofEdgeInput(changed ? next : null);
+                      _applyExactPolygonCandidate(changed ? next : null);
                     } on ArgumentError {
                       candidate = null;
                       dialogSetState(() {});
@@ -25627,7 +25626,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       if (_activeTool.usesComponent && !_acceptsAnySelection) return null;
 
-      return _elementTool.hitTestElement(
+      return _elementTool.hitTestElements(
 
             _project.activeStorey,
 
@@ -25641,7 +25640,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             drawingViewKey: _workspaceViewKey,
 
-          ) ??
+          ).where((id) => !_isWallReference(id)).firstOrNull ??
 
           _axisTool
 
@@ -25676,6 +25675,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final storey = _project.activeStorey;
     final scopedStorey = _commands.isCeilingPlan
         ? storey.copyWith(
+            walls: const [],
             slabs: const [],
             zones: const [],
             floorDrains: const [],
@@ -29503,6 +29503,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     bool invalidateGesture = true, bool toggle = false, bool direct = false,
     bool fromZoneAnnotation = false,
   }) {
+    if (_isWallReference(id)) return false;
     if (_zoneContourEditActive) _discardGeometryCommand();
     if (id == 'underlay_cad' || id.startsWith('underlay_cad:')) {
       _cancelActiveDrags();
@@ -29606,10 +29607,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _draftEnd = null;
 
+      final members = _selectionMembers(id);
       if (_explicitSelectionOperation) {
         final current=Set<String>.of(_effectiveSelection);
-        final members=_commands.isPlan && _editingGroupId==null
-            ? _project.activeStorey.expandGroups({id}) : {id};
         _selectionIds..clear()..addAll(ArchitectMarqueeTool.combine(current,members,_selectionOperation),
           );
       } else if (shouldMulti) {
@@ -29623,10 +29623,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _selectionIds.add(_selectedZoneId!);
 
         }
-
-        final members = _commands.isPlan && _editingGroupId == null
-
-          ? _project.activeStorey.expandGroups({id}) : {id};
 
         if (toggle && members.every(_selectionIds.contains)) {
 
@@ -29644,8 +29640,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           ..clear()
 
-          ..addAll(_commands.isPlan && _editingGroupId == null ? _project.activeStorey.expandGroups({id}) : {id},
-          );
+          ..addAll(members);
 
       }
 
@@ -30565,7 +30560,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _showWallTypes() {
-
+    if (_commands.isCeilingPlan) return;
     showDialog<void>(
 
       context: context,
@@ -31443,6 +31438,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _startEdgeCurvingSession(String id, [int? segmentIndex]) {
+    if (_pickingCeilingOrigin) _setCeilingOriginPicking(false);
     final storey = _project.activeStorey;
     final wall = storey.walls.where((w) => w.id == id).firstOrNull;
     if (wall != null) {
@@ -31739,6 +31735,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final accepted = result;
     if (accepted == null) {
       _cancelCurvingEdgeSession();
+      return;
+    }
+    if (source.activeStorey.ceilings.any((ceiling) => ceiling.id == id)) {
+      _curvingEdgeBulge = accepted.arcBulge;
+      _commitCurvingEdgeSession();
+      if (_commandAction == ArchitectRadialAction.edit && _commandReady) {
+        _confirmGeometryCommand();
+      }
       return;
     }
     setState(() {
@@ -34428,6 +34432,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _openFindAndSelectDialog() {
+    if (_commands.isCeilingPlan) return;
     showArchitectFindAndSelectDialog(
       context: context,
       project: _modelCommands.project,
@@ -35834,6 +35839,113 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         segmentIds.length == 1 &&
         _selectedLinearElement?.isCurved == false;
     final actions = <ArchitectSelectionAction>[];
+    final ceiling = _selectedCeiling;
+    if (ceiling != null) {
+      final isClear = ceiling.elevationAnchor == CeilingElevationAnchor.clearHeight;
+      final isArmstrong = ceiling.type == SuspendedCeilingType.armstrong;
+      actions.addAll([
+        action(
+          'ceiling-edit-height',
+          isClear ? l.architectCeilingClearHeight : l.architectCeilingDropLabel,
+          Icons.height_rounded,
+          () => _editSelectedCeilingHeight(ceiling),
+          primary: true,
+        ),
+        action(
+          'ceiling-change-type',
+          isArmstrong ? l.architectCeilingGypsum : l.architectCeilingArmstrong,
+          Icons.grid_on,
+          () => _updateSelectedCeiling(
+            ceiling.copyWith(
+              type: isArmstrong
+                  ? SuspendedCeilingType.gypsumBoard
+                  : SuspendedCeilingType.armstrong,
+              panelThickness: isArmstrong ? .0125 : .015,
+            ),
+          ),
+        ),
+        action(
+          'ceiling-change-anchor',
+          isClear
+              ? l.architectCeilingAnchorUpperSlab
+              : l.architectCeilingAnchorClearHeight,
+          Icons.swap_vert,
+          () {
+            final metrics = ArchitectCeilingGeometry.computeMetrics(
+              _project, storey, ceiling,
+            );
+            _updateSelectedCeiling(
+              isClear
+                  ? ceiling.copyWith(
+                      elevationAnchor: CeilingElevationAnchor.fromUpperSlab,
+                      dropFromUpperSlab: metrics.effectiveDrop.clamp(.05, 3.0),
+                    )
+                  : ceiling.copyWith(
+                      elevationAnchor: CeilingElevationAnchor.clearHeight,
+                      clearHeight: metrics.clearHeight.clamp(1.0, 12.0),
+                    ),
+            );
+          },
+        ),
+        if (isArmstrong) ...[
+          action(
+            'ceiling-pick-origin',
+            l.architectCeilingPickOrigin,
+            Icons.gps_fixed_rounded,
+            () => _setCeilingOriginPicking(!_pickingCeilingOrigin),
+            primary: true,
+            color: _pickingCeilingOrigin ? accent : null,
+          ),
+          action(
+            'ceiling-center-grid',
+            l.architectCeilingCenterGrid,
+            Icons.center_focus_strong,
+            () => _updateSelectedCeiling(
+              ceiling.copyWith(gridCentered: true, clearGridOrigin: true),
+            ),
+          ),
+        ],
+        if (_polygonEditId == ceiling.id) ...[
+          action(
+            'polygon-edge-offset',
+            l.architectZoneOffset,
+            Icons.swap_vert,
+            () {
+              if (_pickingCeilingOrigin) _setCeilingOriginPicking(false);
+              _editPolygonDistance(null);
+            },
+            tooltip: l.architectOffsetContourHint,
+          ),
+          action(
+            'polygon-edge-move',
+            l.architectEdgeMove,
+            Icons.open_with,
+            () => setState(() => _polygonPull = false),
+            tooltip: l.architectEdgeMoveHint,
+            color: !_polygonPull ? accent : null,
+          ),
+          action(
+            'polygon-edge-pull',
+            l.architectEdgePull,
+            Icons.open_in_full,
+            () => setState(() => _polygonPull = true),
+            tooltip: l.architectEdgePullHint,
+            color: _polygonPull ? accent : null,
+          ),
+          action(
+            'ceiling-contour-angles',
+            _polygonAnglesLocked
+                ? l.architectPolygonAngleFree
+                : l.architectPolygonAngleLocked,
+            _polygonAnglesLocked ? Icons.lock_open : Icons.lock_outline,
+            () => setState(() => _polygonAnglesLocked = !_polygonAnglesLocked),
+            tooltip: _polygonAnglesLocked
+                ? l.architectPolygonAngleUnlockHelp
+                : l.architectPolygonAngleLockHelp,
+          ),
+        ],
+      ]);
+    }
     final path=_selectedPolyline;
     if(path!=null) {
       actions.add(action('architect-polyline-toggle',path.isClosedPolyline?l.architectPolylineOpen:l.architectPolylineClose,Icons.polyline,(){
@@ -36095,16 +36207,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           ),
         );
       }
-      actions.add(
-        action(
-          'architect-find-and-select',
-          l.architectFindAndSelect,
-          Icons.filter_alt_outlined,
-          _openFindAndSelectDialog,
-          color: accent,
-          tooltip: l.architectFindAndSelectHelp,
-        ),
-      );
+      if (!_commands.isCeilingPlan) {
+        actions.add(
+          action(
+            'architect-find-and-select',
+            l.architectFindAndSelect,
+            Icons.filter_alt_outlined,
+            _openFindAndSelectDialog,
+            color: accent,
+            tooltip: l.architectFindAndSelectHelp,
+          ),
+        );
+      }
     }
 
     if (!generic || !_selectionHasAutoZones) {
@@ -37825,6 +37939,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       zonePresets: _zonePresets,
 
       drawingOnly: !_commands.isPlan,
+      wallsReadOnly: _commands.isCeilingPlan,
 
       sitePlan: _commands.isPlan && _project.activeStorey.isSite,
       selectedSiteUnderlay: _hasSelectedSiteUnderlay,
@@ -37842,7 +37957,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       interactionMode: _interactionMode,
       selectionTool: _selectionDrawingTool ?? _quickDrawingTool,
       onSelectAll: _effectiveSelection.isEmpty ? null : _selectSimilarElements,
-      onFindAndSelect: _openFindAndSelectDialog,
+      onFindAndSelect: _commands.isCeilingPlan ? null : _openFindAndSelectDialog,
       onDrawSelection: _startDrawingFromSelection,
 
       onToolChanged: _changeTool,
@@ -37913,7 +38028,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       onWallTypeSelected: _selectWallType,
 
       onCreateWallVariant: _createWallVariant,
-      onManageWallTypes: _showWallTypes,
+      onManageWallTypes: _commands.isCeilingPlan ? null : _showWallTypes,
       onDeleteWallType: _deleteWallType,
       wallProjectId: _project.id,
       wallUnit: _project.units,
@@ -42695,6 +42810,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         holdToEdit:
 
+            !_pickingCeilingOrigin &&
             _stairDraft == null && !_dragController.isActive && _duplicateMove == null &&
 
             _offsetOptions == null &&
@@ -42737,7 +42853,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             : null,
 
-        onSecondaryTap: _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null
+        onSecondaryTap: !_pickingCeilingOrigin && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null
             ? _onViewportSecondaryTap : null,
         onContextHold: _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
 
@@ -43012,7 +43128,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                       final type = _snapTypeForLabel(_activeSnapLabel);
 
-                      final lastAnchor =
+                      final lastAnchor = _pickingCeilingOrigin ? null :
                           (_stairDraft is ArchitectStairPerimeterDraft ?
                             (_stairDraft as ArchitectStairPerimeterDraft).anchor : null) ?? _draftStart ??
 
@@ -43125,6 +43241,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         target != null &&
                         !_placingWithHold &&
                         (_activeSnapLabel != null ||
+                            _pickingCeilingOrigin ||
                             _spotDragOriginal != null ||
                             _activeTool == ArchitectTool.level ||
                             _activeTool == ArchitectTool.dimension ||
@@ -43254,7 +43371,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             Positioned.fill(child: _buildDraftCancel()),
 
-            if (!_dragController.isActive && !_mirrorReview && !_showSelectionControl && _touchCandidates == null && _newPointTargetId == null) Positioned(
+            if (!_pickingCeilingOrigin && !_dragController.isActive && !_mirrorReview && !_showSelectionControl && _touchCandidates == null && _newPointTargetId == null) Positioned(
 
               left: 12,
 
@@ -43801,18 +43918,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_activeTool == ArchitectTool.slab && _effectiveSelection.isEmpty && _cutOpeningTargetId == null)
         Positioned(top: 8, left: 8, child: _slabControl()),
 
-      if ((_activeTool == ArchitectTool.ceiling || _selectedCeiling != null) &&
-          _effectiveSelection.length <= 1 &&
+      if (_activeTool == ArchitectTool.ceiling &&
+          _effectiveSelection.isEmpty &&
           _cutOpeningTargetId == null)
         Positioned(
-          top: _polygonEditId != null && _commandPreview == null ? 60 : 8,
+          top: 8,
           left: 8,
           child: _ceilingControl(),
         ),
 
       if (_pickingCeilingOrigin && _selectedCeiling != null)
         Positioned(
-          top: _polygonEditId != null && _commandPreview == null ? 112 : 60,
+          top: 8,
           left: 8,
           child: IgnorePointer(
             child: ArchitectCanvasHint(

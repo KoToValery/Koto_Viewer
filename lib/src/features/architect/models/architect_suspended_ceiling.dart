@@ -59,6 +59,8 @@ enum CeilingElevationAnchor {
 /// or at a fixed clear height above the finished floor (e.g. directly under a
 /// sloped roof or in a free/atrium space).
 class ArchitectSuspendedCeiling {
+  static const defaultClearHeight = 2.55;
+
   final String id;
   final SuspendedCeilingType type;
   final List<Offset> polygon;
@@ -116,7 +118,7 @@ class ArchitectSuspendedCeiling {
     this.holes = const [],
     this.elevationAnchor = CeilingElevationAnchor.fromUpperSlab,
     this.dropFromUpperSlab = 0.25,
-    this.clearHeight = 2.55,
+    this.clearHeight = defaultClearHeight,
     double? panelThickness,
     this.gridSystemHeight = 0.04,
     this.hasInsulation = false,
@@ -250,7 +252,7 @@ class ArchitectSuspendedCeiling {
       'elevationAnchor': elevationAnchor.name,
     'dropFromUpperSlab': dropFromUpperSlab,
     if (elevationAnchor == CeilingElevationAnchor.clearHeight ||
-        (clearHeight - 2.55).abs() > 1e-6)
+        (clearHeight - defaultClearHeight).abs() > 1e-6)
       'clearHeight': clearHeight,
     'panelThickness': panelThickness,
     'gridSystemHeight': gridSystemHeight,
@@ -301,7 +303,8 @@ class ArchitectSuspendedCeiling {
       ),
       dropFromUpperSlab:
           (json['dropFromUpperSlab'] as num?)?.toDouble() ?? 0.25,
-      clearHeight: (json['clearHeight'] as num?)?.toDouble() ?? 2.55,
+      clearHeight:
+          (json['clearHeight'] as num?)?.toDouble() ?? defaultClearHeight,
       panelThickness: (json['panelThickness'] as num?)?.toDouble(),
       gridSystemHeight: (json['gridSystemHeight'] as num?)?.toDouble() ?? 0.04,
       hasInsulation: json['hasInsulation'] as bool? ?? false,

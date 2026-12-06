@@ -9359,11 +9359,23 @@ abstract class AppLocalizations {
   /// **'Move the edge parallel to itself, with both endpoints.'**
   String get architectEdgeMoveHint;
 
+  /// No description provided for @architectEdgeMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move edge'**
+  String get architectEdgeMove;
+
   /// No description provided for @architectEdgePullHint.
   ///
   /// In en, this message translates to:
   /// **'Pull the edge and retain its original corners.'**
   String get architectEdgePullHint;
+
+  /// No description provided for @architectEdgePull.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull edge'**
+  String get architectEdgePull;
 
   /// No description provided for @dragDuplicateAction.
   ///

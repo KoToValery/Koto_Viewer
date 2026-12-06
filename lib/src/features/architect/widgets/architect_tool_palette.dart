@@ -78,6 +78,7 @@ class ArchitectToolPalette extends StatefulWidget {
   final bool openingSettingsOnly;
   final ArchitectTool activeTool;
   final bool drawingOnly;
+  final bool wallsReadOnly;
   final bool sitePlan;
   final bool selectedSiteUnderlay;
   final ValueChanged<ArchitectSiteAction>? onSiteAction;
@@ -235,6 +236,7 @@ class ArchitectToolPalette extends StatefulWidget {
     this.zonePresets = const ArchitectZonePresets(),
     required this.activeTool,
     this.drawingOnly = false,
+    this.wallsReadOnly = false,
     this.sitePlan = false,
     this.selectedSiteUnderlay = false,
     this.onSiteAction,
@@ -395,6 +397,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           category: category,
           activeTool: activeTool,
           drawingOnly: widget.drawingOnly,
+          wallsReadOnly: widget.wallsReadOnly,
         ),
       ),
     );
@@ -900,7 +903,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                                   ..._buildStairShapeButtons(context)
                                 else if (category !=
                                     ArchitectToolCategory.selection)
-                                  for (final tool in category.tools) ...[
+                                  for (final tool in category.tools.where(
+                                    (tool) => !widget.wallsReadOnly ||
+                                        !architectToolEditsWalls(tool),
+                                  )) ...[
                                     _buildToolButton(
                                       tool: tool,
                                       icon: tool.presentation(l10n).$1,

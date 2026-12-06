@@ -166,7 +166,7 @@ class ArchitectCeilingPainterHelper {
           final text = lines.join('\n');
           final tp = ArchitectTextPainter(
             elementId: ceiling.id,
-            role: ArchitectAnnotationRole.ordinary,
+            role: ArchitectAnnotationRole.ceiling,
             modelScale: ArchitectPaperStyle.annotationScale,
             text: TextSpan(
               text: text,

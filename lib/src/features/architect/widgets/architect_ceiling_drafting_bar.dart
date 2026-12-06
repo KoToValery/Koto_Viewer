@@ -6,7 +6,7 @@ import '../models/architect_project.dart';
 import '../services/architect_ceiling_geometry.dart';
 
 /// Compact horizontally-scrollable toolbar for drafting a suspended ceiling
-/// (Room auto-detect or Polygon) and quick-editing a selected ceiling.
+/// (Room auto-detect or Polygon).
 class ArchitectCeilingDraftingBar extends StatelessWidget {
   final SuspendedCeilingType type;
   final bool fromRoom;
@@ -15,17 +15,13 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
   final double clearHeight;
   final int pointCount;
   final bool canFinish;
-  final ArchitectSuspendedCeiling? selected;
   final CeilingElevationMetrics? metrics;
-  final bool pickingGridOrigin;
   final ValueChanged<SuspendedCeilingType> onTypeChanged;
   final ValueChanged<bool> onFromRoomChanged;
   final ValueChanged<CeilingElevationAnchor>? onAnchorChanged;
   final ValueChanged<double> onDropChanged;
   final ValueChanged<double>? onClearHeightChanged;
   final VoidCallback onProperties;
-  final VoidCallback? onCenterGrid;
-  final VoidCallback? onTogglePickOrigin;
   final VoidCallback? onUndo;
   final VoidCallback? onFinish;
   final VoidCallback? onCancel;
@@ -36,20 +32,16 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
     required this.fromRoom,
     this.elevationAnchor = CeilingElevationAnchor.fromUpperSlab,
     required this.dropFromUpperSlab,
-    this.clearHeight = 2.55,
+    this.clearHeight = ArchitectSuspendedCeiling.defaultClearHeight,
     this.pointCount = 0,
     this.canFinish = false,
-    this.selected,
     this.metrics,
-    this.pickingGridOrigin = false,
     required this.onTypeChanged,
     required this.onFromRoomChanged,
     this.onAnchorChanged,
     required this.onDropChanged,
     this.onClearHeightChanged,
     required this.onProperties,
-    this.onCenterGrid,
-    this.onTogglePickOrigin,
     this.onUndo,
     this.onFinish,
     this.onCancel,
@@ -143,17 +135,11 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final screen = MediaQuery.sizeOf(context).width;
-    final effectiveType = selected?.type ?? type;
-    final effectiveAnchor = selected?.elevationAnchor ?? elevationAnchor;
-    final effectiveDrop = selected?.dropFromUpperSlab ?? dropFromUpperSlab;
-    final effectiveClear =
-        metrics?.clearHeight ?? selected?.clearHeight ?? clearHeight;
-    final dropCm = (effectiveDrop * 100).round();
-    final isClearMode = effectiveAnchor == CeilingElevationAnchor.clearHeight;
+    final effectiveClear = metrics?.clearHeight ?? clearHeight;
+    final dropCm = (dropFromUpperSlab * 100).round();
+    final isClearMode = elevationAnchor == CeilingElevationAnchor.clearHeight;
     final clearText = isClearMode
-        ? (metrics != null && !metrics!.isFreeSpace
-              ? 'H=${effectiveClear.toStringAsFixed(2)}m'
-              : 'H=${effectiveClear.toStringAsFixed(2)}m')
+        ? 'H=${effectiveClear.toStringAsFixed(2)}m'
         : (metrics == null
               ? 'Δh=${dropCm}cm'
               : 'Δh=${dropCm}cm · H=${effectiveClear.toStringAsFixed(2)}m');
@@ -206,40 +192,38 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
                       ),
                     ),
                   ],
-                  selected: {effectiveType},
+                  selected: {type},
                   onSelectionChanged: (s) => onTypeChanged(s.first),
                 ),
-                if (selected == null) ...[
-                  const SizedBox(width: 6),
-                  SegmentedButton<bool>(
-                    key: const ValueKey('ceiling-mode-toggle'),
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 8),
+                const SizedBox(width: 6),
+                SegmentedButton<bool>(
+                  key: const ValueKey('ceiling-mode-toggle'),
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
+                  segments: [
+                    ButtonSegment(
+                      value: true,
+                      label: Text(
+                        l.architectCeilingModeRoom,
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
-                    segments: [
-                      ButtonSegment(
-                        value: true,
-                        label: Text(
-                          l.architectCeilingModeRoom,
-                          style: const TextStyle(fontSize: 12),
-                        ),
+                    ButtonSegment(
+                      value: false,
+                      label: Text(
+                        l.architectCeilingModePolygon,
+                        style: const TextStyle(fontSize: 12),
                       ),
-                      ButtonSegment(
-                        value: false,
-                        label: Text(
-                          l.architectCeilingModePolygon,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
-                    selected: {fromRoom},
-                    onSelectionChanged: (s) => onFromRoomChanged(s.first),
-                  ),
-                ],
+                    ),
+                  ],
+                  selected: {fromRoom},
+                  onSelectionChanged: (s) => onFromRoomChanged(s.first),
+                ),
                 const SizedBox(width: 4),
                 _stepper(
                   key: 'ceiling-drop-stepper',
@@ -261,48 +245,17 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
                       ? onClearHeightChanged?.call(
                           (effectiveClear - 0.05).clamp(1.20, 10.0),
                         )
-                      : onDropChanged((effectiveDrop - 0.05).clamp(0.05, 3.0)),
+                      : onDropChanged(
+                          (dropFromUpperSlab - 0.05).clamp(0.05, 3.0),
+                        ),
                   onPlus: () => isClearMode
                       ? onClearHeightChanged?.call(
                           (effectiveClear + 0.05).clamp(1.20, 10.0),
                         )
-                      : onDropChanged((effectiveDrop + 0.05).clamp(0.05, 3.0)),
+                      : onDropChanged(
+                          (dropFromUpperSlab + 0.05).clamp(0.05, 3.0),
+                        ),
                 ),
-                if (selected != null &&
-                    effectiveType == SuspendedCeilingType.armstrong) ...[
-                  IconButton(
-                    key: const ValueKey('ceiling-center-grid'),
-                    tooltip: l.architectCeilingCenterGrid,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 38,
-                      height: 38,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: onCenterGrid,
-                    icon: const AppIcon(
-                      AppIconId.alignCenter,
-                      size: 18,
-                      color: Colors.cyanAccent,
-                    ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('ceiling-pick-origin'),
-                    tooltip: l.architectCeilingPickOrigin,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 38,
-                      height: 38,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: onTogglePickOrigin,
-                    icon: Icon(
-                      Icons.gps_fixed_rounded,
-                      size: 18,
-                      color: pickingGridOrigin
-                          ? const Color(0xFFFFAB00)
-                          : Colors.white70,
-                    ),
-                  ),
-                ],
                 IconButton(
                   key: const ValueKey('ceiling-draft-properties'),
                   tooltip: l.architectProperties,
@@ -314,7 +267,7 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
                   onPressed: onProperties,
                   icon: const AppIcon(AppIconId.properties, size: 18),
                 ),
-                if (selected == null && !fromRoom && pointCount > 0) ...[
+                if (!fromRoom && pointCount > 0) ...[
                   IconButton(
                     key: const ValueKey('ceiling-draft-undo'),
                     tooltip: l.undoAction,

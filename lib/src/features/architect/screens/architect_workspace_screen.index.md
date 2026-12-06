@@ -74,6 +74,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:CAD_UNDERLAY_IMPORT] | Choose an underlay file, review CAD units or choose a PDF page, then publish |
 | [TAG:UNDERLAY_DRAG] | Underlay snap and repositioning |
 | [TAG:DRAG_TOOL] | Two-point drag and element relocation |
+| [TAG:CEILING_GRID_ORIGIN] | Armstrong grid origin aiming, snapping, and placement |
 | [TAG:STATE_LIFECYCLE] | Initialization, listeners, and disposal |
 | [TAG:XFORM_COORDS] | Screen/model transforms, snapping, and hit-test helpers |
 | [TAG:TOUCH_DOWN] | Pointer-down dispatch and tool start |
@@ -172,6 +173,17 @@ Stored survey data remains available to the terrain tools.
 `ArchitectWorkspaceViewBar` switches floor and ceiling via the Plan menu. The
 active building storey exposes its ceiling view even before adding a saved
 ceiling sub-plan. Both entries use `_selectWorkspaceView`.
+Ceilings & MEP treats walls and their hosted doors and windows as references.
+`_isWallReference`, `_selectionMembers` and `_marqueeHits` exclude them from
+selection while the painter, snaps and measurement still use the full storey.
+`ArchitectWorkspaceViewController.allowsEdit` guards previews and commits.
+
+The Armstrong grid origin in `[TAG:CEILING_GRID_ORIGIN]` uses the viewport's
+shared touch hold, offset pointer, and `_snapElement` preview/commit. The ceiling
+stays selected while aiming. Release updates it through `UpdateArchitectCeiling`.
+The shared bottom selection bar holds ceiling height, grid and contour actions.
+The top `_ceilingControl` only handles creation. Ceiling contour dimensions
+and offsets use `_applyExactPolygonCandidate` to commit from the keypad.
 
 `_manageWorkspaceViews(plan)` opens `ArchitectStoreysScreen` with the shared
 model controller. The manager returns its selected storey ID through the route;
