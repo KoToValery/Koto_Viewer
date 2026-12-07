@@ -41,6 +41,7 @@ class ArchitectDimensionLayout {
       dimension.id,
       ArchitectAnnotationRole.dimension,
       denominator,
+      placementMm: scope?.placementTextMm ?? const {},
     );
     final lines = dimension.customText?.split('\n').length ?? 1;
     return ArchitectDrawingScale(denominator).dimensionRowSpacing(height) *

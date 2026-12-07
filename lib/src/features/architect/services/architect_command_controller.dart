@@ -10,6 +10,7 @@ import '../../bim_editing/commands/bim_edit_history.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_transform_2d.dart';
 import 'architect_element_tool.dart';
+import 'architect_fenestration_marks.dart';
 import 'architect_offset.dart';
 import 'architect_room_detector.dart';
 import '../models/architect_column.dart';
@@ -3564,10 +3565,12 @@ class ArchitectCommandController
   static const historyLimit = 100;
   ArchitectCommandController(ArchitectProject project)
     : super(
-        ArchitectRoofPlacement.resolve(
-          ArchitectPanelSupports.resolve(
-            ArchitectSlabAssemblies.resolve(
-              ArchitectStairRules.resolve(project),
+        ArchitectFenestrationMarks.resolve(
+          ArchitectRoofPlacement.resolve(
+            ArchitectPanelSupports.resolve(
+              ArchitectSlabAssemblies.resolve(
+                ArchitectStairRules.resolve(project),
+              ),
             ),
           ),
         ),
@@ -3594,13 +3597,15 @@ class ArchitectCommandController
   void restore(ArchitectProject next) {
     exteriorReviewWallIds = const {};
     super.restore(
-      ArchitectRoofPlacement.resolve(ArchitectSlabAssemblies.resolve(next)),
+      ArchitectFenestrationMarks.resolve(
+        ArchitectRoofPlacement.resolve(ArchitectSlabAssemblies.resolve(next)),
+      ),
     );
   }
 
   @override
   void commit(ArchitectProject next) {
-    next = prepare(next);
+    next = ArchitectFenestrationMarks.resolve(prepare(next), previous: project);
     final oldWalls = {
       for (final s in project.storeys)
         for (final w in s.walls) w.id: w,

@@ -76,10 +76,7 @@ class ArchitectSheetLayout {
       for (final place in s.placements.where(
         (e) => e.id != excludePlacement && ArchitectSheetGeometry.valid(e),
       ))
-        occupiedPath(
-          place,
-          '${place.number}  ${_placementName(p, place, l)}  1:${place.scale}',
-        ).getBounds().inflate(gapMm),
+        _placementOccupancy(p, place, l).getBounds().inflate(gapMm),
     ];
     for (final occupied in used) {
       final next = <Rect>[];
@@ -126,7 +123,7 @@ class ArchitectSheetLayout {
     String? excludePlacement,
   }) => freeAreas(p, s, l, excludePlacement: excludePlacement).firstOrNull;
 
-  static String _placementName(
+  static Path _placementOccupancy(
     ArchitectProject p,
     ArchitectDrawingPlacement place,
     AppLocalizations l,
@@ -134,7 +131,12 @@ class ArchitectSheetLayout {
     final drawing = p.document.drawings
         .where((d) => d.id == place.drawingId)
         .firstOrNull;
-    return drawing == null ? '' : drawingName(drawing, l);
+    final name = drawing == null ? '' : drawingName(drawing, l);
+    return occupiedPath(
+      place,
+      '${place.number}  $name  1:${place.scale}',
+      mm: drawing == null ? null : placementTitleMm(p.document, drawing, place),
+    );
   }
 
   static Rect? titleRect(
@@ -296,6 +298,20 @@ class ArchitectSheetLayout {
       ? ArchitectAnnotationRole.title
       : ArchitectAnnotationRole.section;
 
+  static double placementTitleMm(
+    ArchitectDocument document,
+    ArchitectSavedDrawing drawing,
+    ArchitectDrawingPlacement place,
+  ) =>
+      place.textOverridesMm[ArchitectAnnotationRole.title.name] ??
+      document.textMm(
+        drawing.sourceKey,
+        '',
+        titleRole(drawing),
+        place.scale,
+        placementMm: place.textOverridesMm,
+      );
+
   static double titleHeight(String title, double width, {double? mm}) =>
       textPainter(
         title,
@@ -372,14 +388,7 @@ class ArchitectSheetLayout {
       final path = occupiedPath(
         place,
         title,
-        mm: source == null
-            ? null
-            : p.document.textMm(
-                source.sourceKey,
-                '',
-                titleRole(source),
-                place.scale,
-              ),
+        mm: source == null ? null : placementTitleMm(p.document, source, place),
       );
       if (!_contains(bounds, path.getBounds())) {
         messages.add(l.architectSheetOutside);
@@ -428,6 +437,7 @@ class ArchitectSheetLayout {
     Rect area,
     ArchitectVectorScene Function(int scale) build, {
     required String Function(int scale) title,
+    double? titlePaperMm,
   }) {
     if (!area.isFinite ||
         area.width <= gapMm ||
@@ -458,7 +468,9 @@ class ArchitectSheetLayout {
             ], true))
             .getBounds();
     for (var attempt = 0; attempt < 8; attempt++) {
-      titleMm = place.showTitle ? titleHeight(title(scale), area.width) : 0;
+      titleMm = place.showTitle
+          ? titleHeight(title(scale), area.width, mm: titlePaperMm)
+          : 0;
       if (titleMm + gapMm >= area.height) throw ArchitectSheetFitException();
       scene = sceneAt(scale);
       final bounds = rotatedBounds(scene);
@@ -477,13 +489,15 @@ class ArchitectSheetLayout {
     }
     scene = sceneAt(scale);
     final bounds = rotatedBounds(scene);
-    titleMm = place.showTitle ? titleHeight(title(scale), area.width) : 0;
+    titleMm = place.showTitle
+        ? titleHeight(title(scale), area.width, mm: titlePaperMm)
+        : 0;
     if (bounds.width + gapMm > area.width + .01 ||
         bounds.height + gapMm + titleMm > area.height + .01) {
       throw ArchitectSheetFitException();
     }
     final titleWidth = place.showTitle
-        ? textPainter(title(scale), 2.2, double.infinity).width
+        ? textPainter(title(scale), titlePaperMm ?? 2.2, double.infinity).width
         : 0.0;
     final width = math.max(
       bounds.width + gapMm,

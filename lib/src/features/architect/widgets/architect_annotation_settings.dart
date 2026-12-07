@@ -32,23 +32,26 @@ String architectAnnotationRoleLabel(
   ArchitectAnnotationRole.symbol => l.architectAnnotationSymbol,
 };
 
-/// Paper text heights shared by Main Settings and Layout.
+/// Paper text heights with optional inheritance from a placed drawing's source.
 class ArchitectTypographyProfilePanel extends StatelessWidget {
   final Map<String, double> profileMm;
   final ValueChanged<Map<String, double>> onChanged;
+  final double Function(ArchitectAnnotationRole, Map<String, double>)?
+  resolveMm;
 
   const ArchitectTypographyProfilePanel({
     super.key,
     required this.profileMm,
     required this.onChanged,
+    this.resolveMm,
   });
 
   Map<String, double> get _profile =>
       ArchitectDocument(profileMm: profileMm).commonProfileMm;
 
-  double _valueFor(ArchitectAnnotationRole role) => ArchitectDocument(
-    profileMm: profileMm,
-  ).textMm('', '', role, 100);
+  double _valueFor(ArchitectAnnotationRole role, Map<String, double> sizes) =>
+      resolveMm?.call(role, sizes) ??
+      ArchitectDocument(profileMm: sizes).textMm('', '', role, 100);
 
   bool _isCustom(ArchitectAnnotationRole role) =>
       _profile.containsKey(role.name);
@@ -57,9 +60,7 @@ class ArchitectTypographyProfilePanel extends StatelessWidget {
     final rounded = (value.clamp(0.5, 20.0) * 100).round() / 100;
     final key = role.name;
     final next = Map<String, double>.of(_profile)..remove(key);
-    final inherited = ArchitectDocument(
-      profileMm: next,
-    ).textMm('', '', role, 100);
+    final inherited = _valueFor(role, next);
     onChanged(
       (rounded - inherited).abs() >= 1e-4 ? {...next, key: rounded} : next,
     );
@@ -76,7 +77,7 @@ class ArchitectTypographyProfilePanel extends StatelessWidget {
     String label,
   ) async {
     final controller = TextEditingController(
-      text: _valueFor(role).toStringAsFixed(2),
+      text: _valueFor(role, _profile).toStringAsFixed(2),
     );
     await openArchitectNumericKeypad(
       context: context,
@@ -102,7 +103,7 @@ class ArchitectTypographyProfilePanel extends StatelessWidget {
         for (final role in ArchitectAnnotationRole.editableRoles) ...[
           Builder(
             builder: (context) {
-              final value = _valueFor(role);
+              final value = _valueFor(role, _profile);
               final custom = _isCustom(role);
               final roleLabel = architectAnnotationRoleLabel(l, role);
               return Padding(

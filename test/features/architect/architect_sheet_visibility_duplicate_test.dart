@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/services/architect_sheet_composer.dart';
 import 'package:kotoview/src/features/architect/services/architect_sheet_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_sheet_layout.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_sheet_viewport.dart';
@@ -29,9 +31,10 @@ const _place = ArchitectDrawingPlacement(
 
 Future<ArchitectCommandController> _pumpScreen(
   WidgetTester tester,
-  List<ArchitectDrawingPlacement> placements,
-) async {
-  await tester.binding.setSurfaceSize(const Size(1000, 800));
+  List<ArchitectDrawingPlacement> placements, {
+  Size size = const Size(1000, 800),
+}) async {
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final controller = ArchitectCommandController(
     publication.fixture().copyWith(
@@ -90,6 +93,101 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
           ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
         .load();
+  });
+
+  testWidgets('Placement text is local, persistent and independent of scale', (
+    tester,
+  ) async {
+    final first = _place.copyWith(
+      frame: const Rect.fromLTWH(20, 20, 160, 120),
+      anchor: Offset.zero,
+      showTitle: true,
+    );
+    final sibling = first.copyWith(
+      id: 'sibling',
+      frame: const Rect.fromLTWH(200, 20, 160, 120),
+    );
+    final controller = await _pumpScreen(
+      tester,
+      [first, sibling],
+      size: const Size(390, 740),
+    );
+    final scenes = <Object, ArchitectVectorScene>{};
+    List<ArchitectDrawingPlacement> placements() =>
+        controller.project.document.sheets.single.placements;
+    double roomHeight(ArchitectDrawingPlacement place) {
+      final scene = ArchitectSheetComposer.placementContent(
+        controller.project,
+        place,
+        l,
+        drawingScenes: scenes,
+        sourceCoordinates: true,
+      );
+      final roomText = scene.operations
+          .whereType<ArchitectVectorText>()
+          .firstWhere(
+            (text) => text.role == 'roomName' && text.sources.contains('z'),
+          );
+      return roomText.size * ArchitectDrawingScale.fontCapRatio;
+    }
+
+    await _select(tester, first.frame.center);
+    await tester.tap(find.byTooltip(l.architectSheetEdit));
+    await tester.pumpAndSettle();
+    await _press(tester, 'architect-sheet-placement-text');
+    await _press(tester, 'architect-font-inc-roomName');
+    await _press(tester, 'architect-font-inc-title');
+    await tester.tap(find.text(l.architectSheetSave));
+    await tester.pumpAndSettle();
+
+    final adjusted = placements().first;
+    expect(adjusted.textOverridesMm, {'roomName': 2.6, 'title': 3.1});
+    expect(placements().last.textOverridesMm, isEmpty);
+    expect(controller.project.document.profileMm, isEmpty);
+    expect(roomHeight(adjusted), closeTo(2.6, 1e-8));
+    expect(roomHeight(placements().last), closeTo(2.5, 1e-8));
+    final paper = ArchitectSheetComposer.compose(
+      controller.project,
+      controller.project.document.sheets.single,
+      l,
+      drawingScenes: scenes,
+    );
+    final titles = paper.operations.whereType<ArchitectVectorText>().where(
+      (text) => text.role == 'title' && text.text.endsWith('1:100'),
+    );
+    expect(
+      titles.map((text) => text.size * ArchitectDrawingScale.fontCapRatio),
+      [closeTo(3.1, 1e-8), closeTo(3, 1e-8)],
+    );
+
+    await _press(tester, 'architect-sheet-scale');
+    await tester.enterText(
+      find.byKey(const ValueKey('architect-sheet-scale-input')),
+      '50',
+    );
+    await tester.tap(find.text(l.architectSheetSave));
+    await tester.pumpAndSettle();
+    final scaled = placements().first;
+    expect(scaled.scale, 50);
+    expect(roomHeight(scaled), closeTo(2.6, 1e-8));
+    expect(
+      ArchitectDrawingPlacement.fromJson(scaled.toJson()).textOverridesMm,
+      adjusted.textOverridesMm,
+    );
+
+    await tester.tap(find.byTooltip(l.architectSheetEdit));
+    await tester.pumpAndSettle();
+    await _press(tester, 'architect-sheet-placement-text');
+    await _press(tester, 'architect-font-reset-roomName');
+    await tester.tap(find.text(l.architectSheetCancel));
+    await tester.pumpAndSettle();
+    expect(placements().first.textOverridesMm, adjusted.textOverridesMm);
+    expect(controller.undoCount, 2);
+    controller.undo();
+    controller.undo();
+    await tester.pumpAndSettle();
+    expect(placements().first.toJson(), first.toJson());
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

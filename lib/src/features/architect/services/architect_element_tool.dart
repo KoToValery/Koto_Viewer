@@ -12,6 +12,7 @@ import 'architect_spline_geometry.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'architect_element_id.dart';
+import 'architect_fenestration_marks.dart';
 import '../adapters/architect_element_adapters.dart';
 import '../models/architect_column.dart';
 import '../models/architect_elements.dart';
@@ -292,6 +293,7 @@ class ArchitectElementTool extends ChangeNotifier {
     required ArchitectStorey storey,
     required Offset point,
     bool magnetic = true,
+    Iterable<ArchitectWall>? existingWalls,
   }) {
     final placement = ArchitectOpeningPlacement.resolve(
       rawPoint: point,
@@ -311,6 +313,13 @@ class ArchitectElementTool extends ChangeNotifier {
       width: windowWidth,
       height: windowHeight,
       sillHeight: windowSill,
+      specId: ArchitectFenestrationMarks.windowPlacement(
+        walls: existingWalls ?? storey.walls,
+        host: targetWall,
+        width: windowWidth,
+        height: windowHeight,
+        sillHeight: windowSill,
+      ),
       uuid: 'UUID_$now',
       styleId: activeWindowStyle?.id,
       style: activeWindowStyle,

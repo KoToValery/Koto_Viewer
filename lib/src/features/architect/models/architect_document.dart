@@ -264,6 +264,9 @@ class ArchitectDrawingPlacement {
 
   /// Sheet-instance visibility layered over the saved drawing defaults.
   final Map<String, bool> visibilityOverrides;
+
+  /// Capital-letter heights in paper millimetres, keyed by annotation role.
+  final Map<String, double> textOverridesMm;
   const ArchitectDrawingPlacement({
     required this.id,
     required this.drawingId,
@@ -278,6 +281,7 @@ class ArchitectDrawingPlacement {
     this.crop,
     this.hiddenRegions = const [],
     this.visibilityOverrides = const {},
+    this.textOverridesMm = const {},
   });
   ArchitectDrawingPlacement copyWith({
     String? id,
@@ -294,6 +298,7 @@ class ArchitectDrawingPlacement {
     bool clearCrop = false,
     List<List<Offset>>? hiddenRegions,
     Map<String, bool>? visibilityOverrides,
+    Map<String, double>? textOverridesMm,
   }) => ArchitectDrawingPlacement(
     id: id ?? this.id,
     drawingId: drawingId ?? this.drawingId,
@@ -308,6 +313,7 @@ class ArchitectDrawingPlacement {
     crop: clearCrop ? null : crop ?? this.crop,
     hiddenRegions: hiddenRegions ?? this.hiddenRegions,
     visibilityOverrides: visibilityOverrides ?? this.visibilityOverrides,
+    textOverridesMm: textOverridesMm ?? this.textOverridesMm,
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -326,10 +332,12 @@ class ArchitectDrawingPlacement {
       'hiddenRegions': ArchitectMaskRegions.toJson(hiddenRegions),
     if (visibilityOverrides.isNotEmpty)
       'visibilityOverrides': visibilityOverrides,
+    if (textOverridesMm.isNotEmpty) 'textOverridesMm': textOverridesMm,
   };
   factory ArchitectDrawingPlacement.fromJson(Map j) {
     final rot = _number(j['rotation'], 0);
     final rawOrientation = j['orientation'] as String?;
+    final textSizes = j['textOverridesMm'];
     final orientation = rawOrientation != null
         ? ArchitectPlacementOrientation.values
             .where((e) => e.name == rawOrientation)
@@ -354,6 +362,14 @@ class ArchitectDrawingPlacement {
       visibilityOverrides: Map<String, bool>.from(
         j['visibilityOverrides'] as Map? ?? {},
       ),
+      textOverridesMm: textSizes is Map
+          ? Map.unmodifiable({
+              for (final role in ArchitectAnnotationRole.editableRoles)
+                if (textSizes[role.name] case final num value
+                    when value.isFinite && value >= 0.5 && value <= 20)
+                  role.name: value.toDouble(),
+            })
+          : const {},
     );
   }
 }
@@ -657,8 +673,11 @@ class ArchitectDocument {
     String view,
     String element,
     ArchitectAnnotationRole role,
-    int scale,
-  ) {
+    int scale, {
+    Map<String, double> placementMm = const {},
+  }) {
+    final placed = placementMm[role.name];
+    if (placed != null) return placed;
     final legacyRole = switch (role) {
       ArchitectAnnotationRole.leaderNote ||
       ArchitectAnnotationRole.projectLevel => ArchitectAnnotationRole.ordinary,
@@ -677,11 +696,23 @@ class ArchitectDocument {
     if (specific != null) return specific;
     // Older room stamps used the room-name size for their area as well.
     if (role == ArchitectAnnotationRole.area) {
-      return textMm(view, element, ArchitectAnnotationRole.roomName, scale);
+      return textMm(
+        view,
+        element,
+        ArchitectAnnotationRole.roomName,
+        scale,
+        placementMm: placementMm,
+      );
     }
     // Existing ceiling labels used the ordinary text size.
     if (role == ArchitectAnnotationRole.ceiling) {
-      return textMm(view, element, ArchitectAnnotationRole.ordinary, scale);
+      return textMm(
+        view,
+        element,
+        ArchitectAnnotationRole.ordinary,
+        scale,
+        placementMm: placementMm,
+      );
     }
     if (role == ArchitectAnnotationRole.axis ||
         role == ArchitectAnnotationRole.section) {

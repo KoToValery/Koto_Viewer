@@ -30,6 +30,7 @@ class ArchitectSheetComposer {
       l,
       sources: sources,
       viewRotationRad: viewRotationRad,
+      placementTextMm: place.textOverridesMm,
     );
     ArchitectVectorScene build() => ArchitectDrawingPublisher.build(
       p,
@@ -38,6 +39,7 @@ class ArchitectSheetComposer {
       l,
       sources: sources,
       viewRotationRad: viewRotationRad,
+      placementTextMm: place.textOverridesMm,
     );
     return drawingScenes?.putIfAbsent(key, build) ?? build();
   }
@@ -205,11 +207,10 @@ class ArchitectSheetComposer {
       if (place.showTitle) {
         final title =
             '${place.number}  ${drawingName(drawing, l)}  1:${place.scale}';
-        final titleCapMm = p.document.textMm(
-          drawing.sourceKey,
-          '',
-          ArchitectSheetLayout.titleRole(drawing),
-          place.scale,
+        final titleCapMm = ArchitectSheetLayout.placementTitleMm(
+          p.document,
+          drawing,
+          place,
         );
         final tp = ArchitectSheetLayout.textPainter(
           title,

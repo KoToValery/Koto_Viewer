@@ -133,6 +133,7 @@ class ArchitectDrawingPublisher {
     AppLocalizations l, {
     ArchitectPublicationSources sources = const ArchitectPublicationSources(),
     double viewRotationRad = 0.0,
+    Map<String, double> placementTextMm = const {},
   }) => jsonEncode([
     drawing.id,
     drawing.sourceKey,
@@ -142,6 +143,10 @@ class ArchitectDrawingPublisher {
     denominator,
     l.localeName,
     visibilityKey(drawing.visibility),
+    [
+      for (final key in (placementTextMm.keys.toList()..sort()))
+        [key, placementTextMm[key]],
+    ],
     Object.hashAll(
       sources.underlays.entries.map((e) => Object.hash(e.key, identityHashCode(e.value))),
     ),
@@ -208,6 +213,7 @@ class ArchitectDrawingPublisher {
     AppLocalizations l, {
     ArchitectPublicationSources sources = const ArchitectPublicationSources(),
     double viewRotationRad = 0.0,
+    Map<String, double> placementTextMm = const {},
   }) {
     if (denominator <= 0) throw ArgumentError.value(denominator, 'denominator');
     if (!hasSource(p, drawing)) {
@@ -219,6 +225,7 @@ class ArchitectDrawingPublisher {
       l,
       sources: sources,
       viewRotationRad: viewRotationRad,
+      placementTextMm: placementTextMm,
     );
     final cache = _cache[p] ??= {};
     if (cache.containsKey(key)) return cache[key]!;
@@ -232,6 +239,7 @@ class ArchitectDrawingPublisher {
       levelUnits: p.levelUnits,
       levelDecimals: p.levelDecimals,
       publication: true,
+      placementTextMm: placementTextMm,
       viewRotationRad: viewRotationRad,
     );
     final ids = <String>{};

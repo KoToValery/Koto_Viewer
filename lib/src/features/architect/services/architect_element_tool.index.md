@@ -116,6 +116,9 @@ the immutable layout with a new stair ID. `rotateElementById` delegates to
 - Local geometry: bulges, ellipse sweeps, wall reference sides/tilt, door swing, stair handedness, roof slope arrows, and decorative basis vectors must reflect with their control points. Polygon reversal also remaps edge bulges.
 - Associations: `ArchitectMirrorGeometry.dimensionReferences` rebinds copied witnesses to copied hosts, remaps polygon vertices/edges, reverses wall-face sides, and detaches a reflected dimension from untransformed hosts. `ArchitectDimensionChain.resolve` then uses the existing transaction preparation path.
 - History and persistence: the existing `ArchitectCommandController` transaction and workspace save path remain in use. `ArchitectStair`, `ArchitectCadPrimitive`, `ArchitectWall`, and decorative model JSON already store the transformed fields.
+
+`placeWindow` uses `ArchitectFenestrationMarks.windowPlacement` with the
+resolved host wall and the project walls supplied by the workspace.
 - Regression coverage: `architect_mirror_geometry_regression_test.dart` checks sampled curves, physical surfaces, handedness, dimensions, serialization, and undo/redo. `architect_mirror_elements_test.dart` checks snapping, preview, cancellation, and commit.
 
 ## Ellipse reference pattern

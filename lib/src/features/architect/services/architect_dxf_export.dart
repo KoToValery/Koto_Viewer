@@ -195,6 +195,7 @@ abstract final class ArchitectDxfExport {
           l,
           sources: sources,
           viewRotationRad: rotation,
+          placementTextMm: place.textOverridesMm,
         );
         final scene = scenes.putIfAbsent(
           key,
@@ -205,6 +206,7 @@ abstract final class ArchitectDxfExport {
             l,
             sources: sources,
             viewRotationRad: rotation,
+            placementTextMm: place.textOverridesMm,
           ),
         );
         final preparedEntities = await _prepare(

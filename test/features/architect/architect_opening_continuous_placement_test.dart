@@ -75,6 +75,110 @@ int windowCount(ArchitectCommandController model) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets(
+    'Opening marks use host thickness and follow wall edits through undo and redo',
+    (tester) async {
+      final model = seededController(
+        walls: [
+          for (final (id, y, thickness) in [
+            ('thin_a', -2.0, .12),
+            ('thick', 0.0, .25),
+            ('thin_b', 2.0, .12),
+          ])
+            ArchitectWall(
+              id: id,
+              startPoint: Offset(-4, y),
+              endPoint: Offset(4, y),
+              thickness: thickness,
+            ),
+        ],
+      );
+      addTearDown(model.dispose);
+      await openWorkspace(tester, model);
+
+      for (final (icon, x) in [
+        (Icons.meeting_room_rounded, -2.0),
+        (Icons.window_rounded, 2.0),
+      ]) {
+        await tool_ui.choose(tester, icon);
+        for (final y in [-2.0, 0.0, 2.0]) {
+          await tester.tapAt(screen(tester, Offset(x, y)));
+          await tester.pump(const Duration(milliseconds: 1600));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      List<(int?, String)> marks() => [
+        for (final wall in model.project.activeStorey.walls)
+          (
+            ArchitectDoor.extractBaseNumber(wall.doors.single.specId),
+            wall.windows.single.specId,
+          ),
+      ];
+
+      expect(marks(), [(1, 'W1'), (2, 'W2'), (1, 'W1')]);
+      final storey = model.project.activeStorey;
+      model.execute(
+        UpdateArchitectWall(
+          storeyId: storey.id,
+          wall: storey.walls.first.copyWith(thickness: .32),
+        ),
+      );
+      expect(marks(), [(3, 'W3'), (2, 'W2'), (1, 'W1')]);
+      model.undo();
+      expect(marks(), [(1, 'W1'), (2, 'W2'), (1, 'W1')]);
+      model.redo();
+      expect(marks(), [(3, 'W3'), (2, 'W2'), (1, 'W1')]);
+    },
+  );
+
+  test('Opening old projects splits duplicate marks across storeys', () {
+    ArchitectWall legacyWall(String id, double thickness) => ArchitectWall(
+      id: id,
+      startPoint: Offset.zero,
+      endPoint: const Offset(8, 0),
+      thickness: thickness,
+      doors: [
+        ArchitectDoor(
+          id: 'door_$id',
+          wallId: id,
+          offsetRatio: .25,
+          specId: "4'",
+          uuid: 'door_$id',
+        ),
+      ],
+      windows: [
+        ArchitectWindow(
+          id: 'window_$id',
+          wallId: id,
+          offsetRatio: .75,
+          uuid: 'window_$id',
+        ),
+      ],
+    );
+
+    final seed = seededController();
+    addTearDown(seed.dispose);
+    final legacy = seed.project.copyWith(
+      storeys: [
+        seed.project.activeStorey.copyWith(walls: [legacyWall('thin', .12)]),
+        ArchitectStorey(
+          id: 'upper',
+          name: 'Upper',
+          walls: [legacyWall('thick', .25)],
+        ),
+      ],
+    );
+    final model = ArchitectCommandController(
+      ArchitectProject.fromJson(legacy.toJson()),
+    );
+    addTearDown(model.dispose);
+    final walls = model.project.storeys.expand((storey) => storey.walls);
+    expect(walls.map((wall) => wall.doors.single.specId), ["4'", "5'"]);
+    expect(walls.map((wall) => wall.windows.single.specId), ['W1', 'W2']);
+    expect(model.canUndo, isFalse);
+  });
+
   group('ArchitectOpeningPlacement duplicate and overlap algorithms', () {
     test('detects when point or candidate overlaps existing doors and windows', () {
       final wall = ArchitectWall(

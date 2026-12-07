@@ -288,6 +288,7 @@ import '../rendering/architect_scene_geometry.dart';
 import '../services/architect_command_controller.dart';
 
 import '../services/architect_element_tool.dart';
+import '../services/architect_fenestration_marks.dart';
 
 import '../services/architect_stair_rules.dart';
 import '../services/architect_stair_handles.dart';
@@ -14215,6 +14216,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  Iterable<ArchitectWall> get _openingSpecWalls =>
+      _project.storeys.expand((storey) => storey.walls);
+
   ArchitectDoor? get _doorPreview {
 
     if (_activeTool != ArchitectTool.door) return null;
@@ -14229,9 +14233,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         FenestrationLibraryService.instance.activeDoorStyle;
 
-    final specId = ArchitectDoor.resolveSpecId(
+    final specId = ArchitectFenestrationMarks.doorPlacement(
 
-      existingDoors: _project.allDoors,
+      walls: _openingSpecWalls,
+
+      host: preview.wall,
 
       width: _doorWidth,
 
@@ -14307,7 +14313,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       sillHeight: _elementTool.windowSill,
 
-      specId: 'W',
+      specId: ArchitectFenestrationMarks.windowPlacement(
+        walls: _openingSpecWalls,
+        host: preview.wall,
+        width: _elementTool.windowWidth,
+        height: _elementTool.windowHeight,
+        sillHeight: _elementTool.windowSill,
+      ),
 
       uuid: 'preview_window',
 
@@ -19461,6 +19473,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           point: rawModel,
 
           magnetic: _magnetEnabled,
+
+          existingWalls: _openingSpecWalls,
 
         );
 
@@ -25381,9 +25395,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-    final specId = ArchitectDoor.resolveSpecId(
+    final specId = ArchitectFenestrationMarks.doorPlacement(
 
-      existingDoors: _project.allDoors,
+      walls: _openingSpecWalls,
+
+      host: targetWall,
 
       width: _doorWidth,
 

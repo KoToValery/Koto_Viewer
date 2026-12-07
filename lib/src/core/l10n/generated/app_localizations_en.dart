@@ -7807,6 +7807,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetText => 'Text';
 
   @override
+  String get architectSheetPlacementTextHint =>
+      'Set text heights in millimetres on paper for this drawing. Reset a size to use the project profile.';
+
+  @override
   String get architectSheetProject => 'Project';
 
   @override

@@ -30,7 +30,11 @@ setback dimensions and parcel area on Site Plan placements. In
 `[TAG:ARCH_SHEETS_BUILD_LAYOUT]`, the retained viewport uses
 `buildSourceContent` with the resolved rotation to keep paper labels upright.
 The typography dialog edits one project-wide paper height per annotation role.
-Placement scale determines model-to-paper conversion for the drawing geometry.
+`placementProperties` adds a Text tab with individual paper heights stored in
+`ArchitectDrawingPlacement.textOverridesMm`. Unset roles inherit the source's
+project settings. Fitting, preview, and export rebuild the source scene with
+the placement scale and text heights. The title uses the same size for
+viewport rendering, hit testing, and sheet layout.
 
 `[TAG:ARCH_SHEETS_TITLE_BLOCKS]` opens `ArchitectTitleBlockPicker` and
 `ArchitectProjectDossierDialog`. These dialogs follow `sheetProperties`:

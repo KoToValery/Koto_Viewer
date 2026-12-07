@@ -132,7 +132,7 @@ class ArchitectDoor {
     );
   }
 
-  /// Size key matching width, height, and sill height within millimeter precision.
+  /// Size key matching width, height, and sill height at centimetre precision.
   static String sizeKey({
     required double width,
     required double height,
@@ -152,7 +152,7 @@ class ArchitectDoor {
   }
 
   /// Resolves the parametric door ID for a door specification against existing doors.
-  /// Doors of identical dimensions (width, height, sillHeight) share the same base number.
+  /// Doors with the same dimensions and an eligible host share a base number.
   /// Left-hand doors append a prime (') symbol to the base number.
   static String resolveSpecId({
     required Iterable<ArchitectDoor> existingDoors,
@@ -161,6 +161,7 @@ class ArchitectDoor {
     required double sillHeight,
     required bool isHingeLeft,
     bool openInward = true,
+    bool Function(ArchitectDoor)? canReuse,
   }) {
     final targetKey = sizeKey(
       width: width,
@@ -181,7 +182,9 @@ class ArchitectDoor {
           height: door.height,
           sillHeight: door.sillHeight,
         );
-        if (dKey == targetKey && matchedBase == null) {
+        if (dKey == targetKey &&
+            matchedBase == null &&
+            (canReuse?.call(door) ?? true)) {
           matchedBase = base;
         }
       }

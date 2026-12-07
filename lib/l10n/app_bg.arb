@@ -2553,6 +2553,7 @@
   "architectSheetField": "Поле",
   "architectSheetBorder": "Рамка",
   "architectSheetText": "Текст",
+  "architectSheetPlacementTextHint": "Задайте височините на текста в милиметри на листа за този чертеж. Възстановете размер, за да използвате профила на проекта.",
   "architectSheetProject": "Проект",
   "architectSheetDrawing": "Чертеж",
   "architectPrintPreview": "Преглед за печат",

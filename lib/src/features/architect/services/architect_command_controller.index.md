@@ -27,6 +27,10 @@ selected-object movement and two-point Drag therefore share history/persistence.
 | Multi-storey & landscape | `CopyArchitectElementsAcrossStoreys`, `UpdateArchitectLandscapeProject` (`[TAG:CMD_LANDSCAPE]`) | Cross-storey copy and landscape project updates |
 | Controller stack | `ArchitectCommandController` | Undo/redo stack management (`undo()`, `redo()`) |
 
+`ArchitectCommandController` runs `ArchitectFenestrationMarks.resolve` at
+construction, restore and commit. A wall change and any resulting mark split
+are recorded together in history.
+
 ## Ellipse placement
 
 `PlaceArchitectCadPrimitive.apply` delegates radius/rotation validation to

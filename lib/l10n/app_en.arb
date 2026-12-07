@@ -4835,6 +4835,8 @@
   "architectSheetField": "Field",
   "architectSheetBorder": "Border",
   "architectSheetText": "Text",
+  "architectSheetPlacementTextHint": "Set text heights in millimetres on paper for this drawing. Reset a size to use the project profile.",
+  "@architectSheetPlacementTextHint": { "description": "Help tooltip for text sizes on an individual placed drawing" },
   "architectSheetProject": "Project",
   "architectSheetDrawing": "Drawing",
   "architectPrintPreview": "Print preview",

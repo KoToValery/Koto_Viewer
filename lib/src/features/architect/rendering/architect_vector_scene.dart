@@ -31,6 +31,7 @@ class ArchitectTextScope {
   final BimDistanceUnit levelUnits;
   final int levelDecimals;
   final bool publication;
+  final Map<String, double> placementTextMm;
   /// Active clockwise rotation (radians) of the enclosing viewport or sheet
   /// placement. Used to counter-rotate view-upright BIM labels and keep
   /// line-aligned dimensions ISO-readable.
@@ -45,11 +46,18 @@ class ArchitectTextScope {
     this.levelUnits = BimDistanceUnit.meters,
     this.levelDecimals = 2,
     this.publication = false,
+    this.placementTextMm = const {},
     this.viewRotationRad = 0.0,
   });
   T run<T>(T Function() body) => runZoned(body, zoneValues: {_key: this});
   double height(String id, ArchitectAnnotationRole role) {
-    final mm = document.textMm(view, id, role, denominator);
+    final mm = document.textMm(
+      view,
+      id,
+      role,
+      denominator,
+      placementMm: placementTextMm,
+    );
     return ArchitectDrawingScale(denominator).paperToModel(mm);
   }
   String length(double metres) =>

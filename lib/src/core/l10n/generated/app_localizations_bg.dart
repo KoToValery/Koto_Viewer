@@ -7830,6 +7830,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetText => 'Текст';
 
   @override
+  String get architectSheetPlacementTextHint =>
+      'Задайте височините на текста в милиметри на листа за този чертеж. Възстановете размер, за да използвате профила на проекта.';
+
+  @override
   String get architectSheetProject => 'Проект';
 
   @override

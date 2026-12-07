@@ -13949,6 +13949,12 @@ abstract class AppLocalizations {
   /// **'Text'**
   String get architectSheetText;
 
+  /// Help tooltip for text sizes on an individual placed drawing
+  ///
+  /// In en, this message translates to:
+  /// **'Set text heights in millimetres on paper for this drawing. Reset a size to use the project profile.'**
+  String get architectSheetPlacementTextHint;
+
   /// No description provided for @architectSheetProject.
   ///
   /// In en, this message translates to:

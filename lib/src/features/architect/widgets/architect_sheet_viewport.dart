@@ -46,6 +46,7 @@ class ArchitectSheetViewport extends StatefulWidget {
     this.resolvePlacement,
     this.titleBlock,
     this.drawingLabel,
+    this.drawingTitleMm,
     this.busy = false,
   });
 
@@ -83,6 +84,7 @@ class ArchitectSheetViewport extends StatefulWidget {
       resolvePlacement;
   final Rect? titleBlock;
   final String Function(ArchitectDrawingPlacement)? drawingLabel;
+  final double Function(ArchitectDrawingPlacement)? drawingTitleMm;
 
   @override
   State<ArchitectSheetViewport> createState() => ArchitectSheetViewportState();
@@ -133,7 +135,7 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
   ArchitectVectorScene? _paperScene;
   ArchitectVectorScene? _paperForegroundScene;
   final _pictures = ArchitectPictureCache();
-  final _titleHeights = <(String, double), double>{};
+  final _titleHeights = <(String, double, double), double>{};
 
   @visibleForTesting
   int get debugPictureRecordings => _pictures.recordings;
@@ -266,13 +268,14 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
   Rect? _titleRect(ArchitectDrawingPlacement place) {
     if (!place.showTitle) return null;
     final label = _label(place), width = _titleWidth(place);
-    final key = (label, width);
+    final mm = widget.drawingTitleMm?.call(place) ?? 2.2;
+    final key = (label, width, mm);
     if (_titleHeights.length >= 512 && !_titleHeights.containsKey(key)) {
       _titleHeights.remove(_titleHeights.keys.first);
     }
     final height = _titleHeights.putIfAbsent(
       key,
-      () => ArchitectSheetLayout.titleHeight(label, width),
+      () => ArchitectSheetLayout.titleHeight(label, width, mm: mm),
     );
     return Rect.fromLTWH(
       place.frame.left,
@@ -603,6 +606,7 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
           widget.buildContent,
       place.drawingId,
       place.scale,
+      place.textOverridesMm,
       widget.buildSourceContent == null ? null : place.rotation,
       [
         for (final key in visibility) '$key:${place.visibilityOverrides[key]}',
@@ -635,11 +639,12 @@ class ArchitectSheetViewportState extends State<ArchitectSheetViewport> {
     // differences must not lay out an unchanged title during a drag.
     final label = _label(place);
     final width = _titleWidth(place);
-    return _pictures.obtain(('title', label, width), () {
+    final mm = widget.drawingTitleMm?.call(place) ?? 2.2;
+    return _pictures.obtain(('title', label, width, mm), () {
       final canvas = ArchitectVectorCanvas();
       ArchitectSheetLayout.textPainter(
         label,
-        2.2,
+        mm,
         width,
       ).paint(canvas, const Offset(0, 1));
       return ArchitectVectorScene(canvas.operations, 1);

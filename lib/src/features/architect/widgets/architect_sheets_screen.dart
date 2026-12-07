@@ -191,9 +191,15 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
           l,
           sources: widget.sources,
           viewRotationRad: viewRot,
+          placementTextMm: resolved.textOverridesMm,
         ),
         title: (scale) =>
             '${resolved.number}  ${ArchitectSheetComposer.drawingName(drawing, l)}  1:$scale',
+        titlePaperMm: ArchitectSheetLayout.placementTitleMm(
+          document,
+          drawing,
+          resolved,
+        ),
       );
     } on ArchitectSheetFitException {
       if (reportFailure) message(l.architectSheetNoSpace);
@@ -475,6 +481,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
         resolved,
         _sourceOptions(),
         project.units,
+        document: document,
         trueNorthDeg: ArchitectSiteOrientation.trueNorthSheetRotationDeg(
           project,
         ),
@@ -891,12 +898,12 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
         );
       }
 
+      ArchitectSavedDrawing? drawingFor(ArchitectDrawingPlacement value) =>
+          document.drawings.where((d) => d.id == value.drawingId).firstOrNull ??
+          pendingDrawing;
+
       String drawingLabel(ArchitectDrawingPlacement value) {
-        final drawing =
-            document.drawings
-                .where((d) => d.id == value.drawingId)
-                .firstOrNull ??
-            pendingDrawing;
+        final drawing = drawingFor(value);
         final name = drawing == null
             ? l.architectSheetMissingSource
             : ArchitectSheetComposer.drawingName(drawing, l);
@@ -1373,6 +1380,14 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                       busy: busy,
                       titleBlock: ArchitectSheetLayout.titleBlock(project, s),
                       drawingLabel: drawingLabel,
+                      drawingTitleMm: (value) => switch (drawingFor(value)) {
+                        final drawing? => ArchitectSheetLayout.placementTitleMm(
+                          document,
+                          drawing,
+                          value,
+                        ),
+                        null => 2.2,
+                      },
                     ),
             ),
           ],
@@ -1594,18 +1609,23 @@ class _PlacementDialog extends StatefulWidget {
   final ArchitectDrawingPlacement initial;
   final List<ArchitectSavedDrawing> drawings;
   final ArchitectUnit units;
+  final ArchitectDocument document;
   final double trueNorthDeg;
   const _PlacementDialog(
     this.initial,
     this.drawings,
     this.units, {
+    required this.document,
     this.trueNorthDeg = 0.0,
   });
   @override
   State<_PlacementDialog> createState() => _PlacementDialogState();
 }
 
-class _PlacementDialogState extends State<_PlacementDialog> {
+class _PlacementDialogState extends State<_PlacementDialog>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(length: 2, vsync: this);
+  late Map<String, double> textSizes = widget.initial.textOverridesMm;
   late final original = <double>[
     widget.initial.frame.left,
     widget.initial.frame.top,
@@ -1635,6 +1655,7 @@ class _PlacementDialogState extends State<_PlacementDialog> {
       c.dispose();
     }
     scaleField.dispose();
+    _tabs.dispose();
     super.dispose();
   }
 
@@ -1647,6 +1668,25 @@ class _PlacementDialogState extends State<_PlacementDialog> {
         fields[7].text = _paperNumber(widget.trueNorthDeg);
       }
     });
+  }
+
+  double _textMm(ArchitectAnnotationRole role, Map<String, double> sizes) {
+    final drawing = widget.drawings.where((d) => d.id == source).firstOrNull;
+    final scale = int.tryParse(scaleField.text) ?? widget.initial.scale;
+    if (drawing != null && role == ArchitectAnnotationRole.title) {
+      return ArchitectSheetLayout.placementTitleMm(
+        widget.document,
+        drawing,
+        widget.initial.copyWith(scale: scale, textOverridesMm: sizes),
+      );
+    }
+    return widget.document.textMm(
+      drawing?.sourceKey ?? '',
+      '',
+      role,
+      scale,
+      placementMm: sizes,
+    );
   }
 
   @override
@@ -1663,95 +1703,130 @@ class _PlacementDialogState extends State<_PlacementDialog> {
       l.architectSheetRotation,
     ];
     return architectAlertDialog(
-      title: Row(
+      title: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(child: Text(l.architectSheetEdit)),
-          Tooltip(
-            message: l.architectSheetCropHint,
-            child: const AppIcon(AppIconId.help, size: 20),
+          Row(
+            children: [
+              Expanded(child: Text(l.architectSheetEdit)),
+              Tooltip(
+                message: _tabs.index == 0
+                    ? l.architectSheetCropHint
+                    : l.architectSheetPlacementTextHint,
+                child: const AppIcon(AppIconId.help, size: 20),
+              ),
+            ],
+          ),
+          TabBar(
+            controller: _tabs,
+            onTap: (_) => setState(() {}),
+            tabs: [
+              Tab(text: l.architectSheetDrawing),
+              Tab(
+                key: const ValueKey('architect-sheet-placement-text'),
+                text: l.architectSheetText,
+              ),
+            ],
           ),
         ],
       ),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: source,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: l.architectSheetSource),
-                items: [
-                  for (final d in widget.drawings)
-                    DropdownMenuItem(
-                      value: d.id,
-                      child: Text(
-                        ArchitectSheetComposer.drawingName(d, l),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          key: ValueKey(_tabs.index),
+          child: _tabs.index == 1
+              ? ArchitectTypographyProfilePanel(
+                  profileMm: textSizes,
+                  resolveMm: _textMm,
+                  onChanged: (sizes) => setState(
+                    () => textSizes = sizes.isEmpty
+                        ? const {}
+                        : Map.unmodifiable(sizes),
+                  ),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: source,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l.architectSheetSource,
                       ),
-                    ),
-                ],
-                onChanged: (v) => source = v,
-              ),
-              _scaleInput(context, scaleField),
-              DropdownButtonFormField<ArchitectPlacementOrientation>(
-                key: const ValueKey('architect-sheet-orientation-dropdown'),
-                initialValue: orientation,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l.architectSheetOrientation,
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: ArchitectPlacementOrientation.projectNorth,
-                    child: Text(l.architectSheetOrientationProjectNorth),
-                  ),
-                  DropdownMenuItem(
-                    value: ArchitectPlacementOrientation.trueNorth,
-                    child: Text(
-                      '${l.architectSheetOrientationTrueNorth} (${_paperNumber(widget.trueNorthDeg)}°)',
-                    ),
-                  ),
-                  DropdownMenuItem(
-                    value: ArchitectPlacementOrientation.custom,
-                    child: Text(l.architectSheetOrientationCustom),
-                  ),
-                ],
-                onChanged: (v) {
-                  if (v != null) _setOrientation(v);
-                },
-              ),
-              for (var i = 0; i < fields.length; i++)
-                if (i != 7 || orientation == ArchitectPlacementOrientation.custom)
-                  TextField(
-                    controller: fields[i],
-                    decoration: InputDecoration(labelText: labels[i]),
-                    keyboardType:
-                        i == 0 ? TextInputType.text : TextInputType.none,
-                    onTap: i == 0
-                        ? null
-                        : () => openArchitectNumericKeypad(
-                            context: context,
-                            controller: fields[i],
-                            title: labels[i],
-                            decimals: 3,
-                            allowNegative: true,
+                      items: [
+                        for (final d in widget.drawings)
+                          DropdownMenuItem(
+                            value: d.id,
+                            child: Text(
+                              ArchitectSheetComposer.drawingName(d, l),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                  ),
-              SwitchListTile(
-                title: Text(l.architectSheetTitle),
-                value: title,
-                onChanged: (v) => setState(() => title = v),
-              ),
-              if (invalid)
-                Text(
-                  l.architectSheetInvalid,
-                  style: const TextStyle(color: Colors.red),
+                      ],
+                      onChanged: (v) => source = v,
+                    ),
+                    _scaleInput(context, scaleField),
+                    DropdownButtonFormField<ArchitectPlacementOrientation>(
+                      key: const ValueKey(
+                        'architect-sheet-orientation-dropdown',
+                      ),
+                      initialValue: orientation,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l.architectSheetOrientation,
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: ArchitectPlacementOrientation.projectNorth,
+                          child: Text(l.architectSheetOrientationProjectNorth),
+                        ),
+                        DropdownMenuItem(
+                          value: ArchitectPlacementOrientation.trueNorth,
+                          child: Text(
+                            '${l.architectSheetOrientationTrueNorth} (${_paperNumber(widget.trueNorthDeg)}°)',
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: ArchitectPlacementOrientation.custom,
+                          child: Text(l.architectSheetOrientationCustom),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) _setOrientation(v);
+                      },
+                    ),
+                    for (var i = 0; i < fields.length; i++)
+                      if (i != 7 ||
+                          orientation == ArchitectPlacementOrientation.custom)
+                        TextField(
+                          controller: fields[i],
+                          decoration: InputDecoration(labelText: labels[i]),
+                          keyboardType: i == 0
+                              ? TextInputType.text
+                              : TextInputType.none,
+                          onTap: i == 0
+                              ? null
+                              : () => openArchitectNumericKeypad(
+                                  context: context,
+                                  controller: fields[i],
+                                  title: labels[i],
+                                  decimals: 3,
+                                  allowNegative: true,
+                                ),
+                        ),
+                    SwitchListTile(
+                      title: Text(l.architectSheetTitle),
+                      value: title,
+                      onChanged: (v) => setState(() => title = v),
+                    ),
+                    if (invalid)
+                      Text(
+                        l.architectSheetInvalid,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                  ],
                 ),
-            ],
-          ),
         ),
       ),
       actions: [
@@ -1774,6 +1849,7 @@ class _PlacementDialogState extends State<_PlacementDialog> {
                 n.any((v) => v == null || !v.isFinite) ||
                 n[2]! <= 0 ||
                 n[3]! <= 0) {
+              _tabs.animateTo(0);
               setState(() => invalid = true);
               return;
             }
@@ -1800,6 +1876,7 @@ class _PlacementDialogState extends State<_PlacementDialog> {
                   rotation: resolvedRotation,
                   orientation: orientation,
                   showTitle: title,
+                  textOverridesMm: textSizes,
                 );
             if (scale != widget.initial.scale) {
               next = ArchitectSheetGeometry.changeScale(next, scale);

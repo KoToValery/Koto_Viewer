@@ -124,6 +124,11 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Multi-step geometry modification | Wall split: [TAG:WALL_SPLIT]. Chamfer/fillet and edge-curving: [TAG:FLOATING_HUD]; _startChamferFilletSession, _buildChamferFilletFloatingOverlay | Session state, preview/rubber band, pan and gesture arbitration, confirm/cancel controls, model command and history |
 | CAD/raster underlay placement or repositioning | [TAG:CAD_UNDERLAY_IMPORT], [TAG:UNDERLAY_DRAG], [TAG:DRAG_TOOL]; _addUnderlay, _loadExternalUnderlayForStorey, _startUnderlaySnapDrag, _confirmDragPlacement | Shared file picker, CAD preview and snapshot, PDF page selection, raster calibration, and shared drag lifecycle |
 
+`_doorPreview`, `_windowPreview` and the placement commits take the
+specification mark from `ArchitectFenestrationMarks` using the host wall and
+walls across all storeys. The command controller splits conflicting marks on
+load and commit, including after a wall thickness change.
+
 ### Site plan tools
 
 `[TAG:SITE_PLAN_TOOLS]` connects `_onSiteAction` to the survey and parcel
