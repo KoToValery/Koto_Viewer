@@ -278,6 +278,54 @@ void main() {
     );
   });
 
+  test('diagonal crops beside the title block use the printed title width', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+    final p = _project(
+      templates: const [
+        ArchitectSheetTemplate(
+          id: 'small',
+          items: [
+            ArchitectTitleItem(id: 'cell', rect: Rect.fromLTWH(0, 0, 40, 30)),
+          ],
+        ),
+      ],
+    );
+    final place = _place.copyWith(
+      frame: const Rect.fromLTWH(70, 80, 120, 45),
+      crop: const [Offset.zero, Offset(120, 0), Offset(0, 45)],
+      showTitle: true,
+    );
+    final sheet = ArchitectSheet(
+      id: 'sheet',
+      templateId: 'small',
+      widthMm: 200,
+      heightMm: 150,
+      placements: [place],
+    );
+    final block = ArchitectSheetLayout.titleBlock(p, sheet)!;
+    expect(place.frame.overlaps(block), isTrue);
+    expect(ArchitectSheetLayout.issues(p, sheet, l), isEmpty);
+    expect(
+      ArchitectSheetLayout.issues(
+        p,
+        sheet,
+        l,
+        drawingNames: {
+          place.drawingId: 'Long drawing title that reaches the block',
+        },
+      ),
+      contains(l.architectSheetTitleOverlap),
+    );
+    expect(
+      ArchitectSheetLayout.issues(
+        p,
+        sheet.copyWith(placements: [place.copyWith(clearCrop: true)]),
+        l,
+      ),
+      contains(l.architectSheetTitleOverlap),
+    );
+  });
+
   test('free areas include the full-height region beside the title block', () {
     final l = lookupAppLocalizations(const Locale('en'));
     final p = _project(

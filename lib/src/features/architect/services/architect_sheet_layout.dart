@@ -132,34 +132,37 @@ class ArchitectSheetLayout {
         .where((d) => d.id == place.drawingId)
         .firstOrNull;
     final name = drawing == null ? '' : drawingName(drawing, l);
-    return occupiedPath(
+    return _occupiedPath(
+      p,
       place,
       '${place.number}  $name  1:${place.scale}',
       mm: drawing == null ? null : placementTitleMm(p.document, drawing, place),
     );
   }
 
-  static Rect? titleRect(
-    ArchitectDrawingPlacement place,
-    String title, {
-    double? mm,
-  }) =>
-      place.showTitle && ArchitectSheetGeometry.valid(place)
-      ? Rect.fromLTWH(
-          place.frame.left,
-          place.frame.bottom,
-          place.frame.width,
-          titleHeight(title, place.frame.width, mm: mm),
-        )
-      : null;
-
-  static Path occupiedPath(
+  static Path _occupiedPath(
+    ArchitectProject project,
     ArchitectDrawingPlacement place,
     String title, {
     double? mm,
   }) {
-    final path = ArchitectSheetGeometry.clipPath(place);
-    if (titleRect(place, title, mm: mm) case final rect?) path.addRect(rect);
+    final path = ArchitectSheetGeometry.clipPath(
+      ArchitectSheetGeometry.resolveOrientation(place, project),
+    );
+    if (place.showTitle) {
+      final origin = place.frame.bottomLeft + titleOffset;
+      final painter = _titlePainter(title, place.frame.width, mm);
+      for (final line in painter.computeLineMetrics()) {
+        path.addRect(
+          Rect.fromLTWH(
+            origin.dx + line.left,
+            origin.dy + line.baseline - line.ascent,
+            line.width,
+            line.ascent + line.descent,
+          ),
+        );
+      }
+    }
     return path;
   }
 
@@ -312,18 +315,25 @@ class ArchitectSheetLayout {
         placementMm: place.textOverridesMm,
       );
 
+  static const titleOffset = Offset(0, 1);
+
+  static ArchitectTextPainter _titlePainter(
+    String title,
+    double width,
+    double? mm,
+  ) => textPainter(
+    title,
+    mm ??
+        ArchitectDrawingScale.defaultMmFor(
+          ArchitectAnnotationRole.section,
+          100,
+        ),
+    width,
+    role: ArchitectAnnotationRole.title,
+  );
+
   static double titleHeight(String title, double width, {double? mm}) =>
-      textPainter(
-        title,
-        mm ??
-            ArchitectDrawingScale.defaultMmFor(
-              ArchitectAnnotationRole.section,
-              100,
-            ),
-        width,
-        role: ArchitectAnnotationRole.title,
-      ).height +
-      1;
+      _titlePainter(title, width, mm).height + titleOffset.dy;
 
   static bool _contains(Rect outer, Rect inner) =>
       inner.left >= outer.left - .01 &&
@@ -383,14 +393,18 @@ class ArchitectSheetLayout {
         messages.add(l.architectSheetInvalid);
         continue;
       }
-      final name = drawingNames[place.drawingId] ?? source?.name ?? '';
+      final name =
+          drawingNames[place.drawingId] ??
+          (source == null ? '' : drawingName(source, l));
       final title = '${place.number}  $name  1:${place.scale}';
-      final path = occupiedPath(
+      final path = _occupiedPath(
+        p,
         place,
         title,
         mm: source == null ? null : placementTitleMm(p.document, source, place),
       );
-      if (!_contains(bounds, path.getBounds())) {
+      final footprint = path.getBounds();
+      if (!footprint.isEmpty && !_contains(bounds, footprint)) {
         messages.add(l.architectSheetOutside);
       }
       if (block != null && _overlaps(path, Path()..addRect(block))) {

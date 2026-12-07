@@ -218,7 +218,10 @@ class ArchitectSheetComposer {
           place.frame.width,
           role: ArchitectAnnotationRole.title,
         );
-        tp.paint(canvas, place.frame.bottomLeft + const Offset(0, 1));
+        tp.paint(
+          canvas,
+          place.frame.bottomLeft + ArchitectSheetLayout.titleOffset,
+        );
       }
     }
     final template = ArchitectSheetLayout.template(p, sheet);
