@@ -11,6 +11,9 @@ The export toolbar menu in `[TAG:ARCH_SHEETS_BUILD_LAYOUT]` opens `output` for
 PDF and `exchange` for DWG, DXF and IFC. The CAD options use the view or sheet
 selection in `ArchitectExchangeExportDialog`, followed by progress, cancellation
 and save/ZIP handling.
+`saveArchitectExportFile` handles file selection and write failures for PDF
+and exchange exports. `showArchitectExportFailure` keeps errors visible in a
+modal dialog with the destination when it is available.
 `ArchitectDwgExport` reuses the vector publication snapshot and sends its CAD
 stream to `DwgExportService` for native DWG encoding; no project mutation or
 viewport/gesture routing change is involved.

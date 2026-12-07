@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:archive/archive.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -12,6 +9,7 @@ import '../services/architect_dwg_export.dart';
 import '../services/architect_ifc_export.dart';
 import '../services/architect_sheet_composer.dart';
 import 'architect_dialog.dart';
+import 'architect_export_feedback.dart';
 
 enum ArchitectExchangeFormat { dxfViews, dxfSheets, dwgViews, dwgSheets, ifc }
 
@@ -72,7 +70,6 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
   bool geodeticCoordinates = false;
   bool busy = false, cancelled = false;
   double progress = 0;
-  String? error;
   bool get isViews =>
       widget.format == ArchitectExchangeFormat.dxfViews ||
       widget.format == ArchitectExchangeFormat.dwgViews;
@@ -97,29 +94,12 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
     setState(() => progress = value.clamp(0.0, 1.0));
   }
 
-  Future<bool> save(String name, Uint8List bytes) async {
-    architectCheckExportCancelled(() => isCancelled);
-    final path = await FilePicker.platform.saveFile(
-      dialogTitle: context.l10n.architectExportTitle,
-      fileName: name,
-      type: FileType.custom,
-      allowedExtensions: [name.split('.').last],
-      bytes: bytes,
-    );
-    if (path == null || isCancelled) return false;
-    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-      await File(path).writeAsBytes(bytes, flush: true);
-    }
-    return true;
-  }
-
   Future<void> run() async {
     final l = context.l10n;
     setState(() {
       busy = true;
       cancelled = false;
       progress = 0;
-      error = null;
     });
     try {
       final name = widget.project.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
@@ -150,7 +130,11 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
               ...ArchitectSheetComposer.issues(widget.project, sheet, l),
           ];
           if (problems.isNotEmpty) {
-            setState(() => error = problems.toSet().join('\n'));
+            showArchitectExportFailure(
+              context,
+              title(l),
+              problems.toSet().join('\n'),
+            );
             return;
           }
           final export = widget.format == ArchitectExchangeFormat.dwgSheets
@@ -185,7 +169,14 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
       final bytes = files.length == 1
           ? files.values.single
           : await compute(_zipExports, files);
-      final saved = await save(outputName, bytes);
+      architectCheckExportCancelled(() => isCancelled);
+      final saved = await saveArchitectExportFile(
+        context,
+        dialogTitle: l.architectExportTitle,
+        fileName: outputName,
+        bytes: bytes,
+        isCancelled: () => isCancelled,
+      );
       if (!mounted || isCancelled || !saved) return;
       final navigator = Navigator.of(context);
       navigator.pop();
@@ -196,10 +187,16 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
       if (mounted) Navigator.pop(context);
     } on ArchitectExportElementError catch (e) {
       if (mounted) {
-        setState(() => error = l.architectExportElementFailed(e.elementId));
+        showArchitectExportFailure(
+          context,
+          title(l),
+          l.architectExportElementFailed(e.elementId),
+        );
       }
     } catch (_) {
-      if (mounted) setState(() => error = l.architectExportFailed);
+      if (mounted) {
+        showArchitectExportFailure(context, title(l), l.architectExportFailed);
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -340,23 +337,12 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       value: geodeticCoordinates,
-                      onChanged: (value) => setState(
-                        () => geodeticCoordinates = value ?? false,
-                      ),
+                      onChanged: (value) =>
+                          setState(() => geodeticCoordinates = value ?? false),
                     ),
                   ],
                   if (!busy && !isIfc && chosen.isEmpty)
                     Text(l.architectSheetNoViews),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),

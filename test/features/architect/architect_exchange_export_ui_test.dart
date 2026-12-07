@@ -44,9 +44,10 @@ ArchitectProject _project() => ArchitectProject(
 );
 
 class _SavePicker extends FilePicker {
-  _SavePicker(this.path);
+  _SavePicker(this.path, {this.failure, this.cancel = false});
   final String path;
-  Uint8List? saved;
+  final FileSystemException? failure;
+  final bool cancel;
   String? name;
 
   @override
@@ -59,9 +60,9 @@ class _SavePicker extends FilePicker {
     Uint8List? bytes,
     bool lockParentWindow = false,
   }) async {
-    saved = bytes;
     name = fileName;
-    return path;
+    if (failure case final error?) throw error;
+    return cancel ? null : path;
   }
 }
 
@@ -111,6 +112,115 @@ Future<AppLocalizations> _open(
 }
 
 void main() {
+  setUp(() => FilePicker.platform = _SavePicker('', cancel: true));
+
+  testWidgets('PDF save failure keeps the locked file message visible', (
+    tester,
+  ) async {
+    final controller = ArchitectCommandController(_project());
+    addTearDown(controller.dispose);
+    const path = 'C:/Export/Plan.pdf';
+    final picker = _SavePicker(
+      path,
+      failure: const FileSystemException(
+        'Sharing violation',
+        path,
+        OSError('Sharing violation', 32),
+      ),
+    );
+    FilePicker.platform = picker;
+    final l = lookupAppLocalizations(const Locale('bg'));
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('bg'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ArchitectSheetsScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('architect-sheet-export')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('architect-sheet-export-pdf')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(
+        find.widgetWithText(FilledButton, l.architectSheetExport),
+      );
+      await tester.pump();
+      for (var i = 0; i < 500 && picker.name == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+    final failure = find.byKey(const ValueKey('architect-export-failure'));
+    expect(failure, findsOneWidget);
+    expect(find.text(l.architectExportFileNotSaved), findsOneWidget);
+    expect(
+      find.text(
+        Platform.isWindows
+            ? l.architectExportFileInUse
+            : l.architectExportSaveHelp,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(path), findsOneWidget);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pump();
+    expect(failure, findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, l.close));
+    await tester.pumpAndSettle();
+    expect(failure, findsNothing);
+  });
+
+  testWidgets(
+    'DXF shows the destination after a failed write and allows retry',
+    (tester) async {
+      final directory = Directory.systemTemp.createTempSync(
+        'architect_bad_export_',
+      );
+      addTearDown(directory.deleteSync);
+      final picker = _SavePicker(directory.path);
+      FilePicker.platform = picker;
+      final l = await _open(tester, ArchitectExchangeFormat.dxfViews);
+      final run = find.byKey(const ValueKey('architect-export-run'));
+      await tester.runAsync(() async {
+        await tester.tap(run);
+        await tester.pump();
+        for (var i = 0; i < 500 && picker.name == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final failure = find.byKey(const ValueKey('architect-export-failure'));
+      expect(failure, findsOneWidget);
+      expect(find.text(l.architectExportSaveHelp), findsOneWidget);
+      expect(find.text(directory.path), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, l.close));
+      await tester.pumpAndSettle();
+      expect(run, findsOneWidget);
+
+      final cancelledPicker = _SavePicker(directory.path, cancel: true);
+      FilePicker.platform = cancelledPicker;
+      await tester.runAsync(() async {
+        await tester.tap(run);
+        await tester.pump();
+        for (var i = 0; i < 500 && cancelledPicker.name == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(cancelledPicker.name, endsWith('.dxf'));
+      expect(failure, findsNothing);
+      expect(run, findsOneWidget);
+    },
+  );
+
   testWidgets('Layouts exposes IFC and source DXF before the first sheet', (
     tester,
   ) async {
@@ -279,7 +389,7 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('architect-export-run')));
         await tester.pump();
-        for (var i = 0; i < 500 && picker.saved == null; i++) {
+        for (var i = 0; i < 500 && picker.name == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
         // Let the desktop file write and navigation complete.
@@ -287,8 +397,10 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(picker.name, endsWith('.ifc'));
-      expect(utf8.decode(picker.saved!), contains("FILE_SCHEMA(('IFC2X3'))"));
-      expect(File(picker.path).readAsBytesSync(), picker.saved);
+      expect(
+        File(picker.path).readAsStringSync(),
+        contains("FILE_SCHEMA(('IFC2X3'))"),
+      );
       expect(find.byType(ArchitectExchangeExportDialog), findsNothing);
       expect(find.text(l.architectExportReport), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -310,14 +422,16 @@ void main() {
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const ValueKey('architect-export-run')));
       await tester.pump();
-      for (var i = 0; i < 500 && picker.saved == null; i++) {
+      for (var i = 0; i < 500 && picker.name == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pumpAndSettle();
     expect(picker.name, endsWith('.zip'));
-    final archive = ZipDecoder().decodeBytes(picker.saved!);
+    final archive = ZipDecoder().decodeBytes(
+      File(picker.path).readAsBytesSync(),
+    );
     expect(archive.files, hasLength(2));
     expect(archive.files.map((f) => f.name).toSet(), hasLength(2));
     for (final file in archive.files) {
@@ -344,13 +458,15 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('architect-export-run')));
         await tester.pump();
-        for (var i = 0; i < 500 && picker.saved == null; i++) {
+        for (var i = 0; i < 500 && picker.name == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pumpAndSettle();
-      final archive = ZipDecoder().decodeBytes(picker.saved!);
+      final archive = ZipDecoder().decodeBytes(
+        File(picker.path).readAsBytesSync(),
+      );
       expect(archive.files.length, 2);
       for (final file in archive.files) {
         expect(file.name, endsWith('.dwg'));
@@ -372,7 +488,10 @@ void main() {
     (tester) async {
       // Without CAD/geodetic frame, toggle is omitted.
       await _open(tester, ArchitectExchangeFormat.dxfViews, language: 'bg');
-      expect(find.byKey(const ValueKey('architect-export-geodetic')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('architect-export-geodetic')),
+        findsNothing,
+      );
       await tester.tap(find.byKey(const ValueKey('architect-export-cancel')));
       await tester.pumpAndSettle();
 
@@ -412,14 +531,14 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('architect-export-run')));
         await tester.pump();
-        for (var i = 0; i < 500 && picker.saved == null; i++) {
+        for (var i = 0; i < 500 && picker.name == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pumpAndSettle();
 
-      final dxf = utf8.decode(picker.saved!);
+      final dxf = File(picker.path).readAsStringSync();
       expect(dxf, contains('8500000.0'));
       expect(dxf, contains('4720000.0'));
       expect(tester.takeException(), isNull);

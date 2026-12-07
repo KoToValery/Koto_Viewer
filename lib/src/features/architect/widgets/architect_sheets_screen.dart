@@ -1,8 +1,6 @@
 import 'architect_dialog.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
-import 'dart:io';
 import 'dart:math' as math;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
@@ -21,6 +19,7 @@ import '../services/architect_title_blocks.dart';
 import 'architect_sheet_viewport.dart';
 import 'architect_annotation_settings.dart';
 import 'architect_exchange_export_dialog.dart';
+import 'architect_export_feedback.dart';
 import 'architect_project_dossier_dialog.dart';
 import 'architect_title_block_picker.dart';
 
@@ -826,30 +825,24 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
           usePrinterSettings: false,
         );
       } else {
-        final path = await FilePicker.platform.saveFile(
+        if (!mounted) return;
+        final saved = await saveArchitectExportFile(
+          context,
           dialogTitle: l.architectSheetExport,
           fileName:
               '${snapshot.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.pdf',
-          type: FileType.custom,
-          allowedExtensions: ['pdf'],
           bytes: bytes,
         );
-        if (path != null &&
-            (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-          await File(path).writeAsBytes(bytes, flush: true);
-        }
-        if (path != null && mounted) message(l.architectSheetExported);
+        if (saved && mounted) message(l.architectSheetExported);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is StateError
-                  ? e.message.toString()
-                  : l.architectSheetExportFailed,
-            ),
-          ),
+        showArchitectExportFailure(
+          context,
+          print ? l.architectSheetPrint : l.architectSheetExportFailed,
+          e is StateError
+              ? e.message.toString()
+              : (print ? l.architectSheetPrintFailed : l.architectExportFailed),
         );
       }
     } finally {

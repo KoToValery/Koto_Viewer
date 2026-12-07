@@ -13673,6 +13673,24 @@ abstract class AppLocalizations {
   /// **'Export did not complete. Check geometry and the selected sources.'**
   String get architectExportFailed;
 
+  /// No description provided for @architectExportFileNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'File not saved'**
+  String get architectExportFileNotSaved;
+
+  /// No description provided for @architectExportFileInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Another program is using this file. Close it and export again, or save under a different name.'**
+  String get architectExportFileInUse;
+
+  /// No description provided for @architectExportSaveHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Check whether the file is open and whether you can write to the destination. Try a different name or folder.'**
+  String get architectExportSaveHelp;
+
   /// No description provided for @architectExportComplete.
   ///
   /// In en, this message translates to:
@@ -13744,6 +13762,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print'**
   String get architectSheetPrint;
+
+  /// No description provided for @architectSheetPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing did not complete. Check the printer settings and try again.'**
+  String get architectSheetPrintFailed;
 
   /// No description provided for @architectSheetMissingSource.
   ///

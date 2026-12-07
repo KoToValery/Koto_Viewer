@@ -7681,6 +7681,17 @@ class AppLocalizationsBg extends AppLocalizations {
       'Експортът не е завършен. Провери геометрията и избраните източници.';
 
   @override
+  String get architectExportFileNotSaved => 'Файлът не е записан';
+
+  @override
+  String get architectExportFileInUse =>
+      'Друга програма използва файла. Затвори го и експортирай отново или запази с друго име.';
+
+  @override
+  String get architectExportSaveHelp =>
+      'Провери дали файлът е отворен и дали имаш право на запис. Опитай с друго име или папка.';
+
+  @override
   String get architectExportComplete => 'Експортът е готов.';
 
   @override
@@ -7724,6 +7735,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectSheetPrint => 'Печат';
+
+  @override
+  String get architectSheetPrintFailed =>
+      'Печатът не завърши. Провери настройките на принтера и опитай отново.';
 
   @override
   String get architectSheetMissingSource =>

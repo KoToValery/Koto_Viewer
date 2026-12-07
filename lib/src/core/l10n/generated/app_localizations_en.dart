@@ -7647,6 +7647,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectExportIfcSchema => 'IFC version';
 
   @override
+  String get architectExportFileNotSaved => 'File not saved';
+
+  @override
+  String get architectExportFileInUse => 'Another program is using this file. Close it and export again, or save under a different name.';
+
+  @override
+  String get architectExportSaveHelp => 'Check whether the file is open and whether you can write to the destination. Try a different name or folder.';
+
+  @override
   String get architectExportRun => 'Export';
 
   @override
@@ -7701,6 +7710,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectSheetPrint => 'Print';
+
+  @override
+  String get architectSheetPrintFailed => 'Printing did not complete. Check the printer settings and try again.';
 
   @override
   String get architectSheetMissingSource =>
