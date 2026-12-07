@@ -21,8 +21,13 @@ The plan painter, projection text scope and publication preview use that same
 profile. The dialogs clear the draft on close, and Save commits the shared
 document profile used by both the workspace and sheets.
 The workspace resolves the paper-to-model conversion with `_annotationScale`
-and `ArchitectDocument.annotationScaleFor`. An actual layout placement takes
-precedence over the project's default scale.
+and `ArchitectDocument.annotationScaleFor`. The chosen view scale takes
+precedence over a linked Layout placement and the project default. Layout
+publishes each placement at its own scale. `_openSheets` routes ceiling sources
+back to the ceiling workspace through their `ceiling:` source key.
+Section detail bounds and row spacing use the same type size as the text
+painter in `ArchitectSectionDrawing._detailLayout`
+(`[TAG:SECTION_DETAIL_TYPOGRAPHY]`).
 
 ### Freeform stair reference
 

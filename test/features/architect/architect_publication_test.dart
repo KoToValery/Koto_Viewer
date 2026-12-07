@@ -923,7 +923,11 @@ void main() {
             .map((w) => w.painter)
             .whereType<Architect2dPainter>()
             .firstWhere((p) => p.layer == ArchitectPaintLayer.model);
-        expect(updatedPlan.project.dimensionScale.denominator, 50);
+        expect(updatedPlan.project.dimensionScale.denominator, 100);
+        expect(
+          controller.project.document.sheets.single.placements.single.scale,
+          50,
+        );
         expect(updatedPlan.project.document.profileMm['area'], 2.4);
         expect(updatedPlan.project.document.profileMm['axis'], closeTo(5.1, 1e-6));
         expect(tester.takeException(), isNull);

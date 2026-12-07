@@ -463,10 +463,16 @@ class Architect2dPainter extends CustomPainter {
 
 // === SECTION: [SEC-03-PAINT] CANVAS PAINTING & GEOMETRY RENDERING ===
 // --- SUBSECTION: [TAG:ARCH_PAINTER_PAINT_RENDER] Canvas Painting & Geometry Rendering: `_paint`, `paint` (2 method ---
+  bool get _isCeilingPlan =>
+      planMode == ArchitectPlanMode.ceilingServices &&
+      _project.activeStorey.isBuildingStorey;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (ArchitectTextScope.current == null) {
-      final key = drawingViewKey ?? 'plan:${_project.activeStoreyId}';
+      final key =
+          drawingViewKey ??
+          '${_isCeilingPlan ? 'ceiling' : 'plan'}:${_project.activeStoreyId}';
       final denominator = _project.document.annotationScaleFor(
         key,
         _project.dimensionScale.denominator,
@@ -499,9 +505,7 @@ class Architect2dPainter extends CustomPainter {
             zoomScale,
           )
         : null;
-    final isCeilingPlan =
-        planMode == ArchitectPlanMode.ceilingServices &&
-        _project.activeStorey.isBuildingStorey;
+    final isCeilingPlan = _isCeilingPlan;
     final isSitePlan = _project.activeStorey.isSite;
     final siteBuilding = isSitePlan && layer != ArchitectPaintLayer.interaction
         ? ArchitectLandscapePainterHelper.siteBuildingPerimeter(_project)

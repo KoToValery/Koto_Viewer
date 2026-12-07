@@ -19,6 +19,7 @@ import 'package:kotoview/src/features/architect/services/architect_workspace_vie
 import 'package:kotoview/src/features/architect/widgets/architect_annotation_settings.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_ceiling_drafting_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_ceiling_properties_dialog.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_sheet_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_view_bar.dart';
 import 'package:kotoview/src/features/bim_editing/interaction/bim_pointer_interaction.dart';
@@ -121,6 +122,9 @@ void main() {
   testWidgets('Layout ceiling text sizes match the working plan and sheet', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final l = await AppLocalizations.delegate.load(const Locale('bg'));
     const drawing = ArchitectSavedDrawing(
       id: 'ceiling:s0',
@@ -139,7 +143,7 @@ void main() {
       _ceilingProject(hasCeilingPlan: true).copyWith(
         document: ArchitectDocument(
           profileMm: const {'ordinary': 2.8},
-          viewScales: const {'ceiling:s0': 100},
+          viewScales: const {'plan:s0': 500},
           drawings: const [drawing],
           sheets: [ArchitectSheet(id: 's', placements: const [placement])],
         ),
@@ -147,12 +151,11 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    void expectSizes(double mm) {
+    void expectSizes(double mm, int workingScale) {
       final project = controller.project;
       final workingCanvas = ArchitectVectorCanvas();
       Architect2dPainter(
         project: project,
-        drawingViewKey: drawing.sourceKey,
         activeTool: ArchitectTool.select,
         planMode: ArchitectPlanMode.ceilingServices,
         zoomScale: 80,
@@ -180,12 +183,24 @@ void main() {
             paper[i].size * ArchitectDrawingScale.fontCapRatio,
             closeTo(mm, 1e-8),
           );
-          expect(working[i].size, closeTo(paper[i].size * .05, 1e-8));
+          expect(
+            working[i].size,
+            closeTo(paper[i].size * workingScale / 1000, 1e-8),
+          );
         }
       }
     }
 
-    expectSizes(2.8);
+    expectSizes(2.8, 50);
+    final initial = controller.project;
+    controller.replaceView(
+      initial.copyWith(
+        document: initial.document.copyWith(
+          viewScales: {...initial.document.viewScales, drawing.sourceKey: 100},
+        ),
+      ),
+    );
+    expectSizes(2.8, 100);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('bg'),
@@ -216,9 +231,42 @@ void main() {
       'ordinary': 2.8,
       'ceiling': 2.9,
     });
-    expectSizes(2.9);
+    expectSizes(2.9, 100);
     controller.undo();
-    expectSizes(2.8);
+    expectSizes(2.8, 100);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('bg'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ArchitectWorkspaceScreen(commandController: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.architectSheets));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.architectSheets));
+    await tester.pumpAndSettle();
+    final viewport = find.byType(ArchitectSheetViewport);
+    final input = find.byKey(const ValueKey('architect-sheet-viewport-input'));
+    final tapPoint =
+        tester.getTopLeft(input) +
+        tester
+            .state<ArchitectSheetViewportState>(viewport)
+            .paperToScreen(placement.frame.center);
+    await tester.tapAt(tapPoint);
+    await tester.pump();
+    await tester.tapAt(tapPoint);
+    await tester.pumpAndSettle();
+    expect(viewport, findsNothing);
+    final painter = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.painter)
+        .whereType<Architect2dPainter>()
+        .firstWhere((painter) => painter.layer == ArchitectPaintLayer.model);
+    expect(painter.planMode, ArchitectPlanMode.ceilingServices);
+    expect(painter.drawingViewKey, drawing.sourceKey);
   });
 
   for (final locale in const [Locale('bg'), Locale('en')]) {

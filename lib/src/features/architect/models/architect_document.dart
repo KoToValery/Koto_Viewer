@@ -590,12 +590,11 @@ class ArchitectDocument {
 
   static final _placedScales = Expando<Map<String, int>>();
 
-  /// Match the scale of a placed source view in the model workspace.
-  /// If the source is on several sheets, prefer the view's own scale when it
-  /// matches a placement, otherwise use the first placement in sheet order.
+  /// An explicitly selected source scale controls the workspace. An unscaled
+  /// source inherits its first placement in sheet order, if any.
   int annotationScaleFor(String viewKey, int fallback) =>
-      (_placedScales[this] ??= _indexPlacedScales())[viewKey] ??
       viewScales[viewKey] ??
+      (_placedScales[this] ??= _indexPlacedScales())[viewKey] ??
       fallback;
 
   Map<String, int> _indexPlacedScales() {
@@ -607,11 +606,7 @@ class ArchitectDocument {
       for (final placement in sheet.placements) {
         final key = sourceKeys[placement.drawingId];
         if (key == null || placement.scale <= 0) continue;
-        if (viewScales[key] == placement.scale) {
-          scales[key] = placement.scale;
-        } else {
-          scales.putIfAbsent(key, () => placement.scale);
-        }
+        scales.putIfAbsent(key, () => placement.scale);
       }
     }
     return scales;

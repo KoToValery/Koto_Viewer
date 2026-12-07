@@ -33,6 +33,10 @@
 
 ## 4. Key rendering methods
 
+`paint` resolves a ceiling plan's typography with its `ceiling:` view key
+when the caller does not supply `drawingViewKey`. Floor, roof and Site Plan
+rendering use their `plan:` keys.
+
 The Site Plan model pass gives `ArchitectSiteParcelPainter` the same
 ground-floor perimeter used by `drawBuildingSiteUnderlay`. Its boundary,
 area, trimmed dashed offsets and clearance dimensions use the shared

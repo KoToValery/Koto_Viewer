@@ -26,8 +26,10 @@ import 'package:kotoview/src/features/architect/rendering/architect_overhang_pai
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/services/architect_dimension_chain.dart';
+import 'package:kotoview/src/features/architect/services/architect_building_section.dart';
 import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_building_sections_screen.dart';
 import 'package:kotoview/src/features/bim_projects/controllers/bim_viewport_controller.dart';
 import 'architect_dimension_chain_test.dart' as dimensions;
 import 'architect_editing_test.dart' as editing;
@@ -785,6 +787,57 @@ void main() {
       },
     );
   }
+
+  test('Section detail labels retain their paper size at distant zoom', () {
+    const cut = ArchitectSection(
+      id: 'a',
+      start: Offset.zero,
+      end: Offset(8, 0),
+      details: [
+        ArchitectSlabDetail(id: 'detail', slabId: 'missing', station: 3),
+      ],
+    );
+    const section = ArchitectSavedDrawing(
+      id: 'section:a',
+      sourceId: 'a',
+      kind: ArchitectDrawingKind.section,
+    );
+    final p = project(
+      document: const ArchitectDocument(
+        viewScales: {'section:a': 20},
+        overrideMm: {'section:a/detail/ordinary': 4.2},
+      ),
+    ).copyWith(sections: const [cut]);
+    final data = ArchitectSectionDrawing(
+      p,
+      cut,
+      ArchitectBuildingSection.build(p, cut),
+      l,
+      const ColorScheme.light(),
+      null,
+      'ArchitectNoto',
+    );
+    ArchitectVectorText note(ArchitectVectorScene scene) => scene.operations
+        .whereType<ArchitectVectorText>()
+        .singleWhere((text) => text.text == l.slabDetailLost);
+    final published = note(ArchitectDrawingPublisher.build(p, section, 50, l));
+    expect(
+      published.size * ArchitectDrawingScale.fontCapRatio,
+      closeTo(4.2, 1e-8),
+    );
+    for (final zoom in [0.5, 80.0]) {
+      final canvas = ArchitectVectorCanvas();
+      ArchitectTextScope(p.document, section.sourceKey, 20, zoom).run(
+        () => ArchitectBuildingSectionPainter(
+          data,
+          data.bounds.center,
+          zoom,
+        ).paint(canvas, const Size(800, 600)),
+      );
+      final working = note(ArchitectVectorScene(canvas.operations, 20));
+      expect(working.size / zoom, closeTo(published.size * .02, 1e-8));
+    }
+  });
 
   test(
     'Large dimension overrides move the text and separate the painted rows',

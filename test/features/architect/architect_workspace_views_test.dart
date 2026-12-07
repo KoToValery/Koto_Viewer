@@ -297,7 +297,12 @@ void main() {
         await workspace.wallTap(tester, const Offset(2, -2));
         await projection.settleProjection(tester);
         await tester.enterText(find.byType(TextField), 'Detail A');
-        await tester.tap(find.byType(ElevatedButton));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(FilledButton),
+          ),
+        );
         await projection.settleProjection(tester);
         expect(
           source.project.sections.single.drawing.annotations.single.text,

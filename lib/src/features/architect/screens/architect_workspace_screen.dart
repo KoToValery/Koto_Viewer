@@ -630,10 +630,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _project.dimensionScale.denominator,
       );
 
-  int get _publicationScale =>
-      _modelCommands.project.document.viewScales[_workspaceViewKey] ??
-      _annotationScale;
-
   ArchitectSavedDrawing get _publicationView => ArchitectSavedDrawing(
 
     id: _workspaceViewKey,
@@ -650,7 +646,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     sitePlan: _commands.isPlan && _project.activeStorey.isSite,
 
-    scale: _publicationScale,
+    scale: _annotationScale,
 
   );
 
@@ -680,7 +676,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         ArchitectWorkspaceView.values.byName(drawing.kind.name),
 
-        drawing.sourceId,
+        drawing.kind == ArchitectDrawingKind.plan && drawing.ceilingPlan
+            ? drawing.sourceKey
+            : drawing.sourceId,
 
       );
 
@@ -722,7 +720,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           _publicationView,
 
-          _publicationScale,
+          _annotationScale,
 
         );
 
@@ -745,13 +743,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+    final annotationScale = _annotationScale;
+    final scaleChoices = {
+      ...ArchitectDrawingScale.presets,
+      annotationScale,
+    }.toList()..sort();
     final scale = DropdownButton<int>(
 
       isExpanded: compact,
 
-      value: ArchitectDrawingScale.presets.contains(_publicationScale)
-          ? _publicationScale
-          : ArchitectDimensionScale.forDenominator(_publicationScale).denominator,
+      value: annotationScale,
 
       dropdownColor: const Color(0xFF1E1E26),
 
@@ -763,7 +764,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       items: [
 
-        for (final n in ArchitectDrawingScale.presets)
+        for (final n in scaleChoices)
 
           DropdownMenuItem(value: n, child: Text('1:$n')),
 
@@ -1096,7 +1097,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _publicationView,
 
-      _publicationScale,
+      _annotationScale,
 
       context.l10n,
 

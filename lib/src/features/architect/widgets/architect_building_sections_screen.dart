@@ -1198,6 +1198,8 @@ class ArchitectSectionDrawing {
     this.selectedCeilingId,
   ]) : data = data.forView(cut);
   double get textHeight => project.dimensionScale.textHeight;
+
+  // --- SUBSECTION: [TAG:SECTION_DETAIL_TYPOGRAPHY] Measured section detail text ---
   _DetailLayout _detailLayout(ArchitectSlabDetail detail) {
     final source = ArchitectBuildingSection.source(project, cut, detail);
     final roofSource = source == null
@@ -1291,13 +1293,29 @@ class ArchitectSectionDrawing {
       }
     }
     if (source == null && roofSource == null) rows.add(l.slabDetailLost);
-    final row = textHeight * 1.65;
+    final scope = ArchitectTextScope.current;
+    final view = 'section:${cut.id}';
+    const role = ArchitectAnnotationRole.ordinary;
+    final denominator = project.document.annotationScaleFor(
+      view,
+      project.dimensionScale.denominator,
+    );
+    final capHeight =
+        scope?.height(detail.id, role) ??
+        ArchitectDrawingScale(denominator).paperToModel(
+          project.document.textMm(view, detail.id, role, denominator),
+        );
+    final textHeight = capHeight / ArchitectDrawingScale.fontCapRatio;
+    final row = capHeight * 1.65;
     if (text.dy >= anchor.dy && text.dy - rows.length * row < anchor.dy) {
       text = Offset(text.dx, anchor.dy + rows.length * row);
     }
     var width = 0.0;
     for (final line in rows) {
       final painter = ArchitectTextPainter(
+        elementId: detail.id,
+        role: role,
+        modelScale: 1,
         text: TextSpan(
           text: line,
           style: TextStyle(fontSize: textHeight, fontFamily: fontFamily),
@@ -1526,6 +1544,7 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
       final tp = ArchitectTextPainter(
         elementId: elementId,
         role: role,
+        modelScale: 1 / scale,
         text: TextSpan(
           text: value,
           style: TextStyle(
@@ -1632,6 +1651,7 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
       final detailTp = ArchitectTextPainter(
         elementId: detail.id,
         role: ArchitectAnnotationRole.ordinary,
+        modelScale: 1 / scale,
         text: TextSpan(
           text: d.number?.toString() ?? '?',
           style: TextStyle(
@@ -1672,6 +1692,7 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
         final tp = ArchitectTextPainter(
           elementId: detail.id,
           role: ArchitectAnnotationRole.ordinary,
+          modelScale: 1 / scale,
           text: TextSpan(
             text: d.rows[i],
             style: TextStyle(
