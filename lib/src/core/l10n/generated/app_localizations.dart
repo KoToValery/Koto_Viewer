@@ -14099,6 +14099,12 @@ abstract class AppLocalizations {
   /// **'Setback distances'**
   String get architectSheetSiteClearances;
 
+  /// No description provided for @architectSheetFacadeLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Façade lines'**
+  String get architectSheetFacadeLines;
+
   /// No description provided for @architectSheetParcelArea.
   ///
   /// In en, this message translates to:
@@ -25815,8 +25821,20 @@ abstract class AppLocalizations {
   /// No description provided for @architectCeilingLabel.
   ///
   /// In en, this message translates to:
-  /// **'Designation'**
+  /// **'Plan text'**
   String get architectCeilingLabel;
+
+  /// No description provided for @architectCeilingAutomaticText.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore automatic text'**
+  String get architectCeilingAutomaticText;
+
+  /// Suspended ceiling grid designation with nominal tile dimensions in centimetres
+  ///
+  /// In en, this message translates to:
+  /// **'Grid {width}×{length}'**
+  String architectCeilingGridLabel(int width, int length);
 
   /// No description provided for @architectCeilingShowLabel.
   ///
@@ -25827,7 +25845,7 @@ abstract class AppLocalizations {
   /// No description provided for @architectCeilingShowElevation.
   ///
   /// In en, this message translates to:
-  /// **'Show elevation'**
+  /// **'Show H'**
   String get architectCeilingShowElevation;
 
   /// No description provided for @architectCeilingPickRoomFailed.

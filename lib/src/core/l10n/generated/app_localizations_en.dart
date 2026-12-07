@@ -7883,6 +7883,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetSiteClearances => 'Setback distances';
 
   @override
+  String get architectSheetFacadeLines => 'Façade lines';
+
+  @override
   String get architectSheetParcelArea => 'Parcel area';
 
   @override
@@ -14186,13 +14189,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCeilingElevation => 'Ceiling elevation';
 
   @override
-  String get architectCeilingLabel => 'Designation';
+  String get architectCeilingLabel => 'Plan text';
+
+  @override
+  String get architectCeilingAutomaticText => 'Restore automatic text';
+
+  @override
+  String architectCeilingGridLabel(int width, int length) {
+    return 'Grid $width×$length';
+  }
 
   @override
   String get architectCeilingShowLabel => 'Show designation';
 
   @override
-  String get architectCeilingShowElevation => 'Show elevation';
+  String get architectCeilingShowElevation => 'Show H';
 
   @override
   String get architectCeilingPickRoomFailed =>

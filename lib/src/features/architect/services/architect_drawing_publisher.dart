@@ -188,6 +188,7 @@ class ArchitectDrawingPublisher {
     Map<String, bool> overrides,
   ) => drawing.copyWith(
     visibility: {
+      if (drawing.kind == ArchitectDrawingKind.plan) 'facadeLines': false,
       if (isSitePlan(project, drawing)) ...{
         'siteClearances': false,
         'parcelArea': false,
@@ -284,6 +285,9 @@ class ArchitectDrawingPublisher {
         var plan = scaled.copyWith(activeStoreyId: drawing.sourceId);
         final s = plan.activeStorey;
         final visible = drawing.visibility;
+        if (!isVisible(visible, 'facadeLines')) {
+          plan = plan.copyWith(elevations: const []);
+        }
         plan = plan.updateActiveStorey(
           s.copyWith(
             zones: visible['zones'] == false ? [] : s.zones,

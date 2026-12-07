@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
+import 'package:kotoview/src/features/architect/models/architect_elevation.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -33,11 +34,13 @@ Future<ArchitectCommandController> _pumpScreen(
   WidgetTester tester,
   List<ArchitectDrawingPlacement> placements, {
   Size size = const Size(1000, 800),
+  List<ArchitectElevation> elevations = const [],
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final controller = ArchitectCommandController(
     publication.fixture().copyWith(
+      elevations: elevations,
       document: ArchitectDocument(
         drawings: const [_drawing],
         sheets: [ArchitectSheet(id: 'sheet', placements: placements)],
@@ -202,7 +205,27 @@ void main() {
         frame: const Rect.fromLTWH(200, 20, 100, 100),
         visibilityOverrides: const {'zones': false},
       );
-      final controller = await _pumpScreen(tester, [first, sibling]);
+      final controller = await _pumpScreen(
+        tester,
+        [first, sibling],
+        elevations: const [
+          ArchitectElevation(
+            id: 'front',
+            start: Offset(0, -1),
+            end: Offset(6, -1),
+          ),
+        ],
+      );
+      bool showsFacade(ArchitectDrawingPlacement place) =>
+          ArchitectSheetComposer.placementContent(
+            controller.project,
+            place,
+            l,
+            sourceCoordinates: true,
+          ).operations.whereType<ArchitectVectorText>().any(
+            (text) => text.role == 'section',
+          );
+      expect(showsFacade(first), isFalse);
       final originalDrawing = controller.project.document.drawings.single
           .toJson();
       await _select(tester, first.frame.center);
@@ -213,7 +236,10 @@ void main() {
         l.architectSheetDimensions,
       );
       expect(tester.widget<CheckboxListTile>(dimensions).value, isFalse);
+      final facade = find.byKey(const ValueKey('sheet-visibility-facadeLines'));
+      expect(tester.widget<CheckboxListTile>(facade).value, isFalse);
       await tester.tap(dimensions);
+      await tester.tap(facade);
       await tester.tap(
         find.widgetWithText(CheckboxListTile, l.architectSheetZones),
       );
@@ -224,7 +250,10 @@ void main() {
         'axes': false,
         'dimensions': true,
         'zones': false,
+        'facadeLines': true,
       });
+      expect(showsFacade(placements.first), isTrue);
+      expect(showsFacade(placements.last), isFalse);
       expect(placements.last.toJson(), sibling.toJson());
       expect(
         controller.project.document.drawings.single.toJson(),

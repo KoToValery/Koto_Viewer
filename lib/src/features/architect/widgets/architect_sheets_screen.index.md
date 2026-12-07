@@ -26,7 +26,8 @@ that same clipped geometry.
 `visibility` in `[TAG:ARCH_SHEETS_OUTPUT]` writes placement overrides through
 `savePlacement`. `ArchitectDrawingPublisher.forPlacement` also resolves these
 options for fitting, the viewport and exports, including the default hidden
-setback dimensions and parcel area on Site Plan placements. In
+façade lines in plan placements and the default hidden setback dimensions
+and parcel area on Site Plan placements. In
 `[TAG:ARCH_SHEETS_BUILD_LAYOUT]`, the retained viewport uses
 `buildSourceContent` with the resolved rotation to keep paper labels upright.
 The typography dialog edits one project-wide paper height per annotation role.

@@ -104,7 +104,9 @@ class ArchitectSuspendedCeiling {
   final bool doubleBoard;
 
   // --- Annotation & auto-boundary metadata ---
+  /// Older projects can store a custom designation separately from the height.
   final String label;
+  final String? customAnnotation;
   final bool showLabel;
   final bool showElevationMarker;
   final Offset? seedPoint;
@@ -132,6 +134,7 @@ class ArchitectSuspendedCeiling {
     this.gypsumVariant = GypsumBoardVariant.standard,
     this.doubleBoard = false,
     this.label = '',
+    this.customAnnotation,
     this.showLabel = true,
     this.showElevationMarker = true,
     this.seedPoint,
@@ -207,6 +210,8 @@ class ArchitectSuspendedCeiling {
     GypsumBoardVariant? gypsumVariant,
     bool? doubleBoard,
     String? label,
+    String? customAnnotation,
+    bool clearCustomAnnotation = false,
     bool? showLabel,
     bool? showElevationMarker,
     Offset? seedPoint,
@@ -234,6 +239,9 @@ class ArchitectSuspendedCeiling {
     gypsumVariant: gypsumVariant ?? this.gypsumVariant,
     doubleBoard: doubleBoard ?? this.doubleBoard,
     label: label ?? this.label,
+    customAnnotation: clearCustomAnnotation
+        ? null
+        : customAnnotation ?? this.customAnnotation,
     showLabel: showLabel ?? this.showLabel,
     showElevationMarker: showElevationMarker ?? this.showElevationMarker,
     seedPoint: clearSeedPoint ? null : (seedPoint ?? this.seedPoint),
@@ -268,6 +276,7 @@ class ArchitectSuspendedCeiling {
     'gypsumVariant': gypsumVariant.name,
     if (doubleBoard) 'doubleBoard': true,
     if (label.isNotEmpty) 'label': label,
+    if (customAnnotation != null) 'customAnnotation': customAnnotation,
     if (!showLabel) 'showLabel': false,
     if (!showElevationMarker) 'showElevationMarker': false,
     if (seedPoint != null)
@@ -330,6 +339,7 @@ class ArchitectSuspendedCeiling {
       ),
       doubleBoard: json['doubleBoard'] as bool? ?? false,
       label: json['label'] as String? ?? '',
+      customAnnotation: json['customAnnotation'] as String?,
       showLabel: json['showLabel'] as bool? ?? true,
       showElevationMarker: json['showElevationMarker'] as bool? ?? true,
       seedPoint: json['seedPoint'] is Map

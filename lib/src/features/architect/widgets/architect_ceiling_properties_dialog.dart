@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
+import '../services/architect_ceiling_annotation.dart';
 import '../services/architect_ceiling_geometry.dart';
 import 'architect_dialog.dart';
 import 'architect_numeric_keypad.dart';
@@ -34,9 +35,7 @@ class ArchitectCeilingPropertiesDialog extends StatefulWidget {
 class _ArchitectCeilingPropertiesDialogState
     extends State<ArchitectCeilingPropertiesDialog> {
   late ArchitectSuspendedCeiling _working = widget.ceiling;
-  late final TextEditingController _labelCtrl = TextEditingController(
-    text: _working.label,
-  );
+  final _annotationCtrl = TextEditingController();
   late final TextEditingController _dropCtrl = TextEditingController(
     text: formatArchitectNumericValue(_working.dropFromUpperSlab, decimals: 3),
   );
@@ -66,8 +65,14 @@ class _ArchitectCeilingPropertiesDialogState
   );
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnnotation();
+  }
+
+  @override
   void dispose() {
-    _labelCtrl.dispose();
+    _annotationCtrl.dispose();
     _dropCtrl.dispose();
     _clearHeightCtrl.dispose();
     _panelThickCtrl.dispose();
@@ -79,9 +84,43 @@ class _ArchitectCeilingPropertiesDialogState
     super.dispose();
   }
 
-  void _update(ArchitectSuspendedCeiling next) {
+  void _syncAnnotation() {
+    final project = widget.project;
+    final text =
+        _working.customAnnotation ??
+        architectCeilingAnnotation(
+          project,
+          _working,
+          ArchitectCeilingGeometry.computeMetrics(
+            project,
+            project.activeStorey,
+            _working,
+          ).clearHeight,
+          context.l10n,
+        );
+    if (_annotationCtrl.text != text) _annotationCtrl.text = text;
+  }
+
+  void _update(
+    ArchitectSuspendedCeiling next, {
+    bool editingAnnotation = false,
+  }) {
     setState(() => _working = next);
+    if (!editingAnnotation) _syncAnnotation();
     widget.onPreview?.call(next);
+  }
+
+  void _editAnnotation(String value) {
+    final hasText = value.trim().isNotEmpty;
+    _update(
+      _working.copyWith(
+        label: '',
+        customAnnotation: value,
+        clearCustomAnnotation: !hasText,
+        showLabel: hasText && _working.customAnnotation == null ? true : null,
+      ),
+      editingAnnotation: true,
+    );
   }
 
   void _commitNumeric({
@@ -131,6 +170,38 @@ class _ArchitectCeilingPropertiesDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Focus(
+              onFocusChange: (focused) {
+                if (!focused && mounted) _syncAnnotation();
+              },
+              child: TextFormField(
+                key: const ValueKey('ceiling-prop-annotation'),
+                controller: _annotationCtrl,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: l.architectCeilingLabel,
+                  border: const OutlineInputBorder(),
+                  suffixIcon:
+                      _working.customAnnotation != null ||
+                          _working.label.isNotEmpty
+                      ? IconButton(
+                          tooltip: l.architectCeilingAutomaticText,
+                          icon: const Icon(Icons.restore),
+                          onPressed: () => _update(
+                            _working.copyWith(
+                              label: '',
+                              clearCustomAnnotation: true,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+                onChanged: _editAnnotation,
+              ),
+            ),
+            const SizedBox(height: 12),
             // --- Elevation & Clearance Summary ---
             Container(
               padding: const EdgeInsets.all(12),
@@ -634,28 +705,20 @@ class _ArchitectCeilingPropertiesDialogState
             ],
 
             // --- Designation & annotations ---
-            TextFormField(
-              controller: _labelCtrl,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: l.architectCeilingLabel,
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (v) => _update(_working.copyWith(label: v)),
-            ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: Text(l.architectCeilingShowLabel),
               value: _working.showLabel,
               onChanged: (v) => _update(_working.copyWith(showLabel: v)),
             ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.architectCeilingShowElevation),
-              value: _working.showElevationMarker,
-              onChanged: (v) =>
-                  _update(_working.copyWith(showElevationMarker: v)),
-            ),
+            if (_working.customAnnotation == null)
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.architectCeilingShowElevation),
+                value: _working.showElevationMarker,
+                onChanged: (v) =>
+                    _update(_working.copyWith(showElevationMarker: v)),
+              ),
           ],
         ),
       ),

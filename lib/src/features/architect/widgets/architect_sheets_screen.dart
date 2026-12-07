@@ -668,6 +668,8 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
       'text': l.architectSheetAnnotations,
       'leaderNotes': l.architectAnnotationLeaderNotes,
       'markers': l.architectAnnotationProjectLevels,
+      if (drawing.kind == ArchitectDrawingKind.plan)
+        'facadeLines': l.architectSheetFacadeLines,
       if (isSite) ...{
         'contourLevels': l.architectAnnotationContourLevels,
         'surveyLevels': l.architectAnnotationSite,

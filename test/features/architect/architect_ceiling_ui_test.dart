@@ -13,6 +13,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.d
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
 import 'package:kotoview/src/features/architect/services/architect_sheet_composer.dart';
 import 'package:kotoview/src/features/architect/services/architect_workspace_view_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_annotation_settings.dart';
@@ -367,12 +368,58 @@ void main() {
     await tester.tap(tile60x120);
     await tester.pumpAndSettle();
 
+    final annotation = find.byKey(const ValueKey('ceiling-prop-annotation'));
+    await tester.ensureVisible(annotation);
+    await tester.pumpAndSettle();
+    final automaticText =
+        'Мрежа 60×120\nH=${project.formatLength(ArchitectSuspendedCeiling.defaultClearHeight)}';
+    String fieldText() =>
+        tester.widget<TextFormField>(annotation).controller!.text;
+    expect(fieldText(), automaticText);
+    final l10n = AppLocalizations.of(tester.element(annotation))!;
+    await tester.enterText(annotation, 'Пробен текст');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l10n.architectCeilingAutomaticText));
+    await tester.pumpAndSettle();
+    expect(fieldText(), automaticText);
+    const customText = 'Таван по детайл 3\nH=2.55 m';
+    await tester.enterText(annotation, customText);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ceiling-prop-apply')));
     await tester.pumpAndSettle();
 
     expect(applied, isNotNull);
     expect(applied!.clearHeight, ArchitectSuspendedCeiling.defaultClearHeight);
     expect(applied!.tileLength, closeTo(1.20, 1e-6));
+    final restored = ArchitectSuspendedCeiling.fromJson(applied!.toJson());
+    expect(restored.customAnnotation, customText);
+    const drawing = ArchitectSavedDrawing(
+      id: 'ceiling:s0',
+      sourceId: 's0',
+      kind: ArchitectDrawingKind.plan,
+      ceilingPlan: true,
+    );
+    String publishedText(ArchitectSuspendedCeiling ceiling) {
+      final model = project.updateActiveStorey(
+        project.activeStorey.copyWith(ceilings: [ceiling]),
+      );
+      return ArchitectDrawingPublisher.build(model, drawing, 100, l10n)
+          .operations
+          .whereType<ArchitectVectorText>()
+          .where((text) => text.role == 'ceiling')
+          .map((text) => text.text)
+          .join('\n');
+    }
+
+    expect(publishedText(restored), customText);
+    final gypsum = restored.copyWith(
+      type: SuspendedCeilingType.gypsumBoard,
+      clearCustomAnnotation: true,
+    );
+    expect(
+      publishedText(gypsum),
+      'Гипсокартон\nH=${project.formatLength(gypsum.clearHeight)}',
+    );
     expect(tester.takeException(), isNull);
   });
 

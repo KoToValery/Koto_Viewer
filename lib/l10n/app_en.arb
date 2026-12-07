@@ -4865,6 +4865,7 @@
   "architectAnnotationProjectLevels": "Project levels",
   "architectAnnotationContourLevels": "Contour levels",
   "architectSheetSiteClearances": "Setback distances",
+  "architectSheetFacadeLines": "Façade lines",
   "architectSheetParcelArea": "Parcel area",
   "architectSiteHoleLevel": "HOLE {level}",
   "@architectSiteHoleLevel": { "placeholders": { "level": { "type": "String" } } },
@@ -7717,9 +7718,18 @@
   "architectCeilingUpperSlab": "Upper slab underside",
   "architectCeilingUpperSlabEstimated": "Estimated from storey height",
   "architectCeilingElevation": "Ceiling elevation",
-  "architectCeilingLabel": "Designation",
+  "architectCeilingLabel": "Plan text",
+  "architectCeilingAutomaticText": "Restore automatic text",
+  "architectCeilingGridLabel": "Grid {width}×{length}",
+  "@architectCeilingGridLabel": {
+    "description": "Suspended ceiling grid designation with nominal tile dimensions in centimetres",
+    "placeholders": {
+      "width": { "type": "int" },
+      "length": { "type": "int" }
+    }
+  },
   "architectCeilingShowLabel": "Show designation",
-  "architectCeilingShowElevation": "Show elevation",
+  "architectCeilingShowElevation": "Show H",
   "architectCeilingPickRoomFailed": "No enclosed room found. Check walls or switch to Polygon mode.",
   "architectCeilingPlenumWarning": "Plenum is negative: drop is smaller than ceiling construction.",
   "architectCeilingBeamConflictDetails": "Clashes with {count} overhead beam(s).",

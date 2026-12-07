@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/l10n/generated/app_localizations_en.dart';
 import '../models/architect_contour.dart';
 import '../models/architect_project.dart';
+import '../services/architect_ceiling_annotation.dart';
 import '../services/architect_ceiling_geometry.dart';
 import 'architect_canvas_palette.dart';
 import 'architect_vector_scene.dart';
@@ -139,31 +141,17 @@ class ArchitectCeilingPainterHelper {
       // Designation & elevation readout (print-first).
       if ((ceiling.showLabel || ceiling.showElevationMarker) &&
           (ArchitectTextScope.current != null || zoomScale > 10.0)) {
-        final lines = <String>[];
-        if (ceiling.showLabel) {
-          if (ceiling.label.trim().isNotEmpty) {
-            lines.add(ceiling.label.trim());
-          } else if (ceiling.type == SuspendedCeilingType.armstrong) {
-            final wCm = (ceiling.tileWidth * 100).round();
-            final lCm = (ceiling.tileLength * 100).round();
-            final base = l10n?.architectCeilingArmstrong ?? 'Armstrong';
-            lines.add('$base $wCm×$lCm');
-          } else {
-            lines.add(l10n?.architectCeilingGypsum ?? 'Gypsum board');
-          }
-        }
-        if (ceiling.showElevationMarker) {
-          final elev = project.formatLevel(metrics.ceilingElevation);
-          final clearH = project.formatLength(metrics.clearHeight);
-          final warn = metrics.hasAnyConflict ? ' ⚠' : '';
-          lines.add('$elev · H=$clearH$warn');
-        }
-        if (lines.isNotEmpty) {
+        final text = architectCeilingAnnotation(
+          project,
+          ceiling,
+          metrics.clearHeight,
+          l10n ?? AppLocalizationsEn(),
+        );
+        if (text.isNotEmpty) {
           final c = ceiling.centroid;
           canvas.save();
           canvas.translate(c.dx, c.dy);
           canvas.scale(ArchitectPaperStyle.annotationScale);
-          final text = lines.join('\n');
           final tp = ArchitectTextPainter(
             elementId: ceiling.id,
             role: ArchitectAnnotationRole.ceiling,

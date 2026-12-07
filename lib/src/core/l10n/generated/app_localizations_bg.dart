@@ -7906,6 +7906,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSheetSiteClearances => 'Отстояния';
 
   @override
+  String get architectSheetFacadeLines => 'Фасадни линии';
+
+  @override
   String get architectSheetParcelArea => 'Площ на парцела';
 
   @override
@@ -14235,13 +14238,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCeilingElevation => 'Кота окачен таван';
 
   @override
-  String get architectCeilingLabel => 'Означение';
+  String get architectCeilingLabel => 'Надпис в плана';
+
+  @override
+  String get architectCeilingAutomaticText => 'Върни автоматичния надпис';
+
+  @override
+  String architectCeilingGridLabel(int width, int length) {
+    return 'Мрежа $width×$length';
+  }
 
   @override
   String get architectCeilingShowLabel => 'Показвай означение';
 
   @override
-  String get architectCeilingShowElevation => 'Показвай кота';
+  String get architectCeilingShowElevation => 'Показвай H';
 
   @override
   String get architectCeilingPickRoomFailed =>
