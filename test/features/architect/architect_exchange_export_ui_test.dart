@@ -12,6 +12,7 @@ import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_exchange_export_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_sheets_screen.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_export_feedback.dart';
 
 const _view = ArchitectSavedDrawing(
   id: 'plan:s',
@@ -73,6 +74,8 @@ Future<AppLocalizations> _open(
   String language = 'en',
   bool dark = false,
   double textScale = 1,
+  ArchitectExportArchive? archive,
+  VoidCallback? onDismiss,
 }) async {
   await tester.binding.setSurfaceSize(const Size(360, 740));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -97,7 +100,8 @@ Future<AppLocalizations> _open(
               format: format,
               drawings: const [_view],
               initialSheetId: 'sheet-b',
-            ),
+              archive: archive,
+            ).whenComplete(() => onDismiss?.call()),
             child: const Text('open'),
           ),
         ),
@@ -114,12 +118,59 @@ Future<AppLocalizations> _open(
 void main() {
   setUp(() => FilePicker.platform = _SavePicker('', cancel: true));
 
+  for (final (optIn, cancel) in [(false, false), (true, false), (true, true)]) {
+    testWidgets('DXF dossier copy (opt in $optIn, cancelled $cancel)', (
+      tester,
+    ) async {
+      final directory = Directory.systemTemp.createTempSync('export_dossier_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File('${directory.path}/Issued.dxf');
+      final picker = _SavePicker(file.path, cancel: cancel);
+      FilePicker.platform = picker;
+      final archived = <(String, Uint8List)>[];
+      var dismissed = false;
+      await _open(
+        tester,
+        ArchitectExchangeFormat.dxfSheets,
+        archive: (name, bytes) async => archived.add((name, bytes)),
+        onDismiss: () => dismissed = true,
+      );
+      final checkbox = find.byKey(
+        const ValueKey('architect-exchange-save-to-dossier'),
+      );
+      await tester.ensureVisible(checkbox);
+      expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+      if (optIn) await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('architect-export-run')));
+        for (
+          var i = 0;
+          i < 500 && (picker.name == null || (!cancel && !dismissed));
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(picker.name, isNotNull);
+      expect(dismissed, !cancel);
+      if (optIn && !cancel) {
+        expect(archived.single.$1, 'Issued.dxf');
+        expect(archived.single.$2, file.readAsBytesSync());
+      } else {
+        expect(archived, isEmpty);
+      }
+    });
+  }
+
   testWidgets('PDF save failure keeps the locked file message visible', (
     tester,
   ) async {
     final controller = ArchitectCommandController(_project());
     addTearDown(controller.dispose);
     const path = 'C:/Export/Plan.pdf';
+    var archived = false;
     final picker = _SavePicker(
       path,
       failure: const FileSystemException(
@@ -137,13 +188,20 @@ void main() {
         locale: const Locale('bg'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ArchitectSheetsScreen(controller: controller),
+        home: ArchitectSheetsScreen(
+          controller: controller,
+          archive: (_, _) async => archived = true,
+        ),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('architect-sheet-export')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('architect-sheet-export-pdf')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('architect-pdf-save-to-dossier')),
+    );
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(
@@ -152,6 +210,7 @@ void main() {
       await tester.pump();
       for (var i = 0; i < 500 && picker.name == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 30));
       }
     });
     await tester.pump();
@@ -174,6 +233,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, l.close));
     await tester.pumpAndSettle();
     expect(failure, findsNothing);
+    expect(archived, isFalse);
   });
 
   testWidgets(

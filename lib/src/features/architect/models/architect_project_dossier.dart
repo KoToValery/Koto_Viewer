@@ -47,6 +47,7 @@ class ArchitectTitleLogo {
 
 class ArchitectProjectDossier {
   final String objectName, client, location, year, disciplines;
+  final String settlement, cadastralId;
   final String clientEmail, clientPhone, projectNumber, studio, studioDetails;
   final ArchitectTitleLogo? logo;
 
@@ -54,6 +55,8 @@ class ArchitectProjectDossier {
     this.objectName = '',
     this.client = '',
     this.location = '',
+    this.settlement = '',
+    this.cadastralId = '',
     this.year = '',
     this.disciplines = '',
     this.clientEmail = '',
@@ -70,6 +73,8 @@ class ArchitectProjectDossier {
         objectName,
         client,
         location,
+        settlement,
+        cadastralId,
         year,
         disciplines,
         clientEmail,
@@ -83,6 +88,8 @@ class ArchitectProjectDossier {
     'objectName': objectName,
     'client': client,
     'location': location,
+    'settlement': settlement,
+    if (cadastralId.isNotEmpty) 'cadastralId': cadastralId,
     'year': year,
     'disciplines': disciplines,
     'clientEmail': clientEmail,
@@ -102,6 +109,8 @@ class ArchitectProjectDossier {
       objectName: read('objectName'),
       client: read('client'),
       location: read('location'),
+      settlement: read('settlement'),
+      cadastralId: read('cadastralId'),
       year: read('year'),
       disciplines: read('disciplines'),
       clientEmail: read('clientEmail'),

@@ -89,7 +89,8 @@ class BimProjectLibraryService {
             try {
               final content = await manifestFile.readAsString();
               final jsonMap = jsonDecode(content) as Map<String, dynamic>;
-              projects.add(BimWorkProject.fromJson(jsonMap));
+              final project = BimWorkProject.fromJson(jsonMap);
+              projects.add(await _indexLegacyProject(project));
             } catch (e) {
               debugPrint('Error reading project in ${entity.path}: $e');
             }
@@ -105,11 +106,167 @@ class BimProjectLibraryService {
     }
   }
 
+  static ArchitectProjectDossier _registryDetails(
+    ArchitectProjectDossier dossier,
+    BimWorkProject manifest,
+  ) => ArchitectProjectDossier.fromJson({
+    ...dossier.toJson()..remove('logo'),
+    if (manifest.registryDetails == null && dossier.settlement.isEmpty)
+      'settlement': manifest.location,
+  });
+
+  Future<BimWorkProject> _indexLegacyProject(BimWorkProject project) async {
+    if (!project.isArchitectural || project.registryDetails != null) {
+      return project;
+    }
+    try {
+      final dir = await getProjectDirectory(project.id);
+      final file = File('${dir.path}/architectural.json');
+      if (!await file.exists()) return project;
+      final data = jsonDecode(await file.readAsString()) as Map;
+      final document = data['document'];
+      final details = ArchitectProjectDossier.fromJson(
+        document is Map ? document['dossier'] : null,
+      );
+      return await _writes.run(() async {
+        final latest = await loadProject(project.id);
+        if (latest == null) return project;
+        if (latest.registryDetails != null) return latest;
+        final indexed = latest.copyWith(
+          registryDetails: _registryDetails(details, latest),
+        );
+        await _saveProjectManifestNow(indexed);
+        return indexed;
+      });
+    } catch (error) {
+      debugPrint('Could not index BiM project ${project.id}: $error');
+      return project;
+    }
+  }
+
+  Future<void> updateProjectDetails(
+    String id,
+    ArchitectProjectDossier details,
+  ) => _writes.run(() async {
+    final project = await _requireProject(id);
+    if (project.isArchitectural) {
+      final dir = await getProjectDirectory(id);
+      final file = File('${dir.path}/architectural.json');
+      if (!await file.exists()) {
+        await _saveRegistry(
+          project.copyWith(
+            location: details.settlement,
+            registryDetails: details,
+          ),
+        );
+        return;
+      }
+      final model = ArchitectProject.fromJson(
+        jsonDecode(await file.readAsString()) as Map<String, dynamic>,
+      );
+      final updated = ArchitectProjectDossier.fromJson({
+        ...details.toJson(),
+        if (model.document.dossier.logo case final logo?) 'logo': logo.toJson(),
+      });
+      if (!await _saveArchitectProjectNow(
+        id,
+        model.copyWith(document: model.document.copyWith(dossier: updated)),
+      )) {
+        throw FileSystemException('Cannot save project details');
+      }
+    } else {
+      await _saveRegistry(
+        project.copyWith(
+          location: details.settlement,
+          registryDetails: details,
+        ),
+      );
+    }
+  });
+
+  Future<void> setProjectStatus(String id, BimProjectStatus status) =>
+      _writes.run(() async {
+        final project = await _requireProject(id);
+        await _saveRegistry(project.copyWith(status: status));
+      });
+
+  Future<BimWorkProject> _requireProject(String id) async =>
+      await loadProject(id) ??
+      (throw FileSystemException('Project unavailable'));
+
+  Future<void> _saveRegistry(BimWorkProject project) async {
+    if (!await _saveProjectManifestNow(
+      project.copyWith(updatedAt: DateTime.now()),
+    )) {
+      throw FileSystemException('Cannot save project register');
+    }
+  }
+
+  Future<BimProjectDocument> addProjectDocument(
+    String projectId, {
+    required String name,
+    required BimDocumentCategory category,
+    required Stream<List<int>> content,
+  }) => _writes.run(() async {
+    final project = await _requireProject(projectId);
+    final document = BimProjectDocument(
+      id: [
+        for (var i = 0; i < 16; i++)
+          _documentRandom.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ].join(),
+      name: name,
+      addedAt: DateTime.now(),
+      category: category,
+    );
+    final directory = await getProjectDirectory(projectId);
+    final file = File('${directory.path}/${document.relativePath}');
+    final pending = File('${file.path}.tmp');
+    await file.parent.create(recursive: true);
+    var published = false;
+    try {
+      final output = await pending.open(mode: FileMode.writeOnly);
+      try {
+        await for (final chunk in content) {
+          await output.writeFrom(chunk);
+        }
+        await output.flush();
+      } finally {
+        await output.close();
+      }
+      await pending.rename(file.path);
+      published = true;
+      await _saveRegistry(
+        project.copyWith(documents: [...project.documents, document]),
+      );
+      return document;
+    } catch (_) {
+      if (published && await file.exists()) await file.delete();
+      rethrow;
+    } finally {
+      if (await pending.exists()) await pending.delete();
+    }
+  });
+
+  static final _documentRandom = math.Random.secure();
+
+  Future<File?> getProjectDocument(
+    String id,
+    BimProjectDocument document,
+  ) async {
+    final directory = await getProjectDirectory(id);
+    return BimProjectAssetService.resolve(
+      directory,
+      document.relativePath,
+      adoptLegacy: false,
+    );
+  }
+
   /// Creates a new BiM project on disk with an initial manifest and empty structural model.
   /// Creates a new BiM project on disk with an initial manifest and empty model.
   Future<BimWorkProject> createProject({
     required String name,
     String location = '',
+    ArchitectProjectDossier? registryDetails,
     required List<BimStoreyUnderlay> storeys,
     BimProjectType projectType = BimProjectType.structural,
     ArchitectProject? initialArchitectProject,
@@ -142,10 +299,11 @@ class BimProjectLibraryService {
       ];
     }
     final hasUnderlays = storeys.any((s) => s.hasUnderlay);
-    final project = BimWorkProject(
+    var project = BimWorkProject(
       id: id,
       name: name.trim().isNotEmpty ? name.trim() : 'BiM Project',
       location: location.trim(),
+      registryDetails: registryDetails,
       projectType: projectType,
       createdAt: now,
       updatedAt: now,
@@ -203,6 +361,7 @@ class BimProjectLibraryService {
       if (!await saveArchitectProject(id, initialArchitect)) {
         throw FileSystemException('Cannot initialize architectural model');
       }
+      project = syncArchitecturalManifest(project, initialArchitect);
       if (!await saveProjectManifest(project)) {
         throw FileSystemException('Cannot create project');
       }
@@ -263,7 +422,19 @@ class BimProjectLibraryService {
 
   /// Atomically saves the project manifest.
   Future<bool> saveProjectManifest(BimWorkProject project) =>
-      _writes.run(() => _saveProjectManifestNow(project));
+      _writes.run(() async {
+        final latest = await loadProject(project.id);
+        return _saveProjectManifestNow(
+          latest == null
+              ? project
+              : project.copyWith(
+                  location: latest.location,
+                  registryDetails: latest.registryDetails,
+                  status: latest.status,
+                  documents: latest.documents,
+                ),
+        );
+      });
 
   Future<bool> _saveProjectManifestNow(BimWorkProject project) async {
     File? tmpFile;
@@ -408,6 +579,7 @@ class BimProjectLibraryService {
           name: manifest.name,
           createdAt: manifest.createdAt,
           updatedAt: manifest.updatedAt,
+          document: ArchitectDocument(dossier: manifest.details),
           storeys: storeys.isNotEmpty
               ? storeys
               : const [
@@ -426,10 +598,25 @@ class BimProjectLibraryService {
 
       final content = await archFile.readAsString();
       final jsonMap = jsonDecode(content) as Map<String, dynamic>;
+      var model = ArchitectProject.fromJson(jsonMap);
+      final rawDocument = jsonMap['document'];
+      final rawDossier = rawDocument is Map ? rawDocument['dossier'] : null;
+      final legacySettlement = manifest?.location ?? '';
+      if (legacySettlement.isNotEmpty &&
+          (rawDossier is! Map || !rawDossier.containsKey('settlement'))) {
+        model = model.copyWith(
+          document: model.document.copyWith(
+            dossier: ArchitectProjectDossier.fromJson({
+              ...model.document.dossier.toJson(),
+              'settlement': legacySettlement,
+            }),
+          ),
+        );
+      }
       final arch = await BimProjectAssetService.adoptArchitect(
         projDir,
         projectId,
-        ArchitectProject.fromJson(jsonMap),
+        model,
       );
       if (jsonEncode(arch.toJson()) != jsonEncode(jsonMap)) {
         await saveArchitectProject(projectId, arch);
@@ -580,14 +767,13 @@ class BimProjectLibraryService {
         ? manifest.referenceStoreyId
         : null;
 
-    return BimWorkProject(
-      id: manifest.id,
+    final details = _registryDetails(architect.document.dossier, manifest);
+    return manifest.copyWith(
       name: architect.name.trim().isNotEmpty
           ? architect.name.trim()
           : manifest.name,
-      location: manifest.location,
-      projectType: manifest.projectType,
-      createdAt: manifest.createdAt,
+      location: details.settlement,
+      registryDetails: details,
       updatedAt: updatedAt ?? manifest.updatedAt,
       storeys: syncedStoreys,
       alignmentConfirmed: manifest.alignmentConfirmed,
@@ -630,12 +816,8 @@ class BimProjectLibraryService {
         final now = DateTime.now();
         final nextManifest =
             manifest.projectType == BimProjectType.architectural
-                ? syncArchitecturalManifest(
-                    manifest,
-                    project,
-                    updatedAt: now,
-                  )
-                : manifest.copyWith(updatedAt: now);
+            ? syncArchitecturalManifest(manifest, project, updatedAt: now)
+            : manifest.copyWith(updatedAt: now);
         final prevPayload = Map<String, dynamic>.from(manifest.toJson())
           ..remove('updatedAt');
         final nextPayload = Map<String, dynamic>.from(nextManifest.toJson())
@@ -644,7 +826,7 @@ class BimProjectLibraryService {
         if (manifestChanged ||
             now.difference(manifest.updatedAt).abs() >=
                 const Duration(seconds: 30)) {
-          await _saveProjectManifestNow(nextManifest);
+          if (!await _saveProjectManifestNow(nextManifest)) return false;
         }
       }
       return true;
@@ -760,7 +942,9 @@ class BimProjectLibraryService {
           (s) =>
               _extractUnderlayRevisionFolder(s.underlayFileName) ==
                   previousRevDir ||
-              _extractUnderlayRevisionFolder(s.processing['source'] as String?) ==
+              _extractUnderlayRevisionFolder(
+                    s.processing['source'] as String?,
+                  ) ==
                   previousRevDir,
         );
         if (!stillReferenced) {
@@ -999,10 +1183,7 @@ class BimProjectLibraryService {
           tmpFile = File(
             '${projDir.path}/architectural.json.tmp_${DateTime.now().microsecondsSinceEpoch}',
           );
-          await tmpFile.writeAsString(
-            jsonEncode(jsonMap),
-            flush: true,
-          );
+          await tmpFile.writeAsString(jsonEncode(jsonMap), flush: true);
           await tmpFile.rename(archFile.path);
         }
       }
@@ -1122,7 +1303,10 @@ class BimProjectLibraryService {
       int deleted = 0;
 
       // 1. Clean orphaned *.json.tmp_* files in project root
-      await for (final entity in projDir.list(recursive: false, followLinks: false)) {
+      await for (final entity in projDir.list(
+        recursive: false,
+        followLinks: false,
+      )) {
         if (entity is! File) continue;
         final name = entity.uri.pathSegments.last;
         if (!name.contains('.tmp_')) continue;
@@ -1139,7 +1323,10 @@ class BimProjectLibraryService {
       if (!await underlaysDir.exists()) return deleted;
 
       // 2. Clean unreferenced BIM underlay revision directories: underlays/revision_*
-      await for (final entity in underlaysDir.list(recursive: false, followLinks: false)) {
+      await for (final entity in underlaysDir.list(
+        recursive: false,
+        followLinks: false,
+      )) {
         if (entity is! Directory) continue;
         final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
         if (!name.startsWith('revision_')) continue;
@@ -1156,7 +1343,10 @@ class BimProjectLibraryService {
       // 3. Clean unreferenced Architect CAD revisions: underlays/cad/*_revision_*
       final cadDir = Directory('${underlaysDir.path}/cad');
       if (await cadDir.exists()) {
-        await for (final entity in cadDir.list(recursive: false, followLinks: false)) {
+        await for (final entity in cadDir.list(
+          recursive: false,
+          followLinks: false,
+        )) {
           if (entity is! Directory) continue;
           final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
           if (!name.contains('_revision_')) continue;
@@ -1175,7 +1365,10 @@ class BimProjectLibraryService {
       for (final sub in const ['raster', 'adopted']) {
         final dir = Directory('${underlaysDir.path}/$sub');
         if (!await dir.exists()) continue;
-        await for (final entity in dir.list(recursive: false, followLinks: false)) {
+        await for (final entity in dir.list(
+          recursive: false,
+          followLinks: false,
+        )) {
           if (entity is! File) continue;
           final name = entity.uri.pathSegments.last;
           if (isFileReferenced('underlays/$sub/$name')) continue;

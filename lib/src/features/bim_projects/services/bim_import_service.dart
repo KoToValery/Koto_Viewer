@@ -70,10 +70,7 @@ class BimImportService {
     bool forceNewId = false,
   }) async {
     if (!await zipFile.exists()) {
-      throw BimImportException(
-        BimImportErrorCode.invalidArchive,
-        zipFile.path,
-      );
+      throw BimImportException(BimImportErrorCode.invalidArchive, zipFile.path);
     }
     final bytes = await zipFile.readAsBytes();
     return importArchitecturalProjectBytes(
@@ -109,7 +106,10 @@ class BimImportService {
       try {
         normalized = BimExportService.validatePackagePath(file.name);
       } on ArgumentError catch (e) {
-        throw BimImportException(BimImportErrorCode.unsafePath, e.message?.toString());
+        throw BimImportException(
+          BimImportErrorCode.unsafePath,
+          e.message?.toString(),
+        );
       }
       final lower = normalized.toLowerCase();
       if (lowerIndex.containsKey(lower)) {
@@ -325,10 +325,12 @@ class BimImportService {
       );
 
       const encoder = JsonEncoder.withIndent('  ');
-      await File('${staging.path}/${BimExportService.architecturalFileName}')
-          .writeAsString(encoder.convert(preparedArchitect.toJson()), flush: true);
-      await File('${staging.path}/${BimExportService.manifestFileName}')
-          .writeAsString(encoder.convert(preparedManifest.toJson()), flush: true);
+      await File(
+        '${staging.path}/${BimExportService.architecturalFileName}',
+      ).writeAsString(encoder.convert(preparedArchitect.toJson()), flush: true);
+      await File(
+        '${staging.path}/${BimExportService.manifestFileName}',
+      ).writeAsString(encoder.convert(preparedManifest.toJson()), flush: true);
 
       await lib.installImportedProjectDirectory(targetId, staging);
     } finally {
@@ -383,9 +385,8 @@ class BimImportService {
             } catch (_) {}
           }
         }
-        restoredLibraryItemsCount += await fenestLib.importCustomStylesIfMissing(
-          styles,
-        );
+        restoredLibraryItemsCount += await fenestLib
+            .importCustomStylesIfMissing(styles);
       }
     }
 
@@ -449,6 +450,9 @@ class BimImportService {
       }
     }
 
+    for (final document in manifest.documents) {
+      await requireAsset(document.relativePath);
+    }
     for (final config in [
       ...architect.cadUnderlays.values,
       ...architect.technicalCadUnderlays,

@@ -8,6 +8,7 @@ import '../models/bim_work_project.dart';
 import '../services/bim_project_library_service.dart';
 import '../services/bim_underlay_picker_helper.dart';
 import 'bim_elevation_dialog.dart';
+import 'bim_project_creation_fields.dart';
 
 class _StoreyDraft {
   String storeyId;
@@ -73,8 +74,9 @@ class BimNewProjectWizard extends StatefulWidget {
 
 class _BimNewProjectWizardState extends State<BimNewProjectWizard> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _locationController = TextEditingController();
+  final _details = BimProjectCreationDraft();
+  final _detailsAnchor = GlobalKey();
+  final _scroll = ScrollController();
 
   final double _floorHeight = 2.80;
   bool _isCreating = false;
@@ -93,8 +95,8 @@ class _BimNewProjectWizardState extends State<BimNewProjectWizard> {
     for (final draft in _storeys) {
       _release(draft);
     }
-    _nameController.dispose();
-    _locationController.dispose();
+    _details.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -215,7 +217,19 @@ class _BimNewProjectWizardState extends State<BimNewProjectWizard> {
   }
 
   Future<void> _submit() async {
-    if (!_canCreate || !_formKey.currentState!.validate()) return;
+    if (!_canCreate) return;
+    if (!_formKey.currentState!.validate() || !_details.isValid) {
+      final anchor = _detailsAnchor.currentContext;
+      if (anchor != null) {
+        await Scrollable.ensureVisible(anchor);
+      } else if (_scroll.hasClients) {
+        _scroll.jumpTo(0);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _formKey.currentState?.validate();
+        });
+      }
+      return;
+    }
     if (_storeys.isEmpty) return;
 
     setState(() => _isCreating = true);
@@ -240,8 +254,9 @@ class _BimNewProjectWizardState extends State<BimNewProjectWizard> {
       }).toList();
 
       final project = await BimProjectLibraryService.instance.createProject(
-        name: _nameController.text.trim(),
-        location: _locationController.text.trim(),
+        name: _details.name.text.trim(),
+        location: _details.details.settlement,
+        registryDetails: _details.details,
         storeys: storeyUnderlays,
         projectType: BimProjectType.structural,
       );
@@ -353,41 +368,14 @@ class _BimNewProjectWizardState extends State<BimNewProjectWizard> {
                   child: AbsorbPointer(
                     absorbing: _isCreating,
                     child: ListView(
+                      controller: _scroll,
                       padding: const EdgeInsets.all(20),
                       children: [
-                        // Project Name
-                        TextFormField(
-                          controller: _nameController,
-                          decoration: InputDecoration(
-                            labelText: l10n.bimProjectName,
-                            hintText: l10n.bimProjectNameHint,
-                            prefixIcon: const AppIcon(AppIconId.tag),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return l10n.bimProjectName;
-                            }
-                            return null;
-                          },
+                        BimProjectCreationFields(
+                          key: _detailsAnchor,
+                          draft: _details,
                         ),
-                        const SizedBox(height: 16),
-
-                        // Location / City
-                        TextFormField(
-                          controller: _locationController,
-                          decoration: InputDecoration(
-                            labelText: l10n.bimProjectLocation,
-                            hintText: l10n.bimProjectLocationHint,
-                            prefixIcon: const AppIcon(AppIconId.location),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 8),
 
                         // Storeys & Underlays Header
                         Row(

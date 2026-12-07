@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_projects/bim_project_library_screen.dart';
 import '../../bim_projects/models/bim_coordinate_frame.dart';
 import '../../bim_projects/models/bim_work_project.dart';
 import '../../bim_projects/services/architect_project_creation_helper.dart';
@@ -311,7 +312,22 @@ class ArchitectStudioTabState extends State<ArchitectStudioTab>
                                     ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            IconButton(
+                              tooltip: l10n.bimProjectLibraryTitle,
+                              icon: const Icon(Icons.search),
+                              onPressed: () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => BimProjectLibraryScreen(
+                                      libraryService: _library,
+                                      initialProjectType:
+                                          BimProjectType.architectural,
+                                    ),
+                                  ),
+                                );
+                                if (mounted) await refreshProjects();
+                              },
+                            ),
                             Text(
                               '${_projects.length}',
                               style: TextStyle(

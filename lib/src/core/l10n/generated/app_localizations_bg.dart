@@ -14991,4 +14991,76 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectAxesFromWalls => 'От стени';
+
+  @override
+  String get projectRegistrySearch => 'Търси проект';
+
+  @override
+  String get projectRegistryNoMatches => 'Няма съвпадения';
+
+  @override
+  String get projectRegistryFilters => 'Филтри';
+
+  @override
+  String get projectRegistryGroupByYear => 'Групиране по година';
+
+  @override
+  String get projectRegistrySettlement => 'Населено място';
+
+  @override
+  String get projectRegistryCadastralId => 'Кадастрален идентификатор';
+
+  @override
+  String get projectRegistryRequired => 'Задължително поле';
+
+  @override
+  String get projectRegistryInvalidYear => 'Въведи четирицифрена година';
+
+  @override
+  String get projectRegistryStatus => 'Статус';
+
+  @override
+  String get projectRegistryActive => 'Активен';
+
+  @override
+  String get projectRegistryCompleted => 'Завършен';
+
+  @override
+  String get projectRegistryArchived => 'Архивиран';
+
+  @override
+  String get projectRegistryDetails => 'Данни';
+
+  @override
+  String get projectRegistryDocuments => 'Документи';
+
+  @override
+  String get projectRegistryIncoming => 'Входящи';
+
+  @override
+  String get projectRegistryWorking => 'Работни';
+
+  @override
+  String get projectRegistryIssued => 'Издадени';
+
+  @override
+  String get projectRegistryAttach => 'Прикачи файл';
+
+  @override
+  String get projectRegistryEmptyDocuments => 'Няма прикачени файлове';
+
+  @override
+  String get projectRegistryOpenFailed => 'Файлът не може да бъде отворен.';
+
+  @override
+  String get projectRegistryAttachFailed => 'Файлът не е добавен към досието.';
+
+  @override
+  String get projectRegistrySaveFailed => 'Данните за проекта не са записани.';
+
+  @override
+  String get projectRegistryArchiveExport => 'Запази и в досието';
+
+  @override
+  String get projectRegistryArchiveExportFailed => 'Експортираният файл е записан. Копието в досието не е записано. Можеш да прикачиш файла от раздел „Документи“.';
 }

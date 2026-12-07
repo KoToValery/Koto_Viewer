@@ -15,7 +15,9 @@ Future<(BimWorkProject, ArchitectProject)> createArchitectWorkProject({
   var published = archProject;
   final project = await library.createProject(
     name: archProject.name,
-    location: location,
+    location: archProject.document.dossier.settlement.isEmpty
+        ? location
+        : archProject.document.dossier.settlement,
     storeys: [
       for (final storey in archProject.storeys)
         if (storey.isBuildingStorey)

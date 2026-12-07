@@ -8290,5 +8290,29 @@
   "architectAxesFromWalls": "From Walls",
   "@architectAxesFromWalls": {
     "description": "Short label for generating axes from wall cores"
-  }
+  },
+  "projectRegistrySearch": "Search projects",
+  "projectRegistryNoMatches": "No matching projects",
+  "projectRegistryFilters": "Filters",
+  "projectRegistryGroupByYear": "Group by year",
+  "projectRegistrySettlement": "City or town",
+  "projectRegistryCadastralId": "Cadastral identifier",
+  "projectRegistryRequired": "Required field",
+  "projectRegistryInvalidYear": "Enter a four-digit year",
+  "projectRegistryStatus": "Status",
+  "projectRegistryActive": "Active",
+  "projectRegistryCompleted": "Completed",
+  "projectRegistryArchived": "Archived",
+  "projectRegistryDetails": "Details",
+  "projectRegistryDocuments": "Documents",
+  "projectRegistryIncoming": "Incoming",
+  "projectRegistryWorking": "Working",
+  "projectRegistryIssued": "Issued",
+  "projectRegistryAttach": "Attach file",
+  "projectRegistryEmptyDocuments": "No attachments",
+  "projectRegistryOpenFailed": "The file could not be opened.",
+  "projectRegistryAttachFailed": "The file was not added to the dossier.",
+  "projectRegistrySaveFailed": "The project details were not saved.",
+  "projectRegistryArchiveExport": "Also save to dossier",
+  "projectRegistryArchiveExportFailed": "The exported file was saved. Its dossier copy failed. You can attach the file from Documents."
 }

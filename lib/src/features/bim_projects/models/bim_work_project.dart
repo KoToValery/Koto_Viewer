@@ -1,5 +1,10 @@
 import 'dart:ui';
 
+import '../../architect/models/architect_project_dossier.dart';
+import 'bim_project_document.dart';
+
+export 'bim_project_document.dart';
+
 /// Represents an architectural floor underlay and its positioning
 /// within a multi-storey BiM work project.
 class BimStoreyUnderlay {
@@ -153,6 +158,17 @@ class BimWorkProject {
   final String name;
   final String location;
   final BimProjectType projectType;
+  final ArchitectProjectDossier? registryDetails;
+  final BimProjectStatus status;
+  final List<BimProjectDocument> documents;
+
+  ArchitectProjectDossier get details =>
+      registryDetails ?? ArchitectProjectDossier(settlement: location);
+  int get projectYear {
+    final year = int.tryParse(details.year.trim());
+    return year != null && year >= 1000 && year <= 9999 ? year : createdAt.year;
+  }
+
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<BimStoreyUnderlay> storeys;
@@ -167,6 +183,9 @@ class BimWorkProject {
     required this.name,
     this.location = '',
     this.projectType = BimProjectType.structural,
+    this.registryDetails,
+    this.status = BimProjectStatus.active,
+    this.documents = const [],
     required this.createdAt,
     required this.updatedAt,
     this.storeys = const [],
@@ -241,6 +260,9 @@ class BimWorkProject {
     String? name,
     String? location,
     BimProjectType? projectType,
+    ArchitectProjectDossier? registryDetails,
+    BimProjectStatus? status,
+    List<BimProjectDocument>? documents,
     DateTime? createdAt,
     DateTime? updatedAt,
     List<BimStoreyUnderlay>? storeys,
@@ -255,6 +277,9 @@ class BimWorkProject {
       name: name ?? this.name,
       location: location ?? this.location,
       projectType: projectType ?? this.projectType,
+      registryDetails: registryDetails ?? this.registryDetails,
+      status: status ?? this.status,
+      documents: documents ?? this.documents,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       storeys: storeys ?? List<BimStoreyUnderlay>.from(this.storeys),
@@ -272,6 +297,11 @@ class BimWorkProject {
     'name': name,
     'location': location,
     'projectType': projectType.name,
+    if (registryDetails case final details?)
+      'registryDetails': details.toJson(),
+    if (status != BimProjectStatus.active) 'status': status.name,
+    if (documents.isNotEmpty)
+      'documents': documents.map((d) => d.toJson()).toList(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'storeys': storeys.map((s) => s.toJson()).toList(),
@@ -299,6 +329,15 @@ class BimWorkProject {
       projectType: json['projectType'] == 'architectural'
           ? BimProjectType.architectural
           : BimProjectType.structural,
+      registryDetails: json['registryDetails'] is Map
+          ? ArchitectProjectDossier.fromJson(json['registryDetails'])
+          : null,
+      status:
+          BimProjectStatus.values
+              .where((status) => status.name == json['status'])
+              .firstOrNull ??
+          BimProjectStatus.active,
+      documents: BimProjectDocument.readList(json['documents']),
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),

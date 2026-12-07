@@ -27131,6 +27131,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From Walls'**
   String get architectAxesFromWalls;
+  /// **Search projects**
+  String get projectRegistrySearch;
+
+  /// **No matching projects**
+  String get projectRegistryNoMatches;
+
+  /// **Filters**
+  String get projectRegistryFilters;
+
+  /// **Group by year**
+  String get projectRegistryGroupByYear;
+
+  /// **City or town**
+  String get projectRegistrySettlement;
+
+  /// **Cadastral identifier**
+  String get projectRegistryCadastralId;
+
+  /// **Required field**
+  String get projectRegistryRequired;
+
+  /// **Enter a four-digit year**
+  String get projectRegistryInvalidYear;
+
+  /// **Status**
+  String get projectRegistryStatus;
+
+  /// **Active**
+  String get projectRegistryActive;
+
+  /// **Completed**
+  String get projectRegistryCompleted;
+
+  /// **Archived**
+  String get projectRegistryArchived;
+
+  /// **Details**
+  String get projectRegistryDetails;
+
+  /// **Documents**
+  String get projectRegistryDocuments;
+
+  /// **Incoming**
+  String get projectRegistryIncoming;
+
+  /// **Working**
+  String get projectRegistryWorking;
+
+  /// **Issued**
+  String get projectRegistryIssued;
+
+  /// **Attach file**
+  String get projectRegistryAttach;
+
+  /// **No attachments**
+  String get projectRegistryEmptyDocuments;
+
+  /// **The file could not be opened.**
+  String get projectRegistryOpenFailed;
+
+  /// **The file was not added to the dossier.**
+  String get projectRegistryAttachFailed;
+
+  /// **The project details were not saved.**
+  String get projectRegistrySaveFailed;
+
+  /// **Also save to dossier**
+  String get projectRegistryArchiveExport;
+
+  /// **The exported file was saved. Its dossier copy failed. You can attach the file from Documents.**
+  String get projectRegistryArchiveExportFailed;
+
 }
 
 class _AppLocalizationsDelegate

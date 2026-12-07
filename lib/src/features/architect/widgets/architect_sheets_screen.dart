@@ -71,10 +71,12 @@ double? _parse(String text) =>
 class ArchitectSheetsScreen extends StatefulWidget {
   final ArchitectCommandController controller;
   final ArchitectPublicationSources sources;
+  final ArchitectExportArchive? archive;
   const ArchitectSheetsScreen({
     super.key,
     required this.controller,
     this.sources = const ArchitectPublicationSources(),
+    this.archive,
   });
   @override
   State<ArchitectSheetsScreen> createState() => _SheetsState();
@@ -121,6 +123,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
         drawings: _sourceOptions(),
         sources: widget.sources,
         initialSheetId: sheet?.id,
+        archive: widget.archive,
       );
 
   void fitSheet() => viewportKey.currentState?.fitSheet();
@@ -747,6 +750,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
   Future<void> output({bool print = false}) async {
     final l = context.l10n;
     var chosen = <String>[if (sheet != null) sheet!.id];
+    var saveToDossier = false;
     final result = await showDialog<List<String>>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -778,6 +782,13 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
                           chosen.remove(s.id);
                         }
                       }),
+                    ),
+                  if (!print && widget.archive != null)
+                    CheckboxListTile(
+                      key: const ValueKey('architect-pdf-save-to-dossier'),
+                      title: Text(l.projectRegistryArchiveExport),
+                      value: saveToDossier,
+                      onChanged: (value) => update(() => saveToDossier = value ?? false),
                     ),
                 ],
               ),
@@ -832,6 +843,7 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
           fileName:
               '${snapshot.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.pdf',
           bytes: bytes,
+          archive: saveToDossier ? widget.archive : null,
         );
         if (saved && mounted) message(l.architectSheetExported);
       }

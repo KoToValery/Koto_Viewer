@@ -305,6 +305,12 @@ class BimExportService {
       if (file == null) throw FileSystemException('Missing package file', path);
       add(path, await file.readAsBytes(), 'underlaySource');
     }
+    for (final document in project.documents) {
+      final file = await lib.getProjectDocument(project.id, document);
+      if (file == null)
+        throw FileSystemException('Missing package file', document.name);
+      add(document.relativePath, await file.readAsBytes(), 'projectDocument');
+    }
     final rawDocs = <String, DxfDocument>{};
     for (final s in exportProject.storeys.where((s) => s.hasUnderlay)) {
       rawDocs[s.storeyId] = await lib.loadUnderlay(project.id, s);
@@ -560,10 +566,7 @@ class BimExportService {
       final raster = value as Map;
       final imagePath = raster['internalImagePath'] as String?;
       if (imagePath != null && imagePath.trim().isNotEmpty) {
-        raster['internalImagePath'] = await asset(
-          imagePath,
-          'rasterUnderlay',
-        );
+        raster['internalImagePath'] = await asset(imagePath, 'rasterUnderlay');
       }
       final pdf = raster['sourcePdfPath'] as String?;
       final portablePdf = (pdf == null || pdf.trim().isEmpty)
@@ -581,20 +584,14 @@ class BimExportService {
       final storey = value as Map;
       final working = storey['underlayFileName'];
       if (working is String && working.trim().isNotEmpty) {
-        storey['underlayFileName'] = await asset(
-          working,
-          'underlayWorking',
-        );
+        storey['underlayFileName'] = await asset(working, 'underlayWorking');
       }
       final processing = storey['processing'] as Map?;
       if (processing != null) {
         for (final key in ['source', 'pure', 'dxf']) {
           final dep = processing[key];
           if (dep is String && dep.trim().isNotEmpty) {
-            processing[key] = await asset(
-              dep,
-              'underlayDependency',
-            );
+            processing[key] = await asset(dep, 'underlayDependency');
           }
         }
       }
@@ -649,6 +646,12 @@ class BimExportService {
       }, 'customLibraries');
     }
 
+    for (final document in project.documents) {
+      final file = await lib.getProjectDocument(project.id, document);
+      if (file == null)
+        throw FileSystemException('Missing package file', document.name);
+      add(document.relativePath, await file.readAsBytes(), 'projectDocument');
+    }
     json(manifestFileName, portableManifest, 'projectManifest');
     json(architecturalFileName, portableArchitect, 'architecturalModel');
 

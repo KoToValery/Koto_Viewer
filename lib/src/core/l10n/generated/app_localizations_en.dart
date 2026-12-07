@@ -7647,15 +7647,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectExportIfcSchema => 'IFC version';
 
   @override
-  String get architectExportFileNotSaved => 'File not saved';
-
-  @override
-  String get architectExportFileInUse => 'Another program is using this file. Close it and export again, or save under a different name.';
-
-  @override
-  String get architectExportSaveHelp => 'Check whether the file is open and whether you can write to the destination. Try a different name or folder.';
-
-  @override
   String get architectExportRun => 'Export';
 
   @override
@@ -7664,6 +7655,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get architectExportFailed =>
       'Export did not complete. Check geometry and the selected sources.';
+
+  @override
+  String get architectExportFileNotSaved => 'File not saved';
+
+  @override
+  String get architectExportFileInUse =>
+      'Another program is using this file. Close it and export again, or save under a different name.';
+
+  @override
+  String get architectExportSaveHelp =>
+      'Check whether the file is open and whether you can write to the destination. Try a different name or folder.';
 
   @override
   String get architectExportComplete => 'Export is ready.';
@@ -7712,7 +7714,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSheetPrint => 'Print';
 
   @override
-  String get architectSheetPrintFailed => 'Printing did not complete. Check the printer settings and try again.';
+  String get architectSheetPrintFailed =>
+      'Printing did not complete. Check the printer settings and try again.';
 
   @override
   String get architectSheetMissingSource =>
@@ -14937,4 +14940,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectAxesFromWalls => 'From Walls';
+
+  @override
+  String get projectRegistrySearch => 'Search projects';
+
+  @override
+  String get projectRegistryNoMatches => 'No matching projects';
+
+  @override
+  String get projectRegistryFilters => 'Filters';
+
+  @override
+  String get projectRegistryGroupByYear => 'Group by year';
+
+  @override
+  String get projectRegistrySettlement => 'City or town';
+
+  @override
+  String get projectRegistryCadastralId => 'Cadastral identifier';
+
+  @override
+  String get projectRegistryRequired => 'Required field';
+
+  @override
+  String get projectRegistryInvalidYear => 'Enter a four-digit year';
+
+  @override
+  String get projectRegistryStatus => 'Status';
+
+  @override
+  String get projectRegistryActive => 'Active';
+
+  @override
+  String get projectRegistryCompleted => 'Completed';
+
+  @override
+  String get projectRegistryArchived => 'Archived';
+
+  @override
+  String get projectRegistryDetails => 'Details';
+
+  @override
+  String get projectRegistryDocuments => 'Documents';
+
+  @override
+  String get projectRegistryIncoming => 'Incoming';
+
+  @override
+  String get projectRegistryWorking => 'Working';
+
+  @override
+  String get projectRegistryIssued => 'Issued';
+
+  @override
+  String get projectRegistryAttach => 'Attach file';
+
+  @override
+  String get projectRegistryEmptyDocuments => 'No attachments';
+
+  @override
+  String get projectRegistryOpenFailed => 'The file could not be opened.';
+
+  @override
+  String get projectRegistryAttachFailed => 'The file was not added to the dossier.';
+
+  @override
+  String get projectRegistrySaveFailed => 'The project details were not saved.';
+
+  @override
+  String get projectRegistryArchiveExport => 'Also save to dossier';
+
+  @override
+  String get projectRegistryArchiveExportFailed => 'The exported file was saved. Its dossier copy failed. You can attach the file from Documents.';
 }

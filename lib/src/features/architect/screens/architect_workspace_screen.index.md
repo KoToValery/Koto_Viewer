@@ -604,3 +604,5 @@ picking objects to restore.
 Regression coverage: `architect_drawing_controls_revision_test.dart`,
 `architect_ellipse_geometry_test.dart`, `architect_underlay_mask_snap_test.dart`
 and `architect_underlay_snapshot_test.dart`.
+
+`_openSheets` connects successful opt-in Layout exports to the BIM dossier for saved projects. `_openNewProjectWizard` keeps existing dossier data when invoked inside a workspace.

@@ -208,7 +208,10 @@ class ArchitectSheetLayout {
             : l.architectSheetMixedScales,
     },
     ArchitectTitleField.client => p.document.dossier.client,
-    ArchitectTitleField.site => p.document.dossier.location,
+    ArchitectTitleField.site => [
+      p.document.dossier.settlement,
+      p.document.dossier.location,
+    ].where((part) => part.isNotEmpty).toSet().join(', '),
     ArchitectTitleField.year => p.document.dossier.year,
     ArchitectTitleField.disciplines => p.document.dossier.disciplines,
     ArchitectTitleField.studio => p.document.dossier.studio,

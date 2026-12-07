@@ -663,6 +663,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           controller: _modelCommands,
 
           sources: _publicationSources,
+          archive: widget.bimProject == null ? null : (name, bytes) async {
+            await BimProjectLibraryService.instance.addProjectDocument(
+              widget.bimProject!.id,
+              name: name,
+              category: BimDocumentCategory.issued,
+              content: Stream<List<int>>.value(bytes),
+            );
+          },
 
         ),
 
@@ -37225,6 +37233,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       context,
 
       initialProjectName: _project.name,
+      initialDossier: _project.document.dossier,
       underlayOwnerId: widget.bimProject?.id,
 
     );

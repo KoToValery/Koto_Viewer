@@ -188,3 +188,5 @@ and use the same print geometry for layout checks, preview, and export.
 - `initial` (`ArchitectSheetTemplate`)
 - `name` (`var`)
 - `items` (`List<ArchitectTitleItem>`)
+
+Layout export accepts an optional `ArchitectExportArchive` from the saved BIM workspace. `output` and `exchange` forward it only when the user requests a copy in the dossier.

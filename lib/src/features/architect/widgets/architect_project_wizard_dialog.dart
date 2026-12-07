@@ -4,6 +4,7 @@ import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_projects/services/bim_underlay_picker_helper.dart';
+import '../../bim_projects/widgets/bim_project_creation_fields.dart';
 import '../models/architect_grid_preset.dart';
 import '../models/architect_project.dart';
 import '../models/architect_wall_type.dart';
@@ -19,6 +20,7 @@ import 'architect_structural_scheme_labels.dart';
 
 class ArchitectProjectWizardDialog extends StatefulWidget {
   final String? initialProjectName;
+  final ArchitectProjectDossier? initialDossier;
   final String? underlayOwnerId;
   final Future<ArchitectProject> Function(
     ArchitectProject project,
@@ -42,6 +44,7 @@ class ArchitectProjectWizardDialog extends StatefulWidget {
   const ArchitectProjectWizardDialog({
     super.key,
     this.initialProjectName,
+    this.initialDossier,
     this.underlayOwnerId,
     this.onCreate,
     this.pickCadFile,
@@ -52,6 +55,7 @@ class ArchitectProjectWizardDialog extends StatefulWidget {
   static Future<ArchitectProject?> show(
     BuildContext context, {
     String? initialProjectName,
+    ArchitectProjectDossier? initialDossier,
     String? underlayOwnerId,
     Future<ArchitectProject> Function(
       ArchitectProject project,
@@ -76,6 +80,7 @@ class ArchitectProjectWizardDialog extends StatefulWidget {
     barrierDismissible: onCreate == null,
     builder: (_) => ArchitectProjectWizardDialog(
       initialProjectName: initialProjectName,
+      initialDossier: initialDossier,
       underlayOwnerId: underlayOwnerId,
       onCreate: onCreate,
       pickCadFile: pickCadFile,
@@ -109,7 +114,9 @@ class _ArchitectProjectWizardDialogState
   static const double _defaultAddedStoreyHeightMeters = 2.9;
   static final Object _siteOverlayTarget = Object();
 
-  late final TextEditingController _name;
+  late final BimProjectCreationDraft _details;
+  final _detailsForm = GlobalKey<FormState>();
+  TextEditingController get _name => _details.name;
   final _levelsForm = GlobalKey<FormState>();
   final _groundLevel = _LevelDraft(0, 3);
   late final _levels = [_groundLevel];
@@ -130,13 +137,13 @@ class _ArchitectProjectWizardDialogState
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.initialProjectName ?? '');
+    _details = BimProjectCreationDraft(name: widget.initialProjectName ?? '');
     _refreshLevelInputs();
   }
 
   @override
   void dispose() {
-    _name.dispose();
+    _details.dispose();
     unawaited(_siteOverlay?.prepared.dispose());
     for (final level in _levels) {
       level.dispose();
@@ -295,6 +302,12 @@ class _ArchitectProjectWizardDialogState
                 ),
               )
               .copyWith(
+                document: ArchitectDocument(
+                  dossier: widget.onCreate != null
+                      ? _details.details
+                      : widget.initialDossier ??
+                            const ArchitectProjectDossier(),
+                ),
                 storeys: storeys,
                 activeStoreyId: storeys[groundIndex].id,
                 distanceDecimals: _decimals,
@@ -447,7 +460,13 @@ class _ArchitectProjectWizardDialogState
                           FilledButton(
                             onPressed: _step == 2
                                 ? (_isPickingOverlay ? null : _create)
-                                : () => setState(() => _step++),
+                                : () {
+                                    if (_step == 0 &&
+                                        widget.onCreate != null &&
+                                        !_detailsForm.currentState!.validate())
+                                      return;
+                                    setState(() => _step++);
+                                  },
                             child: Text(
                               _step == 2
                                   ? l.architectWizardCreateShort
@@ -476,14 +495,20 @@ class _ArchitectProjectWizardDialogState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _name,
-          decoration: InputDecoration(
-            labelText: l.bimProjectName,
-            hintText: l.architectDefaultProjectName,
-            border: const OutlineInputBorder(),
+        if (widget.onCreate != null)
+          Form(
+            key: _detailsForm,
+            child: BimProjectCreationFields(draft: _details),
+          )
+        else
+          TextField(
+            controller: _name,
+            decoration: InputDecoration(
+              labelText: l.bimProjectName,
+              hintText: l.architectDefaultProjectName,
+              border: const OutlineInputBorder(),
+            ),
           ),
-        ),
         const SizedBox(height: 20),
         Text(l.architectUnits, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
@@ -988,7 +1013,8 @@ class _ArchitectProjectWizardDialogState
               isSitePlan: isSitePlan,
             );
       if (selected == null || !mounted || !hasTarget()) return;
-      final normalized = isSitePlan && selected.kind != ArchitectUnderlayKind.geodetic
+      final normalized =
+          isSitePlan && selected.kind != ArchitectUnderlayKind.geodetic
           ? ArchitectCadImportSelection(
               prepared: selected.prepared,
               unitsPerMeter: selected.unitsPerMeter,
@@ -998,9 +1024,7 @@ class _ArchitectProjectWizardDialogState
               useOriginalLineweights: selected.useOriginalLineweights,
             )
           : selected;
-      final old = isSitePlan
-          ? _siteOverlay
-          : (target as _LevelDraft).overlay;
+      final old = isSitePlan ? _siteOverlay : (target as _LevelDraft).overlay;
       setState(() {
         if (isSitePlan) {
           _siteOverlay = normalized;

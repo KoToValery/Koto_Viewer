@@ -13,6 +13,8 @@ enum _Detail {
   objectName,
   client,
   location,
+  settlement,
+  cadastralId,
   year,
   disciplines,
   email,
@@ -23,20 +25,33 @@ enum _Detail {
 }
 
 class ArchitectProjectDossierDialog extends StatefulWidget {
-  final ArchitectProject project;
+  final ArchitectProject? project;
+  final ArchitectProjectDossier? details;
+  final String? projectName;
 
-  const ArchitectProjectDossierDialog({super.key, required this.project});
+  const ArchitectProjectDossierDialog({super.key, required this.project})
+    : details = null,
+      projectName = null;
+
+  const ArchitectProjectDossierDialog.fromDetails({
+    super.key,
+    required this.details,
+    required this.projectName,
+  }) : project = null;
 
   @override
   State<ArchitectProjectDossierDialog> createState() => _DossierState();
 }
 
 class _DossierState extends State<ArchitectProjectDossierDialog> {
-  ArchitectProjectDossier get initial => widget.project.document.dossier;
+  ArchitectProjectDossier get initial =>
+      widget.project?.document.dossier ?? widget.details!;
   late ArchitectTitleLogo? logo = initial.logo;
   late final fields = <_Detail, TextEditingController>{
     _Detail.objectName: TextEditingController(text: initial.objectName),
     _Detail.client: TextEditingController(text: initial.client),
+    _Detail.settlement: TextEditingController(text: initial.settlement),
+    _Detail.cadastralId: TextEditingController(text: initial.cadastralId),
     _Detail.location: TextEditingController(text: initial.location),
     _Detail.year: TextEditingController(text: initial.year),
     _Detail.disciplines: TextEditingController(text: initial.disciplines),
@@ -92,6 +107,8 @@ class _DossierState extends State<ArchitectProjectDossierDialog> {
         objectName: value(_Detail.objectName),
         client: value(_Detail.client),
         location: value(_Detail.location),
+        settlement: value(_Detail.settlement),
+        cadastralId: value(_Detail.cadastralId),
         year: value(_Detail.year),
         disciplines: value(_Detail.disciplines),
         clientEmail: value(_Detail.email),
@@ -132,10 +149,12 @@ class _DossierState extends State<ArchitectProjectDossierDialog> {
               field(
                 _Detail.objectName,
                 l.architectDossierObjectName,
-                hint: widget.project.name,
+                hint: widget.project?.name ?? widget.projectName,
               ),
               field(_Detail.number, l.architectDossierProjectNumber),
+              field(_Detail.settlement, l.projectRegistrySettlement),
               field(_Detail.location, l.architectDossierLocation),
+              field(_Detail.cadastralId, l.projectRegistryCadastralId),
               field(
                 _Detail.year,
                 l.architectDossierYear,
@@ -161,40 +180,41 @@ class _DossierState extends State<ArchitectProjectDossierDialog> {
               const Divider(height: 24),
               field(_Detail.studio, l.architectDossierStudio),
               field(_Detail.studioDetails, l.architectDossierStudioDetails),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  if (logo case final chosen?)
-                    SizedBox(
-                      width: 64,
-                      height: 40,
-                      child: ColoredBox(
-                        color: Colors.white,
-                        child: CustomPaint(painter: _LogoPreview(chosen)),
+              if (widget.project != null)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    if (logo case final chosen?)
+                      SizedBox(
+                        width: 64,
+                        height: 40,
+                        child: ColoredBox(
+                          color: Colors.white,
+                          child: CustomPaint(painter: _LogoPreview(chosen)),
+                        ),
+                      ),
+                    Tooltip(
+                      message: l.architectDossierLogoHint,
+                      child: TextButton.icon(
+                        onPressed: pickingLogo ? null : pickLogo,
+                        icon: const AppIcon(AppIconId.imageAdd),
+                        label: Text(l.architectDossierLogo),
                       ),
                     ),
-                  Tooltip(
-                    message: l.architectDossierLogoHint,
-                    child: TextButton.icon(
-                      onPressed: pickingLogo ? null : pickLogo,
-                      icon: const AppIcon(AppIconId.imageAdd),
-                      label: Text(l.architectDossierLogo),
-                    ),
-                  ),
-                  if (logo != null)
-                    IconButton(
-                      onPressed: pickingLogo
-                          ? null
-                          : () => setState(() {
-                              logo = null;
-                              invalidLogo = false;
-                            }),
-                      tooltip: l.architectDossierRemoveLogo,
-                      icon: const AppIcon(AppIconId.delete),
-                    ),
-                ],
-              ),
+                    if (logo != null)
+                      IconButton(
+                        onPressed: pickingLogo
+                            ? null
+                            : () => setState(() {
+                                logo = null;
+                                invalidLogo = false;
+                              }),
+                        tooltip: l.architectDossierRemoveLogo,
+                        icon: const AppIcon(AppIconId.delete),
+                      ),
+                  ],
+                ),
               if (pickingLogo) const LinearProgressIndicator(),
               if (invalidLogo)
                 Text(

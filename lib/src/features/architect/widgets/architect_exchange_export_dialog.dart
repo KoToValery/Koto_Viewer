@@ -20,6 +20,7 @@ Future<void> showArchitectExchangeExport(
   required List<ArchitectSavedDrawing> drawings,
   ArchitectPublicationSources sources = const ArchitectPublicationSources(),
   String? initialSheetId,
+  ArchitectExportArchive? archive,
 }) => showDialog<void>(
   context: context,
   barrierDismissible: false,
@@ -29,6 +30,7 @@ Future<void> showArchitectExchangeExport(
     drawings: drawings,
     sources: sources,
     initialSheetId: initialSheetId,
+    archive: archive,
   ),
 );
 
@@ -42,6 +44,7 @@ class ArchitectExchangeExportDialog extends StatefulWidget {
     required this.drawings,
     this.sources = const ArchitectPublicationSources(),
     this.initialSheetId,
+    this.archive,
   });
 
   final ArchitectProject project;
@@ -49,6 +52,7 @@ class ArchitectExchangeExportDialog extends StatefulWidget {
   final List<ArchitectSavedDrawing> drawings;
   final ArchitectPublicationSources sources;
   final String? initialSheetId;
+  final ArchitectExportArchive? archive;
 
   @override
   State<ArchitectExchangeExportDialog> createState() => _ExchangeExportState();
@@ -68,6 +72,7 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
   };
   ArchitectIfcSchema schema = ArchitectIfcSchema.ifc2x3;
   bool geodeticCoordinates = false;
+  bool saveToDossier = false;
   bool busy = false, cancelled = false;
   double progress = 0;
   bool get isViews =>
@@ -176,6 +181,7 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
         fileName: outputName,
         bytes: bytes,
         isCancelled: () => isCancelled,
+        archive: saveToDossier ? widget.archive : null,
       );
       if (!mounted || isCancelled || !saved) return;
       final navigator = Navigator.of(context);
@@ -341,6 +347,14 @@ class _ExchangeExportState extends State<ArchitectExchangeExportDialog> {
                           setState(() => geodeticCoordinates = value ?? false),
                     ),
                   ],
+                  if (!busy && widget.archive != null)
+                    CheckboxListTile(
+                      key: const ValueKey('architect-exchange-save-to-dossier'),
+                      title: Text(l.projectRegistryArchiveExport),
+                      value: saveToDossier,
+                      onChanged: (value) =>
+                          setState(() => saveToDossier = value ?? false),
+                    ),
                   if (!busy && !isIfc && chosen.isEmpty)
                     Text(l.architectSheetNoViews),
                 ],

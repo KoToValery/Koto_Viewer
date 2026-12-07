@@ -6,6 +6,7 @@ import '../../core/l10n/l10n_extensions.dart';
 import '../architect/screens/architect_workspace_screen.dart';
 import '../architect/widgets/architect_project_wizard_dialog.dart';
 import 'models/bim_work_project.dart';
+import 'models/bim_project_registry.dart';
 import 'models/bim_coordinate_frame.dart';
 import 'screens/bim_alignment_screen.dart';
 import 'screens/bim_workspace_screen.dart';
@@ -15,16 +16,19 @@ import 'services/bim_project_library_service.dart';
 import 'services/bim_underlay_loader.dart';
 import 'widgets/bim_new_project_wizard.dart';
 import 'widgets/bim_project_import_helper.dart';
+import 'widgets/bim_project_dossier_screen.dart';
 
 /// Screen listing all user's standalone BiM Work Projects with options to
 /// open, align, rename, import/export ZIP packages, or create new projects.
 class BimProjectLibraryScreen extends StatefulWidget {
   final BimProjectLibraryService? libraryService;
+  final BimProjectType? initialProjectType;
   final Future<Uint8List?> Function()? pickImportZipBytes;
 
   const BimProjectLibraryScreen({
     super.key,
     this.libraryService,
+    this.initialProjectType,
     this.pickImportZipBytes,
   });
 
@@ -39,7 +43,10 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
 
   bool _isLoading = true;
   List<BimWorkProject> _projects = [];
-  String _filterType = 'all'; // 'all', 'structural', 'architectural'
+  late String _filterType = widget.initialProjectType?.name ?? 'all';
+  List<BimProjectRegistryEntry> _entries = [];
+  final _search = TextEditingController();
+  BimProjectRegistryFilter _filter = const BimProjectRegistryFilter();
 
   @override
   void initState() {
@@ -47,28 +54,156 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
     _loadProjects();
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadProjects() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     final projects = await _library.listProjects();
     if (mounted) {
       setState(() {
         _projects = projects;
+        _entries = projects.map(BimProjectRegistryEntry.new).toList();
         _isLoading = false;
       });
     }
   }
 
-  List<BimWorkProject> get _filteredProjects {
-    if (_filterType == 'structural') {
-      return _projects
-          .where((p) => p.projectType == BimProjectType.structural)
-          .toList();
-    } else if (_filterType == 'architectural') {
-      return _projects
-          .where((p) => p.projectType == BimProjectType.architectural)
-          .toList();
+  List<BimWorkProject> get _filteredProjects => _filter.apply(
+    _entries,
+    query: _search.text,
+    type: BimProjectType.values
+        .where((type) => type.name == _filterType)
+        .firstOrNull,
+  );
+
+  Future<void> _openDossier(BimWorkProject project) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            BimProjectDossierScreen(project: project, library: _library),
+      ),
+    );
+    if (mounted) await _loadProjects();
+  }
+
+  Future<void> _showRegistryFilters() async {
+    final l = context.l10n;
+    final years = _projects.map((p) => p.projectYear).toSet().toList()
+      ..sort((a, b) => b.compareTo(a));
+    final settlements = <String, String>{};
+    for (final p in _projects) {
+      final value = p.details.settlement.trim();
+      if (value.isNotEmpty)
+        settlements.putIfAbsent(value.toLowerCase(), () => value);
     }
-    return _projects;
+    final places = settlements.values.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    var year = _filter.year;
+    var status = _filter.status;
+    var place = places
+        .where((p) => p.toLowerCase() == _filter.settlement?.toLowerCase())
+        .firstOrNull;
+    var group = _filter.groupByYear;
+    final selected = await showDialog<BimProjectRegistryFilter>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(l.projectRegistryFilters),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    initialValue: years.contains(year) ? year : null,
+                    decoration: InputDecoration(
+                      labelText: l.architectDossierYear,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: null,
+                        child: Text(l.bimProjectFilterAll),
+                      ),
+                      for (final value in years)
+                        DropdownMenuItem(value: value, child: Text('$value')),
+                    ],
+                    onChanged: (value) => update(() => year = value),
+                  ),
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: place,
+                    decoration: InputDecoration(
+                      labelText: l.projectRegistrySettlement,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: null,
+                        child: Text(l.bimProjectFilterAll),
+                      ),
+                      for (final value in places)
+                        DropdownMenuItem(value: value, child: Text(value)),
+                    ],
+                    onChanged: (value) => update(() => place = value),
+                  ),
+                  DropdownButtonFormField<BimProjectStatus>(
+                    isExpanded: true,
+                    initialValue: status,
+                    decoration: InputDecoration(
+                      labelText: l.projectRegistryStatus,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: null,
+                        child: Text(l.bimProjectFilterAll),
+                      ),
+                      for (final value in BimProjectStatus.values)
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(bimProjectStatusLabel(l, value)),
+                        ),
+                    ],
+                    onChanged: (value) => update(() => status = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.projectRegistryGroupByYear),
+                    value: group,
+                    onChanged: (value) => update(() => group = value),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, const BimProjectRegistryFilter()),
+              child: Text(l.underlayFilterClearAll),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                BimProjectRegistryFilter(
+                  year: year,
+                  settlement: place,
+                  status: status,
+                  groupByYear: group,
+                ),
+              ),
+              child: Text(l.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && selected != null) setState(() => _filter = selected);
   }
 
   void _openStructuralProjectWizard() {
@@ -348,6 +483,7 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final filtered = _filteredProjects;
     final createArchitectural = _filterType == 'architectural';
     final newProjectLabel = createArchitectural
         ? l10n.architectWizardTitle
@@ -392,16 +528,45 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
           ? _buildEmptyState(context)
           : Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('bim-project-search'),
+                          controller: _search,
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: Colors.white70,
+                            ),
+                            hintText: l10n.projectRegistrySearch,
+                            hintStyle: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: l10n.projectRegistryFilters,
+                        onPressed: _showRegistryFilters,
+                        color: Colors.white,
+                        icon: const Icon(Icons.filter_list),
+                      ),
+                    ],
+                  ),
+                ),
                 _buildFilterBar(context),
                 Expanded(
                   child: RefreshIndicator(
                     color: const Color(0xFF00E5FF),
                     backgroundColor: const Color(0xFF1E1E24),
                     onRefresh: _loadProjects,
-                    child: _filteredProjects.isEmpty
+                    child: filtered.isEmpty
                         ? Center(
                             child: Text(
-                              l10n.bimProjectNoProjects,
+                              l10n.projectRegistryNoMatches,
                               style: const TextStyle(color: Colors.white54),
                             ),
                           )
@@ -410,12 +575,32 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
                               horizontal: 16,
                               vertical: 12,
                             ),
-                            itemCount: _filteredProjects.length,
+                            itemCount: filtered.length,
                             separatorBuilder: (_, index) =>
                                 const SizedBox(height: 12),
                             itemBuilder: (context, index) {
-                              final project = _filteredProjects[index];
-                              return _buildProjectCard(context, project);
+                              final project = filtered[index];
+                              final card = _buildProjectCard(context, project);
+                              if (!_filter.groupByYear ||
+                                  (index > 0 &&
+                                      filtered[index - 1].projectYear ==
+                                          project.projectYear))
+                                return card;
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Text(
+                                      '${project.projectYear}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  card,
+                                ],
+                              );
                             },
                           ),
                   ),
@@ -428,9 +613,7 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
             : const Color(0xFF00E5FF),
         foregroundColor: Colors.black,
         icon: AppIcon.fromMaterial(
-          createArchitectural
-              ? Icons.auto_awesome_rounded
-              : Icons.add_rounded,
+          createArchitectural ? Icons.auto_awesome_rounded : Icons.add_rounded,
         ),
         label: Text(
           newProjectLabel,
@@ -621,9 +804,6 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
         ? l10n.bimProjectArchitectural
         : l10n.bimProjectStructural;
 
-    final formattedDate =
-        '${project.updatedAt.day.toString().padLeft(2, '0')}.${project.updatedAt.month.toString().padLeft(2, '0')}.${project.updatedAt.year}';
-
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF1E1E24),
@@ -682,44 +862,20 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              if (project.location.isNotEmpty) ...[
-                                const AppIcon(
-                                  AppIconId.location,
-                                  color: Colors.white54,
-                                  size: 13,
-                                ),
-                                const SizedBox(width: 3),
-                                Flexible(
-                                  child: Text(
-                                    project.location,
-                                    style: const TextStyle(
-                                      color: Colors.white54,
-                                      fontSize: 12,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  '•',
-                                  style: TextStyle(
-                                    color: Colors.white38,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Text(
-                                formattedDate,
-                                style: const TextStyle(
-                                  color: Colors.white38,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
+                          Text(
+                            [
+                              project.details.projectNumber,
+                              '${project.projectYear}',
+                              project.details.settlement,
+                              project.details.client,
+                              bimProjectStatusLabel(l10n, project.status),
+                            ].where((value) => value.isNotEmpty).join(' · '),
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -735,6 +891,9 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
                       ),
                       onSelected: (val) {
                         switch (val) {
+                          case 'dossier':
+                            _openDossier(project);
+                            break;
                           case 'export':
                             _exportProjectZip(project);
                             break;
@@ -747,6 +906,13 @@ class _BimProjectLibraryScreenState extends State<BimProjectLibraryScreen> {
                         }
                       },
                       itemBuilder: (ctx) => [
+                        PopupMenuItem(
+                          value: 'dossier',
+                          child: Text(
+                            l10n.architectDossier,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
                         PopupMenuItem(
                           value: 'export',
                           child: Row(
