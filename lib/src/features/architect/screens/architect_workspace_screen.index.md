@@ -141,6 +141,11 @@ side or manual point picks. The parcel overlay uses the same
 collinear subdivisions and gently turning runs for setback selection and
 clearance labels. Setback inputs send the combined trimmed preview to the model painter.
 
+In `[TAG:CANVAS_2D]`, `ArchitectGhostStoreyPainter` draws the saved parcel
+boundary with the ghosted site geometry. `ArchitectPlanSetbackPainter` draws
+the committed setbacks above the floor model in every non-site plan and ignores
+pointer input. The site plan owns parcel selection and setback editing.
+
 `_startSiteCadVisibility` opens an exclusive point overlay with hover, candidate
 cycling, staged multi-selection, and a temporary hidden-object view. One
 confirmation applies the visibility change to the batch. The active Site Plan

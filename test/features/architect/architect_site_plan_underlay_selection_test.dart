@@ -9,7 +9,9 @@ import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart'
     show ArchitectTool;
 import 'package:kotoview/src/features/architect/rendering/architect_ghost_storey_painter.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_site_parcel_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_underlay_painter.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_interaction_mode.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_site_orientation_overlay.dart';
@@ -45,6 +47,82 @@ DxfDocument _cadDoc() => DxfDocument(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets(
+    'Floor plans show read-only setbacks and ghost the parcel boundary',
+    (tester) async {
+      final starter = ArchitectProject.starterWithCatalog(
+        name: 'Parcel references',
+        storeyCount: 2,
+      );
+      final site = starter.siteStorey!;
+      final floors = starter.storeys.where((s) => s.isBuildingStorey).toList();
+      final parcel = ArchitectSiteParcel(
+        const [Offset(-4, -4), Offset(4, -4), Offset(4, 4), Offset(-4, 4)],
+        setbacks: const {0: 2},
+      );
+      final model = ArchitectCommandController(
+        starter
+            .copyWith(activeStoreyId: site.id)
+            .updateActiveStorey(site.copyWith(siteParcel: parcel))
+            .copyWith(activeStoreyId: floors.first.id, gridAxes: const []),
+      );
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+
+      Iterable<T> painters<T extends CustomPainter>() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((widget) => widget.painter)
+          .whereType<T>();
+      final ghostButton = find.byKey(const ValueKey('architect-ghost-storeys'));
+      expect(painters<ArchitectGhostStoreyPainter>(), isEmpty);
+      final guide = painters<ArchitectPlanSetbackPainter>().single;
+      final canvas = ArchitectVectorCanvas();
+      guide.paint(canvas, guide.viewport.size);
+      expect(canvas.operations, isNotEmpty);
+      expect(canvas.operations.every((op) => op.role == 'siteSetback'), isTrue);
+
+      final (a, b) = parcel.trimmedSetbacks.single;
+      await tester.tapAt(workspace.screen(tester, (a + b) / 2));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementIds, isEmpty);
+      expect(workspace.overlay(tester).selectedElementId, isNull);
+      expect(model.canUndo, isFalse);
+
+      await tester.tap(ghostButton);
+      await tester.pumpAndSettle();
+      final ghost = painters<ArchitectGhostStoreyPainter>().single;
+      final ghostCanvas = ArchitectVectorCanvas();
+      ghost.paint(ghostCanvas, ghost.viewport.size);
+      final outline = ghostCanvas.operations
+          .whereType<ArchitectVectorPath>()
+          .last;
+      expect(outline.fill, isFalse);
+      expect(outline.path.computeMetrics().single.isClosed, isTrue);
+      expect(
+        outline.path.getBounds().width,
+        closeTo(8 * ghost.viewport.scale, 1e-4),
+      );
+      expect(
+        painters<ArchitectPlanSetbackPainter>().single.parcel,
+        same(parcel),
+      );
+
+      await tester.tap(ghostButton);
+      model.activateStorey(floors.last.id);
+      await tester.pumpAndSettle();
+      expect(painters<ArchitectGhostStoreyPainter>(), isEmpty);
+      expect(
+        painters<ArchitectPlanSetbackPainter>().single.parcel,
+        same(parcel),
+      );
+
+      model.activateStorey(site.id);
+      await tester.pumpAndSettle();
+      expect(painters<ArchitectPlanSetbackPainter>(), isEmpty);
+      expect(model.project.activeStorey.siteParcel, same(parcel));
+    },
+  );
 
   testWidgets(
     'Direct launch on Site Plan shows Select and an Add button',

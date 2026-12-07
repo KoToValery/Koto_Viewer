@@ -218,6 +218,9 @@ class ArchitectGhostStoreyPainter extends CustomPainter {
         sitePolygon(zone.polygon);
       }
       _drawCadPrimitives(canvas, site.cadPrimitives, siteStroke, sitePolygon);
+      if (site.siteParcel case final parcel?) {
+        _drawPolyline(canvas, parcel.vertices, siteStroke, closed: true);
+      }
     }
     canvas.restore();
   }

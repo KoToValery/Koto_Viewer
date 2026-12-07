@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../bim_editing/geometry/bim_polygon_geometry.dart';
 import '../../bim_editing/geometry/bim_transform_2d.dart';
+import '../../bim_projects/controllers/bim_viewport_controller.dart';
 import '../models/architect_project.dart';
 import 'architect_canvas_palette.dart';
 import 'architect_vector_scene.dart';
@@ -217,62 +218,14 @@ abstract final class ArchitectSiteParcelPainter {
         ..strokeWidth = pen(.50, 2.8),
     );
 
-    architectDrawingSources(canvas, const [], 'siteSetback');
-    final red = Paint()
-      ..color = palette.foreground(const Color(0xFFC62828))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = pen(.25, 1.5);
-    final dash = pen(3, 9), gap = pen(1.5, 4);
-    final period = dash + gap;
-    final setbackSegments = setbackPreview ?? parcel.trimmedSetbacks;
-    if (canvas is ArchitectVectorCanvas && visibleBounds == null) {
-      final setbackPath = Path();
-      Offset? prev;
-      for (final (a, b) in setbackSegments) {
-        if ((b - a).distance < 1e-8) continue;
-        if (prev == null || (a - prev).distance > 1e-6) {
-          setbackPath.moveTo(a.dx, a.dy);
-        }
-        setbackPath.lineTo(b.dx, b.dy);
-        prev = b;
-      }
-      architectDrawStyledPath(
-        canvas,
-        setbackPath,
-        red,
-        lineType: 'DASHED',
-        dashPattern: [dash, gap],
-      );
-    } else {
-      Offset? previousEnd;
-      var phase = 0.0;
-      for (final (a, b) in setbackSegments) {
-        final length = (b - a).distance;
-        if (length < 1e-8) continue;
-        if (previousEnd == null || (a - previousEnd).distance > 1e-6) {
-          phase = 0;
-        }
-        final startPhase = phase;
-        phase = (phase + length) % period;
-        previousEnd = b;
-        final direction = (b - a) / length;
-        final clipped = visibleBounds == null
-            ? (a, b)
-            : BimLineGeometry.visibleSegment(a, b, visibleBounds.inflate(dash));
-        if (clipped == null) continue;
-        final first =
-            (((clipped.$1 - a).distance + startPhase) / period).floor() *
-                period -
-            startPhase;
-        final last = (clipped.$2 - a).distance;
-        for (var d = first; d < last; d += period) {
-          final from = math.max(0.0, d);
-          final to = math.min(d + dash, length);
-          if (to <= from) continue;
-          canvas.drawLine(a + direction * from, a + direction * to, red);
-        }
-      }
-    }
+    _paintSetbacks(
+      canvas: canvas,
+      setbackSegments: setbackPreview ?? parcel.trimmedSetbacks,
+      scale: scale,
+      palette: palette,
+      visibleBounds: visibleBounds,
+      paperFactor: scope.publication ? paperFactor : null,
+    );
 
     if (!showArea && !showClearances) return;
     final labels = <Rect>[];
@@ -423,6 +376,73 @@ abstract final class ArchitectSiteParcelPainter {
     }
   }
 
+  static void _paintSetbacks({
+    required Canvas canvas,
+    required List<ArchitectSiteSegment> setbackSegments,
+    required double scale,
+    required ArchitectCanvasPalette palette,
+    required Rect? visibleBounds,
+    double? paperFactor,
+  }) {
+    double pen(double millimetres, double pixels) =>
+        paperFactor == null ? pixels / scale : millimetres * paperFactor;
+    architectDrawingSources(canvas, const [], 'siteSetback');
+    final red = Paint()
+      ..color = palette.foreground(const Color(0xFFC62828))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = pen(.25, 1.5);
+    final dash = pen(3, 9), gap = pen(1.5, 4);
+    final period = dash + gap;
+    if (canvas is ArchitectVectorCanvas && visibleBounds == null) {
+      final setbackPath = Path();
+      Offset? prev;
+      for (final (a, b) in setbackSegments) {
+        if ((b - a).distance < 1e-8) continue;
+        if (prev == null || (a - prev).distance > 1e-6) {
+          setbackPath.moveTo(a.dx, a.dy);
+        }
+        setbackPath.lineTo(b.dx, b.dy);
+        prev = b;
+      }
+      architectDrawStyledPath(
+        canvas,
+        setbackPath,
+        red,
+        lineType: 'DASHED',
+        dashPattern: [dash, gap],
+      );
+    } else {
+      Offset? previousEnd;
+      var phase = 0.0;
+      for (final (a, b) in setbackSegments) {
+        final length = (b - a).distance;
+        if (length < 1e-8) continue;
+        if (previousEnd == null || (a - previousEnd).distance > 1e-6) {
+          phase = 0;
+        }
+        final startPhase = phase;
+        phase = (phase + length) % period;
+        previousEnd = b;
+        final direction = (b - a) / length;
+        final clipped = visibleBounds == null
+            ? (a, b)
+            : BimLineGeometry.visibleSegment(a, b, visibleBounds.inflate(dash));
+        if (clipped == null) continue;
+        final first =
+            (((clipped.$1 - a).distance + startPhase) / period).floor() *
+                period -
+            startPhase;
+        final last = (clipped.$2 - a).distance;
+        for (var d = first; d < last; d += period) {
+          final from = math.max(0.0, d);
+          final to = math.min(d + dash, length);
+          if (to <= from) continue;
+          canvas.drawLine(a + direction * from, a + direction * to, red);
+        }
+      }
+    }
+  }
+
   static Offset _areaAnchor(ArchitectSiteParcel parcel) {
     final center = (Path()..addPolygon(parcel.vertices, true))
         .getBounds()
@@ -438,4 +458,37 @@ abstract final class ArchitectSiteParcelPainter {
     }
     return parcel.vertices.first;
   }
+}
+
+/// The committed site setback lines drawn over floor geometry as drafting guides.
+class ArchitectPlanSetbackPainter extends CustomPainter {
+  final ArchitectSiteParcel parcel;
+  final BimViewportController viewport;
+  final ArchitectCanvasPalette palette;
+
+  ArchitectPlanSetbackPainter({
+    required this.parcel,
+    required this.viewport,
+    required this.palette,
+  }) : super(repaint: viewport);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    viewport.applyToCanvas(canvas);
+    ArchitectSiteParcelPainter._paintSetbacks(
+      canvas: canvas,
+      setbackSegments: parcel.trimmedSetbacks,
+      scale: viewport.scale,
+      palette: palette,
+      visibleBounds: viewport.visibleRect,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant ArchitectPlanSetbackPainter oldDelegate) =>
+      parcel != oldDelegate.parcel ||
+      viewport != oldDelegate.viewport ||
+      palette.isDark != oldDelegate.palette.isDark;
 }

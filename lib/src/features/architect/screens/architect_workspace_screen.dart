@@ -43081,6 +43081,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             ),
 
+            if (_commands.isPlan && !_project.activeStorey.isSite)
+              if (_project.siteStorey?.siteParcel case final parcel?
+                  when parcel.trimmedSetbacks.isNotEmpty)
+                IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: ArchitectPlanSetbackPainter(
+                        parcel: parcel,
+                        viewport: _viewport,
+                        palette: _canvasPalette,
+                      ),
+                    ),
+                  ),
+                ),
+
             if (_dragController.isActive)
               Positioned(
                 left: 8,
