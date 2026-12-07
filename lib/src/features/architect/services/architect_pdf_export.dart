@@ -3,6 +3,10 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
+// Syncfusion exposes the baseline metrics through its font helper.
+// ignore: implementation_imports
+import 'package:syncfusion_flutter_pdf/src/pdf/implementation/graphics/fonts/pdf_font.dart'
+    show PdfFontHelper;
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_vector_scene.dart';
@@ -84,7 +88,7 @@ class ArchitectPdfExport {
                   ? chinese!
                   : (isBold ? bold : regular);
               final key =
-                  '${op.size}/$usesChinese/$isBold/${op.fontStyle}/${op.decoration}';
+                  '${op.size}/$usesChinese/$isBold/${op.decoration}';
               final font = fonts.putIfAbsent(
                 key,
                 () => PdfTrueTypeFont(
@@ -92,7 +96,6 @@ class ArchitectPdfExport {
                   op.size * pointsPerMm,
                   multiStyle: [
                     if (isBold) PdfFontStyle.bold,
-                    if (op.fontStyle == FontStyle.italic) PdfFontStyle.italic,
                     if (op.decoration.contains(TextDecoration.underline))
                       PdfFontStyle.underline,
                   ],
@@ -103,11 +106,26 @@ class ArchitectPdfExport {
                 op.position.dy * pointsPerMm,
               );
               graphics.rotateTransform(op.rotation * 180 / math.pi);
+              final metrics = PdfFontHelper.getHelper(font).metrics!;
+              // Syncfusion anchors its box to the font metrics. Layout anchors
+              // to the measured baseline of this specific line of text.
+              graphics.translateTransform(0, op.baseline * pointsPerMm);
+              if (op.fontStyle == FontStyle.italic) {
+                // The bundled faces are upright. Slant around the baseline
+                // so oblique text keeps its anchor even when rotated.
+                graphics.skewTransform(0, -14);
+              }
+              final pdfBaseline = font.height - metrics.getDescent(null).abs();
               graphics.drawString(
                 op.text,
                 font,
                 brush: PdfSolidBrush(_color(op.color)),
-                bounds: Rect.fromLTWH(0, 0, 10000, op.size * pointsPerMm * 3),
+                bounds: Rect.fromLTWH(
+                  0,
+                  -pdfBaseline,
+                  10000,
+                  font.size * 3,
+                ),
                 format: PdfStringFormat(wordWrap: PdfWordWrapType.none),
               );
           }

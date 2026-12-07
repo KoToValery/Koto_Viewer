@@ -1968,6 +1968,20 @@ class Architect2dPainter extends CustomPainter {
           : wallBorderPaint;
 
       final planWall = ArchitectWallGeometry.planWall(wall);
+      final wallProvidesOpeningGeometry =
+          planWall.isCurved || planWall.system.isSpecial;
+      if (wallProvidesOpeningGeometry &&
+          ArchitectTextScope.current?.publication == true &&
+          (planWall.doors.isNotEmpty || planWall.windows.isNotEmpty)) {
+        // The wall contours already contain the void. Clear any earlier
+        // hatch or underlay in the same void before drawing the opening.
+        architectDrawingSources(canvas, {wall.id}, 'wall');
+        architectDrawKnockout(
+          canvas,
+          planWall.openingCutoutAt(null),
+          palette.background,
+        );
+      }
       if (isSelected) {
         canvas.drawPath(
           planWall.system.isSpecial
@@ -2021,7 +2035,7 @@ class Architect2dPainter extends CustomPainter {
           cutPlaneHeight: project.activeStorey.cutPlaneHeight,
           palette: palette,
           canvas: canvas,
-          wallGeometryProvided:planWall.isCurved || planWall.system.isSpecial,
+          wallGeometryProvided: wallProvidesOpeningGeometry,
           wallStart: planWall.openingAxis(door.offsetRatio).$1,
           wallEnd: planWall.openingAxis(door.offsetRatio).$2,
           wallThickness: planWall.thickness,
@@ -2040,7 +2054,7 @@ class Architect2dPainter extends CustomPainter {
           cutPlaneHeight: project.activeStorey.cutPlaneHeight,
           palette: palette,
           canvas: canvas,
-          wallGeometryProvided:planWall.isCurved || planWall.system.isSpecial,
+          wallGeometryProvided: wallProvidesOpeningGeometry,
           wallStart: planWall.openingAxis(window.offsetRatio).$1,
           wallEnd: planWall.openingAxis(window.offsetRatio).$2,
           wallThickness: planWall.thickness,

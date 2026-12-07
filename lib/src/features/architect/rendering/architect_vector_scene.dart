@@ -390,6 +390,9 @@ class ArchitectVectorText extends ArchitectVectorOp {
   TextPainter? _painter;
   Size? _measuredSize;
   int _layoutCount = 0;
+  late final double baseline =
+      painter.computeLineMetrics().firstOrNull?.baseline ?? 0;
+
   @visibleForTesting
   int get debugLayoutCount => _layoutCount;
   TextPainter get painter {
@@ -844,7 +847,10 @@ void architectDrawingSources(
 
 /// A background mask is painted on paper and removes covered geometry in CAD.
 void architectDrawKnockout(Canvas canvas, Path path, Color color) {
-  final paint = Paint()..color = color;
+  final paint = Paint()
+    ..color = ArchitectTextScope.current?.publication == true
+        ? Colors.white
+        : color;
   if (canvas is ArchitectVectorCanvas) {
     canvas._drawPath(path, paint, knockout: true);
   } else {

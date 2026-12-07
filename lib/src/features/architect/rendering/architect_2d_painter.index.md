@@ -57,7 +57,7 @@ clearance dimensions while retaining parcel and setback lines.
 | `_drawNewPointPreview`, `_drawPolygonEditing`, `_drawZones` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Polygon edit handles and zone fills. Selected stair grips use the visible pathway network. |
 | `_drawZoneSchedule`, `_drawZoneDrafting`, `_drawZoneExtrudePreview` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Zone schedule table and zone drafting previews |
 | `_drawDraftingGrid`, `_drawGridAxes` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Background drafting grid and axis lines/bubbles |
-| `_drawWalls`, `_drawWallLayers` | `[TAG:ARCH_PAINTER_DRAW_WALLS]` | Wall geometry and material hatches. Midpoint handles are workspace-only; fenestration painters record opening masks for CAD clipping. |
+| `_drawWalls`, `_drawWallLayers` | `[TAG:ARCH_PAINTER_DRAW_WALLS]` | Wall geometry and material hatches. Fenestration painters mask straight openings. Publication masks curved and special walls through the wall's own opening cutout before adding the symbols. |
 | `_drawActiveDrafting`, `_drawDraftMarker`, `_drawDashedLine` | `[TAG:ARCH_PAINTER_DRAW_ACTIVE]` | Active tool rubber-bands, snap markers, and previews |
 | `shouldRepaint` | `[TAG:ARCH_PAINTER_SHOULD_REPAINT]` | Repaint diffing across all painter inputs |
 
