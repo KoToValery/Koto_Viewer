@@ -154,7 +154,11 @@ collinear subdivisions and gently turning runs for setback selection and
 clearance labels. Setback inputs send the combined trimmed preview to the model painter.
 
 In `[TAG:CANVAS_2D]`, `ArchitectGhostStoreyPainter` draws the saved parcel
-boundary with the ghosted site geometry. `ArchitectPlanSetbackPainter` draws
+boundary with the ghosted site geometry in the default Ghost storeys mode.
+`_showWorkspaceSettings` uses `_changeViewPreference` to save the optional
+above-only mode alongside the toolbar visibility toggle. The painter selects
+the nearest higher floor, and `_showGhostSite` controls inherited Site Plan
+CAD, raster and geodesy on building floors. `ArchitectPlanSetbackPainter` draws
 the committed setbacks above the floor model in every non-site plan and ignores
 pointer input. The site plan owns parcel selection and setback editing.
 

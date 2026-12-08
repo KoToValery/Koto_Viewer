@@ -28,8 +28,15 @@ import '../services/architect_service_geometry.dart';
 import 'architect_2d_painter.dart';
 import 'architect_dimension_layout.dart';
 
-// [SEC-ANNOTATIONS] [TAG:ARCH_ELEMENT_LABELS] Level markers and drafted text.
-// See architect_elements_painter_helper.index.md for the publication path.
+// ============================================================================
+// MASTER ARCHITECT ELEMENTS PAINTER HELPER LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_elements_painter_helper.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-DIMENSIONS] [TAG:ARCH_DIMENSION_LABELS] Dimension lines and outward text
+// [SEC-ANNOTATIONS] [TAG:ARCH_ELEMENT_LABELS] Level markers and drafted text
+// ============================================================================
 
 /// Canvas painter helper for specialized architectural drawing elements
 /// (windows, columns, beams, slabs, openings, stairs, annotations, dimensions, and CAD underlays).
@@ -464,7 +471,8 @@ class ArchitectElementsPainterHelper {
   );
 
   // ===========================================================================
-  // 7. DIMENSIONS
+  // === SECTION: [SEC-DIMENSIONS] DIMENSIONS ===
+  // --- SUBSECTION: [TAG:ARCH_DIMENSION_LABELS] Dimension lines and outward text ---
   // ===========================================================================
 
   static void drawDimensions({
@@ -558,6 +566,11 @@ class ArchitectElementsPainterHelper {
       final tickSize = paperScale.paperToModel(.8);
       final tickVec = (u + n) * (tickSize / 1.414);
       final outward = n * (dim.offsetDistance < 0 ? -1 : 1);
+      final textAngle = ArchitectDimensionLayout.textAngle(u);
+      final textDown = Offset(-math.sin(textAngle), math.cos(textAngle));
+      final outwardFollowsTextDown =
+          outward.dx * textDown.dx + outward.dy * textDown.dy > 0;
+      final lineClearance = paperScale.paperToModel(.4);
 
       for (final tier in tiers) {
         // Dimension line
@@ -633,22 +646,14 @@ class ArchitectElementsPainterHelper {
               dimPaint,
             );
           }
-          final lines = tp.computeLineMetrics();
-          final multiline = lines.length > 1;
-          final halfHeight = multiline
-              ? tp.height * textScale / 2
-              : modelTextHeight / 2;
-          final mid =
-              center + outward * (halfHeight + paperScale.paperToModel(.4));
+          final labelEdge = center + outward * lineClearance;
           canvas.save();
-          canvas.translate(mid.dx, mid.dy);
-          canvas.rotate(ArchitectDimensionLayout.textAngle(u));
+          canvas.translate(labelEdge.dx, labelEdge.dy);
+          canvas.rotate(textAngle);
           canvas.scale(textScale);
-          // Position visible capitals, rather than the font's empty leading,
-          // at the same paper clearance in the workspace and publication.
-          final top = multiline || lines.isEmpty
-              ? -tp.height / 2
-              : -lines.first.baseline + modelTextHeight / textScale / 2;
+          // Anchor the line-facing edge of the complete text box. Rotation
+          // can swap that edge, especially on vertical lines and rotated sheets.
+          final top = outwardFollowsTextDown ? 0.0 : -tp.height;
           tp.paint(canvas, Offset(-tp.width / 2, top));
           canvas.restore();
         }

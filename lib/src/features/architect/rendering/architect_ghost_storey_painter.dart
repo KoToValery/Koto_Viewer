@@ -17,14 +17,20 @@ class ArchitectGhostStoreyPainter extends CustomPainter {
   final ArchitectProject project;
   final BimViewportController viewport;
   final ArchitectCanvasPalette palette;
+  final bool aboveOnly;
   ArchitectGhostStoreyPainter({
     required this.project,
     required this.viewport,
     required this.palette,
+    this.aboveOnly = false,
   }) : super(repaint: viewport);
 
-  static List<ArchitectStorey> neighbors(ArchitectProject project) {
-    if (project.activeStorey.isSite) return const [];
+  static List<ArchitectStorey> neighbors(
+    ArchitectProject project, {
+    bool aboveOnly = false,
+  }) {
+    final activeStorey = project.activeStorey;
+    if (activeStorey.isSite) return const [];
     final floors = [
       for (final floor in project.storeys)
         if (!floor.isSite) floor,
@@ -33,9 +39,13 @@ class ArchitectGhostStoreyPainter extends CustomPainter {
             ? a.id.compareTo(b.id)
             : a.elevation.compareTo(b.elevation),
       );
-    final index = floors.indexWhere(
-      (floor) => floor.id == project.activeStorey.id,
-    );
+    if (aboveOnly) {
+      return floors
+          .where((floor) => floor.elevation > activeStorey.elevation)
+          .take(1)
+          .toList();
+    }
+    final index = floors.indexWhere((floor) => floor.id == activeStorey.id);
     return [
       if (index > 0) floors[index - 1],
       if (index >= 0 && index < floors.length - 1) floors[index + 1],
@@ -106,7 +116,7 @@ class ArchitectGhostStoreyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     viewport.applyToCanvas(canvas);
-    for (final floor in neighbors(project)) {
+    for (final floor in neighbors(project, aboveOnly: aboveOnly)) {
       final scene = ArchitectSceneGeometry.visible(
         project.copyWith(activeStoreyId: floor.id, gridAxes: []),
         viewport.visibleRect,
@@ -172,7 +182,7 @@ class ArchitectGhostStoreyPainter extends CustomPainter {
       _drawCadPrimitives(canvas, storey.cadPrimitives, stroke, polygon);
     }
 
-    if (!project.activeStorey.isSite && project.siteStorey != null) {
+    if (!aboveOnly && !project.activeStorey.isSite && project.siteStorey != null) {
       final site = project.siteStorey!;
       final siteColor = palette.isDark
           ? const Color(0xFFA5D6A7)
@@ -229,5 +239,6 @@ class ArchitectGhostStoreyPainter extends CustomPainter {
   bool shouldRepaint(covariant ArchitectGhostStoreyPainter oldDelegate) =>
       project != oldDelegate.project ||
       viewport != oldDelegate.viewport ||
+      aboveOnly != oldDelegate.aboveOnly ||
       palette.isDark != oldDelegate.palette.isDark;
 }

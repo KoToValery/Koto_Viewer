@@ -114,16 +114,26 @@ void main() {
         '75/roomName': 2.6,
         '50/table': 2.3,
         '150/table': 2.4,
+        '500/site': .32,
         'axis': 5.2,
         '100/axis': 4,
       },
       overrideMm: {'plan:s/z/area/50': 1.3},
     );
-    for (final scale in [50, 75, 100, 200]) {
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, scale), closeTo(1.3 * 50 / scale, 1e-8));
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.roomName, scale), closeTo(1.7 * 100 / scale, 1e-8));
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.table, scale), closeTo(2.3 * 50 / scale, 1e-8));
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.axis, scale), closeTo(5.2 * 50 / scale, 1e-8));
+    for (final scale in [2, 50, 75, 100, 200, 500]) {
+      final textFactor = 50 / scale.clamp(50, 100);
+      for (final (role, referenceMm) in [
+        (ArchitectAnnotationRole.area, 1.3),
+        (ArchitectAnnotationRole.roomName, 3.4),
+        (ArchitectAnnotationRole.table, 2.3),
+        (ArchitectAnnotationRole.axis, 5.2),
+        (ArchitectAnnotationRole.site, 3.2),
+      ]) {
+        expect(
+          d.textMm('plan:s', 'z', role, scale),
+          closeTo(referenceMm * textFactor, 1e-8),
+        );
+      }
     }
   });
   test(

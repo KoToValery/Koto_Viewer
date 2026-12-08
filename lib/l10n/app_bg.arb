@@ -1752,6 +1752,7 @@
   "architectInsulationStoneWool": "Каменна вата",
   "architectSettings": "Настройки",
   "architectGhostStoreys": "Съседни етажи",
+  "architectGhostStoreyAboveOnly": "Само горният етаж",
   "architectUpperOverhangs": "Еркери и балкони от горен етаж",
   "architectUpperOverhangsHelp": "Автоматично показване на еркери и балкони от горния етаж с пунктирана линия",
   "architectOverhangErker": "Еркер",

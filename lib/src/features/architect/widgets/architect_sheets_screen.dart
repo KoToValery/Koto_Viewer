@@ -1505,7 +1505,7 @@ class _SheetDialogState extends State<_SheetDialog> {
                 ],
                 onChanged: (v) {
                   final formats = {
-                    'A4': [297, 210],
+                    'A4': [210, 297],
                     'A3': [420, 297],
                     'A2': [594, 420],
                     'A1': [841, 594],

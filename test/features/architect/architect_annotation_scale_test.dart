@@ -651,34 +651,39 @@ void main() {
     },
   );
 
-  test('Default heights preserve their 1:50 model proportions at every scale', () {
+  test('Paper heights stay within their 1:50 and 1:100 limits', () {
     const document = ArchitectDocument();
-    for (final denominator in ArchitectDrawingScale.presets) {
+    for (final denominator in [2, ...ArchitectDrawingScale.presets]) {
+      final textFactor = 50 / denominator.clamp(50, 100);
       for (final role in ArchitectAnnotationRole.values) {
         final expected = switch (role) {
+          ArchitectAnnotationRole.dimension ||
+          ArchitectAnnotationRole.opening => 1.5,
           ArchitectAnnotationRole.axis ||
           ArchitectAnnotationRole.siteAxis ||
-          ArchitectAnnotationRole.section => 5.0,
+          ArchitectAnnotationRole.section => 5.0 * textFactor,
           ArchitectAnnotationRole.table ||
           ArchitectAnnotationRole.roomName ||
-          ArchitectAnnotationRole.area => 2.5,
-          _ => 3.0,
+          ArchitectAnnotationRole.area => 2.5 * textFactor,
+          _ => 3.0 * textFactor,
         };
         expect(
           document.textMm('plan:s', '', role, denominator),
-          closeTo(expected * 50 / denominator, 1e-8),
+          closeTo(expected, 1e-8),
           reason: '${role.name} at 1:$denominator',
         );
         final view = ArchitectTextScope(document, 'plan:s', denominator, 320);
         expect(
           ArchitectDrawingScale(denominator).modelToPaper(view.height('', role)),
-          closeTo(expected * 50 / denominator, 1e-8),
+          closeTo(expected, 1e-8),
         );
       }
+      final scale = ArchitectDrawingScale(denominator);
+      expect(scale.textOnPaper(scale.textAtReferenceScale(2.4)), closeTo(2.4, 1e-8));
     }
   });
 
-  test('Placed plan text scales with plan geometry from 1:50 to 1:100', () {
+  test('Placed opening labels match at 1:50 and 1:100', () {
     final p = project(
       document: const ArchitectDocument(
         drawings: [drawing],
@@ -729,18 +734,14 @@ void main() {
       label(at50, 'dimension').size * ArchitectDrawingScale.fontCapRatio,
       closeTo(2.4, 1e-8),
     );
-    for (final role in [
-      'dimension',
-      'axis',
-      'door',
-      'window',
-      'roomName',
-      'area',
-    ]) {
+    for (final role in ['dimension', 'axis', 'roomName', 'area']) {
       expect(
         label(at100, role).size,
         closeTo(label(at50, role).size / 2, 1e-8),
       );
+    }
+    for (final role in ['door', 'window']) {
+      expect(label(at100, role).size, closeTo(label(at50, role).size, 1e-8));
     }
     expect(
       label(standalone, 'dimension').size,
@@ -802,7 +803,7 @@ void main() {
     expect(siteTexts.every((t) => t.role == 'site'), isTrue);
     expect(
       siteTexts.first.size / 5 * 2 * ArchitectDrawingScale.fontCapRatio,
-      closeTo(.3, 1e-7),
+      closeTo(1.5, 1e-7),
     );
   });
 
@@ -891,7 +892,7 @@ void main() {
     ArchitectVectorText note(ArchitectVectorScene scene) => scene.operations
         .whereType<ArchitectVectorText>()
         .singleWhere((text) => text.text == l.slabDetailLost);
-    final published = note(ArchitectDrawingPublisher.build(p, section, 50, l));
+    final published = note(ArchitectDrawingPublisher.build(p, section, 20, l));
     expect(
       published.size * ArchitectDrawingScale.fontCapRatio,
       closeTo(4.2, 1e-8),
@@ -904,9 +905,54 @@ void main() {
         zoom,
       ).paint(canvas, const Size(800, 600));
       final working = note(ArchitectVectorScene(canvas.operations, 20));
-      expect(working.size / zoom, closeTo(published.size * .05, 1e-8));
+      expect(working.size / zoom, closeTo(published.size * .02, 1e-8));
     }
   });
+
+  test(
+    'Vertical dimension text clears its line on either side and on a rotated sheet',
+    () {
+      const document = ArchitectDocument();
+      for (final offset in [-1.0, 1.0]) {
+        for (final rotation in [0.0, math.pi / 2, math.pi]) {
+          for (final text in ['250', '250\nнижно ниво']) {
+            final dim = ArchitectDimension(
+              id: 'vertical',
+              startPoint: Offset.zero,
+              endPoint: const Offset(0, 2.5),
+              offsetDistance: offset,
+              style: ArchitectDimensionStyle.single,
+              customText: text,
+            );
+            final canvas = ArchitectVectorCanvas()..scale(20);
+            ArchitectTextScope(
+              document,
+              'plan:s',
+              50,
+              20,
+              viewRotationRad: rotation,
+              publication: true,
+            ).run(() {
+              ArchitectElementsPainterHelper.drawDimensions(
+                canvas: canvas,
+                storey: ArchitectStorey(id: 's', name: '', dimensions: [dim]),
+                zoomScale: 20,
+              );
+            });
+            final labels = canvas.operations.whereType<ArchitectVectorText>();
+            expect(labels, hasLength(text.split('\n').length));
+            final lineX = dim.lineStart.dx * 20;
+            for (final label in labels) {
+              final gap = offset > 0
+                  ? lineX - label.bounds.right
+                  : label.bounds.left - lineX;
+              expect(gap, greaterThanOrEqualTo(.4 - 1e-7));
+            }
+          }
+        }
+      }
+    },
+  );
 
   test(
     'Large dimension overrides move the text and separate the painted rows',

@@ -3814,6 +3814,8 @@
   "architectInsulationStoneWool": "Stone wool",
   "architectSettings": "Settings",
   "architectGhostStoreys": "Ghost storeys",
+  "architectGhostStoreyAboveOnly": "Storey above only",
+  "@architectGhostStoreyAboveOnly": { "description": "Limit the Ghost storeys overlay to the nearest higher storey" },
   "architectUpperOverhangs": "Upper floor erkers & balconies",
   "@architectUpperOverhangs": {
     "description": "Toggle to display erkers and balconies from the floor above with dashed lines on active storey"

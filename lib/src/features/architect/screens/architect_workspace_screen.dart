@@ -3805,6 +3805,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _showGhostStoreys = false;
 
+  bool _ghostStoreyAboveOnly = false;
+
+  bool get _showGhostSite => _showGhostStoreys && !_ghostStoreyAboveOnly;
+
   bool _showUpperOverhangs = true;
 
   bool _showDrawingGrid = true;
@@ -3846,6 +3850,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _showGhostStoreys =
 
             preferences.getBool('architect_ghost_storeys') ?? false;
+
+        _ghostStoreyAboveOnly =
+            preferences.getBool('architect_ghost_storey_above_only') ?? false;
 
         _showUpperOverhangs =
 
@@ -3938,6 +3945,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       await writeString('architect_zone_presets', zonePresetsJson);
       await writeBool('architect_ghost_storeys', _showGhostStoreys);
+      await writeBool('architect_ghost_storey_above_only', _ghostStoreyAboveOnly);
       await writeBool('architect_upper_overhangs', _showUpperOverhangs);
       await writeBool('architect_drawing_grid', _showDrawingGrid);
       await writeBool('architect_magnetic_snap', _magnetEnabled);
@@ -4004,6 +4012,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           distanceDecimals: _project.distanceDecimals,
 
           ghostStoreys: _showGhostStoreys,
+          ghostStoreyAboveOnly: _ghostStoreyAboveOnly,
 
           upperOverhangs: _showUpperOverhangs,
 
@@ -4057,6 +4066,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _changeViewPreference(() {
 
       _showGhostStoreys = result.ghostStoreys;
+      _ghostStoreyAboveOnly = result.ghostStoreyAboveOnly;
 
       _showUpperOverhangs = result.upperOverhangs;
 
@@ -5122,7 +5132,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
       );
     }
-    if (_showGhostStoreys && !_project.activeStorey.isSite) {
+    if (_showGhostSite && !_project.activeStorey.isSite) {
       final site = activeProject.siteStorey;
       if (site != null) {
         final siteCfg = activeProject.cadUnderlays[site.id];
@@ -5198,7 +5208,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         else if (_underlayCropEditor.active && !_underlayCropCad && r.id == _underlayCropRasterId)
           r.copyWith(maskPolygon: _underlayCropEditor.preview, maskEnabled: true) else r,
     ];
-    if (_showGhostStoreys &&
+    if (_showGhostSite &&
         _commands.isPlan &&
         !_project.activeStorey.isSite &&
         _showUnderlay &&
@@ -43198,13 +43208,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                     showGeodesyLayer:
                         _commands.isPlan &&
                         (_project.activeStorey.isSite ||
-                            (_showGhostStoreys && _project.siteStorey != null)) &&
+                            (_showGhostSite && _project.siteStorey != null)) &&
                         _project.isLayerVisible(ArchitectLayer.geodesyLayerId),
                     geodeticContours:
                         (_elementMovePreview ?? _project).geodeticSurvey?.contoursForStorey(
                           _project.activeStorey.isSite
                               ? _project.activeStorey.id
-                              : (_showGhostStoreys
+                              : (_showGhostSite
                                     ? (_project.siteStorey?.id ??
                                           _project.activeStorey.id)
                                     : _project.activeStorey.id),
@@ -43214,7 +43224,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         (_elementMovePreview ?? _project).geodeticSurvey?.pointsForStorey(
                           _project.activeStorey.isSite
                               ? _project.activeStorey.id
-                              : (_showGhostStoreys
+                              : (_showGhostSite
                                     ? (_project.siteStorey?.id ??
                                           _project.activeStorey.id)
                                     : _project.activeStorey.id),
@@ -43250,6 +43260,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                     viewport: _viewport,
 
                     palette: _canvasPalette,
+
+                    aboveOnly: _ghostStoreyAboveOnly,
 
                   ),
 

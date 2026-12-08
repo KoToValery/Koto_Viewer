@@ -145,28 +145,45 @@ class ArchitectDrawingScale {
   /// describe capital-letter height, rather than the font's larger em square.
   static const fontCapRatio = .714;
   static const layoutTextReferenceScale = 50;
+  static const _textScaleLimit = 100;
+  static const _ordinaryTextMm = 3.0;
+  static const _dimensionAndOpeningTextMm = 1.5;
   static const presets = [5, 10, 20, 50, 100, 200, 250, 500, 1000];
   final int denominator;
   const ArchitectDrawingScale(this.denominator) : assert(denominator > 0);
   double modelToPaper(double metres) => metres * 1000 / denominator;
   double paperToModel(double mm) => mm * denominator / 1000;
-  double textOnPaper(double referenceMm) =>
-      referenceMm * layoutTextReferenceScale / denominator;
-  double textAtReferenceScale(double paperMm) =>
+
+  // Only lettering is bounded. Geometry still uses the actual drawing scale.
+  double get _textFactor =>
+      layoutTextReferenceScale /
+      denominator.clamp(layoutTextReferenceScale, _textScaleLimit);
+
+  double textOnPaper(double referenceMm) => referenceMm * _textFactor;
+  double textAtReferenceScale(double paperMm) => paperMm / _textFactor;
+
+  // Older scale-specific values were written using the unbounded ratio.
+  double _legacyTextAtReferenceScale(double paperMm) =>
       paperMm * denominator / layoutTextReferenceScale;
+
   String get ratio => '1:$denominator';
 
   /// Default paper capital-letter height at the given drawing scale.
-  static double defaultMmFor(ArchitectAnnotationRole role, int denominator) =>
-      ArchitectDrawingScale(denominator).textOnPaper(switch (role) {
-        ArchitectAnnotationRole.axis ||
-        ArchitectAnnotationRole.siteAxis ||
-        ArchitectAnnotationRole.section => 5,
-        ArchitectAnnotationRole.table ||
-        ArchitectAnnotationRole.roomName ||
-        ArchitectAnnotationRole.area => tableTextMm,
-        _ => 3,
-      });
+  static double defaultMmFor(ArchitectAnnotationRole role, int denominator) {
+    if (role == ArchitectAnnotationRole.dimension ||
+        role == ArchitectAnnotationRole.opening) {
+      return _dimensionAndOpeningTextMm;
+    }
+    return ArchitectDrawingScale(denominator).textOnPaper(switch (role) {
+      ArchitectAnnotationRole.axis ||
+      ArchitectAnnotationRole.siteAxis ||
+      ArchitectAnnotationRole.section => 5,
+      ArchitectAnnotationRole.table ||
+      ArchitectAnnotationRole.roomName ||
+      ArchitectAnnotationRole.area => tableTextMm,
+      _ => _ordinaryTextMm,
+    });
+  }
 
   static const tableTextMm = 2.5;
 
@@ -176,12 +193,11 @@ class ArchitectDrawingScale {
   /// Paper spacing, with enough room for larger user-defined lettering.
   /// 6 mm at 1:50 = 30 cm; 4 mm at 1:100 = 40 cm in the model.
   double dimensionRowSpacing(double textMm) {
-    final base = denominator < layoutTextReferenceScale
-        ? textOnPaper(6)
-        : denominator == layoutTextReferenceScale || denominator >= 500
+    final base = denominator <= layoutTextReferenceScale || denominator >= 500
         ? 6.0
         : 4.0;
-    final factor = textMm / defaultTextMm;
+    // Keep the established spacing for larger custom dimension lettering.
+    final factor = textMm / textOnPaper(_ordinaryTextMm);
     return paperToModel(base * (factor > 1 ? factor : 1));
   }
 }
@@ -385,7 +401,9 @@ class ArchitectDrawingPlacement {
               for (final role in ArchitectAnnotationRole.editableRoles)
                 if (textSizes[role.name] case final num value
                     when value.isFinite && value > 0)
-                  role.name: textScale.textAtReferenceScale(value.toDouble()),
+                  role.name: textScale._legacyTextAtReferenceScale(
+                    value.toDouble(),
+                  ),
             })
           : const {},
     );
@@ -667,7 +685,7 @@ class ArchitectDocument {
           (previous != null && rank < previous)) {
         result[key] = ArchitectDrawingScale(
           scale,
-        ).textAtReferenceScale(entry.value);
+        )._legacyTextAtReferenceScale(entry.value);
         legacyRanks[key] = rank;
       }
     }
