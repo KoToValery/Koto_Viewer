@@ -54,11 +54,11 @@ class ArchitectWallLayers {
         storeyElevation: project.activeStorey.elevation,
         storey: project.activeStorey,
         project: project,
-      )._cutPlanOpenings();
+      )._cutPlanOpenings(project.activeStorey.walls);
 
-  ArchitectWallLayers _cutPlanOpenings() {
+  ArchitectWallLayers _cutPlanOpenings(List<ArchitectWall> planWalls) {
     var openings = Path();
-    for (final wall in walls) {
+    for (final wall in planWalls) {
       if (wall.doors.isEmpty && wall.windows.isEmpty) continue;
       openings = Path.combine(
         PathOperation.union,
@@ -75,7 +75,7 @@ class ArchitectWallLayers {
       cut(body),
       cut(core),
       cut(insulation),
-      uncutBody: uncutBody,
+      uncutBody: cut(uncutBody),
       walls: walls,
       coreRegions: coreRegions.map((id, region) => MapEntry(id, cut(region))),
       materials: [

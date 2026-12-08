@@ -850,7 +850,7 @@ void main() {
                       drawingId: 'plan:s',
                       frame: Rect.fromLTWH(10, 10, 160, 120),
                       anchor: Offset.zero,
-                      scale: 50,
+                      scale: 200,
                     ),
                   ],
                 ),
@@ -887,6 +887,7 @@ void main() {
         await tester.tap(find.text(labels.architectPrintPreview));
         await tester.pumpAndSettle();
         expect(picker, findsOneWidget);
+        expect(tester.widget<DropdownButton<int>>(picker).value, 100);
         await tester.tap(picker);
         await tester.pumpAndSettle();
         await tester.tap(find.text('1:100').last);
@@ -936,7 +937,7 @@ void main() {
         expect(updatedPlan.project.dimensionScale.denominator, 100);
         expect(
           controller.project.document.sheets.single.placements.single.scale,
-          50,
+          200,
         );
         expect(updatedPlan.project.document.profileMm['area'], 2.4);
         expect(updatedPlan.project.document.profileMm['axis'], closeTo(5.1, 1e-6));

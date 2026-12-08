@@ -658,7 +658,7 @@ void main() {
       for (final role in ArchitectAnnotationRole.values) {
         final expected = switch (role) {
           ArchitectAnnotationRole.dimension ||
-          ArchitectAnnotationRole.opening => 1.5,
+          ArchitectAnnotationRole.opening => 1 + textFactor,
           ArchitectAnnotationRole.axis ||
           ArchitectAnnotationRole.siteAxis ||
           ArchitectAnnotationRole.section => 5.0 * textFactor,
@@ -683,7 +683,7 @@ void main() {
     }
   });
 
-  test('Placed opening labels match at 1:50 and 1:100', () {
+  test('Placed opening labels are 2 mm at 1:50 and 1.5 mm at 1:100', () {
     final p = project(
       document: const ArchitectDocument(
         drawings: [drawing],
@@ -741,7 +741,14 @@ void main() {
       );
     }
     for (final role in ['door', 'window']) {
-      expect(label(at100, role).size, closeTo(label(at50, role).size, 1e-8));
+      expect(
+        label(at50, role).size * ArchitectDrawingScale.fontCapRatio,
+        closeTo(2, 1e-8),
+      );
+      expect(
+        label(at100, role).size * ArchitectDrawingScale.fontCapRatio,
+        closeTo(1.5, 1e-8),
+      );
     }
     expect(
       label(standalone, 'dimension').size,

@@ -147,7 +147,6 @@ class ArchitectDrawingScale {
   static const layoutTextReferenceScale = 50;
   static const _textScaleLimit = 100;
   static const _ordinaryTextMm = 3.0;
-  static const _dimensionAndOpeningTextMm = 1.5;
   static const presets = [5, 10, 20, 50, 100, 200, 250, 500, 1000];
   final int denominator;
   const ArchitectDrawingScale(this.denominator) : assert(denominator > 0);
@@ -170,11 +169,13 @@ class ArchitectDrawingScale {
 
   /// Default paper capital-letter height at the given drawing scale.
   static double defaultMmFor(ArchitectAnnotationRole role, int denominator) {
+    final scale = ArchitectDrawingScale(denominator);
     if (role == ArchitectAnnotationRole.dimension ||
         role == ArchitectAnnotationRole.opening) {
-      return _dimensionAndOpeningTextMm;
+      // 2 mm at 1:50 and 1.5 mm at 1:100, bounded like the other roles.
+      return 1 + scale.textOnPaper(1);
     }
-    return ArchitectDrawingScale(denominator).textOnPaper(switch (role) {
+    return scale.textOnPaper(switch (role) {
       ArchitectAnnotationRole.axis ||
       ArchitectAnnotationRole.siteAxis ||
       ArchitectAnnotationRole.section => 5,
@@ -624,29 +625,10 @@ class ArchitectDocument {
     dossier: dossier ?? this.dossier,
   );
 
-  static final _placedScales = Expando<Map<String, int>>();
-
-  /// An explicitly selected source scale controls the workspace. An unscaled
-  /// source inherits its first placement in sheet order, if any.
+  /// Workspace views use their saved scale or the project fallback.
+  /// Sheet placements pass their own denominator to publication separately.
   int annotationScaleFor(String viewKey, int fallback) =>
-      viewScales[viewKey] ??
-      (_placedScales[this] ??= _indexPlacedScales())[viewKey] ??
-      fallback;
-
-  Map<String, int> _indexPlacedScales() {
-    final sourceKeys = {
-      for (final drawing in drawings) drawing.id: drawing.sourceKey,
-    };
-    final scales = <String, int>{};
-    for (final sheet in sheets) {
-      for (final placement in sheet.placements) {
-        final key = sourceKeys[placement.drawingId];
-        if (key == null || placement.scale <= 0) continue;
-        scales.putIfAbsent(key, () => placement.scale);
-      }
-    }
-    return scales;
-  }
+      viewScales[viewKey] ?? fallback;
 
   static final _commonProfiles = Expando<Map<String, double>>();
   static final _commonOverrides = Expando<Map<String, double>>();
