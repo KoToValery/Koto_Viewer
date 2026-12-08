@@ -308,15 +308,20 @@ class ArchitectSheetLayout {
     ArchitectDocument document,
     ArchitectSavedDrawing drawing,
     ArchitectDrawingPlacement place,
-  ) =>
-      place.textOverridesMm[ArchitectAnnotationRole.title.name] ??
-      document.textMm(
-        drawing.sourceKey,
-        '',
-        titleRole(drawing),
-        place.scale,
-        placementMm: place.textOverridesMm,
-      );
+  ) {
+    final role = place.textOverridesMm.containsKey(
+      ArchitectAnnotationRole.title.name,
+    )
+        ? ArchitectAnnotationRole.title
+        : titleRole(drawing);
+    return document.textMm(
+      drawing.sourceKey,
+      '',
+      role,
+      place.scale,
+      placementMm: place.textOverridesMm,
+    );
+  }
 
   static const titleOffset = Offset(0, 1);
 
@@ -454,7 +459,7 @@ class ArchitectSheetLayout {
     Rect area,
     ArchitectVectorScene Function(int scale) build, {
     required String Function(int scale) title,
-    double? titlePaperMm,
+    double Function(int scale)? titlePaperMm,
   }) {
     if (!area.isFinite ||
         area.width <= gapMm ||
@@ -486,14 +491,13 @@ class ArchitectSheetLayout {
             .getBounds();
     for (var attempt = 0; attempt < 8; attempt++) {
       titleMm = place.showTitle
-          ? titleHeight(title(scale), area.width, mm: titlePaperMm)
+          ? titleHeight(title(scale), area.width, mm: titlePaperMm?.call(scale))
           : 0;
-      if (titleMm + gapMm >= area.height) throw ArchitectSheetFitException();
       scene = sceneAt(scale);
       final bounds = rotatedBounds(scene);
       final factor = math.max(
         (bounds.width + gapMm) / area.width,
-        (bounds.height + gapMm) / math.max(1.0, area.height - titleMm),
+        (bounds.height + gapMm + titleMm) / area.height,
       );
       if (factor <= 1.001) break;
       final minimum = (scale * factor).ceil();
@@ -507,14 +511,18 @@ class ArchitectSheetLayout {
     scene = sceneAt(scale);
     final bounds = rotatedBounds(scene);
     titleMm = place.showTitle
-        ? titleHeight(title(scale), area.width, mm: titlePaperMm)
+        ? titleHeight(title(scale), area.width, mm: titlePaperMm?.call(scale))
         : 0;
     if (bounds.width + gapMm > area.width + .01 ||
         bounds.height + gapMm + titleMm > area.height + .01) {
       throw ArchitectSheetFitException();
     }
     final titleWidth = place.showTitle
-        ? textPainter(title(scale), titlePaperMm ?? 2.2, double.infinity).width
+        ? _titlePainter(
+            title(scale),
+            double.infinity,
+            titlePaperMm?.call(scale),
+          ).width
         : 0.0;
     final width = math.max(
       bounds.width + gapMm,

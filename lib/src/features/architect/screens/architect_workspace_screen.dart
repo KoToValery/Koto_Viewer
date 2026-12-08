@@ -23,6 +23,7 @@ import '../widgets/architect_cad_import_dialog.dart';
 import '../../bim_projects/services/bim_underlay_picker_helper.dart';
 import '../widgets/architect_dialog.dart';
 import '../widgets/architect_numeric_keypad.dart';
+import '../widgets/architect_north_symbol_dialog.dart';
 import '../services/architect_column_clearance.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import '../services/architect_selection_candidates.dart';
@@ -432,6 +433,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-07-SPLIT]   [TAG:WALL_SPLIT] Wall Splitting, Cut Sessions & Clearances
 //   ↳ [SUB]        [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof and ceiling contour input and single confirmation
 // [SEC-08-FENEST]  [TAG:FENEST_RADIAL] Door/Window Placement & Radial Context Menus
+//   ↳ [SUB]        [TAG:NORTH_SYMBOL_EDIT] North marker context, drag and move
 //   ↳ [SUB]        [TAG:ROOF_DIRECTION_ACTIONS] Selected roof direction actions
 //   ↳ [SUB]        [TAG:STAIR_FREEFORM] Free stair session, preview and atomic commit
 //   ↳ [SUB]        [TAG:OBJECT_REPLACEMENT] Atomic catalog replacement retaining identity
@@ -453,8 +455,9 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ELLIPSE_DRAFT] Three-point axes, exact review and atomic placement
 //   ↳ [SUB]        [TAG:SHAPE_EXACT_INPUT] Shared bounded shape dimensions
 // [SEC-14-VIEW3D]  [TAG:VIEW_3D] 3D Solid Viewport & Publication Preview
+//   ↳ [SUB]        [TAG:VIEW_3D_LEVELS] Place, edit, move & delete persistent level marks in 3D
+//   ↳ [SUB]        [TAG:VIEW_3D_SPOTZ] Edit, move, add & delete SpotZ in 3D
 //   ↳ [SUB]        [TAG:VIEW_3D_SELECTION] Info and opening settings for picked BIM elements
-//   ↳ [SUB]        [TAG:VIEW_3D_LEVELS] Place persistent level marks in 3D
 // ============================================================================
 
 // === SECTION: [SEC-01-WIDGET] WIDGET DECLARATION & PUBLIC API ===
@@ -7327,6 +7330,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _cancelDrafting() {
+    if (_northMoveSource != null) _cancelNorthMove();
     if (_underlayMaskDrafting) { _cancelUnderlayMaskDraft(); return; }
     if (_siteCadVisibilityActive) {
       setState(() => _siteCadVisibilityActive = false);
@@ -8921,6 +8925,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _canConfirmContour);
 
   bool get _hasActiveCanvasEditSession =>
+      _northMoveSource != null ||
       _newPointTargetId != null ||
       _dragController.isActive ||
       _curvingEdgeElementId != null ||
@@ -9228,6 +9233,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   bool _cancelWithEscape() {
+    if (_northMoveSource != null) {
+      _cancelNorthMove();
+      return true;
+    }
     if (_pickingCeilingOrigin) {
       _setCeilingOriginPicking(false);
       return true;
@@ -12670,6 +12679,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _onPointerDown(PointerDownEvent event) {
     _touchHoldSelecting = false;
+    _northContextPointer = null;
     final stairDraft = _stairDraft;
     final stairReviewing =
         stairDraft is ArchitectStairPerimeterDraft && stairDraft.reviewing;
@@ -12690,6 +12700,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     if (_commandReviewOnly) return;
     _dismissTouchCandidates();
+    if (_northMoveSource != null) {
+      _isHandleEngaged = true;
+      _aimNorthMove(event.localPosition);
+      return;
+    }
+    if (_hitNorthSymbol(event.localPosition)) {
+      _northContextPointer = event.pointer;
+      return;
+    }
     if (_pickingCeilingOrigin) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       if (_draftOverlayContains(event.localPosition)) {
@@ -13967,6 +13986,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   // --- SUBSECTION: [TAG:TOUCH_MOVE] _onPointerMove Input Dispatch & Previews ---
   void _onPointerMove(PointerMoveEvent event) {
+    if (_northMoveSource != null) {
+      _aimNorthMove(event.localPosition);
+      return;
+    }
     if (_stairDraft != null) {
       _aimFreeStair(event.localPosition);
       return;
@@ -17486,6 +17509,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _onPointerHover(PointerHoverEvent event) {
+    if (_northMoveSource != null) {
+      _aimNorthMove(event.localPosition);
+      return;
+    }
     final prevCursor = _canvasMouseCursor;
     final hoverModel = _screenToModel(event.localPosition);
     _updateStatusPointer(hoverModel);
@@ -17524,6 +17551,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   // --- SUBSECTION: [TAG:TOUCH_UP] _onPointerUp Input Dispatch & Tool Commits ---
   void _onPointerUp(PointerUpEvent event) {
+    if (_northMoveSource != null) {
+      _finishNorthMove(event.localPosition);
+      return;
+    }
+    if (_northContextPointer == event.pointer) {
+      _northContextPointer = null;
+      if (_hitNorthSymbol(event.localPosition)) {
+        unawaited(_openNorthMenu(event.localPosition));
+      }
+      return;
+    }
     if (_touchHoldSelecting) {
       setState(() => _touchHoldSelecting = false);
     }
@@ -25732,6 +25770,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   bool _onSelectionHold(Offset screenPoint) {
+    if (_hitNorthSymbol(screenPoint) || _northMoveSource != null) return false;
     if (_hasStagedZoneContour) return false;
     if (_placingComponent || _cutOpeningTargetId != null) return false;
     if (_marqueeTool.isDrafting || _curvingEdgeElementId != null) return false;
@@ -25985,7 +26024,119 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
   }
 
+  // --- SUBSECTION: [TAG:NORTH_SYMBOL_EDIT] North marker context, drag and move ---
+  final _northViewportKey = GlobalKey();
+  int? _northContextPointer;
+  ArchitectNorthSymbol? _northMoveSource;
+  Offset? _northMovePosition;
+
+  bool _hitNorthSymbol(Offset screenPoint) {
+    final symbol = _project.northSymbol;
+    if (symbol == null ||
+        !_commands.isPlan ||
+        _printPreview ||
+        _hasActiveDraft ||
+        _hasActiveCanvasEditSession ||
+        _blocksElementPickOrContextMenu ||
+        _commandPreview != null ||
+        _siteOrientationActive ||
+        _underlayBusy) {
+      return false;
+    }
+    const reference = ArchitectDrawingScale.layoutTextReferenceScale;
+    final capMm = _project.document.textMm(
+      _publicationView.sourceKey,
+      ArchitectNorthSymbol.id,
+      ArchitectAnnotationRole.section,
+      reference,
+    );
+    final unit = const ArchitectDrawingScale(reference).paperToModel(capMm) *
+        symbol.scale / 11;
+    final delta = _screenToModel(screenPoint) - symbol.position;
+    final d = symbol.direction;
+    final along = delta.dx * d.dx + delta.dy * d.dy;
+    final across = delta.dx * d.dy - delta.dy * d.dx;
+    final tolerance = 10 / _currentScale;
+    return along >= -18 * unit - tolerance &&
+        along <= 50 * unit + tolerance &&
+        across.abs() <= 15 * unit + tolerance;
+  }
+
+  Future<void> _openNorthMenu(Offset screenPoint) async {
+    final north = _project.northSymbol;
+    if (north == null) return;
+    final box = _northViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    final action = await showArchitectNorthMenu(
+      context,
+      box?.localToGlobal(screenPoint) ?? screenPoint,
+    );
+    if (!mounted || !_commands.isPlan || !identical(north, _project.northSymbol)) {
+      return;
+    }
+    switch (action) {
+      case ArchitectNorthAction.properties:
+        final next = await showArchitectNorthProperties(context, _project);
+        if (next != null) _commitNorthEdit(north, next);
+      case ArchitectNorthAction.scale:
+        final next = await showArchitectNorthScale(context, north);
+        if (next != null) _commitNorthEdit(north, next);
+      case ArchitectNorthAction.drag:
+        _startDragSession(north: north);
+      case ArchitectNorthAction.move:
+        setState(() => _northMoveSource = north);
+        _focusWorkspace();
+      case null:
+        break;
+    }
+  }
+
+  void _aimNorthMove(Offset screenPoint) {
+    final north = _northMoveSource;
+    if (north == null) return;
+    final snap = _snapElement(_screenToModel(screenPoint), anchor: north.position);
+    _northMovePosition = _cursorModel = snap.point;
+    _repaintPreview();
+  }
+
+  void _finishNorthMove(Offset screenPoint) {
+    final north = _northMoveSource!;
+    _aimNorthMove(screenPoint);
+    final next = north.copyWith(position: _northMovePosition);
+    _cancelNorthMove();
+    _commitNorthEdit(north, next);
+  }
+
+  void _cancelNorthMove() {
+    setState(() {
+      _northMoveSource = null;
+      _northMovePosition = null;
+      _isHandleEngaged = false;
+      _cursorModel = null;
+      _activeSnapLabel = null;
+      _activeMagneticGuides = const [];
+    });
+    _repaintPreview();
+  }
+
+  void _commitNorthEdit(ArchitectNorthSymbol source, ArchitectNorthSymbol next) {
+    if (!mounted ||
+        !_commands.isPlan ||
+        !identical(source, _project.northSymbol) ||
+        (source.position == next.position &&
+            source.angle == next.angle &&
+            source.template == next.template &&
+            source.scale == next.scale)) {
+      return;
+    }
+    _commands.commit(_project.copyWith(northSymbol: next));
+    _saveBiMProjectIfAttached();
+  }
+
   bool _onViewportSecondaryTap(Offset screenPoint) {
+    if (_northMoveSource != null) {
+      _cancelNorthMove();
+      return true;
+    }
     if (_hasActiveDraft) {
       unawaited(_showDraftContextMenu(screenPoint));
       return true;
@@ -25998,6 +26149,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool _onContextHold(Offset screenPoint) {
     _dismissTouchCandidates();
+    if (_hitNorthSymbol(screenPoint)) {
+      _northContextPointer = null;
+      unawaited(_openNorthMenu(screenPoint));
+      return true;
+    }
     if (_isZoneTablePlacementActive ||
         _zoneStampPreviewCenter != null ||
         _hasStagedZoneContour ||
@@ -31889,7 +32045,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   // --- SUBSECTION: [TAG:DRAG_TOOL] ARCHITECT 2-POINT SNAP DRAG METHODS ---
 
-  void _startDragSession() {
+  void _startDragSession({ArchitectNorthSymbol? north}) {
     // Free Move owns its preview/commit. Numeric and transverse moves keep
     // their separate generic geometry-command workflow.
     _discardGeometryCommand();
@@ -31903,6 +32059,22 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     assert(_commandPreview == null);
 
     final storeyId = _project.activeStorey.id;
+
+    if (north != null) {
+      _dragController.startDrag(
+        elementIds: const {ArchitectNorthSymbol.id},
+        isUnderlay: false,
+        storeyId: storeyId,
+        defaultAnchor: north.position,
+        handleOffsetLength: _handleOffsetLength,
+        zoomScale: _currentScale,
+      );
+      _elementMoveOriginal = _project;
+      _dragTargetPlaced = false;
+      setState(() {});
+      _focusWorkspace();
+      return;
+    }
 
     if (_isCadUnderlaySelected) {
       final cfg = _currentCadUnderlayConfig;
@@ -32086,6 +32258,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final source = _elementMoveOriginal;
     final delta = _dragController.deltaModel;
     if (source == null || delta == null || delta.distance <= 1e-7) return;
+    if (source.northSymbol case final north?
+        when _dragController.elementIds.singleOrNull == ArchitectNorthSymbol.id) {
+      _elementMovePreview = source.copyWith(
+        northSymbol: north.copyWith(position: north.position + delta),
+      );
+      _elementMoveDelta = delta;
+      return;
+    }
     try {
       _elementMovePreview = MoveArchitectElements(
         storeyId: _dragController.storeyId,
@@ -33961,10 +34141,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final syncNorth = source.activeStorey.isSite;
       final prevNorth = source.northSymbol;
       final nextNorth = syncNorth
-          ? ArchitectNorthSymbol(
-              position: prevNorth != null
-                  ? BimTransform2D.rotate(prevNorth.position, pivot, angle)
-                  : pivot,
+          ? (prevNorth ?? ArchitectNorthSymbol(position: pivot)).copyWith(
+              position: prevNorth == null
+                  ? pivot
+                  : BimTransform2D.rotate(prevNorth.position, pivot, angle),
               angle: ArchitectSiteOrientation.normalizeAngle(
                 (prevNorth?.angle ?? 0.0) + angle,
               ),
@@ -42811,6 +42991,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     children: [
 
       ArchitectViewport(
+        key: _northViewportKey,
 
         controller: _viewport,
 
@@ -42895,7 +43076,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         // the viewport only after the precision hold starts.
         isDraggingHandle: () => _stairDraft != null ? _isHandleEngaged : _dragController.isActive
             ? _isHandleEngaged
-            : _selectionBoxDown != null ||
+            : (_northMoveSource != null && _isHandleEngaged) ||
+            _selectionBoxDown != null ||
             _newPointTargetId != null || _isActivelyDraggingHandle ||
             (!_touchInput && _hasActiveCanvasEditSession) ||
             (_curvedDraftTool && _draftStart != null),
@@ -42911,6 +43093,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         onToolUp: _onPointerUp,
 
         onToolCancel: () {
+          if (_northMoveSource != null) {
+            _cancelNorthMove();
+            return;
+          }
           if (_touchHoldSelecting) {
             setState(() => _touchHoldSelecting = false);
           }
@@ -43817,6 +44003,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _buildUnderlayCropOverlay(),
       _buildTerrainMoveOverlay(),
+      if (_northMoveSource case final north?)
+        ArchitectFloatingCommandOverlay(
+          position: _clampOverlayPosition(_modelToScreen(north.position), width: 230),
+          label: context.l10n.architectDragPickTargetPoint,
+          showConfirm: false,
+          onCancel: _cancelNorthMove,
+        ),
 
       if (_unavailableUnderlayStoreys.contains(_project.activeStoreyId))
         Positioned(top: 64, right: 8, child: IgnorePointer(child: ArchitectCanvasHint(
@@ -46357,6 +46550,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ? _commandPreview!.preview
             : _duplicateMove?.preview ?? _elementMovePreview ?? _project);
 
+    if (_northMovePosition case final position?) {
+      project = project.copyWith(
+        northSymbol: _northMoveSource?.copyWith(position: position),
+      );
+    }
     if (_dimensionEditing != null) {
 
       project = project.updateActiveStorey(

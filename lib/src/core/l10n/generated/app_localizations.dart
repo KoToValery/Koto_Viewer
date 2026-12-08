@@ -11489,6 +11489,30 @@ abstract class AppLocalizations {
   /// **'N'**
   String get architectNorthSymbolLetter;
 
+  /// No description provided for @architectNorthTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get architectNorthTemplate;
+
+  /// No description provided for @architectNorthCompass.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass'**
+  String get architectNorthCompass;
+
+  /// No description provided for @architectNorthArrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow'**
+  String get architectNorthArrow;
+
+  /// No description provided for @architectNorthDiamond.
+  ///
+  /// In en, this message translates to:
+  /// **'Diamond'**
+  String get architectNorthDiamond;
+
   /// No description provided for @architectFacadeNorth.
   ///
   /// In en, this message translates to:
@@ -13976,7 +14000,7 @@ abstract class AppLocalizations {
   /// Help tooltip for text sizes on an individual placed drawing
   ///
   /// In en, this message translates to:
-  /// **'Set text heights in millimetres on paper for this drawing. Reset a size to use the project profile.'**
+  /// **'Sizes are in millimetres at 1:50 and scale with the drawing. Reset a size to use the project profile.'**
   String get architectSheetPlacementTextHint;
 
   /// No description provided for @architectSheetProject.
@@ -14174,13 +14198,13 @@ abstract class AppLocalizations {
   /// Tab title for layout print font size settings inside architectural workspace settings dialog
   ///
   /// In en, this message translates to:
-  /// **'Layout fonts'**
+  /// **'Text at 1:50'**
   String get architectSettingsTabFonts;
 
-  /// Title and tooltip for per-scale layout font sizes settings
+  /// Title and tooltip for the layout text size profile at the reference scale
   ///
   /// In en, this message translates to:
-  /// **'Layout font sizes'**
+  /// **'Text sizes at 1:50'**
   String get architectLayoutFonts;
 
   /// Button label to restore default font sizes for the selected scale

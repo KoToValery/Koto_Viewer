@@ -4,6 +4,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_elevation_markers.dart';
 import '../rendering/architect_stair_plan_painter.dart';
+import '../rendering/architect_vector_scene.dart';
 import '../services/architect_view_placement.dart';
 import '../services/architect_roof_junctions.dart';
 
@@ -321,14 +322,33 @@ class ArchitectViewPlanPainter extends CustomPainter {
           b.id == project.activeStoreyId ? 1 : 0,
         ),
       );
+    ArchitectTextScope planText(String storeyId) {
+      final view = 'plan:$storeyId';
+      return ArchitectTextScope(
+        project.document,
+        view,
+        project.document.annotationScaleFor(
+          view,
+          project.dimensionScale.denominator,
+        ),
+        scale,
+        units: project.units,
+        decimals: project.distanceDecimals,
+        levelUnits: project.levelUnits,
+        levelDecimals: project.levelDecimals,
+      );
+    }
+
     for (final floor in floors) {
-      for (final column in floor.columns) {
-        column.paint2D(
-          canvas: canvas,
-          zoomScale: scale,
-          defaultStoreyHeight: floor.height,
-        );
-      }
+      planText(floor.id).run(() {
+        for (final column in floor.columns) {
+          column.paint2D(
+            canvas: canvas,
+            zoomScale: scale,
+            defaultStoreyHeight: floor.height,
+          );
+        }
+      });
       for (final stair in floor.stairs) {
         ArchitectStairPlanPainter.draw(
           canvas: canvas,
@@ -346,14 +366,16 @@ class ArchitectViewPlanPainter extends CustomPainter {
         );
       }
     }
-    drawArchitectElevationMarkers(
-      canvas,
-      project,
-      scale,
-      colors.onSurface,
-      l,
-      selected: selectedElevation,
-      fontFamily: fontFamily,
+    planText(project.activeStoreyId).run(
+      () => drawArchitectElevationMarkers(
+        canvas,
+        project,
+        scale,
+        colors.onSurface,
+        l,
+        selected: selectedElevation,
+        fontFamily: fontFamily,
+      ),
     );
     for (final view in project.elevations.where(
       (e) => e.id == selectedElevation,

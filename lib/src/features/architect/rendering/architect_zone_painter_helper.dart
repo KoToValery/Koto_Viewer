@@ -1358,9 +1358,12 @@ class ArchitectZonePainterHelper {
       l.architectZoneScheduleColWalls,
       l.architectZoneScheduleColCeiling,
     ];
-    final cellPadX = u(1.0);
-    final cellPadY = u(0.6);
-    final minColWidth = u(3.5);
+    const reference = ArchitectDrawingScale(
+      ArchitectDrawingScale.layoutTextReferenceScale,
+    );
+    final cellPadX = reference.paperToModel(1);
+    final cellPadY = reference.paperToModel(.6);
+    final minColWidth = reference.paperToModel(3.5);
     final colWidths = List<double>.filled(headers.length, minColWidth);
 
     ArchitectTextPainter measureCell(

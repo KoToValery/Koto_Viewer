@@ -10,10 +10,9 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_elevation.dart';
 import '../models/architect_project.dart';
-import '../rendering/architect_elevation_markers.dart';
 import '../services/architect_building_elevation.dart';
 import '../services/architect_command_controller.dart';
-import 'architect_numeric_keypad.dart';
+import 'architect_north_symbol_dialog.dart';
 import 'architect_elevation_labels.dart';
 import 'architect_view_plan.dart';
 import 'architect_projection_editor.dart';
@@ -154,10 +153,8 @@ class _ElevationsState extends State<ArchitectElevationsScreen> {
       final delta = point - first!;
       widget.controller.commit(
         project.copyWith(
-          northSymbol: ArchitectNorthSymbol(
-            position: first!,
-            angle: math.atan2(delta.dx, -delta.dy),
-          ),
+          northSymbol: (project.northSymbol ?? ArchitectNorthSymbol(position: first!))
+              .copyWith(position: first!, angle: math.atan2(delta.dx, -delta.dy)),
         ),
       );
       cancel();
@@ -205,19 +202,9 @@ class _ElevationsState extends State<ArchitectElevationsScreen> {
       begin(_Placement.north);
       return;
     }
-    final result = await showDialog<double>(
-      context: context,
-      builder: (_) => _NorthDialog(project: project),
-    );
-    if (result != null && mounted) {
-      widget.controller.commit(
-        project.copyWith(
-          northSymbol: ArchitectNorthSymbol(
-            position: north.position,
-            angle: result,
-          ),
-        ),
-      );
+    final result = await showArchitectNorthProperties(context, project);
+    if (result != null && mounted && identical(project.northSymbol, north)) {
+      widget.controller.commit(project.copyWith(northSymbol: result));
     }
   }
 
@@ -481,6 +468,7 @@ class _ElevationsState extends State<ArchitectElevationsScreen> {
                         size.height / bounds.height,
                       ) *
                       .9;
+                  final viewKey = 'elevation:${value.id}';
                   final drawing = ColoredBox(
                     color: Colors.white,
                     child: geometry.faces.isEmpty && geometry.terrain.isEmpty
@@ -506,6 +494,15 @@ class _ElevationsState extends State<ArchitectElevationsScreen> {
                                     geometry,
                                     bounds.center,
                                     scale,
+                                    textScope: ArchitectTextScope(
+                                      project.document,
+                                      viewKey,
+                                      project.document.annotationScaleFor(
+                                        viewKey,
+                                        project.dimensionScale.denominator,
+                                      ),
+                                      scale,
+                                    ),
                                     fontFamily: Theme.of(
                                       context,
                                     ).textTheme.bodyMedium?.fontFamily,
@@ -588,6 +585,7 @@ class ArchitectFacadePainter extends CustomPainter {
   final double scale;
   final Color fill, stroke;
   final String? fontFamily;
+  final ArchitectTextScope? textScope;
   ArchitectFacadePainter(
     this.geometry,
     this.centre,
@@ -595,9 +593,19 @@ class ArchitectFacadePainter extends CustomPainter {
     this.fill = const Color(0xfffafafa),
     this.stroke = const Color(0xff222222),
     this.fontFamily,
+    this.textScope,
   });
   @override
   void paint(Canvas canvas, Size size) {
+    final scope = textScope;
+    if (scope == null) {
+      _paint(canvas, size);
+    } else {
+      scope.run(() => _paint(canvas, size));
+    }
+  }
+
+  void _paint(Canvas canvas, Size size) {
     final matrix = Matrix4.identity()
       ..setEntry(0, 0, scale)
       ..setEntry(1, 1, -scale)
@@ -719,6 +727,7 @@ class ArchitectFacadePainter extends CustomPainter {
       final text = ArchitectTextPainter(
         elementId: 'slope',
         role: ArchitectAnnotationRole.dimension,
+        modelScale: 1 / scale,
         text: TextSpan(
           text: '$percent%',
           style: TextStyle(color: stroke, fontSize: 12, fontFamily: fontFamily),
@@ -741,164 +750,11 @@ class ArchitectFacadePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ArchitectFacadePainter oldDelegate) =>
+      textScope != oldDelegate.textScope ||
       fill != oldDelegate.fill ||
       stroke != oldDelegate.stroke ||
       fontFamily != oldDelegate.fontFamily ||
       geometry != oldDelegate.geometry ||
       centre != oldDelegate.centre ||
       scale != oldDelegate.scale;
-}
-
-class _NorthPreview extends CustomPainter {
-  final ArchitectProject project;
-  final AppLocalizations l;
-  final String? fontFamily;
-  _NorthPreview(this.project, this.l, this.fontFamily);
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2 + 8);
-    drawArchitectElevationMarkers(
-      canvas,
-      project,
-      1,
-      Colors.blueGrey,
-      l,
-      fontFamily: fontFamily,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _NorthPreview oldDelegate) => true;
-}
-
-class _NorthDialog extends StatefulWidget {
-  final ArchitectProject project;
-  const _NorthDialog({required this.project});
-  @override
-  State<_NorthDialog> createState() => _NorthDialogState();
-}
-
-class _NorthDialogState extends State<_NorthDialog> {
-  late double degrees;
-  late final TextEditingController input;
-  final form = GlobalKey<FormState>();
-  @override
-  void initState() {
-    super.initState();
-    degrees = (widget.project.northSymbol!.angle * 180 / math.pi) % 360;
-    input = TextEditingController(text: degrees.toStringAsFixed(1));
-  }
-
-  @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return architectAlertDialog(
-      title: Text(l.architectNorth),
-      content: SizedBox(
-        width: 340,
-        child: SingleChildScrollView(
-          child: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l.architectNorthHelp),
-                TextFormField(
-                  key: const ValueKey('architect-north-angle'),
-                  controller: input,
-                  decoration: InputDecoration(
-                    label: Tooltip(
-                      message: l.architectNorthAngleHelp,
-                      child: Text(l.architectNorthAngle),
-                    ),
-                    suffixText: '°',
-                  ),
-                  keyboardType: TextInputType.none,
-                  onTap: () => openArchitectNumericKeypad(
-                    context: context,
-                    controller: input,
-                    title: l.architectNorthAngle,
-                    unitLabel: '°',
-                    decimals: 2,
-                    allowNegative: true,
-                    onApplied: (value) {
-                      final parsed = double.tryParse(value.replaceAll(',', '.'));
-                      if (parsed != null && parsed.isFinite) {
-                        setState(() => degrees = parsed % 360);
-                      }
-                    },
-                  ),
-                  validator: (value) =>
-                      double.tryParse(
-                            (value ?? '').replaceAll(',', '.'),
-                          )?.isFinite ==
-                          true
-                      ? null
-                      : l.architectNorthInvalidAngle,
-                  onChanged: (value) {
-                    final parsed = double.tryParse(value.replaceAll(',', '.'));
-                    if (parsed != null && parsed.isFinite) {
-                      setState(() => degrees = parsed % 360);
-                    }
-                  },
-                ),
-                Slider(
-                  key: const ValueKey('architect-north-slider'),
-                  value: degrees,
-                  min: 0,
-                  max: 360,
-                  onChanged: (value) => setState(() {
-                    degrees = value;
-                    input.text = value.toStringAsFixed(1);
-                  }),
-                ),
-                SizedBox(
-                  height: 100,
-                  child: CustomPaint(
-                    size: const Size(100, 100),
-                    painter: _NorthPreview(
-                      widget.project.copyWith(
-                        elevations: [],
-                        northSymbol: ArchitectNorthSymbol(
-                          position: Offset.zero,
-                          angle: degrees * math.pi / 180,
-                        ),
-                      ),
-                      l,
-                      Theme.of(context).textTheme.bodyMedium?.fontFamily,
-                    ),
-                  ),
-                ),
-                for (final e in widget.project.elevations)
-                  Text(architectElevationLabel(l, e, degrees * math.pi / 180)),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.cancel),
-        ),
-        TextButton(
-          key: const ValueKey('architect-north-save'),
-          onPressed: () {
-            if (form.currentState!.validate()) {
-              Navigator.pop(context, degrees * math.pi / 180);
-            }
-          },
-          child: Text(l.save),
-        ),
-      ],
-    );
-  }
 }

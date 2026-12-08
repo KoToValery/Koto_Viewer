@@ -390,8 +390,10 @@ class ArchitectVectorText extends ArchitectVectorOp {
   TextPainter? _painter;
   Size? _measuredSize;
   int _layoutCount = 0;
+  // Lay out sub-millimetre text at a stable size before painting onto the sheet.
+  double get _layoutScale => size < 1 ? 1000 : 1;
   late final double baseline =
-      painter.computeLineMetrics().firstOrNull?.baseline ?? 0;
+      (painter.computeLineMetrics().firstOrNull?.baseline ?? 0) / _layoutScale;
 
   @visibleForTesting
   int get debugLayoutCount => _layoutCount;
@@ -405,7 +407,7 @@ class ArchitectVectorText extends ArchitectVectorOp {
           fontFamily: architectUsesChineseFont(text)
               ? 'ArchitectNotoSC'
               : 'ArchitectNoto',
-          fontSize: size,
+          fontSize: size * _layoutScale,
           color: color,
           fontWeight: weight,
           fontStyle: fontStyle,
@@ -415,7 +417,7 @@ class ArchitectVectorText extends ArchitectVectorOp {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    _measuredSize ??= result.size;
+    _measuredSize ??= result.size / _layoutScale;
     return _painter = result;
   }
 
@@ -427,7 +429,7 @@ class ArchitectVectorText extends ArchitectVectorOp {
   @override
   late final Rect bounds = _measureBounds();
   Rect _measureBounds() {
-    final measured = _measuredSize ?? painter.size;
+    final measured = _measuredSize ?? painter.size / _layoutScale;
     final transform = Matrix4.identity()
       ..translateByDouble(position.dx, position.dy, 0, 1)
       ..rotateZ(rotation);
@@ -467,6 +469,7 @@ class ArchitectVectorText extends ArchitectVectorOp {
     canvas.save();
     canvas.translate(position.dx, position.dy);
     canvas.rotate(rotation);
+    canvas.scale(1 / _layoutScale);
     painter.paint(canvas, Offset.zero);
     canvas.restore();
   }

@@ -29,6 +29,7 @@ import 'package:kotoview/src/features/architect/services/architect_dimension_cha
 import 'package:kotoview/src/features/architect/services/architect_building_section.dart';
 import 'package:kotoview/src/features/architect/services/architect_drawing_publisher.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
+import 'package:kotoview/src/features/architect/services/architect_sheet_composer.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_building_sections_screen.dart';
 import 'package:kotoview/src/features/bim_projects/controllers/bim_viewport_controller.dart';
 import 'architect_dimension_chain_test.dart' as dimensions;
@@ -619,7 +620,7 @@ void main() {
           viewKey: 'plan:s',
           dimensionScale: ArchitectDimensionScale.scale100,
         ),
-        closeTo(.44, 1e-9),
+        closeTo(.46, 1e-9),
       );
       final noViewScale = document.copyWith(viewScales: {});
       expect(
@@ -628,7 +629,7 @@ void main() {
           document: noViewScale,
           viewKey: 'plan:s',
         ),
-        closeTo(.5866666667, 1e-9),
+        closeTo(.6133333333, 1e-9),
       );
       expect(
         ArchitectDimensionLayout.rowSpacingFor(
@@ -636,21 +637,21 @@ void main() {
           document: noViewScale,
           viewKey: 'plan:s',
         ),
-        closeTo(.44, 1e-9),
+        closeTo(.88, 1e-9),
       );
       // A sheet placement can use another scale from the saved working view.
       ArchitectTextScope(document, 'plan:s', 100, 30, publication: true).run(
         () {
           expect(
             ArchitectDimensionLayout.rowSpacingFor(dimension()),
-            closeTo(.5866666667, 1e-9),
+            closeTo(.6133333333, 1e-9),
           );
         },
       );
     },
   );
 
-  test('Paper text heights stay at 3, 5 and 2.5 mm at every scale', () {
+  test('Default heights preserve their 1:50 model proportions at every scale', () {
     const document = ArchitectDocument();
     for (final denominator in ArchitectDrawingScale.presets) {
       for (final role in ArchitectAnnotationRole.values) {
@@ -665,16 +666,86 @@ void main() {
         };
         expect(
           document.textMm('plan:s', '', role, denominator),
-          expected,
+          closeTo(expected * 50 / denominator, 1e-8),
           reason: '${role.name} at 1:$denominator',
         );
         final view = ArchitectTextScope(document, 'plan:s', denominator, 320);
         expect(
           ArchitectDrawingScale(denominator).modelToPaper(view.height('', role)),
-          closeTo(expected, 1e-8),
+          closeTo(expected * 50 / denominator, 1e-8),
         );
       }
     }
+  });
+
+  test('Placed plan text scales with plan geometry from 1:50 to 1:100', () {
+    final p = project(
+      document: const ArchitectDocument(
+        drawings: [drawing],
+        profileMm: {'50/dimension': 2.4, '100/dimension': 3.2, 'roomName': 1.8},
+      ),
+    );
+    const placement = ArchitectDrawingPlacement(
+      id: 'placement',
+      drawingId: 'plan:s',
+      frame: Rect.fromLTWH(10, 10, 200, 150),
+      anchor: Offset.zero,
+      scale: 50,
+    );
+    final scenes = <Object, ArchitectVectorScene>{};
+    ArchitectVectorText label(ArchitectVectorScene scene, String role) {
+      final matches = scene.operations.whereType<ArchitectVectorText>().where(
+        (text) => text.role == role,
+      );
+      expect(
+        matches,
+        isNotEmpty,
+        reason: 'Missing $role at 1:${scene.denominator}',
+      );
+      return matches.first;
+    }
+
+    final effective = ArchitectDrawingPublisher.forPlacement(
+      p,
+      drawing,
+      const {},
+    );
+    final standalone = ArchitectDrawingPublisher.build(p, effective, 100, l);
+    final at50 = ArchitectSheetComposer.placementContent(
+      p,
+      placement,
+      l,
+      drawingScenes: scenes,
+      sourceCoordinates: true,
+    );
+    final at100 = ArchitectSheetComposer.placementContent(
+      p,
+      placement.copyWith(scale: 100),
+      l,
+      drawingScenes: scenes,
+      sourceCoordinates: true,
+    );
+    expect(
+      label(at50, 'dimension').size * ArchitectDrawingScale.fontCapRatio,
+      closeTo(2.4, 1e-8),
+    );
+    for (final role in [
+      'dimension',
+      'axis',
+      'door',
+      'window',
+      'roomName',
+      'area',
+    ]) {
+      expect(
+        label(at100, role).size,
+        closeTo(label(at50, role).size / 2, 1e-8),
+      );
+    }
+    expect(
+      label(standalone, 'dimension').size,
+      closeTo(label(at100, 'dimension').size, 1e-8),
+    );
   });
 
   test('Slab omits area label, overhang omits text, terrain uses site role', () {
@@ -731,7 +802,7 @@ void main() {
     expect(siteTexts.every((t) => t.role == 'site'), isTrue);
     expect(
       siteTexts.first.size / 5 * 2 * ArchitectDrawingScale.fontCapRatio,
-      closeTo(3, 1e-7),
+      closeTo(.3, 1e-7),
     );
   });
 
@@ -827,15 +898,13 @@ void main() {
     );
     for (final zoom in [0.5, 80.0]) {
       final canvas = ArchitectVectorCanvas();
-      ArchitectTextScope(p.document, section.sourceKey, 20, zoom).run(
-        () => ArchitectBuildingSectionPainter(
-          data,
-          data.bounds.center,
-          zoom,
-        ).paint(canvas, const Size(800, 600)),
-      );
+      ArchitectBuildingSectionPainter(
+        data,
+        data.bounds.center,
+        zoom,
+      ).paint(canvas, const Size(800, 600));
       final working = note(ArchitectVectorScene(canvas.operations, 20));
-      expect(working.size / zoom, closeTo(published.size * .02, 1e-8));
+      expect(working.size / zoom, closeTo(published.size * .05, 1e-8));
     }
   });
 
@@ -879,7 +948,7 @@ void main() {
       expect(lines.length, greaterThanOrEqualTo(3));
       expect(
         (rows[1].line.$1.dy - rows[0].line.$1.dy).abs(),
-        closeTo(.5866666667, 1e-9),
+        closeTo(1.1733333333, 1e-9),
       );
     },
   );
@@ -970,7 +1039,7 @@ void main() {
           document: preview.document,
           viewKey: preview.viewKey,
         ),
-        closeTo(.5866666667, 1e-9),
+        closeTo(1.1733333333, 1e-9),
       );
       expect(tester.takeException(), isNull);
     },

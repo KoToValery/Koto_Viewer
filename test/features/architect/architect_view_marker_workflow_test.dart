@@ -11,6 +11,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_elevation_ma
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_view_placement.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_north_symbol_dialog.dart';
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_tool_test_helper.dart' as tools;
 import 'architect_elevation_ui_test.dart' as qa;
@@ -379,6 +380,70 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('North context edits, moves and precisely drags the same symbol', (
+    tester,
+  ) async {
+    final model = workspace.commands();
+    addTearDown(model.dispose);
+    const original = ArchitectNorthSymbol(position: Offset(-2, 2));
+    model.replaceView(model.project.copyWith(northSymbol: original));
+    await workspace.open(tester, model);
+    workspace.camera(tester).fit(const Rect.fromLTRB(-4, -4, 9, 8));
+    await tester.pumpAndSettle();
+    Future<void> pick(ArchitectNorthAction action, {bool hold = false}) async {
+      final position = workspace.screen(tester, model.project.northSymbol!.position);
+      if (hold) {
+        final gesture = await tester.startGesture(position);
+        await tester.pump(const Duration(milliseconds: 750));
+        await gesture.up();
+      } else {
+        await tester.tapAt(position);
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byWidgetPredicate(
+        (widget) => widget is PopupMenuItem<ArchitectNorthAction> &&
+            widget.value == action,
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await pick(ArchitectNorthAction.properties, hold: true);
+    await tester.tap(find.byKey(const ValueKey('architect-north-template')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Diamond').last);
+    await tester.enterText(find.byKey(const ValueKey('architect-north-scale')), '1.5');
+    await tester.tap(find.byKey(const ValueKey('architect-north-save')));
+    await tester.pumpAndSettle();
+    expect(model.project.northSymbol!.template, ArchitectNorthTemplate.diamond);
+    expect(model.project.northSymbol!.scale, 1.5);
+
+    await pick(ArchitectNorthAction.move);
+    const moved = Offset(1, 3);
+    await workspace.wallTap(tester, moved);
+    await tester.pumpAndSettle();
+    expect((model.project.northSymbol!.position - moved).distance, lessThan(1e-6));
+
+    await pick(ArchitectNorthAction.drag);
+    await workspace.wallTap(tester, moved);
+    await tester.pumpAndSettle();
+    const precise = Offset(4, 4);
+    await workspace.wallTap(tester, precise);
+    await tester.pumpAndSettle();
+    final apply = find.descendant(
+      of: find.byKey(const ValueKey('architect-drag-command-overlay')),
+      matching: find.byKey(const ValueKey('architect-command-apply')),
+    );
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect((model.project.northSymbol!.position - precise).distance, lessThan(1e-6));
+    expect(model.project.northSymbol!.scale, 1.5);
+    expect(model.undoCount, 3);
+    final persisted = ArchitectProject.fromJson(model.project.toJson()).northSymbol!;
+    expect(persisted.toJson(), model.project.northSymbol!.toJson());
+    model.undo();
+    expect((model.project.northSymbol!.position - moved).distance, lessThan(1e-6));
+  });
 
   test('Section, elevation, and north arrows draw with lines and no solid fill', () {
     final project = ArchitectProject.starterWithCatalog(

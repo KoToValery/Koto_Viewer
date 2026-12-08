@@ -197,10 +197,10 @@ class _SheetsState extends State<ArchitectSheetsScreen> {
         ),
         title: (scale) =>
             '${resolved.number}  ${ArchitectSheetComposer.drawingName(drawing, l)}  1:$scale',
-        titlePaperMm: ArchitectSheetLayout.placementTitleMm(
+        titlePaperMm: (scale) => ArchitectSheetLayout.placementTitleMm(
           document,
           drawing,
-          resolved,
+          resolved.copyWith(scale: scale),
         ),
       );
     } on ArchitectSheetFitException {
@@ -1679,7 +1679,7 @@ class _PlacementDialogState extends State<_PlacementDialog>
 
   double _textMm(ArchitectAnnotationRole role, Map<String, double> sizes) {
     final drawing = widget.drawings.where((d) => d.id == source).firstOrNull;
-    final scale = int.tryParse(scaleField.text) ?? widget.initial.scale;
+    const scale = ArchitectDrawingScale.layoutTextReferenceScale;
     if (drawing != null && role == ArchitectAnnotationRole.title) {
       return ArchitectSheetLayout.placementTitleMm(
         widget.document,

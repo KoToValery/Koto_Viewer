@@ -6513,6 +6513,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectNorthSymbolLetter => 'С';
 
   @override
+  String get architectNorthTemplate => 'Шаблон';
+
+  @override
+  String get architectNorthCompass => 'Компас';
+
+  @override
+  String get architectNorthArrow => 'Стрелка';
+
+  @override
+  String get architectNorthDiamond => 'Ромб';
+
+  @override
   String get architectFacadeNorth => 'Север';
 
   @override
@@ -7846,7 +7858,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectSheetPlacementTextHint =>
-      'Задайте височините на текста в милиметри на листа за този чертеж. Възстановете размер, за да използвате профила на проекта.';
+      'Размерите са в милиметри при 1:50 и се мащабират с чертежа. Нулирайте размер, за да използвате профила на проекта.';
 
   @override
   String get architectSheetProject => 'Проект';
@@ -7953,10 +7965,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectSettingsTabGeneral => 'Основни';
 
   @override
-  String get architectSettingsTabFonts => 'Шрифтове (Layout)';
+  String get architectSettingsTabFonts => 'Текст при 1:50';
 
   @override
-  String get architectLayoutFonts => 'Шрифтове за печат (Layout)';
+  String get architectLayoutFonts => 'Размери на текста при 1:50';
 
   @override
   String get architectLayoutFontsResetScale => 'Нулирай мащаба';

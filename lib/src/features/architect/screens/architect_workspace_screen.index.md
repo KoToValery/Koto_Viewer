@@ -79,6 +79,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:CAD_UNDERLAY_IMPORT] | Choose an underlay file, review CAD units or choose a PDF page, then publish |
 | [TAG:UNDERLAY_DRAG] | Underlay snap and repositioning |
 | [TAG:DRAG_TOOL] | Two-point drag and element relocation |
+| [TAG:NORTH_SYMBOL_EDIT] | North marker hit testing, context menu, and ordinary move |
 | [TAG:CEILING_GRID_ORIGIN] | Armstrong grid origin aiming, snapping, and placement |
 | [TAG:STATE_LIFECYCLE] | Initialization, listeners, and disposal |
 | [TAG:XFORM_COORDS] | Screen/model transforms, snapping, and hit-test helpers |
@@ -126,6 +127,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Selected roof direction | [TAG:ROOF_DIRECTION_ACTIONS]; _buildRadialMenuItems, ArchitectRoofBar | Existing edge-cycle and flip commands update the roof plane through UpdateArchitectRoofPlane; the bar and automatic plan arrow read drainageDirection. |
 | Terrain center free-move & 2-point drag | [TAG:TERRAIN_DIRECT_DRAG], [TAG:DRAG_TOOL]; _tryStartTerrainDirectDrag, _updateTerrainDirectDrag, _finishTerrainDirectDrag, _startDragSession, ArchitectTerrainMoveOverlay | Selected non-hole terrain boundaries show a shared center 4-arrow move badge matching underlays; dragging it (or using 2-point Drag) translates the boundary together with linked contours, spots, pads, and holes via one command commit while locking viewport pan. |
 | Two-point drag of elements or underlays | [TAG:DRAG_TOOL], [TAG:UNDERLAY_DRAG], [TAG:TOUCH_DOWN], [TAG:TOUCH_MOVE], [TAG:TOUCH_UP]; _startDragSession, _startUnderlaySnapDrag, _updateDragTarget, _cancelDragGesture, _confirmDragPlacement, _cancelDragPlacement, ArchitectDragController | Dormant touch input allows pan/pinch before either pick; taps or precision holds choose points. Navigation preserves the session and placed target; Apply commits once. Both element and underlay drag use the same controller and lifecycle, with no generic geometry-command preview. |
+| North symbol | [TAG:NORTH_SYMBOL_EDIT], [TAG:DRAG_TOOL]; _hitNorthSymbol, _openNorthMenu, _finishNorthMove, _startDragSession | The plan marker opens the shared north properties and scale controls. Move places its anchor at the snapped point. Drag uses the normal base, target, and Apply workflow. |
 | Multi-step geometry modification | Wall split: [TAG:WALL_SPLIT]. Chamfer/fillet and edge-curving: [TAG:FLOATING_HUD]; _startChamferFilletSession, _buildChamferFilletFloatingOverlay | Session state, preview/rubber band, pan and gesture arbitration, confirm/cancel controls, model command and history |
 | CAD/raster underlay placement or repositioning | [TAG:CAD_UNDERLAY_IMPORT], [TAG:UNDERLAY_DRAG], [TAG:DRAG_TOOL]; _addUnderlay, _loadExternalUnderlayForStorey, _startUnderlaySnapDrag, _confirmDragPlacement | Shared file picker, CAD preview and snapshot, PDF page selection, raster calibration, and shared drag lifecycle |
 

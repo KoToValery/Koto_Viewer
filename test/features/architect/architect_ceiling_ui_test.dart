@@ -151,7 +151,7 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    void expectSizes(double mm, int workingScale) {
+    void expectSizes(double mm) {
       final project = controller.project;
       final workingCanvas = ArchitectVectorCanvas();
       Architect2dPainter(
@@ -181,17 +181,17 @@ void main() {
         for (var i = 0; i < paper.length; i++) {
           expect(
             paper[i].size * ArchitectDrawingScale.fontCapRatio,
-            closeTo(mm, 1e-8),
+            closeTo(mm * 50 / scale, 1e-8),
           );
           expect(
             working[i].size,
-            closeTo(paper[i].size * workingScale / 1000, 1e-8),
+            closeTo(paper[i].size * scale / 1000, 1e-8),
           );
         }
       }
     }
 
-    expectSizes(2.8, 50);
+    expectSizes(2.8);
     final initial = controller.project;
     controller.replaceView(
       initial.copyWith(
@@ -200,7 +200,7 @@ void main() {
         ),
       ),
     );
-    expectSizes(2.8, 100);
+    expectSizes(2.8);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('bg'),
@@ -231,9 +231,9 @@ void main() {
       'ordinary': 2.8,
       'ceiling': 2.9,
     });
-    expectSizes(2.9, 100);
+    expectSizes(2.9);
     controller.undo();
-    expectSizes(2.8, 100);
+    expectSizes(2.8);
 
     await tester.pumpWidget(
       MaterialApp(

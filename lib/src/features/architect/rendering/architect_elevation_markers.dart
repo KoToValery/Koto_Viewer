@@ -1,6 +1,7 @@
 import 'architect_vector_scene.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../models/architect_elevation.dart';
 import '../models/architect_project.dart';
 import '../widgets/architect_elevation_labels.dart';
 
@@ -15,15 +16,21 @@ void drawArchitectElevationMarkers(
   Set<String> selectedIds = const {},
   String? fontFamily,
 }) {
-  void label(String value, Offset point, {Color? ink, String id = 'north'}) {
+  void label(
+    String value,
+    Offset point, {
+    Color? ink,
+    required String id,
+    double sizeFactor = 1,
+  }) {
     final text = ArchitectTextPainter(
       elementId: id,
       role: ArchitectAnnotationRole.section,
-      modelScale: 1,
+      modelScale: 1 / sizeFactor,
       text: TextSpan(
         text: value,
         style: TextStyle(
-          fontSize: 11 / scale,
+          fontSize: 11 * sizeFactor / scale,
           color: ink ?? color,
           fontFamily: fontFamily,
         ),
@@ -168,36 +175,45 @@ void drawArchitectElevationMarkers(
   }
   final north = project.northSymbol;
   if (north == null) return;
-  final symbolScale = ArchitectTextScope.current == null
-      ? scale
-      : 11 /
-            ArchitectTextScope.current!.height(
-              'north',
-              ArchitectAnnotationRole.section,
-            );
+  final capHeight = ArchitectTextScope.current?.height(
+    ArchitectNorthSymbol.id,
+    ArchitectAnnotationRole.section,
+  );
+  final unit = (capHeight == null ? 1 / scale : capHeight / 11) * north.scale;
   final p = north.position, d = north.direction;
   final side = Offset(-d.dy, d.dx);
-  final tip = p + d * (23 / symbolScale);
+  Offset at(double axial, [double lateral = 0]) =>
+      p + (d * axial + side * lateral) * unit;
   final northPaint = Paint()
     ..color = color
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.2 / symbolScale;
-  canvas.drawCircle(p, 15 / symbolScale, northPaint);
-  canvas.drawPath(
-    Path()
-      ..moveTo(tip.dx, tip.dy)
-      ..lineTo(
-        (p - d * (12 / symbolScale) + side * (7 / symbolScale)).dx,
-        (p - d * (12 / symbolScale) + side * (7 / symbolScale)).dy,
-      )
-      ..lineTo(p.dx, p.dy)
-      ..lineTo(
-        (p - d * (12 / symbolScale) - side * (7 / symbolScale)).dx,
-        (p - d * (12 / symbolScale) - side * (7 / symbolScale)).dy,
-      )
-      ..close(),
-    northPaint,
+    ..strokeWidth = 1.2 * unit;
+  architectDrawingSources(canvas, const {ArchitectNorthSymbol.id}, 'north');
+  switch (north.template) {
+    case ArchitectNorthTemplate.compass:
+      canvas.drawCircle(p, 15 * unit, northPaint);
+      canvas.drawPath(
+        Path()..addPolygon([at(23), at(-12, 7), p, at(-12, -7)], true),
+        northPaint,
+      );
+      canvas.drawLine(p, at(23), northPaint);
+    case ArchitectNorthTemplate.arrow:
+      canvas.drawLine(at(-18), at(23), northPaint);
+      canvas.drawPath(
+        Path()..addPolygon([at(9, 8), at(23), at(9, -8)], false),
+        northPaint,
+      );
+    case ArchitectNorthTemplate.diamond:
+      canvas.drawPath(
+        Path()..addPolygon([at(23), at(0, 9), at(-18), at(0, -9)], true),
+        northPaint,
+      );
+      canvas.drawLine(at(-18), at(23), northPaint);
+  }
+  label(
+    l.architectNorthSymbolLetter,
+    at(north.template == ArchitectNorthTemplate.compass ? 44 : 39),
+    id: ArchitectNorthSymbol.id,
+    sizeFactor: north.scale,
   );
-  canvas.drawLine(p, tip, northPaint);
-  label(l.architectNorthSymbolLetter, p + d * (44 / symbolScale));
 }

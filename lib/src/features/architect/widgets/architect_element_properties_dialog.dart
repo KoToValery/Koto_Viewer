@@ -860,7 +860,9 @@ class _ArchitectElementPropertiesDialogState
             sizes.remove('$_viewKey/$id/ordinary');
           }
         } else {
-          sizes[key] = _paperTextMm!;
+          sizes[key] = ArchitectDrawingScale(_scale).textAtReferenceScale(
+            _paperTextMm!,
+          );
         }
       }
       next = next.copyWith(document: next.document.copyWith(overrideMm: sizes));
@@ -1054,8 +1056,10 @@ class _ArchitectElementPropertiesDialogState
       widget.viewKey ?? 'plan:${widget.project.activeStoreyId}';
   int get _scale =>
       widget.drawingScale ??
-      widget.project.document.viewScales[_viewKey] ??
-      widget.project.dimensionScale.denominator;
+      widget.project.document.annotationScaleFor(
+        _viewKey,
+        widget.project.dimensionScale.denominator,
+      );
   ArchitectUnit get _levelUnit =>
       ArchitectUnit.values
           .where(
