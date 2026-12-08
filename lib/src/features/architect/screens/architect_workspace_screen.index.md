@@ -10,7 +10,10 @@
 `[TAG:BUILD_LAYOUT]` places the category rail beside the viewport and gives the
 bottom palette the full workspace width. `_workspaceNavigationBar` opens the
 localized tool browser. The palette owns category state and sends tool changes
-through `_changeTool`. During drag and freeform stair placement the controls
+through `_selectPaletteTool` and `_changeTool`. `[TAG:ROOF_TOOL_VIEW]` opens
+Roof Lines through `_selectWorkspaceView` before activating the Roof tool.
+The existing add-view command creates a missing roof storey and saves it.
+During drag and freeform stair placement the controls
 hide while the left space keeps the viewport input origin stable.
 
 ### Layout typography

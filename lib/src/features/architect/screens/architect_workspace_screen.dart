@@ -414,6 +414,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:UNDERLAY_MASK_EDITOR] Shared crop and area mask editor
 //   ↳ [SUB]        [TAG:SITE_PLAN_TOOLS] Survey alignment and parcel placement
 //   ↳ [SUB]        [TAG:SITE_LANDSCAPE_UNDERLAY] Site landscape follows its reference underlay
+//   ↳ [SUB]        [TAG:ROOF_TOOL_VIEW] Roof tool and Roof Lines navigation
 //   ↳ [SUB]        [TAG:ARC_EXACT_PLACEMENT] Chord input, shaping, exact rise, commit
 //   ↳ [SUB]        [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment
 //   ↳ [SUB]        [TAG:POLYGON_ANGLE_LOCK] Temporary on-canvas contour angle constraint
@@ -7512,6 +7513,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
 
+
+  // --- SUBSECTION: [TAG:ROOF_TOOL_VIEW] Roof tool and Roof Lines navigation ---
+  void _selectPaletteTool(ArchitectTool tool) {
+    if (tool == ArchitectTool.roof &&
+        (!_commands.isPlan || !_project.activeStorey.isRoof || _is3DView)) {
+      _selectWorkspaceView(
+        ArchitectWorkspaceView.plan,
+        _modelCommands.project.roofStorey?.id ?? 'add_roof_plan',
+      );
+    }
+    _changeTool(tool);
+  }
 
   void _changeTool(ArchitectTool tool, {bool toggle = true}) {
     if (_commands.isCeilingPlan && architectToolEditsWalls(tool)) return;
@@ -38176,7 +38189,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       onFindAndSelect: _commands.isCeilingPlan ? null : _openFindAndSelectDialog,
       onDrawSelection: _startDrawingFromSelection,
 
-      onToolChanged: _changeTool,
+      onToolChanged: _selectPaletteTool,
 
       multiSelect: _multiSelect,
 

@@ -14,6 +14,14 @@ class ArchitectWallGeometry {
 
   static List<ArchitectWall> planWalls(List<ArchitectWall> walls) => walls;
 
+  /// Offsets from the saved reference line, preserving the original joins.
+  static (double, double) coreFaceOffsets(ArchitectWall wall) {
+    final center =
+        wall.centerLineOffset - wall.exteriorSign * wall.coreAsymmetry / 2;
+    final halfWidth = wall.coreThickness / 2;
+    return (center - halfWidth, center + halfWidth);
+  }
+
   /// Snap proxies retain the physical core, independently of finish thickness
   /// and the saved leading line. Railings keep their mounting geometry.
   static List<ArchitectWall> coreWalls(List<ArchitectWall> walls) =>
@@ -93,12 +101,7 @@ class ArchitectWallGeometry {
           edges.add((polygon[i], polygon[(i + 1) % polygon.length]));
         }
       }
-      final c =
-          wall.centerLineOffset - wall.exteriorSign * wall.coreAsymmetry / 2;
-      coreFaces[wall.id] = (
-        c - wall.coreThickness / 2,
-        c + wall.coreThickness / 2,
-      );
+      coreFaces[wall.id] = coreFaceOffsets(wall);
     }
     // Mitre corners can lie beyond an individual wall's rectangular end.
     for (final junction in [

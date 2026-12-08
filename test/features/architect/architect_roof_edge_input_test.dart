@@ -2,18 +2,65 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_polygon_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_roof_geometry.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_polygon_distance_overlay.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
 
 import 'architect_editing_test.dart' as editing;
 import 'architect_polygon_editor_test.dart' as keypad;
 import 'architect_polygon_exact_offset_test.dart' as grips;
 import 'architect_roof_drainage_test.dart' as fixture;
+import 'architect_tool_test_helper.dart' as toolUi;
 import 'architect_workspace_interaction_test.dart' as workspace;
 
 void main() {
+  for (final existing in [false, true]) {
+    testWidgets('Roof tool opens Roof Lines (existing: $existing)', (
+      tester,
+    ) async {
+      final model = editing.seeded(
+        const ArchitectStorey(
+          id: 's',
+          name: 'Ground',
+          walls: [
+            ArchitectWall(
+              id: 'wall',
+              startPoint: Offset.zero,
+              endPoint: Offset(6, 0),
+            ),
+          ],
+        ),
+      );
+      addTearDown(model.dispose);
+      if (existing) model.restore(model.project.ensureRoofStorey());
+      final ground = model.project.activeStorey;
+      expect(ground.isBuildingStorey, isTrue);
+      await workspace.open(tester, model);
+      await toolUi.chooseCategory(
+        tester,
+        ArchitectToolCategory.of(ArchitectTool.roof),
+      );
+      final button = find.byKey(const ValueKey('architect-tool-roof'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(model.project.activeStorey.id, model.project.roofStorey!.id);
+      expect(model.project.storeys.where((storey) => storey.isRoof), hasLength(1));
+      expect(model.undoCount, existing ? 0 : 1);
+      expect(workspace.overlay(tester).activeTool, ArchitectTool.roof);
+      await workspace.wallTap(tester, const Offset(2, 0));
+      expect(workspace.overlay(tester).roofTool!.draftPoints, hasLength(1));
+      expect(
+        model.project.storeys.firstWhere((s) => s.id == ground.id),
+        same(ground),
+      );
+    });
+  }
+
   testWidgets(
     'the exact wall-to-eaves dimension applies with one confirmation',
     (tester) async {
