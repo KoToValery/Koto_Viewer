@@ -15062,5 +15062,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get projectRegistryArchiveExport => 'Запази и в досието';
 
   @override
-  String get projectRegistryArchiveExportFailed => 'Експортираният файл е записан. Копието в досието не е записано. Можеш да прикачиш файла от раздел „Документи“.';
+  String get projectRegistryArchiveExportFailed =>
+      'Експортираният файл е записан. Копието в досието не е записано. Можеш да прикачиш файла от раздел „Документи“.';
 }

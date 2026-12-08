@@ -27131,78 +27131,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From Walls'**
   String get architectAxesFromWalls;
-  /// **Search projects**
+
+  /// No description provided for @projectRegistrySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search projects'**
   String get projectRegistrySearch;
 
-  /// **No matching projects**
+  /// No description provided for @projectRegistryNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching projects'**
   String get projectRegistryNoMatches;
 
-  /// **Filters**
+  /// No description provided for @projectRegistryFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
   String get projectRegistryFilters;
 
-  /// **Group by year**
+  /// No description provided for @projectRegistryGroupByYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Group by year'**
   String get projectRegistryGroupByYear;
 
-  /// **City or town**
+  /// No description provided for @projectRegistrySettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'City or town'**
   String get projectRegistrySettlement;
 
-  /// **Cadastral identifier**
+  /// No description provided for @projectRegistryCadastralId.
+  ///
+  /// In en, this message translates to:
+  /// **'Cadastral identifier'**
   String get projectRegistryCadastralId;
 
-  /// **Required field**
+  /// No description provided for @projectRegistryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required field'**
   String get projectRegistryRequired;
 
-  /// **Enter a four-digit year**
+  /// No description provided for @projectRegistryInvalidYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a four-digit year'**
   String get projectRegistryInvalidYear;
 
-  /// **Status**
+  /// No description provided for @projectRegistryStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
   String get projectRegistryStatus;
 
-  /// **Active**
+  /// No description provided for @projectRegistryActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
   String get projectRegistryActive;
 
-  /// **Completed**
+  /// No description provided for @projectRegistryCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
   String get projectRegistryCompleted;
 
-  /// **Archived**
+  /// No description provided for @projectRegistryArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
   String get projectRegistryArchived;
 
-  /// **Details**
+  /// No description provided for @projectRegistryDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
   String get projectRegistryDetails;
 
-  /// **Documents**
+  /// No description provided for @projectRegistryDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
   String get projectRegistryDocuments;
 
-  /// **Incoming**
+  /// No description provided for @projectRegistryIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming'**
   String get projectRegistryIncoming;
 
-  /// **Working**
+  /// No description provided for @projectRegistryWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
   String get projectRegistryWorking;
 
-  /// **Issued**
+  /// No description provided for @projectRegistryIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
   String get projectRegistryIssued;
 
-  /// **Attach file**
+  /// No description provided for @projectRegistryAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach file'**
   String get projectRegistryAttach;
 
-  /// **No attachments**
+  /// No description provided for @projectRegistryEmptyDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'No attachments'**
   String get projectRegistryEmptyDocuments;
 
-  /// **The file could not be opened.**
+  /// No description provided for @projectRegistryOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be opened.'**
   String get projectRegistryOpenFailed;
 
-  /// **The file was not added to the dossier.**
+  /// No description provided for @projectRegistryAttachFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file was not added to the dossier.'**
   String get projectRegistryAttachFailed;
 
-  /// **The project details were not saved.**
+  /// No description provided for @projectRegistrySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The project details were not saved.'**
   String get projectRegistrySaveFailed;
 
-  /// **Also save to dossier**
+  /// No description provided for @projectRegistryArchiveExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Also save to dossier'**
   String get projectRegistryArchiveExport;
 
-  /// **The exported file was saved. Its dossier copy failed. You can attach the file from Documents.**
+  /// No description provided for @projectRegistryArchiveExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The exported file was saved. Its dossier copy failed. You can attach the file from Documents.'**
   String get projectRegistryArchiveExportFailed;
-
 }
 
 class _AppLocalizationsDelegate

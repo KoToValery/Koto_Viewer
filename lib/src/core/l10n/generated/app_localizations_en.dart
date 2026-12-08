@@ -15002,7 +15002,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectRegistryOpenFailed => 'The file could not be opened.';
 
   @override
-  String get projectRegistryAttachFailed => 'The file was not added to the dossier.';
+  String get projectRegistryAttachFailed =>
+      'The file was not added to the dossier.';
 
   @override
   String get projectRegistrySaveFailed => 'The project details were not saved.';
@@ -15011,5 +15012,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectRegistryArchiveExport => 'Also save to dossier';
 
   @override
-  String get projectRegistryArchiveExportFailed => 'The exported file was saved. Its dossier copy failed. You can attach the file from Documents.';
+  String get projectRegistryArchiveExportFailed =>
+      'The exported file was saved. Its dossier copy failed. You can attach the file from Documents.';
 }
