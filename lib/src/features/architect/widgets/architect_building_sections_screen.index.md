@@ -19,7 +19,7 @@
 | :--- | :--- | :--- |
 | `[SEC-00-IMPORTS]` | `[TAG:ARCH_SECS_IMPORTS]` | Package, model, service, and widget imports |
 | ↳ `[SUB]` | `[TAG:SECTION_DETAIL_TYPOGRAPHY]` | Measured section detail text |
-| ↳ `[SUB]` | `[TAG:SECTION_PLOT_STYLE]` | Shared section viewport and plot styling |
+| ↳ `[SUB]` | `[TAG:SECTION_PLOT_STYLE]` | Shared section viewport and plot styling, including projection stroke clipping at ridge ends |
 
 `ArchitectBuildingSectionPainter.paint` uses the caller's text scope for
 publication and the workspace viewport, and resolves the selected section's

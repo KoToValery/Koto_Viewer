@@ -4,6 +4,7 @@
 // 3. Plan Edge Classification & Wall Support Line
 // 4. Section Cut Geometry (Mitered Layers, Discrete Battens, Rafters, Mauerlat, Ridge Purlin)
 //    [TAG:ROOF_FRAMING_SECTIONS] Shared hip, valley and rafter solids
+//    [TAG:ROOF_RIDGE_END_SECTIONS] Ridge ends in general sections
 // 5. Wall-to-Roof Clipping & Height Adaptation
 // 6. Roof Drafting Snap Guides (Hip/Valley Intersections & Inner Corner Alignments)
 
@@ -74,6 +75,9 @@ class ArchitectRoofSectionSlice {
   /// Full outer envelope path of the roof slice (for boolean wall trimming).
   final Path envelopePath;
 
+  /// Section-space areas where projected lines would read as joinery.
+  final List<Rect> ridgeEndProjectionExclusions;
+
   /// Horizontal wall cap intervals `[fromS, toS]` where supporting walls terminate at `maxWallZ` (bottom of 10 cm concrete ring beam).
   final List<({double fromS, double toS, double maxWallZ})> wallCapIntervals;
 
@@ -84,6 +88,7 @@ class ArchitectRoofSectionSlice {
     required this.members,
     required this.bottomProfile,
     required this.envelopePath,
+    this.ridgeEndProjectionExclusions = const [],
     this.wallCapIntervals = const [],
   });
 }
@@ -902,11 +907,15 @@ class ArchitectRoofGeometry {
   /// discrete battens (`летви`), counter-battens, rafters (`ребра`),
   /// Mauerlat (`мауерлат`), 10 cm reinforced concrete ring beam (`10 см стоманобетонен пояс`),
   /// and ridge purlin (`билова столица`).
+  ///
+  /// General building sections can use [simplifyRidgeEnds] to show the roof
+  /// layers through a localized intersection at a ridge end.
   static List<ArchitectRoofSectionSlice> buildSectionSlices({
     required ArchitectStorey storey,
     required ArchitectSection sectionLine,
     ArchitectStorey? lowerStorey,
     ArchitectProject? project,
+    bool simplifyRidgeEnds = false,
   }) {
     if (storey.roofs.isEmpty) return const [];
     final lineVec = sectionLine.end - sectionLine.start;
@@ -1179,6 +1188,7 @@ class ArchitectRoofGeometry {
       if (!path.getBounds().isEmpty) diagonalSections.add((beam, path));
     }
     final emittedDiagonals = <ArchitectRoofDiagonalRafter>{};
+    final simplifiedDiagonals = <ArchitectRoofSectionMember>{};
     final rafterSections = <String, List<Path>>{};
     final wallPlates = ArchitectRoofWallPlate.build(
       storey,
@@ -1224,6 +1234,7 @@ class ArchitectRoofGeometry {
             double totalVerticalThick,
             List<ArchitectRoofSectionMember> layerMembers,
             List<ArchitectRoofSectionMember> discreteMembers,
+            List<Rect> ridgeEndProjectionExclusions,
             List<({double fromS, double toS, double maxWallZ})>
             wallCapIntervals,
           })
@@ -1259,6 +1270,7 @@ class ArchitectRoofGeometry {
 
       final layerMembers = <ArchitectRoofSectionMember>[];
       final discreteMembers = <ArchitectRoofSectionMember>[];
+      final ridgeEndProjectionExclusions = <Rect>[];
       final wallCapIntervals =
           <({double fromS, double toS, double maxWallZ})>[];
       final timber = roof.assembly.timber;
@@ -1668,19 +1680,30 @@ class ArchitectRoofGeometry {
           continue;
         }
         final loops = ArchitectPathSolid.contours(path);
-        discreteMembers.add(
-          ArchitectRoofSectionMember(
-            roofId: roof.id,
-            kind: ArchitectRoofMemberKind.diagonalRafter,
-            role: ArchitectRoofLayerRole.structure,
-            material: ArchitectRoofMaterial.timberBoarding,
-            path: path,
-            polygon: loops.length == 1 ? loops.single : const [],
-            drawTimberDiagonals:
-                (beam.axis.dx * lineDir.dx + beam.axis.dy * lineDir.dy).abs() <
-                .25,
-          ),
+        final member = ArchitectRoofSectionMember(
+          roofId: roof.id,
+          kind: ArchitectRoofMemberKind.diagonalRafter,
+          role: ArchitectRoofLayerRole.structure,
+          material: ArchitectRoofMaterial.timberBoarding,
+          path: path,
+          polygon: loops.length == 1 ? loops.single : const [],
+          drawTimberDiagonals:
+              (beam.axis.dx * lineDir.dx + beam.axis.dy * lineDir.dy).abs() <
+              .25,
         );
+        discreteMembers.add(member);
+        if (simplifyRidgeEnds) {
+          final exclusion = _ridgeEndProjectionExclusion(
+            beam,
+            path.getBounds(),
+            ridgeBeams,
+            sectionLine,
+          );
+          if (exclusion != null) {
+            simplifiedDiagonals.add(member);
+            ridgeEndProjectionExclusions.add(exclusion);
+          }
+        }
       }
 
       // 6. Slice the physical ridge beam, including longitudinal/oblique cuts.
@@ -1882,6 +1905,7 @@ class ArchitectRoofGeometry {
         totalVerticalThick: totalVerticalThick,
         layerMembers: layerMembers,
         discreteMembers: discreteMembers,
+        ridgeEndProjectionExclusions: ridgeEndProjectionExclusions,
         wallCapIntervals: wallCapIntervals,
       ));
     }
@@ -1892,6 +1916,9 @@ class ArchitectRoofGeometry {
     final allDiscreteCutouts = <Path>[];
     for (final draft in draftSlices) {
       for (final dm in draft.discreteMembers) {
+        // The general drawing carries the roof layers through the node. The
+        // exact diagonal still contributes to the wall-trimming envelope.
+        if (simplifiedDiagonals.contains(dm)) continue;
         if (dm.kind == ArchitectRoofMemberKind.rafter ||
             dm.kind == ArchitectRoofMemberKind.wallPlate ||
             dm.kind == ArchitectRoofMemberKind.ringBeam ||
@@ -1949,6 +1976,7 @@ class ArchitectRoofGeometry {
 
       final members = [...cleanedLayers];
       for (final member in draft.discreteMembers) {
+        if (simplifiedDiagonals.contains(member)) continue;
         // Some wall bearings are drawn from section wall spans. Seat the cut
         // profiles there as well as at the physical plates already cut in 3D.
         final cutouts = switch (member.kind) {
@@ -2013,12 +2041,60 @@ class ArchitectRoofGeometry {
             Offset(draft.toS, draft.zTop1 - draft.totalVerticalThick),
           ],
           envelopePath: envelope,
+          ridgeEndProjectionExclusions: draft.ridgeEndProjectionExclusions,
           wallCapIntervals: draft.wallCapIntervals,
         ),
       );
     }
 
     return [...result, ...panelSlices];
+  }
+
+  // --- SUBSECTION: [TAG:ROOF_RIDGE_END_SECTIONS] Ridge ends in general sections ---
+  static Rect? _ridgeEndProjectionExclusion(
+    ArchitectRoofDiagonalRafter diagonal,
+    Rect bounds,
+    List<ArchitectRoofRidgeBeam> ridges,
+    ArchitectSection section,
+  ) {
+    const tolerance = .001;
+    final axis = section.axis;
+    final normal = section.viewDirection;
+    for (final ridge in ridges) {
+      if (!diagonal.roofIds.any(ridge.roofIds.contains)) continue;
+      final reach = (ridge.width + diagonal.width) / 2;
+      for (final end in [ridge.start, ridge.end]) {
+        if ((diagonal.start - end).distance > tolerance &&
+            (diagonal.end - end).distance > tolerance) {
+          continue;
+        }
+        if (diagonal.bottomAt(end) > ridge.top + tolerance ||
+            diagonal.topAt(end) < ridge.bottom - tolerance) {
+          continue;
+        }
+        final delta = end - section.start;
+        if ((delta.dx * normal.dx + delta.dy * normal.dy).abs() > reach) {
+          continue;
+        }
+        final station = delta.dx * axis.dx + delta.dy * axis.dy;
+        final left = math.max(0.0, station - reach);
+        final right = math.min(section.length, station + reach);
+        // Keep a diagonal that extends away from the node in this cut. Hiding
+        // just its end would introduce another artificial cut line.
+        if (right <= left ||
+            bounds.left < left - tolerance ||
+            bounds.right > right + tolerance) {
+          continue;
+        }
+        return Rect.fromLTRB(
+          left,
+          math.min(ridge.bottom - diagonal.depth, bounds.top),
+          right,
+          math.max(ridge.top + diagonal.depth, bounds.bottom),
+        );
+      }
+    }
+    return null;
   }
 
   /// Evaluates the roof underside elevation (world Z in metres) at [worldPt] on [storey].

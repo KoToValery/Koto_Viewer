@@ -10,6 +10,7 @@ import 'architect_projection_drawing_menu.dart';
 import '../rendering/architect_2d_painter.dart' show ArchitectTool;
 import '../rendering/architect_vector_scene.dart';
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
@@ -1427,6 +1428,15 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
         ..color = color.withValues(alpha: .9)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth(ArchitectSectionLineWeight.projection);
+      canvas.save();
+      // Clip the projected strokes at the ridge ends without creating new
+      // contour edges at the limits of the omission.
+      for (final rect in drawing.data.ridgeEndProjectionExclusions) {
+        canvas.clipRect(
+          Rect.fromPoints(p(rect.topLeft), p(rect.bottomRight)),
+          clipOp: ClipOp.difference,
+        );
+      }
       for (final face in background.faces) {
         architectDrawingSources(
           canvas,
@@ -1437,6 +1447,7 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
         );
         canvas.drawPath(face.transform(matrix.storage), pen);
       }
+      canvas.restore();
       for (final op in background.operations) {
         architectDrawingSources(canvas, const [], 'sectionProjection');
         canvas.save();
