@@ -71,6 +71,11 @@ editor. Tests: `architect_stair_custom_test.dart` and
 
 ## 2. Source section registry
 
+`[TAG:SECTION_RIDGE_SNAP]` routes section picks through
+`ArchitectViewPlacement.snapRidge` before ordinary element snapping. The first
+pick adheres to a roof ridge and the second can follow its extension. Existing
+section endpoint grips use the same snap.
+
 | Source anchor | Responsibility |
 | --- | --- |
 | [SEC-01-WIDGET] | Screen API and widget declaration |
@@ -543,6 +548,10 @@ snaps and never enter the wall distance checkpoint.
 to the same live contour preview and keypad confirmation. The keypad keeps any
 staged roof edit as its starting geometry and commits it through the normal
 geometry command, history and autosave when confirmed.
+Roof contour drags suggest the project's last confirmed displacement in the
+new drag direction. `_editPolygonDisplacement` records it in
+`ArchitectDocument.roofEdgeOffsetMeters` with the contour commit and uses the
+dragged value when the saved distance would make the next contour invalid.
 
 Zone and Apartment selection show the selected outline. The context menu and
 the selected apartment toolbar both dispatch Edit through `_handleElementAction`.

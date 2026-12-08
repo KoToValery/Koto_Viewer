@@ -2640,6 +2640,17 @@ class Architect2dPainter extends CustomPainter {
       return;
     }
 
+    if (activeTool == ArchitectTool.section &&
+        activeDraftStart != null &&
+        activeDraftEnd != null) {
+      drawArchitectSectionLine(
+        canvas,
+        Path()..addPolygon([activeDraftStart!, activeDraftEnd!], false),
+        zoomScale,
+        palette.foreground(Colors.black87),
+      );
+    }
+
     if (activeTool == ArchitectTool.wall &&
         activeDraftStart != null &&
         activeDraftEnd != null) {

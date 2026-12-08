@@ -14,6 +14,7 @@ class ArchitectViewPlan extends StatefulWidget {
   final ArchitectProject project;
   final Offset? first, second;
   final bool placing, north;
+  final bool sectionPlacement;
   final String? selectedSection, selectedElevation;
   final ValueChanged<Offset> onPoint;
   final TransformationController? transform;
@@ -27,6 +28,7 @@ class ArchitectViewPlan extends StatefulWidget {
     this.second,
     this.placing = false,
     this.north = false,
+    this.sectionPlacement = false,
     this.selectedSection,
     this.selectedElevation,
     this.transform,
@@ -92,12 +94,18 @@ class _ViewPlanState extends State<ArchitectViewPlan> {
         var p = point(local);
         if (widget.placing && !widget.north) {
           if (widget.first == null) {
-            p = ArchitectViewPlacement.snapStart(widget.project, p, 10 / scale);
+            p = ArchitectViewPlacement.snapStart(
+              widget.project,
+              p,
+              10 / scale,
+              followRidge: widget.sectionPlacement,
+            );
           } else if (widget.second == null) {
             p = ArchitectViewPlacement.snapEnd(
               widget.project,
               widget.first!,
               p,
+              ridgeTolerance: widget.sectionPlacement ? 10 / scale : null,
             );
           }
         }
@@ -144,6 +152,7 @@ class _ViewPlanState extends State<ArchitectViewPlan> {
                 pointer: pointer,
                 placing: widget.placing,
                 north: widget.north,
+                sectionPlacement: widget.sectionPlacement,
                 selectedSection: widget.selectedSection,
                 selectedElevation: widget.selectedElevation,
                 fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
@@ -164,6 +173,7 @@ class ArchitectViewPlanPainter extends CustomPainter {
   final AppLocalizations l;
   final Offset? first, second, pointer;
   final bool placing, north;
+  final bool sectionPlacement;
   final String? selectedSection, selectedElevation, fontFamily;
   ArchitectViewPlanPainter(
     this.project,
@@ -176,6 +186,7 @@ class ArchitectViewPlanPainter extends CustomPainter {
     this.pointer,
     this.placing = false,
     this.north = false,
+    this.sectionPlacement = false,
     this.selectedSection,
     this.selectedElevation,
     this.fontFamily,
@@ -189,6 +200,7 @@ class ArchitectViewPlanPainter extends CustomPainter {
           first!,
           second,
           pointer,
+          ridgeTolerance: sectionPlacement ? 10 / scale : null,
         );
 
   void dashed(Canvas canvas, Offset a, Offset b, Color color) {
@@ -374,6 +386,7 @@ class ArchitectViewPlanPainter extends CustomPainter {
         colors.onSurface,
         l,
         selected: selectedElevation,
+        selectedIds: {if (selectedSection case final id?) id},
         fontFamily: fontFamily,
       ),
     );
@@ -389,44 +402,17 @@ class ArchitectViewPlanPainter extends CustomPainter {
         colors.primary.withValues(alpha: .6),
       );
     }
-    for (final section in project.sections) {
-      final color = section.id == selectedSection
-          ? colors.primary
-          : colors.onSurface.withValues(alpha: .4);
-      final marker = Path()
-        ..moveTo(
-          section.segments.first.start.dx,
-          section.segments.first.start.dy,
-        );
-      for (final s in section.segments) {
-        marker
-          ..lineTo(s.start.dx, s.start.dy)
-          ..lineTo(s.end.dx, s.end.dy);
-      }
-      canvas.drawPath(
-        marker,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2 / scale,
+    for (final section in project.sections.where(
+      (s) => s.id == selectedSection,
+    )) {
+      viewExtent(
+        canvas,
+        section.start,
+        section.end,
+        section.viewDirection,
+        section.viewDepth,
+        colors.primary.withValues(alpha: .6),
       );
-      for (final p in [
-        section.segments.first.start,
-        section.segments.last.end,
-      ]) {
-        canvas.drawCircle(p, 3 / scale, Paint()..color = color);
-        arrow(canvas, p, section.viewDirection, color);
-      }
-      if (section.id == selectedSection) {
-        viewExtent(
-          canvas,
-          section.start,
-          section.end,
-          section.viewDirection,
-          section.viewDepth,
-          color.withValues(alpha: .6),
-        );
-      }
     }
     final draft = this.draft;
     if (draft != null && (pointer != null || second != null)) {
@@ -481,13 +467,22 @@ class ArchitectViewPlanPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1 / scale,
       );
-      canvas.drawLine(
-        draft.start,
-        draft.end,
-        Paint()
-          ..color = colors.primary
-          ..strokeWidth = 2.5 / scale,
-      );
+      if (sectionPlacement) {
+        drawArchitectSectionLine(
+          canvas,
+          Path()..addPolygon([draft.start, draft.end], false),
+          scale,
+          colors.primary,
+        );
+      } else {
+        canvas.drawLine(
+          draft.start,
+          draft.end,
+          Paint()
+            ..color = colors.primary
+            ..strokeWidth = 2.5 / scale,
+        );
+      }
       for (final p in [draft.start, draft.end]) {
         canvas.drawCircle(p, 5 / scale, Paint()..color = colors.surface);
         canvas.drawCircle(
@@ -540,7 +535,12 @@ class ArchitectViewPlanPainter extends CustomPainter {
     } else if (placing && pointer != null) {
       final p = north
           ? pointer!
-          : ArchitectViewPlacement.snapStart(project, pointer!, 10 / scale);
+          : ArchitectViewPlacement.snapStart(
+              project,
+              pointer!,
+              10 / scale,
+              followRidge: sectionPlacement,
+            );
       dashed(
         canvas,
         Offset(bounds.left, p.dy),

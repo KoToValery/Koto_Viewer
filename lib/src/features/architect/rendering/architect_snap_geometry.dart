@@ -2,6 +2,7 @@ import '../services/architect_decorative_geometry.dart';
 import '../services/architect_ellipse_geometry.dart';
 import '../services/architect_overhang_detector.dart';
 import '../services/architect_roof_junctions.dart';
+import '../services/architect_roof_geometry.dart';
 import 'architect_panel_roof_geometry.dart';
 import 'architect_path_solid.dart';
 import 'architect_roof_painter_helper.dart';
@@ -27,6 +28,7 @@ class ArchitectSnapGeometry {
   final _edgeIndex = BimBoundsIndex<ArchitectSnapEdge>();
   final _circleIndex = BimBoundsIndex<ArchitectSnapCircle>();
   final List<ArchitectSnapEdge> edges = [];
+  final List<(Offset, Offset)> roofRidges = [];
 
   /// Logical straight edges, excluding wall end caps and curve tessellation.
   final Set<ArchitectSnapEdge> midpointEdges = {};
@@ -568,6 +570,18 @@ class ArchitectSnapGeometry {
             : junctions.footprint(roof);
         for (final contour in ArchitectPathSolid.contours(footprint)) {
           polygon(contour, roof.id);
+          if (!project.isElementVisible(roof.id, ArchitectLayer.roofLayerId)) {
+            continue;
+          }
+          for (var i = 0; i < contour.length; i++) {
+            final a = contour[i], b = contour[(i + 1) % contour.length];
+            final index = ArchitectRoofJunctions.originalEdge(roof, a, b);
+            if (index != null &&
+                ArchitectRoofGeometry.classifyEdge(roof, index, roofStorey.roofs) ==
+                    ArchitectRoofEdgeKind.ridge) {
+              roofRidges.add((a, b));
+            }
+          }
         }
         if (roof.isMansard) {
           final knuckle = roof.knuckleSegment;

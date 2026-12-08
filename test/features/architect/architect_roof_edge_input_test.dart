@@ -7,6 +7,7 @@ import 'package:kotoview/src/features/architect/services/architect_command_contr
 import 'package:kotoview/src/features/architect/services/architect_polygon_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_roof_geometry.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_polygon_distance_overlay.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_shape_dimension_panel.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
 
 import 'architect_editing_test.dart' as editing;
@@ -109,7 +110,7 @@ void main() {
     },
   );
 
-  testWidgets('automatic hipped eaves open the exact keypad after a drag', (
+  testWidgets('hipped eaves reuse the previous confirmed edge displacement', (
     tester,
   ) async {
     const perimeter = [
@@ -206,9 +207,49 @@ void main() {
     );
     expect(numeric, findsNothing);
     expect(find.byKey(const ValueKey('architect-command-apply')), findsNothing);
-    expect(model.canUndo, isTrue);
+    expect(model.undoCount, 1);
+    final saved = ArchitectProject.fromJson(model.project.toJson());
+    expect(saved.document.roofEdgeOffsetMeters, closeTo(.255, 1e-9));
+
+    final nextRoof = model.project.activeStorey.roofs[1];
+    await workspace.wallTap(tester, nextRoof.centroid);
+    await tester.pumpAndSettle();
+    expect(workspace.overlay(tester).selectedElementId, nextRoof.id);
+    final nextGrip = (nextRoof.eavesEdge.$1 + nextRoof.eavesEdge.$2) / 2;
+    final nextOutward = ArchitectPolygonGeometry.normal(
+      nextRoof.points,
+      nextRoof.safeEavesEdgeIndex,
+    );
+    final firstEdit = model.project;
+    await grips.drag(tester, nextGrip, nextGrip + nextOutward * .4);
+    expect(tester.widget<ArchitectShapeDimensionPanel>(numeric).values, [25.5]);
+    await keypad.enter(tester, '35');
+    await tester.tap(find.byKey(const ValueKey('shape-cancel')));
+    await tester.pumpAndSettle();
+    expect(model.project, same(firstEdit));
+
+    await grips.drag(tester, nextGrip, nextGrip - nextOutward * .4);
+    expect(tester.widget<ArchitectShapeDimensionPanel>(numeric).values, [-25.5]);
+    await tester.tap(find.byKey(const ValueKey('shape-cancel')));
+    await tester.pumpAndSettle();
+
+    await grips.drag(tester, nextGrip, nextGrip + nextOutward * .4);
+    expect(tester.widget<ArchitectShapeDimensionPanel>(numeric).values, [25.5]);
+    await tester.tap(find.byKey(const ValueKey('shape-save')));
+    await tester.pumpAndSettle();
+    expect(model.undoCount, 2);
+    expect(
+      ArchitectPolygonGeometry.dot(
+        model.project.activeStorey.roofs[1].eavesEdge.$1 - nextRoof.eavesEdge.$1,
+        nextOutward,
+      ),
+      closeTo(.255, 1e-8),
+    );
+    model.undo();
+    expect(model.project.activeStorey.roofs[1].points, nextRoof.points);
     model.undo();
     expect(model.project.activeStorey.roofs.first.points, roof.points);
+    expect(model.project.document.roofEdgeOffsetMeters, isNull);
     expect(model.canUndo, isFalse);
     expect(tester.takeException(), isNull);
   });

@@ -10,6 +10,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.d
 import 'package:kotoview/src/features/architect/rendering/architect_elevation_markers.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
+import 'package:kotoview/src/features/architect/services/architect_view_placement.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_view_placement.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_north_symbol_dialog.dart';
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -304,6 +305,16 @@ void main() {
 
       expect(distToRidge(sec.start), lessThan(1e-3));
       expect(distToRidge(sec.end), lessThan(1e-3));
+      final previewStart = ArchitectViewPlacement.snapStart(
+        model.project, const Offset(1, 1.39), .1, followRidge: true,
+      );
+      final previewEnd = ArchitectViewPlacement.snapEnd(
+        model.project, previewStart, const Offset(7.5, 3.55),
+        ridgeTolerance: .1,
+      );
+      expect(distToRidge(previewStart), lessThan(1e-6));
+      expect(distToRidge(previewEnd), lessThan(1e-6));
+      expect(previewEnd.dx, greaterThan(7.4));
       expect(tester.takeException(), isNull);
     },
   );
@@ -477,5 +488,9 @@ void main() {
         .toList();
     expect(nonKnockoutFills, isEmpty);
     expect(canvas.operations.whereType<ArchitectVectorPath>(), isNotEmpty);
+    final sectionLine = canvas.operations.whereType<ArchitectVectorPath>()
+        .singleWhere((op) => op.sources.contains('s1') && op.lineType == 'DASHED');
+    expect(sectionLine.dashPattern, hasLength(2));
+    expect(sectionLine.width, closeTo(.015, 1e-9));
   });
 }

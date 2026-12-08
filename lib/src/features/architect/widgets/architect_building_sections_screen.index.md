@@ -26,6 +26,9 @@ publication and the workspace viewport, and resolves the selected section's
 scope when opened directly. `_detailLayout` uses the same profile to measure
 callout text and its bounds.
 
+`planPreview` enables ridge snap and the dashed marker preview in
+`ArchitectViewPlan` while a section is being placed.
+
 ---
 
 ## 3. Classes, Enums & Top-Level Declarations

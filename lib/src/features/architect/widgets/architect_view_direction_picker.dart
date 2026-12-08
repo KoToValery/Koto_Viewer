@@ -2,11 +2,13 @@ import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../rendering/architect_elevation_markers.dart';
 
 /// Finishes a view marker only after an explicit choice of viewing side.
 /// Arrows live in screen space and never change the marker span or view depth.
 class ArchitectViewDirectionPicker extends StatefulWidget {
   final Offset start, end;
+  final bool isSection;
   final Offset Function(Offset) toScreen;
   final ValueChanged<int> onSelected;
   final VoidCallback onCancel;
@@ -15,6 +17,7 @@ class ArchitectViewDirectionPicker extends StatefulWidget {
     super.key,
     required this.start,
     required this.end,
+    this.isSection = false,
     required this.toScreen,
     required this.onSelected,
     required this.onCancel,
@@ -51,7 +54,9 @@ class _DirectionPickerState extends State<ArchitectViewDirectionPicker> {
               focal = e.localFocalPoint;
               scale = e.scale;
             },
-            child: CustomPaint(painter: _SpanPainter(a, b, color)),
+            child: CustomPaint(
+              painter: _SpanPainter(a, b, color, widget.isSection),
+            ),
           ),
         ),
         for (final side in [1, -1])
@@ -160,16 +165,23 @@ class ArchitectViewDirectionArrowPainter extends CustomPainter {
 class _SpanPainter extends CustomPainter {
   final Offset a, b;
   final Color color;
-  _SpanPainter(this.a, this.b, this.color);
+  final bool isSection;
+  _SpanPainter(this.a, this.b, this.color, this.isSection);
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawLine(
-      a,
-      b,
-      Paint()
-        ..color = color
-        ..strokeWidth = 1.5,
-    );
+    if (isSection) {
+      drawArchitectSectionLine(
+        canvas, Path()..addPolygon([a, b], false), 1, color,
+      );
+    } else {
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = color
+          ..strokeWidth = 1.5,
+      );
+    }
     for (final p in [a, b]) {
       canvas.drawCircle(p, 4, Paint()..color = color);
     }
@@ -177,5 +189,5 @@ class _SpanPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SpanPainter old) =>
-      old.a != a || old.b != b || old.color != color;
+      old.a != a || old.b != b || old.color != color || old.isSection != isSection;
 }

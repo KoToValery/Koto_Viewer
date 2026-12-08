@@ -1,9 +1,39 @@
 import 'architect_vector_scene.dart';
+import 'architect_line_presentation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_elevation.dart';
 import '../models/architect_project.dart';
 import '../widgets/architect_elevation_labels.dart';
+
+void drawArchitectSectionLine(
+  Canvas canvas,
+  Path path,
+  double scale,
+  Color color, {
+  bool selected = false,
+}) {
+  final unit = ArchitectLinePresentation.paper(canvas)
+      ? ArchitectDrawingScale(
+          ArchitectTextScope.current?.denominator ?? 100,
+        ).paperToModel(1)
+      : (96 / 25.4) / scale;
+  architectDrawStyledPath(
+    canvas,
+    path,
+    Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = ArchitectLinePresentation.stroke(
+        scale,
+        selected ? .18 : .15,
+        pixels: selected ? 1 : .8,
+        canvas: canvas,
+      ),
+    lineType: 'DASHED',
+    dashPattern: [unit * 1.05, unit * .65],
+  );
+}
 
 /// Paints in plan metres, with constant screen-size arrows and labels.
 void drawArchitectElevationMarkers(
@@ -137,7 +167,8 @@ void drawArchitectElevationMarkers(
       ..color = ink
       ..style = PaintingStyle.stroke
       ..strokeWidth = (isSelected ? 2.5 : 1.2) / sectionScale;
-    canvas.drawPath(path, paint);
+    architectDrawingSources(canvas, {s.id}, 'section');
+    drawArchitectSectionLine(canvas, path, scale, ink, selected: isSelected);
     for (final p in [segments.first.start, segments.last.end]) {
       final tip = p + s.viewDirection * (18 / sectionScale);
       canvas.drawLine(p, tip, paint);

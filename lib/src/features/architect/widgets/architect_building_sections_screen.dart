@@ -574,6 +574,7 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
 
   Widget planPreview() => ArchitectViewPlan(
     project: project,
+    sectionPlacement: true,
     surfaceKey: 'building-section-plan',
     first: firstPoint,
     second: secondPoint,

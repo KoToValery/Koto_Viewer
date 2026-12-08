@@ -181,6 +181,7 @@ import '../widgets/architect_storeys_screen.dart';
 import '../widgets/architect_copy_storey_dialog.dart';
 
 import '../widgets/architect_workspace_view_placement.dart';
+import '../services/architect_view_placement.dart';
 import '../widgets/architect_view_direction_picker.dart';
 import '../widgets/architect_view_properties_dialog.dart';
 import '../models/architect_section.dart';
@@ -424,6 +425,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-03-XFORM]   [TAG:XFORM_COORDS] Screen <-> Model Space & Snapping
 // [SEC-04-TOUCH]   [TAG:TOUCH_DOWN] _onPointerDown Input Dispatch
 //   ↳ [SUB]        [TAG:TOUCH_MOVE] _onPointerMove Input Dispatch & Previews
+//   ↳ [SUB]        [TAG:SECTION_RIDGE_SNAP] Section marker picks along roof ridges
 //   ↳ [SUB]        [TAG:OBJECT_PLACEMENT] Exclusive preview, review and commit
 //   ↳ [SUB]        [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides
 //   ↳ [SUB]        [TAG:TOUCH_UP] _onPointerUp Input Dispatch & Tool Commits
@@ -14492,6 +14494,35 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return snap;
   }
 
+  // --- SUBSECTION: [TAG:SECTION_RIDGE_SNAP] Section marker picks along roof ridges ---
+  ArchitectSnapResult _snapViewMarker(
+    Offset raw, {
+    Offset? anchor,
+    ArchitectProject? source,
+    double? tolerancePixels,
+    bool? isSection,
+  }) {
+    if ((isSection ?? _activeTool == ArchitectTool.section) && _magnetEnabled) {
+      final snap = ArchitectViewPlacement.snapRidge(
+        source ?? _project,
+        raw,
+        (tolerancePixels ?? (_touchInput ? 12 : 8)) / _currentScale,
+        anchor: anchor,
+      );
+      if (snap != null) {
+        return ArchitectSnapResult(
+          point: snap.point,
+          isSnapped: true,
+          snapLabel: context.l10n.architectRoofSnapRidgeAlignment,
+          magneticGuides: [snap.ridge],
+        );
+      }
+    }
+    return _snapElement(
+      raw, anchor: anchor, source: source, tolerancePixels: tolerancePixels,
+    );
+  }
+
   ArchitectSnapResult _snapElement(Offset raw, {Offset? anchor, double? tolerancePixels,
     ArchitectProject? source,
     Set<String> excludedIds = const {},
@@ -15854,7 +15885,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_linearDraftTool && _draftStart == null && !_isActivelyDraggingHandle) {
 
       final snap = _viewMarkerTool
-          ? _snapElement(rawModel)
+          ? _snapViewMarker(rawModel)
           : _snapWall(rawModel);
 
       if (!_viewMarkerTool) _adoptWallReference(snap.wallAttachment);
@@ -16087,8 +16118,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               visibility: _effectiveUnderlayLayerVisibility,
             )
           : isViewMarker
-          ? _snapElement(
+          ? _snapViewMarker(
               rawTarget,
+              isSection: original.wallTypeId == 'section',
               anchor: _wallDragStart ? original.endPoint : original.startPoint,
               tolerancePixels: _touchInput ? 14 : 10,
               source: snapProject,
@@ -16901,7 +16933,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_wallDirectionLocked) return;
 
       final snap = _viewMarkerTool
-          ? _snapElement(rawModel, anchor: _draftStart)
+          ? _snapViewMarker(rawModel, anchor: _draftStart)
           : _snapWall(rawModel, anchor: _draftStart);
 
       _activeMagneticGuides = snap.magneticGuides;
@@ -20111,7 +20143,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_draftStart == null) {
 
         final snap = _viewMarkerTool
-            ? _snapElement(rawModel)
+            ? _snapViewMarker(rawModel)
             : _snapWall(rawModel);
 
         if (!_viewMarkerTool) {
@@ -20138,7 +20170,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       } else {
 
         final snap = _viewMarkerTool
-            ? _snapElement(rawModel, anchor: _draftStart)
+            ? _snapViewMarker(rawModel, anchor: _draftStart)
             : _snapWall(rawModel, anchor: _draftStart);
 
         if (!_viewMarkerTool) _orientWallReference(snap.point);
@@ -24264,10 +24296,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final isCeiling = source.activeStorey.ceilings.any((c) => c.id == id);
     final previousEdge = _polygonSelectedEdge;
     final unit = source.units;
+    final remembered = isRoofEdge ? source.document.roofEdgeOffsetMeters : null;
     // The initial preview uses exactly the value displayed by the keypad.
-    final initial = double.parse(unit.toUnit(drag.distance)
-        .toStringAsFixed(source.distanceDecimals),
+    double displayValue(double meters) => double.parse(
+      unit.toUnit(meters).toStringAsFixed(source.distanceDecimals),
     );
+    final draggedValue = displayValue(drag.distance);
+    final suggested = remembered == null
+        ? draggedValue
+        : displayValue(remembered * drag.distance.sign);
+    var initial = suggested == 0 ? draggedValue : suggested;
     var meters = unit.fromUnit(initial);
     List<Offset>? candidate;
     var saved = false;
@@ -24292,6 +24330,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     setState(() => _polygonDistanceOpen = true);
     preview();
+    if (candidate == null && initial != draggedValue) {
+      initial = draggedValue;
+      meters = unit.fromUnit(initial);
+      preview();
+    }
     try {
       await showDialog<void>(context: context,
         builder: (dialogContext) => StatefulBuilder(
@@ -24333,11 +24376,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   },
                   onSave: () {
                     if (candidate == null || !identical(source, _project)) return;
-                    final next = _elementMovePreview;
+                    var next = _elementMovePreview;
                     _elementMovePreview = null;
                     _polygonDisplacementLine = null;
                     final changed =
                         meters.abs() > ArchitectPolygonGeometry.epsilon;
+                    if (isRoofEdge && changed && next != null) {
+                      next = next.copyWith(
+                        document: next.document.copyWith(
+                          roofEdgeOffsetMeters: meters.abs(),
+                        ),
+                      );
+                    }
                     if (isRoofEdge || isCeiling) {
                       try {
                         _applyExactPolygonCandidate(changed ? next : null);
@@ -45719,6 +45769,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       if (_viewDirectionDraft case final draft?)
         Positioned.fill(child: AnimatedBuilder(animation: _viewport,
           builder: (_, _) => ArchitectViewDirectionPicker(
+            isSection: draft.tool == ArchitectTool.section,
             key: ValueKey(draft), start: draft.start, end: draft.end,
             toScreen: _viewport.toScreen, onSelected: _commitViewDirection,
             onCancel: () { setState(() => _viewDirectionDraft = null); _repaintPreview(); },

@@ -598,6 +598,10 @@ class ArchitectDocument {
   final List<ArchitectSheet> sheets;
   final List<ArchitectSheetTemplate> templates;
   final ArchitectProjectDossier dossier;
+
+  /// Last confirmed roof edge displacement magnitude, in model metres.
+  final double? roofEdgeOffsetMeters;
+
   const ArchitectDocument({
     this.viewScales = const {},
     this.profileMm = const {},
@@ -606,6 +610,7 @@ class ArchitectDocument {
     this.sheets = const [],
     this.templates = const [ArchitectSheetTemplate.standard],
     this.dossier = const ArchitectProjectDossier(),
+    this.roofEdgeOffsetMeters,
   });
   ArchitectDocument copyWith({
     Map<String, int>? viewScales,
@@ -615,6 +620,7 @@ class ArchitectDocument {
     List<ArchitectSheet>? sheets,
     List<ArchitectSheetTemplate>? templates,
     ArchitectProjectDossier? dossier,
+    double? roofEdgeOffsetMeters,
   }) => ArchitectDocument(
     viewScales: viewScales ?? this.viewScales,
     profileMm: profileMm ?? this.profileMm,
@@ -623,6 +629,7 @@ class ArchitectDocument {
     sheets: sheets ?? this.sheets,
     templates: templates ?? this.templates,
     dossier: dossier ?? this.dossier,
+    roofEdgeOffsetMeters: roofEdgeOffsetMeters ?? this.roofEdgeOffsetMeters,
   );
 
   /// Workspace views use their saved scale or the project fallback.
@@ -752,6 +759,8 @@ class ArchitectDocument {
     'sheets': sheets.map((e) => e.toJson()).toList(),
     'templates': templates.map((e) => e.toJson()).toList(),
     if (!dossier.isEmpty) 'dossier': dossier.toJson(),
+    if (roofEdgeOffsetMeters != null)
+      'roofEdgeOffsetMeters': roofEdgeOffsetMeters,
   };
   factory ArchitectDocument.fromProjectJson(Map json) {
     if (json['document'] is Map) {
@@ -783,6 +792,10 @@ class ArchitectDocument {
   }
   factory ArchitectDocument.fromJson(Map j) => ArchitectDocument(
     dossier: ArchitectProjectDossier.fromJson(j['dossier']),
+    roofEdgeOffsetMeters: switch (j['roofEdgeOffsetMeters']) {
+      final num value when value.isFinite && value > 0 => value.toDouble(),
+      _ => null,
+    },
     viewScales: (j['viewScales'] as Map? ?? {}).map(
       (k, v) => MapEntry(k as String, (v as num).toInt()),
     ),
