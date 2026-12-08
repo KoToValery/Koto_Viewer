@@ -92,6 +92,11 @@ void main() {
                   : model.project.elevations.single.viewDepth,
               isNull,
             );
+            if (type == 'section') {
+              final saved = ArchitectProject.fromJson(model.project.toJson());
+              expect(saved.sections.single.marker, 'A');
+              expect(saved.sections.single.name, 'Section A-A');
+            }
             expect(
               find.byKey(const ValueKey('architect-view-direction-positive')),
               findsNothing,
@@ -462,7 +467,19 @@ void main() {
       storeyCount: 1,
     ).copyWith(
       sections: const [
-        ArchitectSection(id: 's1', start: Offset(0, 0), end: Offset(4, 0)),
+        ArchitectSection(
+          id: 's1',
+          start: Offset(0, 0),
+          end: Offset(4, 0),
+          name: 'Разрез D-D',
+        ),
+        ArchitectSection(
+          id: 's2',
+          start: Offset(0, 2),
+          end: Offset(4, 2),
+          marker: 'A',
+          name: 'Custom section title',
+        ),
       ],
       elevations: const [
         ArchitectElevation(
@@ -492,5 +509,15 @@ void main() {
         .singleWhere((op) => op.sources.contains('s1') && op.lineType == 'DASHED');
     expect(sectionLine.dashPattern, hasLength(2));
     expect(sectionLine.width, closeTo(.015, 1e-9));
+    for (final (id, marker, y) in [('s1', 'D', 0.0), ('s2', 'A', 2.0)]) {
+      final labels = canvas.operations
+          .whereType<ArchitectVectorText>()
+          .where((text) => text.sources.contains(id))
+          .toList();
+      expect(labels.map((label) => label.text), [marker, marker]);
+      expect(labels.first.bounds.center.dx, closeTo(0, .03));
+      expect(labels.last.bounds.center.dx, closeTo(4, .03));
+      expect(labels.every((label) => label.bounds.top > y + .18), isTrue);
+    }
   });
 }

@@ -4408,6 +4408,12 @@
   "architectViewEndHint": "Set the end using the alignment guides.",
   "architectViewDirectionHint": "Choose the viewing side and click the far boundary.",
   "architectSectionNumber": "Section {number}",
+  "architectSectionTitle": "Section {marker}-{marker}",
+  "@architectSectionTitle": {
+    "placeholders": {
+      "marker": { "type": "String" }
+    }
+  },
   "architectManageViews": "Manage views",
   "architectViewDrawingEmpty": "Choose or create a view from the menu.",
   "@architectSectionNumber": {

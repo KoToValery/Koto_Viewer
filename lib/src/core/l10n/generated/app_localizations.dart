@@ -11999,6 +11999,12 @@ abstract class AppLocalizations {
   /// **'Section {number}'**
   String architectSectionNumber(int number);
 
+  /// No description provided for @architectSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Section {marker}-{marker}'**
+  String architectSectionTitle(String marker);
+
   /// No description provided for @architectManageViews.
   ///
   /// In en, this message translates to:

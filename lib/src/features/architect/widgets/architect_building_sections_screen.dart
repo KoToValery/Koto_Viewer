@@ -23,6 +23,7 @@ import '../services/architect_slab_geometry.dart';
 import 'architect_roof_layers_dialog.dart';
 import 'architect_slab_labels.dart';
 import 'architect_view_plan.dart';
+import 'architect_section_labels.dart';
 import 'architect_projection_editor.dart';
 import 'architect_view_depth_dialog.dart';
 import 'architect_section_visibility_dialog.dart';
@@ -377,6 +378,9 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
       point,
     );
     if (view == null) return;
+    final marker = cut == null
+        ? nextArchitectSectionMarker(project.sections)
+        : null;
     var next =
         cut?.copyWith(
           start: firstPoint,
@@ -392,6 +396,8 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
         ) ??
         ArchitectSection(
           id: ArchitectElementId.next('section'),
+          name: context.l10n.architectSectionTitle(marker!),
+          marker: marker,
           start: firstPoint!,
           end: secondPoint!,
           viewDepth: view.depth,

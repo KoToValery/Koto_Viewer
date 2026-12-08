@@ -172,6 +172,7 @@ import '../services/architect_roof_drainage_geometry.dart';
 import '../services/architect_roof_tool.dart';
 
 import '../widgets/architect_building_sections_screen.dart';
+import '../widgets/architect_section_labels.dart';
 
 import '../widgets/architect_section_visibility_dialog.dart';
 
@@ -21936,17 +21937,30 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (draft == null || (side != 1 && side != -1)) return;
     final section = draft.tool == ArchitectTool.section;
     final id = ArchitectElementId.next(section ? 'sec' : 'elv');
-    final label = String.fromCharCode(65 + (_project.sections.length % 26));
-    final next = section ? _project.copyWith(sections: [..._project.sections,
-      ArchitectSection(id: id, name: '${context.l10n.architectToolSection} $label-$label',
-        start: side == 1 ? draft.start : draft.end, end: side == 1 ? draft.end : draft.start,
-              ),
-    ],
-          ) : _project.copyWith(elevations: [..._project.elevations,
-      ArchitectElevation(id: id, start: draft.start, end: draft.end, viewSide: side,
-              ),
-    ],
-          );
+    final ArchitectProject next;
+    if (section) {
+      final marker = nextArchitectSectionMarker(_project.sections);
+      next = _project.copyWith(sections: [
+        ..._project.sections,
+        ArchitectSection(
+          id: id,
+          name: context.l10n.architectSectionTitle(marker),
+          marker: marker,
+          start: side == 1 ? draft.start : draft.end,
+          end: side == 1 ? draft.end : draft.start,
+        ),
+      ]);
+    } else {
+      next = _project.copyWith(elevations: [
+        ..._project.elevations,
+        ArchitectElevation(
+          id: id,
+          start: draft.start,
+          end: draft.end,
+          viewSide: side,
+        ),
+      ]);
+    }
     _viewDirectionDraft = null;
     _modelCommands.commit(next);
     setState(() {

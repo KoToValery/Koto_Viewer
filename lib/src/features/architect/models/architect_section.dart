@@ -106,6 +106,7 @@ class ArchitectSlabDetail {
 
 class ArchitectSection {
   final String id, name;
+  final String? marker;
   final Offset start, end;
 
   /// Far clipping distance in model metres; null keeps legacy unlimited views.
@@ -121,6 +122,7 @@ class ArchitectSection {
     this.viewDepth,
     this.steps = const [],
     this.name = '',
+    this.marker,
     this.details = const [],
     this.drawing = const ArchitectViewDrawing(),
     this.visibility = const ArchitectSectionVisibility(),
@@ -169,6 +171,7 @@ class ArchitectSection {
   );
   ArchitectSection copyWith({
     String? name,
+    String? marker,
     Offset? start,
     Offset? end,
     List<ArchitectSlabDetail>? details,
@@ -180,6 +183,7 @@ class ArchitectSection {
   }) => ArchitectSection(
     id: id,
     name: name ?? this.name,
+    marker: marker ?? this.marker,
     start: start ?? this.start,
     end: end ?? this.end,
     details: details ?? this.details,
@@ -191,6 +195,7 @@ class ArchitectSection {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    if (marker != null) 'marker': marker,
     'start': sectionPointJson(start),
     'end': sectionPointJson(end),
     'viewDepth': viewDepth,
@@ -202,6 +207,7 @@ class ArchitectSection {
   factory ArchitectSection.fromJson(Map<String, dynamic> j) => ArchitectSection(
     id: j['id'] as String,
     name: j['name'] as String? ?? '',
+    marker: j['marker'] as String?,
     visibility: ArchitectSectionVisibility.fromJson(j['visibility']),
     drawing: ArchitectViewDrawing.fromJson(
       Map<String, dynamic>.from(j['drawing'] as Map? ?? {}),

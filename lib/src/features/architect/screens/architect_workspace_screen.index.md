@@ -75,6 +75,8 @@ editor. Tests: `architect_stair_custom_test.dart` and
 `ArchitectViewPlacement.snapRidge` before ordinary element snapping. The first
 pick adheres to a roof ridge and the second can follow its extension. Existing
 section endpoint grips use the same snap.
+`_commitViewDirection` gives new sections a persistent marker and localized
+title. The plan-marker painter uses the same marker beside both arrows.
 
 | Source anchor | Responsibility |
 | --- | --- |

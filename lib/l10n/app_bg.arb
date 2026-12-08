@@ -2186,6 +2186,7 @@
   "architectViewEndHint": "Посочи края по водачите за подравняване.",
   "architectViewDirectionHint": "Посочи посоката и кликни крайната граница на гледката.",
   "architectSectionNumber": "Разрез {number}",
+  "architectSectionTitle": "Разрез {marker}-{marker}",
   "architectManageViews": "Управление",
   "architectViewDrawingEmpty": "Изберете или създайте изглед от менюто.",
   "@architectSectionNumber": {

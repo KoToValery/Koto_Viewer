@@ -10,6 +10,7 @@ import '../services/architect_command_controller.dart';
 import '../services/architect_view_placement.dart';
 import '../services/architect_workspace_view_controller.dart';
 import 'architect_view_depth_dialog.dart';
+import 'architect_section_labels.dart';
 
 /// Drafts directly on the workspace plan, using its existing camera and history.
 class ArchitectWorkspaceViewPlacement extends StatefulWidget {
@@ -265,7 +266,14 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
       final flip = widget.mode == 'depth' || widget.mode == 'step'
           ? false
           : view!.side < 0;
-      final value = (s ?? ArchitectSection(id: id, start: first!, end: second!))
+      final marker = s == null ? nextArchitectSectionMarker(project.sections) : null;
+      final value = (s ?? ArchitectSection(
+        id: id,
+        name: context.l10n.architectSectionTitle(marker!),
+        marker: marker,
+        start: first!,
+        end: second!,
+      ))
           .copyWith(
             start: flip ? second : first,
             end: flip ? first : second,

@@ -6756,6 +6756,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String architectSectionTitle(String marker) {
+    return 'Section $marker-$marker';
+  }
+
+  @override
   String get architectManageViews => 'Manage views';
 
   @override

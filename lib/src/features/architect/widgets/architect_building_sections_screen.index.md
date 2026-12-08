@@ -28,6 +28,8 @@ callout text and its bounds.
 
 `planPreview` enables ridge snap and the dashed marker preview in
 `ArchitectViewPlan` while a section is being placed.
+`planTap` assigns a marker to each new section and saves the localized full
+title. The plan painter uses the marker at both arrows.
 
 ---
 

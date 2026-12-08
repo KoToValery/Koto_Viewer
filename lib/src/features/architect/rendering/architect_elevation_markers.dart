@@ -5,6 +5,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_elevation.dart';
 import '../models/architect_project.dart';
 import '../widgets/architect_elevation_labels.dart';
+import '../widgets/architect_section_labels.dart';
 
 void drawArchitectSectionLine(
   Canvas canvas,
@@ -52,6 +53,7 @@ void drawArchitectElevationMarkers(
     Color? ink,
     required String id,
     double sizeFactor = 1,
+    bool verticallyCentered = false,
   }) {
     final text = ArchitectTextPainter(
       elementId: id,
@@ -68,6 +70,7 @@ void drawArchitectElevationMarkers(
       textDirection: TextDirection.ltr,
     )..layout();
     final viewRot = ArchitectTextScope.current?.viewRotationRad ?? 0.0;
+    final top = verticallyCentered ? -text.height / 2 : 0.0;
     canvas.save();
     canvas.translate(point.dx, point.dy);
     if (viewRot.abs() > 1e-6) canvas.rotate(-viewRot);
@@ -76,7 +79,7 @@ void drawArchitectElevationMarkers(
       Path()..addRect(
         Rect.fromLTWH(
           -text.width / 2 - 1 / scale,
-          -.5 / scale,
+          top - .5 / scale,
           text.width + 2 / scale,
           text.height + 1 / scale,
         ),
@@ -86,7 +89,7 @@ void drawArchitectElevationMarkers(
               : Colors.white)
           .withValues(alpha: .9),
     );
-    text.paint(canvas, Offset(-text.width / 2, 0));
+    text.paint(canvas, Offset(-text.width / 2, top));
     canvas.restore();
   }
 
@@ -169,6 +172,7 @@ void drawArchitectElevationMarkers(
       ..strokeWidth = (isSelected ? 2.5 : 1.2) / sectionScale;
     architectDrawingSources(canvas, {s.id}, 'section');
     drawArchitectSectionLine(canvas, path, scale, ink, selected: isSelected);
+    final marker = architectSectionMarker(s, i);
     for (final p in [segments.first.start, segments.last.end]) {
       final tip = p + s.viewDirection * (18 / sectionScale);
       canvas.drawLine(p, tip, paint);
@@ -186,6 +190,13 @@ void drawArchitectElevationMarkers(
             s.axis * (4 / sectionScale),
         paint,
       );
+      label(
+        marker,
+        tip + s.viewDirection * (13 / sectionScale),
+        ink: ink,
+        id: s.id,
+        verticallyCentered: true,
+      );
     }
     canvas.drawCircle(
       segments.first.start,
@@ -196,12 +207,6 @@ void drawArchitectElevationMarkers(
       segments.last.end,
       (isSelected ? 4.0 : 3.0) / sectionScale,
       paint,
-    );
-    label(
-      s.name.isEmpty ? l.architectSectionNumber(i + 1) : s.name,
-      segments.first.start - s.viewDirection * (20 / sectionScale),
-      ink: ink,
-      id: s.id,
     );
   }
   final north = project.northSymbol;
