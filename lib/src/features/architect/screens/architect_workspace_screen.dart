@@ -11402,6 +11402,25 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }) {
     _activeMagneticGuides = [];
     _activeSnapLabel = null;
+    final project = _elementMoveOriginal ?? _project;
+    if (_magnetEnabled && ids.length == 1) {
+      final section = project.sections
+          .where((section) => section.id == ids.single)
+          .firstOrNull;
+      if (section != null) {
+        final ridge = ArchitectViewPlacement.snapSectionTranslation(
+          project,
+          section,
+          delta,
+          (_touchInput ? 14 : 10) / _currentScale,
+        );
+        if (ridge != null) {
+          _activeSnapLabel = context.l10n.architectRoofSnapRidgeAlignment;
+          _activeMagneticGuides = [ridge.ridge];
+          return ridge.delta;
+        }
+      }
+    }
     final alignment = ArchitectWallAlignment.move(
       _linearEditWalls,
       ids,
@@ -32305,6 +32324,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       magnetic: _magnetEnabled,
       ortho: _orthoEnabled,
       orthoLabel: context.l10n.snapOrtho,
+      ridgeLabel: context.l10n.architectRoofSnapRidgeAlignment,
     );
     _cursorModel = _dragController.currentPointModel;
     _activeSnapLabel = _dragController.currentSnapLabel;

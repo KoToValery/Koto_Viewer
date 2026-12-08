@@ -10,6 +10,7 @@ import '../../dxf_viewer/rendering/dxf_snap_helper.dart';
 import '../models/architect_project.dart';
 import '../models/architect_elevation.dart';
 import '../rendering/architect_snap_helper.dart';
+import 'architect_view_placement.dart';
 
 /// Phase of the interactive 2-point snap Drag workflow.
 enum ArchitectDragPhase { idle, pickingBasePoint, draggingToTarget }
@@ -430,6 +431,7 @@ class ArchitectDragController extends ChangeNotifier {
     bool magnetic = true,
     bool ortho = false,
     String? orthoLabel,
+    String? ridgeLabel,
   }) {
     if (_phase != ArchitectDragPhase.draggingToTarget ||
         _basePointModel == null) {
@@ -447,6 +449,31 @@ class ArchitectDragController extends ChangeNotifier {
 
     final effectiveRaw = ortho ? constrainOrtho(rawModelPoint) : rawModelPoint;
     final tolerance = (22.0 / math.max(scale, 1e-4)).clamp(0.08, 0.60);
+    if (magnetic && !_isUnderlay && _elementIds.length == 1) {
+      final section = project.sections
+          .where((section) => section.id == _elementIds.single)
+          .firstOrNull;
+      if (section != null) {
+        final delta = effectiveRaw - base;
+        final ridge = ArchitectViewPlacement.snapSectionTranslation(
+          project,
+          section,
+          delta,
+          tolerance,
+          moveDirection: ortho
+              ? (delta.dy == 0 ? const Offset(1, 0) : const Offset(0, 1))
+              : null,
+        );
+        if (ridge != null) {
+          _currentPointModel = base + ridge.delta;
+          _currentSnapLabel = ridgeLabel;
+          _isSnapped = true;
+          _magneticGuides = [ridge.ridge];
+          notifyListeners();
+          return;
+        }
+      }
+    }
 
     // Snap to the project excluding the element(s) being moved
     final snap = ArchitectSnapHelper.snapWithAnchor(

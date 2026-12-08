@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_project.dart';
+import '../models/architect_section.dart';
 import '../models/architect_wall.dart';
 import '../rendering/architect_snap_geometry.dart';
 
@@ -118,6 +119,46 @@ class ArchitectViewPlacement {
       }
     }
     return result;
+  }
+
+  /// Align a straight section with an overlapping ridge by translation.
+  /// [moveDirection] is a unit vector when a move is constrained to a line.
+  static ({Offset delta, (Offset, Offset) ridge})? snapSectionTranslation(
+    ArchitectProject project,
+    ArchitectSection section,
+    Offset delta,
+    double tolerance, {
+    Offset? moveDirection,
+  }) {
+    if (section.steps.isNotEmpty || tolerance <= 0) return null;
+    final span = section.end - section.start;
+    if (span.distance < .01) return null;
+    final movedStart = section.start + delta;
+    ({Offset delta, (Offset, Offset) ridge})? best;
+    var closest = tolerance;
+    for (final (a, b) in ArchitectSnapGeometry.of(project).roofRidges) {
+      final edge = b - a;
+      final length = edge.distance;
+      if (length < 1e-4) continue;
+      final axis = edge / length;
+      final normal = Offset(-axis.dy, axis.dx);
+      if (_dot(span, normal).abs() > 1e-6) continue;
+
+      final direction = moveDirection ?? normal;
+      final travel = _dot(direction, normal);
+      if (travel.abs() < 1e-8) continue;
+      final correction =
+          direction * (_dot(a - movedStart - span / 2, normal) / travel);
+      final gap = correction.distance;
+      if (gap >= closest) continue;
+
+      final from = _dot(movedStart + correction - a, axis);
+      final to = from + _dot(span, axis);
+      if (math.max(from, to) <= 0 || math.min(from, to) >= length) continue;
+      closest = gap;
+      best = (delta: delta + correction, ridge: (a, b));
+    }
+    return best;
   }
 
   static Offset snapEnd(

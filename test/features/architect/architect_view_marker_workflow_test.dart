@@ -13,6 +13,7 @@ import 'package:kotoview/src/features/architect/services/architect_selection.dar
 import 'package:kotoview/src/features/architect/services/architect_view_placement.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_view_placement.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_north_symbol_dialog.dart';
+import 'architect_editing_test.dart' as editing;
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_tool_test_helper.dart' as tools;
 import 'architect_elevation_ui_test.dart' as qa;
@@ -396,6 +397,83 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Moving a parallel section snaps its entire line to the ridge', (
+    tester,
+  ) async {
+    final model = workspace.commands();
+    addTearDown(model.dispose);
+    final ground = model.project.activeStorey;
+    const ridgeStart = Offset(0, 1);
+    const ridgeEnd = Offset(6, 3);
+    final side = ridgeEnd - ridgeStart;
+    final axis = side / side.distance;
+    final normal = Offset(-axis.dy, axis.dx);
+    final roof = ArchitectStorey(
+      id: 'roof',
+      name: 'Roof',
+      elevation: 3,
+      isRoof: true,
+      roofs: [
+        ArchitectRoofPlane(
+          id: 'slope',
+          storeyId: 'roof',
+          points: const [Offset(0, -2), Offset(6, 0), ridgeEnd, ridgeStart],
+          slopeDegrees: 30,
+        ),
+      ],
+    );
+    final initial = ArchitectSection(
+      id: 'cut',
+      start: ridgeStart - axis + normal * .28,
+      end: ridgeEnd + axis + normal * .28,
+      viewDepth: 3.5,
+    );
+    model.restore(
+      model.project.copyWith(storeys: [ground, roof], sections: [initial]),
+    );
+    await workspace.open(tester, model);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await editing.ensureSelectionTool(tester);
+    await tools.setMagnetic(tester, true);
+    workspace.camera(tester).fit(const Rect.fromLTRB(-3, -3, 9, 7));
+    await tester.pumpAndSettle();
+    await workspace.wallTap(tester, (initial.start + initial.end) / 2);
+    await tester.pumpAndSettle();
+    expect(workspace.overlay(tester).selectedElementId, initial.id);
+    await tools.selectionAction(tester, 'architect-selection-move');
+
+    // The picked base is off the marker and roof. The moved line comes close
+    // to the ridge even though neither endpoint or pointer is near the ridge.
+    const base = Offset(-1, 5);
+    await workspace.wallTap(tester, base);
+    await workspace.wallTap(tester, base - normal * .22 + axis * .14);
+    final drag = workspace.overlay(tester).dragController!;
+    final expectedDelta = axis * .14 - normal * .28;
+    expect(drag.magneticGuides, hasLength(1));
+    expect((drag.deltaModel! - expectedDelta).distance, lessThan(1e-8));
+    expect(model.project.sections.single.toJson(), initial.toJson());
+    await editing.acceptGeometryCommand(tester);
+
+    final moved = model.project.sections.single;
+    expect(
+      (moved.start - initial.start - expectedDelta).distance,
+      lessThan(1e-8),
+    );
+    expect((moved.end - initial.end - expectedDelta).distance, lessThan(1e-8));
+    expect(moved.viewDepth, initial.viewDepth);
+    expect(
+      ArchitectProject.fromJson(
+        model.project.toJson(),
+      ).sections.single.toJson(),
+      moved.toJson(),
+    );
+    expect(model.undoCount, 1);
+    model.undo();
+    expect(model.project.sections.single.toJson(), initial.toJson());
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('North context edits, moves and precisely drags the same symbol', (
     tester,

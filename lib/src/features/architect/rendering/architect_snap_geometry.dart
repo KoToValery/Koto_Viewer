@@ -579,7 +579,14 @@ class ArchitectSnapGeometry {
             if (index != null &&
                 ArchitectRoofGeometry.classifyEdge(roof, index, roofStorey.roofs) ==
                     ArchitectRoofEdgeKind.ridge) {
-              roofRidges.add((a, b));
+              // Keep the resolved visible extent on the original model line.
+              // Path contours can differ from it at floating-point precision.
+              final start = roof.points[index];
+              final end = roof.points[(index + 1) % roof.points.length];
+              roofRidges.add((
+                BimLineGeometry.closest(a, start, end),
+                BimLineGeometry.closest(b, start, end),
+              ));
             }
           }
         }
