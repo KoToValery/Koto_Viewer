@@ -107,23 +107,33 @@ void main() {
     }
     expect(const ArchitectDrawingScale(50).paperToModel(1.5), .075);
   });
-  test('Legacy profiles and element overrides resolve to a common paper height', () {
+  test('Legacy profiles and element overrides resolve relative to 1:50', () {
     const d = ArchitectDocument(
       profileMm: {
         '100/roomName': 1.7,
         '75/roomName': 2.6,
         '50/table': 2.3,
         '150/table': 2.4,
+        '500/site': .32,
         'axis': 5.2,
         '100/axis': 4,
       },
       overrideMm: {'plan:s/z/area/50': 1.3},
     );
-    for (final scale in [50, 75, 100, 200]) {
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.area, scale), 1.3);
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.roomName, scale), 1.7);
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.table, scale), 2.3);
-      expect(d.textMm('plan:s', 'z', ArchitectAnnotationRole.axis, scale), 5.2);
+    for (final scale in [2, 50, 75, 100, 200, 500]) {
+      final textFactor = 50 / scale.clamp(50, 100);
+      for (final (role, referenceMm) in [
+        (ArchitectAnnotationRole.area, 1.3),
+        (ArchitectAnnotationRole.roomName, 3.4),
+        (ArchitectAnnotationRole.table, 2.3),
+        (ArchitectAnnotationRole.axis, 5.2),
+        (ArchitectAnnotationRole.site, 3.2),
+      ]) {
+        expect(
+          d.textMm('plan:s', 'z', role, scale),
+          closeTo(referenceMm * textFactor, 1e-8),
+        );
+      }
     }
   });
   test(
@@ -159,7 +169,7 @@ void main() {
       for (final t in stamp100) {
         expect(
           t.size * ArchitectDrawingScale.fontCapRatio,
-          closeTo(2.5, 1e-8),
+          closeTo(1.25, 1e-8),
         );
         expect(t.size, closeTo(stamp100.first.size, 1e-8));
       }
@@ -181,7 +191,7 @@ void main() {
       expect(tableLines.single.text, p.activeStorey.zones.single.floorFinish);
     },
   );
-  test('Room area retains its custom paper size across placement scales', () {
+  test('Room area scales from its custom 1:50 layout size', () {
     const placement = ArchitectDrawingPlacement(
       id: 'place',
       drawingId: 'plan:s',
@@ -193,7 +203,7 @@ void main() {
       document: const ArchitectDocument(drawings: [drawing]),
     );
     final customized = p.copyWith(
-      document: p.document.copyWith(profileMm: {'75/area': .9}),
+      document: p.document.copyWith(profileMm: {'area': .9}),
     );
     double size(ArchitectProject project, int scale, String role) =>
         ArchitectSheetComposer.placementContent(
@@ -207,7 +217,7 @@ void main() {
             )
             .size *
         ArchitectDrawingScale.fontCapRatio;
-    expect(size(customized, 75, 'area'), closeTo(.9, 1e-8));
+    expect(size(customized, 75, 'area'), closeTo(.6, 1e-8));
     expect(size(customized, 75, 'roomName'), size(p, 75, 'roomName'));
     expect(size(customized, 50, 'area'), closeTo(.9, 1e-8));
   });
@@ -311,8 +321,8 @@ void main() {
         p.copyWith(document: p.document.copyWith(sheets: const [])),
       );
       final tolerance = const ArchitectDrawingScale(50).paperToModel(.05);
-      expect(workingBounds.width, closeTo(unplacedBounds.width / 2, tolerance));
-      expect(workingBounds.height, closeTo(unplacedBounds.height / 2, tolerance));
+      expect(workingBounds.width, closeTo(unplacedBounds.width, tolerance));
+      expect(workingBounds.height, closeTo(unplacedBounds.height, tolerance));
     },
   );
   test(
@@ -840,7 +850,7 @@ void main() {
                       drawingId: 'plan:s',
                       frame: Rect.fromLTWH(10, 10, 160, 120),
                       anchor: Offset.zero,
-                      scale: 50,
+                      scale: 200,
                     ),
                   ],
                 ),
@@ -877,6 +887,7 @@ void main() {
         await tester.tap(find.text(labels.architectPrintPreview));
         await tester.pumpAndSettle();
         expect(picker, findsOneWidget);
+        expect(tester.widget<DropdownButton<int>>(picker).value, 100);
         await tester.tap(picker);
         await tester.pumpAndSettle();
         await tester.tap(find.text('1:100').last);
@@ -926,7 +937,7 @@ void main() {
         expect(updatedPlan.project.dimensionScale.denominator, 100);
         expect(
           controller.project.document.sheets.single.placements.single.scale,
-          50,
+          200,
         );
         expect(updatedPlan.project.document.profileMm['area'], 2.4);
         expect(updatedPlan.project.document.profileMm['axis'], closeTo(5.1, 1e-6));

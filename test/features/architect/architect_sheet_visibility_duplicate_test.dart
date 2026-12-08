@@ -98,7 +98,7 @@ void main() {
         .load();
   });
 
-  testWidgets('Placement text is local, persistent and independent of scale', (
+  testWidgets('Placement text is local, persistent and scales with the view', (
     tester,
   ) async {
     final first = _place.copyWith(
@@ -147,8 +147,8 @@ void main() {
     expect(adjusted.textOverridesMm, {'roomName': 2.6, 'title': 3.1});
     expect(placements().last.textOverridesMm, isEmpty);
     expect(controller.project.document.profileMm, isEmpty);
-    expect(roomHeight(adjusted), closeTo(2.6, 1e-8));
-    expect(roomHeight(placements().last), closeTo(2.5, 1e-8));
+    expect(roomHeight(adjusted), closeTo(1.3, 1e-8));
+    expect(roomHeight(placements().last), closeTo(1.25, 1e-8));
     final paper = ArchitectSheetComposer.compose(
       controller.project,
       controller.project.document.sheets.single,
@@ -160,7 +160,7 @@ void main() {
     );
     expect(
       titles.map((text) => text.size * ArchitectDrawingScale.fontCapRatio),
-      [closeTo(3.1, 1e-8), closeTo(3, 1e-8)],
+      [closeTo(1.55, 1e-8), closeTo(1.5, 1e-8)],
     );
 
     await _press(tester, 'architect-sheet-scale');

@@ -230,10 +230,11 @@ abstract final class ArchitectSiteOrientation {
     final nextNorthPos = prevNorth != null
         ? turn(prevNorth.position)
         : (defaultNorthPosition ?? pivot);
-    final nextNorth = ArchitectNorthSymbol(
-      position: nextNorthPos,
-      angle: nextNorthAngle,
-    );
+    final nextNorth =
+        (prevNorth ?? ArchitectNorthSymbol(position: nextNorthPos)).copyWith(
+          position: nextNorthPos,
+          angle: nextNorthAngle,
+        );
 
     // 8. Synchronize sheet placements locked to True North so existing layouts
     // stay aligned with the updated North angle.

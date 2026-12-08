@@ -10,7 +10,10 @@
 `[TAG:BUILD_LAYOUT]` places the category rail beside the viewport and gives the
 bottom palette the full workspace width. `_workspaceNavigationBar` opens the
 localized tool browser. The palette owns category state and sends tool changes
-through `_changeTool`. During drag and freeform stair placement the controls
+through `_selectPaletteTool` and `_changeTool`. `[TAG:ROOF_TOOL_VIEW]` opens
+Roof Lines through `_selectWorkspaceView` before activating the Roof tool.
+The existing add-view command creates a missing roof storey and saves it.
+During drag and freeform stair placement the controls
 hide while the left space keeps the viewport input origin stable.
 
 ### Layout typography
@@ -21,9 +24,9 @@ The plan painter, projection text scope and publication preview use that same
 profile. The dialogs clear the draft on close, and Save commits the shared
 document profile used by both the workspace and sheets.
 The workspace resolves the paper-to-model conversion with `_annotationScale`
-and `ArchitectDocument.annotationScaleFor`. The chosen view scale takes
-precedence over a linked Layout placement and the project default. Layout
-publishes each placement at its own scale. `_openSheets` routes ceiling sources
+and `ArchitectDocument.annotationScaleFor`. The workspace uses the chosen view
+scale or the project default. Layout publishes each placement at its own
+scale. `_openSheets` routes ceiling sources
 back to the ceiling workspace through their `ceiling:` source key.
 Section detail bounds and row spacing use the same type size as the text
 painter in `ArchitectSectionDrawing._detailLayout`
@@ -68,6 +71,11 @@ editor. Tests: `architect_stair_custom_test.dart` and
 
 ## 2. Source section registry
 
+`[TAG:SECTION_RIDGE_SNAP]` routes section picks through
+`ArchitectViewPlacement.snapRidge` before ordinary element snapping. The first
+pick adheres to a roof ridge and the second can follow its extension. Existing
+section endpoint grips use the same snap.
+
 | Source anchor | Responsibility |
 | --- | --- |
 | [SEC-01-WIDGET] | Screen API and widget declaration |
@@ -79,6 +87,7 @@ editor. Tests: `architect_stair_custom_test.dart` and
 | [TAG:CAD_UNDERLAY_IMPORT] | Choose an underlay file, review CAD units or choose a PDF page, then publish |
 | [TAG:UNDERLAY_DRAG] | Underlay snap and repositioning |
 | [TAG:DRAG_TOOL] | Two-point drag and element relocation |
+| [TAG:NORTH_SYMBOL_EDIT] | North marker hit testing, context menu, and ordinary move |
 | [TAG:CEILING_GRID_ORIGIN] | Armstrong grid origin aiming, snapping, and placement |
 | [TAG:STATE_LIFECYCLE] | Initialization, listeners, and disposal |
 | [TAG:XFORM_COORDS] | Screen/model transforms, snapping, and hit-test helpers |
@@ -126,6 +135,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Selected roof direction | [TAG:ROOF_DIRECTION_ACTIONS]; _buildRadialMenuItems, ArchitectRoofBar | Existing edge-cycle and flip commands update the roof plane through UpdateArchitectRoofPlane; the bar and automatic plan arrow read drainageDirection. |
 | Terrain center free-move & 2-point drag | [TAG:TERRAIN_DIRECT_DRAG], [TAG:DRAG_TOOL]; _tryStartTerrainDirectDrag, _updateTerrainDirectDrag, _finishTerrainDirectDrag, _startDragSession, ArchitectTerrainMoveOverlay | Selected non-hole terrain boundaries show a shared center 4-arrow move badge matching underlays; dragging it (or using 2-point Drag) translates the boundary together with linked contours, spots, pads, and holes via one command commit while locking viewport pan. |
 | Two-point drag of elements or underlays | [TAG:DRAG_TOOL], [TAG:UNDERLAY_DRAG], [TAG:TOUCH_DOWN], [TAG:TOUCH_MOVE], [TAG:TOUCH_UP]; _startDragSession, _startUnderlaySnapDrag, _updateDragTarget, _cancelDragGesture, _confirmDragPlacement, _cancelDragPlacement, ArchitectDragController | Dormant touch input allows pan/pinch before either pick; taps or precision holds choose points. Navigation preserves the session and placed target; Apply commits once. Both element and underlay drag use the same controller and lifecycle, with no generic geometry-command preview. |
+| North symbol | [TAG:NORTH_SYMBOL_EDIT], [TAG:DRAG_TOOL]; _hitNorthSymbol, _openNorthMenu, _finishNorthMove, _startDragSession | The plan marker opens the shared north properties and scale controls. Move places its anchor at the snapped point. Drag uses the normal base, target, and Apply workflow. |
 | Multi-step geometry modification | Wall split: [TAG:WALL_SPLIT]. Chamfer/fillet and edge-curving: [TAG:FLOATING_HUD]; _startChamferFilletSession, _buildChamferFilletFloatingOverlay | Session state, preview/rubber band, pan and gesture arbitration, confirm/cancel controls, model command and history |
 | CAD/raster underlay placement or repositioning | [TAG:CAD_UNDERLAY_IMPORT], [TAG:UNDERLAY_DRAG], [TAG:DRAG_TOOL]; _addUnderlay, _loadExternalUnderlayForStorey, _startUnderlaySnapDrag, _confirmDragPlacement | Shared file picker, CAD preview and snapshot, PDF page selection, raster calibration, and shared drag lifecycle |
 
@@ -152,7 +162,11 @@ collinear subdivisions and gently turning runs for setback selection and
 clearance labels. Setback inputs send the combined trimmed preview to the model painter.
 
 In `[TAG:CANVAS_2D]`, `ArchitectGhostStoreyPainter` draws the saved parcel
-boundary with the ghosted site geometry. `ArchitectPlanSetbackPainter` draws
+boundary with the ghosted site geometry in the default Ghost storeys mode.
+`_showWorkspaceSettings` uses `_changeViewPreference` to save the optional
+above-only mode alongside the toolbar visibility toggle. The painter selects
+the nearest higher floor, and `_showGhostSite` controls inherited Site Plan
+CAD, raster and geodesy on building floors. `ArchitectPlanSetbackPainter` draws
 the committed setbacks above the floor model in every non-site plan and ignores
 pointer input. The site plan owns parcel selection and setback editing.
 
@@ -534,6 +548,10 @@ snaps and never enter the wall distance checkpoint.
 to the same live contour preview and keypad confirmation. The keypad keeps any
 staged roof edit as its starting geometry and commits it through the normal
 geometry command, history and autosave when confirmed.
+Roof contour drags suggest the project's last confirmed displacement in the
+new drag direction. `_editPolygonDisplacement` records it in
+`ArchitectDocument.roofEdgeOffsetMeters` with the contour commit and uses the
+dragged value when the saved distance would make the next contour invalid.
 
 Zone and Apartment selection show the selected outline. The context menu and
 the selected apartment toolbar both dispatch Edit through `_handleElementAction`.

@@ -10,6 +10,7 @@ import 'architect_projection_drawing_menu.dart';
 import '../rendering/architect_2d_painter.dart' show ArchitectTool;
 import '../rendering/architect_vector_scene.dart';
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
@@ -26,6 +27,17 @@ import 'architect_projection_editor.dart';
 import 'architect_view_depth_dialog.dart';
 import 'architect_section_visibility_dialog.dart';
 import '../services/architect_view_placement.dart';
+
+// ============================================================================
+// MASTER ARCHITECT BUILDING SECTIONS SCREEN LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_building_sections_screen.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+//   ↳ [SUB]        [TAG:SECTION_DETAIL_TYPOGRAPHY] Measured section detail text
+//   ↳ [SUB]        [TAG:SECTION_PLOT_STYLE] Shared section viewport and plot styling
+// ============================================================================
+
 
 /// Uses the workspace controller so changes, autosave and history remain live.
 class ArchitectBuildingSectionsScreen extends StatefulWidget {
@@ -563,6 +575,7 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
 
   Widget planPreview() => ArchitectViewPlan(
     project: project,
+    sectionPlacement: true,
     surfaceKey: 'building-section-plan',
     first: firstPoint,
     second: secondPoint,
@@ -1197,7 +1210,6 @@ class ArchitectSectionDrawing {
     this.selectedRoofId,
     this.selectedCeilingId,
   ]) : data = data.forView(cut);
-  double get textHeight => project.dimensionScale.textHeight;
 
   // --- SUBSECTION: [TAG:SECTION_DETAIL_TYPOGRAPHY] Measured section detail text ---
   _DetailLayout _detailLayout(ArchitectSlabDetail detail) {
@@ -1363,13 +1375,26 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
   ArchitectBuildingSectionPainter(this.drawing, this.centre, this.scale);
   @override
   void paint(Canvas canvas, Size size) {
+    final project = drawing.project;
+    final view = 'section:${drawing.cut.id}';
+    final scope = ArchitectTextScope.current ??
+        ArchitectTextScope(
+          project.document,
+          view,
+          project.document.annotationScaleFor(view, project.dimensionScale.denominator),
+          scale,
+          units: project.units,
+          decimals: project.distanceDecimals,
+          levelUnits: project.levelUnits,
+          levelDecimals: project.levelDecimals,
+        );
+    scope.run(() => _paint(canvas, size, scope));
+  }
+
+  void _paint(Canvas canvas, Size size, ArchitectTextScope scope) {
     final color = drawing.colors.onSurface;
-    final scope = ArchitectTextScope.current;
-    final publication = scope?.publication == true;
-    final unitsPerMm =
-        (scope?.denominator ?? drawing.project.dimensionScale.denominator) /
-        1000 *
-        scale;
+    final publication = scope.publication;
+    final unitsPerMm = scope.denominator / 1000 * scale;
     double strokeWidth(ArchitectSectionLineWeight weight) =>
         publication ? weight.paperMm * unitsPerMm : weight.screenPixels;
     final hatchInk = color.withValues(alpha: .78);
@@ -1403,6 +1428,15 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
         ..color = color.withValues(alpha: .9)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth(ArchitectSectionLineWeight.projection);
+      canvas.save();
+      // Clip the projected strokes at the ridge ends without creating new
+      // contour edges at the limits of the omission.
+      for (final rect in drawing.data.ridgeEndProjectionExclusions) {
+        canvas.clipRect(
+          Rect.fromPoints(p(rect.topLeft), p(rect.bottomRight)),
+          clipOp: ClipOp.difference,
+        );
+      }
       for (final face in background.faces) {
         architectDrawingSources(
           canvas,
@@ -1413,6 +1447,7 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
         );
         canvas.drawPath(face.transform(matrix.storage), pen);
       }
+      canvas.restore();
       for (final op in background.operations) {
         architectDrawingSources(canvas, const [], 'sectionProjection');
         canvas.save();
@@ -1603,16 +1638,9 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
           ..strokeWidth = .5,
       );
       text(
-        ArchitectTextScope.current?.level(floor.elevation) ??
-            drawing.project.formatLevel(floor.elevation),
+        scope.level(floor.elevation),
         a + const Offset(2, -2),
-        ArchitectTextScope.current != null
-            ? ArchitectTextScope.current!.fontSize(
-                    floor.id,
-                    ArchitectAnnotationRole.ordinary,
-                  ) *
-                  scale
-            : math.max(9, drawing.textHeight * scale),
+        scope.fontSize(floor.id, ArchitectAnnotationRole.ordinary) * scale,
         color,
         elementId: floor.id,
         role: ArchitectAnnotationRole.ordinary,

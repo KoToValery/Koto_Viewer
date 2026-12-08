@@ -1968,26 +1968,17 @@ class Architect2dPainter extends CustomPainter {
           : wallBorderPaint;
 
       final planWall = ArchitectWallGeometry.planWall(wall);
-      final wallProvidesOpeningGeometry =
-          planWall.isCurved || planWall.system.isSpecial;
-      if (wallProvidesOpeningGeometry &&
-          ArchitectTextScope.current?.publication == true &&
-          (planWall.doors.isNotEmpty || planWall.windows.isNotEmpty)) {
-        // The wall contours already contain the void. Clear any earlier
-        // hatch or underlay in the same void before drawing the opening.
-        architectDrawingSources(canvas, {wall.id}, 'wall');
-        architectDrawKnockout(
-          canvas,
-          planWall.openingCutoutAt(null),
-          palette.background,
-        );
-      }
       if (isSelected) {
+        final outline = planWall.system.isSpecial
+            ? layers.coreRegions[planWall.id]
+            : null;
         canvas.drawPath(
-          planWall.system.isSpecial
-              ? layers.coreRegions[planWall.id] ??
-                    ArchitectWallNetwork.polygon(planWall.polygonCorners)
-              : ArchitectWallNetwork.polygon(planWall.polygonCorners),
+          outline ??
+              Path.combine(
+                PathOperation.difference,
+                ArchitectWallNetwork.polygon(planWall.polygonCorners),
+                planWall.openingCutoutAt(null),
+              ),
           borderPaint,
         );
         for (final point in [wall.startPoint, wall.endPoint]) {
@@ -2030,12 +2021,13 @@ class Architect2dPainter extends CustomPainter {
       final isCeilingPlan =
           planMode == ArchitectPlanMode.ceilingServices &&
           _project.activeStorey.isBuildingStorey;
+      // Wall layers already cut the voids. Draw only the opening symbols here.
       for (final door in planWall.doors) {
         door.paint2D(
           cutPlaneHeight: project.activeStorey.cutPlaneHeight,
           palette: palette,
           canvas: canvas,
-          wallGeometryProvided: wallProvidesOpeningGeometry,
+          wallGeometryProvided: true,
           wallStart: planWall.openingAxis(door.offsetRatio).$1,
           wallEnd: planWall.openingAxis(door.offsetRatio).$2,
           wallThickness: planWall.thickness,
@@ -2054,7 +2046,7 @@ class Architect2dPainter extends CustomPainter {
           cutPlaneHeight: project.activeStorey.cutPlaneHeight,
           palette: palette,
           canvas: canvas,
-          wallGeometryProvided: wallProvidesOpeningGeometry,
+          wallGeometryProvided: true,
           wallStart: planWall.openingAxis(window.offsetRatio).$1,
           wallEnd: planWall.openingAxis(window.offsetRatio).$2,
           wallThickness: planWall.thickness,
@@ -2646,6 +2638,17 @@ class Architect2dPainter extends CustomPainter {
       );
 
       return;
+    }
+
+    if (activeTool == ArchitectTool.section &&
+        activeDraftStart != null &&
+        activeDraftEnd != null) {
+      drawArchitectSectionLine(
+        canvas,
+        Path()..addPolygon([activeDraftStart!, activeDraftEnd!], false),
+        zoomScale,
+        palette.foreground(Colors.black87),
+      );
     }
 
     if (activeTool == ArchitectTool.wall &&

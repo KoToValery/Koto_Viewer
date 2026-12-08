@@ -159,7 +159,9 @@ class ArchitectOpeningPlanPainter {
         : scope.height(annotationId, ArchitectAnnotationRole.opening);
     final cornerPad = scope == null
         ? 0.025
-        : ArchitectDrawingScale(scope.denominator).paperToModel(0.35);
+        : const ArchitectDrawingScale(
+            ArchitectDrawingScale.layoutTextReferenceScale,
+          ).paperToModel(.35);
     final badgeR = Offset(textW / 2, visualH / 2).distance + cornerPad;
     final badgeCenter = centerPos + n * (extDist + badgeR);
 

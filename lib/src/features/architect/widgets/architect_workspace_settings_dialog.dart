@@ -19,6 +19,7 @@ class ArchitectWorkspaceSettings {
   final ArchitectStructuralScheme structuralScheme;
   final double perimeterBeamDepth;
   final bool ghostStoreys, upperOverhangs, grid, magnetic, underlay, darkCanvas;
+  final bool ghostStoreyAboveOnly;
   final double axisCoreThickness;
   final double handleOffsetLength;
   final Map<String, double> profileMm;
@@ -30,6 +31,7 @@ class ArchitectWorkspaceSettings {
     this.distanceDecimals = 2,
     this.dimensionScale = ArchitectDimensionScale.scale100,
     required this.ghostStoreys,
+    this.ghostStoreyAboveOnly = false,
     this.upperOverhangs = true,
     required this.grid,
     required this.magnetic,
@@ -82,6 +84,7 @@ class _ArchitectWorkspaceSettingsDialogState
       widget.settings.structuralScheme;
   late double perimeterBeamDepth = widget.settings.perimeterBeamDepth;
   late bool ghost = widget.settings.ghostStoreys,
+      ghostAboveOnly = widget.settings.ghostStoreyAboveOnly,
       upperOverhangs = widget.settings.upperOverhangs,
       grid = widget.settings.grid,
       magnetic = widget.settings.magnetic,
@@ -326,6 +329,14 @@ class _ArchitectWorkspaceSettingsDialogState
                 value: ghost,
                 onChanged: (value) => setState(() => ghost = value),
               ),
+              if (ghost)
+                SwitchListTile(
+                  key: const ValueKey('architect-settings-ghost-above-only'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.architectGhostStoreyAboveOnly),
+                  value: ghostAboveOnly,
+                  onChanged: (value) => setState(() => ghostAboveOnly = value),
+                ),
               SwitchListTile(
                 key: const ValueKey('architect-settings-upper-overhangs'),
                 contentPadding: EdgeInsets.zero,
@@ -434,6 +445,7 @@ class _ArchitectWorkspaceSettingsDialogState
               distanceDecimals: distanceDecimals,
               dimensionScale: dimensionScale,
               ghostStoreys: ghost,
+              ghostStoreyAboveOnly: ghostAboveOnly,
               upperOverhangs: upperOverhangs,
               grid: grid,
               magnetic: magnetic,

@@ -26,13 +26,25 @@ import 'architect_path_solid.dart';
 import 'architect_wall_geometry.dart';
 import 'architect_wall_network.dart';
 
+// ============================================================================
+// MASTER ARCHITECT ROOF PAINTER HELPER LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_roof_painter_helper.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-ROOF-PLAN]   Committed Roof Planes 2D Painter
+//   ↳ [SUB]        [TAG:ROOF_SUPPORT_UNDERLAY] Supporting wall contours and drafting guides
+// [SEC-ROOF-DRAFT] [TAG:ROOF_DRAFT_PREVIEW] Roof polygon and snap guides
+// ============================================================================
+
+
 typedef RoofSupportGuides = ({
   List<(Offset, Offset)> bisectors,
   List<(Offset, Offset)> midPerpendiculars,
   List<Offset> intersections,
 });
 
-// === SECTION: COMMITTED ROOF PLANES 2D PAINTER ===
+// === SECTION: [SEC-ROOF-PLAN] COMMITTED ROOF PLANES 2D PAINTER ===
 
 class ArchitectRoofPainterHelper {
   static final _slopeIndicatorCenters = Expando<Offset>();
@@ -98,6 +110,7 @@ class ArchitectRoofPainterHelper {
     }
   }
 
+  // --- SUBSECTION: [TAG:ROOF_SUPPORT_UNDERLAY] Supporting wall contours and drafting guides ---
   /// Shows the outside face of the core and the finished facade below the roof.
   static void drawSupportingWallUnderlay({
     required Canvas canvas,
@@ -504,7 +517,13 @@ class ArchitectRoofPainterHelper {
     }
 
     final coreLoops = _outerContours(
-      ArchitectWallNetwork.body(ArchitectWallGeometry.coreWalls(walls)),
+      ArchitectWallNetwork.body(
+        walls,
+        faceOffsets: {
+          for (final wall in walls)
+            wall.id: ArchitectWallGeometry.coreFaceOffsets(wall),
+        },
+      ),
     );
     for (final loop in coreLoops) {
       core.addPolygon(loop, true);
@@ -1445,7 +1464,8 @@ class ArchitectRoofPainterHelper {
     tp.paint(canvas, labelOffset);
   }
 
-  // === SECTION: INTERACTIVE ROOF DRAFTING PREVIEW ===
+  // === SECTION: [SEC-ROOF-DRAFT] INTERACTIVE ROOF DRAFTING PREVIEW ===
+  // --- SUBSECTION: [TAG:ROOF_DRAFT_PREVIEW] Roof polygon and snap guides ---
 
   static void paintDraftRoof({
     required Canvas canvas,

@@ -144,24 +144,47 @@ class ArchitectDrawingScale {
   /// OS/2 sCapHeight / unitsPerEm of bundled Noto Sans. Paper text sizes
   /// describe capital-letter height, rather than the font's larger em square.
   static const fontCapRatio = .714;
+  static const layoutTextReferenceScale = 50;
+  static const _textScaleLimit = 100;
+  static const _ordinaryTextMm = 3.0;
   static const presets = [5, 10, 20, 50, 100, 200, 250, 500, 1000];
   final int denominator;
   const ArchitectDrawingScale(this.denominator) : assert(denominator > 0);
   double modelToPaper(double metres) => metres * 1000 / denominator;
   double paperToModel(double mm) => mm * denominator / 1000;
+
+  // Only lettering is bounded. Geometry still uses the actual drawing scale.
+  double get _textFactor =>
+      layoutTextReferenceScale /
+      denominator.clamp(layoutTextReferenceScale, _textScaleLimit);
+
+  double textOnPaper(double referenceMm) => referenceMm * _textFactor;
+  double textAtReferenceScale(double paperMm) => paperMm / _textFactor;
+
+  // Older scale-specific values were written using the unbounded ratio.
+  double _legacyTextAtReferenceScale(double paperMm) =>
+      paperMm * denominator / layoutTextReferenceScale;
+
   String get ratio => '1:$denominator';
 
-  /// Default paper capital-letter heights in millimetres at every scale.
-  static double defaultMmFor(ArchitectAnnotationRole role, int denominator) =>
-      switch (role) {
-        ArchitectAnnotationRole.axis ||
-        ArchitectAnnotationRole.siteAxis ||
-        ArchitectAnnotationRole.section => 5,
-        ArchitectAnnotationRole.table ||
-        ArchitectAnnotationRole.roomName ||
-        ArchitectAnnotationRole.area => tableTextMm,
-        _ => 3,
-      };
+  /// Default paper capital-letter height at the given drawing scale.
+  static double defaultMmFor(ArchitectAnnotationRole role, int denominator) {
+    final scale = ArchitectDrawingScale(denominator);
+    if (role == ArchitectAnnotationRole.dimension ||
+        role == ArchitectAnnotationRole.opening) {
+      // 2 mm at 1:50 and 1.5 mm at 1:100, bounded like the other roles.
+      return 1 + scale.textOnPaper(1);
+    }
+    return scale.textOnPaper(switch (role) {
+      ArchitectAnnotationRole.axis ||
+      ArchitectAnnotationRole.siteAxis ||
+      ArchitectAnnotationRole.section => 5,
+      ArchitectAnnotationRole.table ||
+      ArchitectAnnotationRole.roomName ||
+      ArchitectAnnotationRole.area => tableTextMm,
+      _ => _ordinaryTextMm,
+    });
+  }
 
   static const tableTextMm = 2.5;
 
@@ -171,8 +194,11 @@ class ArchitectDrawingScale {
   /// Paper spacing, with enough room for larger user-defined lettering.
   /// 6 mm at 1:50 = 30 cm; 4 mm at 1:100 = 40 cm in the model.
   double dimensionRowSpacing(double textMm) {
-    final base = denominator <= 50 || denominator >= 500 ? 6.0 : 4.0;
-    final factor = textMm / defaultTextMm;
+    final base = denominator <= layoutTextReferenceScale || denominator >= 500
+        ? 6.0
+        : 4.0;
+    // Keep the established spacing for larger custom dimension lettering.
+    final factor = textMm / textOnPaper(_ordinaryTextMm);
     return paperToModel(base * (factor > 1 ? factor : 1));
   }
 }
@@ -265,7 +291,7 @@ class ArchitectDrawingPlacement {
   /// Sheet-instance visibility layered over the saved drawing defaults.
   final Map<String, bool> visibilityOverrides;
 
-  /// Capital-letter heights in paper millimetres, keyed by annotation role.
+  /// Capital-letter heights in paper millimetres at 1:50, keyed by role.
   final Map<String, double> textOverridesMm;
   const ArchitectDrawingPlacement({
     required this.id,
@@ -333,11 +359,20 @@ class ArchitectDrawingPlacement {
     if (visibilityOverrides.isNotEmpty)
       'visibilityOverrides': visibilityOverrides,
     if (textOverridesMm.isNotEmpty) 'textOverridesMm': textOverridesMm,
+    if (textOverridesMm.isNotEmpty)
+      'textReferenceScale': ArchitectDrawingScale.layoutTextReferenceScale,
   };
   factory ArchitectDrawingPlacement.fromJson(Map j) {
     final rot = _number(j['rotation'], 0);
     final rawOrientation = j['orientation'] as String?;
     final textSizes = j['textOverridesMm'];
+    final scale = (j['scale'] as num?)?.toInt() ?? 100;
+    final storedScale = (j['textReferenceScale'] as num?)?.toInt() ?? scale;
+    final textScale = ArchitectDrawingScale(
+      storedScale > 0
+          ? storedScale
+          : ArchitectDrawingScale.layoutTextReferenceScale,
+    );
     final orientation = rawOrientation != null
         ? ArchitectPlacementOrientation.values
             .where((e) => e.name == rawOrientation)
@@ -352,7 +387,7 @@ class ArchitectDrawingPlacement {
       number: j['number'] as String? ?? '1',
       frame: _rect(j['frame']),
       anchor: _point(j['anchor']),
-      scale: (j['scale'] as num?)?.toInt() ?? 100,
+      scale: scale,
       rotation: rot,
       orientation: orientation,
       locked: j['locked'] == true,
@@ -366,8 +401,10 @@ class ArchitectDrawingPlacement {
           ? Map.unmodifiable({
               for (final role in ArchitectAnnotationRole.editableRoles)
                 if (textSizes[role.name] case final num value
-                    when value.isFinite && value >= 0.5 && value <= 20)
-                  role.name: value.toDouble(),
+                    when value.isFinite && value > 0)
+                  role.name: textScale._legacyTextAtReferenceScale(
+                    value.toDouble(),
+                  ),
             })
           : const {},
     );
@@ -561,6 +598,10 @@ class ArchitectDocument {
   final List<ArchitectSheet> sheets;
   final List<ArchitectSheetTemplate> templates;
   final ArchitectProjectDossier dossier;
+
+  /// Last confirmed roof edge displacement magnitude, in model metres.
+  final double? roofEdgeOffsetMeters;
+
   const ArchitectDocument({
     this.viewScales = const {},
     this.profileMm = const {},
@@ -569,6 +610,7 @@ class ArchitectDocument {
     this.sheets = const [],
     this.templates = const [ArchitectSheetTemplate.standard],
     this.dossier = const ArchitectProjectDossier(),
+    this.roofEdgeOffsetMeters,
   });
   ArchitectDocument copyWith({
     Map<String, int>? viewScales,
@@ -578,6 +620,7 @@ class ArchitectDocument {
     List<ArchitectSheet>? sheets,
     List<ArchitectSheetTemplate>? templates,
     ArchitectProjectDossier? dossier,
+    double? roofEdgeOffsetMeters,
   }) => ArchitectDocument(
     viewScales: viewScales ?? this.viewScales,
     profileMm: profileMm ?? this.profileMm,
@@ -586,31 +629,13 @@ class ArchitectDocument {
     sheets: sheets ?? this.sheets,
     templates: templates ?? this.templates,
     dossier: dossier ?? this.dossier,
+    roofEdgeOffsetMeters: roofEdgeOffsetMeters ?? this.roofEdgeOffsetMeters,
   );
 
-  static final _placedScales = Expando<Map<String, int>>();
-
-  /// An explicitly selected source scale controls the workspace. An unscaled
-  /// source inherits its first placement in sheet order, if any.
+  /// Workspace views use their saved scale or the project fallback.
+  /// Sheet placements pass their own denominator to publication separately.
   int annotationScaleFor(String viewKey, int fallback) =>
-      viewScales[viewKey] ??
-      (_placedScales[this] ??= _indexPlacedScales())[viewKey] ??
-      fallback;
-
-  Map<String, int> _indexPlacedScales() {
-    final sourceKeys = {
-      for (final drawing in drawings) drawing.id: drawing.sourceKey,
-    };
-    final scales = <String, int>{};
-    for (final sheet in sheets) {
-      for (final placement in sheet.placements) {
-        final key = sourceKeys[placement.drawingId];
-        if (key == null || placement.scale <= 0) continue;
-        scales.putIfAbsent(key, () => placement.scale);
-      }
-    }
-    return scales;
-  }
+      viewScales[viewKey] ?? fallback;
 
   static final _commonProfiles = Expando<Map<String, double>>();
   static final _commonOverrides = Expando<Map<String, double>>();
@@ -639,12 +664,17 @@ class ArchitectDocument {
       final scale = int.tryParse(elementOverrides ? parts.last : parts.first);
       if (scale == null || scale <= 0) continue;
       final key = elementOverrides ? parts.take(3).join('/') : parts.last;
-      // Prefer 1:100. For equal distances choose the larger drawing scale.
-      final rank = (scale - 100).abs() * 2 + (scale > 100 ? 1 : 0);
+      const reference = ArchitectDrawingScale.layoutTextReferenceScale;
+      // Prefer the saved reference scale and preserve the legacy fallback.
+      final rank = scale == reference
+          ? -1
+          : (scale - 100).abs() * 2 + (scale > 100 ? 1 : 0);
       final previous = legacyRanks[key];
       if (!result.containsKey(key) ||
           (previous != null && rank < previous)) {
-        result[key] = entry.value;
+        result[key] = ArchitectDrawingScale(
+          scale,
+        )._legacyTextAtReferenceScale(entry.value);
         legacyRanks[key] = rank;
       }
     }
@@ -671,8 +701,11 @@ class ArchitectDocument {
     int scale, {
     Map<String, double> placementMm = const {},
   }) {
+    final denominator =
+        scale > 0 ? scale : ArchitectDrawingScale.layoutTextReferenceScale;
+    final drawingScale = ArchitectDrawingScale(denominator);
     final placed = placementMm[role.name];
-    if (placed != null) return placed;
+    if (placed != null) return drawingScale.textOnPaper(placed);
     final legacyRole = switch (role) {
       ArchitectAnnotationRole.leaderNote ||
       ArchitectAnnotationRole.projectLevel => ArchitectAnnotationRole.ordinary,
@@ -688,7 +721,7 @@ class ArchitectDocument {
             ? null
             : overrides['$view/$element/${legacyRole.name}']) ??
         profiles[role.name];
-    if (specific != null) return specific;
+    if (specific != null) return drawingScale.textOnPaper(specific);
     // Older room stamps used the room-name size for their area as well.
     if (role == ArchitectAnnotationRole.area) {
       return textMm(
@@ -712,9 +745,9 @@ class ArchitectDocument {
     if (role == ArchitectAnnotationRole.axis ||
         role == ArchitectAnnotationRole.section) {
       final legacy = overrides['$view/$element/symbol'] ?? profiles['symbol'];
-      if (legacy != null) return legacy;
+      if (legacy != null) return drawingScale.textOnPaper(legacy);
     }
-    return ArchitectDrawingScale.defaultMmFor(role, scale);
+    return ArchitectDrawingScale.defaultMmFor(role, denominator);
   }
 
   Map<String, dynamic> toJson() => {
@@ -726,6 +759,8 @@ class ArchitectDocument {
     'sheets': sheets.map((e) => e.toJson()).toList(),
     'templates': templates.map((e) => e.toJson()).toList(),
     if (!dossier.isEmpty) 'dossier': dossier.toJson(),
+    if (roofEdgeOffsetMeters != null)
+      'roofEdgeOffsetMeters': roofEdgeOffsetMeters,
   };
   factory ArchitectDocument.fromProjectJson(Map json) {
     if (json['document'] is Map) {
@@ -757,6 +792,10 @@ class ArchitectDocument {
   }
   factory ArchitectDocument.fromJson(Map j) => ArchitectDocument(
     dossier: ArchitectProjectDossier.fromJson(j['dossier']),
+    roofEdgeOffsetMeters: switch (j['roofEdgeOffsetMeters']) {
+      final num value when value.isFinite && value > 0 => value.toDouble(),
+      _ => null,
+    },
     viewScales: (j['viewScales'] as Map? ?? {}).map(
       (k, v) => MapEntry(k as String, (v as num).toInt()),
     ),

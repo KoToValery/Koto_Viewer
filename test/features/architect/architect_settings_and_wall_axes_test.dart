@@ -228,6 +228,18 @@ void main() {
       'below',
       'above',
     ]);
+    expect(
+      ArchitectGhostStoreyPainter.neighbors(project, aboveOnly: true)
+          .map((s) => s.id),
+      ['above'],
+    );
+    expect(
+      ArchitectGhostStoreyPainter.neighbors(
+        project.copyWith(activeStoreyId: 'far'),
+        aboveOnly: true,
+      ),
+      isEmpty,
+    );
   });
 
   for (final language in ['en', 'bg']) {
@@ -343,6 +355,13 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('1:50').last);
         await tester.pumpAndSettle();
+        final ghostAboveOnly = find.byKey(
+          const ValueKey('architect-settings-ghost-above-only'),
+        );
+        await tester.ensureVisible(ghostAboveOnly);
+        expect(find.text(l.architectGhostStoreyAboveOnly), findsOneWidget);
+        await tester.tap(ghostAboveOnly);
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.byKey(const ValueKey('architect-settings-grid')));
         await tester.tap(find.byKey(const ValueKey('architect-settings-grid')));
         await tester.pump();
@@ -358,6 +377,16 @@ void main() {
         expect(workspace.overlay(tester).paintGrid, isFalse);
         final preferences = await SharedPreferences.getInstance();
         expect(preferences.getBool('architect_ghost_storeys'), isTrue);
+        expect(preferences.getBool('architect_ghost_storey_above_only'), isTrue);
+        expect(
+          tester
+              .widgetList<CustomPaint>(find.byType(CustomPaint))
+              .map((w) => w.painter)
+              .whereType<ArchitectGhostStoreyPainter>()
+              .single
+              .aboveOnly,
+          isTrue,
+        );
         expect(preferences.getBool('architect_drawing_grid'), isFalse);
         await editing.selectTool(tester, 'wall');
         // A ghost is view-only: clicking its footprint still starts on this empty floor.

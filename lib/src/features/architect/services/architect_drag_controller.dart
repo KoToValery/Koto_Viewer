@@ -8,6 +8,7 @@ import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../../dxf_viewer/models/dxf_models.dart';
 import '../../dxf_viewer/rendering/dxf_snap_helper.dart';
 import '../models/architect_project.dart';
+import '../models/architect_elevation.dart';
 import '../rendering/architect_snap_helper.dart';
 
 /// Phase of the interactive 2-point snap Drag workflow.
@@ -273,6 +274,16 @@ class ArchitectDragController extends ChangeNotifier {
     required double scale,
   }) {
     final tolerance = (22.0 / math.max(scale, 1e-4)).clamp(0.08, 0.60);
+    final north = project.northSymbol;
+    if (_elementIds.contains(ArchitectNorthSymbol.id) &&
+        north != null &&
+        (north.position - rawModelPoint).distance <= tolerance) {
+      _currentPointModel = north.position;
+      _currentSnapLabel = 'Center';
+      _isSnapped = true;
+      _magneticGuides = const [];
+      return;
+    }
 
     // Prefer features of the selected elements before other drawing geometry.
     if (_elementIds.isNotEmpty) {

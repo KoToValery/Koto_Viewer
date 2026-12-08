@@ -58,8 +58,6 @@ void main() {
             ArchitectAnnotationRole.axis,
             denominator,
           );
-          final uncapped = !publication &&
-              zoom <= (5.5 * 1000 / denominator) - 1e-6;
           ArchitectTextScope(
             document,
             'plan:s',
@@ -78,38 +76,22 @@ void main() {
               .toList();
           expect(labels, hasLength(2));
           expect(labels.every((t) => t.sources.contains('axis')), isTrue);
-          if (publication || uncapped) {
-            expect(
-              ArchitectDrawingScale(
-                    denominator,
-                  ).modelToPaper(labels.first.size / zoom) *
-                  ArchitectDrawingScale.fontCapRatio,
-              closeTo(capMm, 1e-8),
-            );
-          } else {
-            expect(
-              labels.first.size,
-              lessThanOrEqualTo(capMm * 5.5 / ArchitectDrawingScale.fontCapRatio + 1e-8),
-            );
-          }
+          expect(
+            ArchitectDrawingScale(
+                  denominator,
+                ).modelToPaper(labels.first.size / zoom) *
+                ArchitectDrawingScale.fontCapRatio,
+            closeTo(capMm, 1e-8),
+          );
           if (publication) {
             pubWidths.add(labels.first.bounds.width / zoom);
           }
-          final maxBubbleWidth =
-              ArchitectDrawingScale(denominator).paperToModel(capMm) /
-              11 *
-              24 *
-              zoom;
-          final minTightDiameter = labels.first.bounds.width;
+          final bubbles = canvas.operations.whereType<ArchitectVectorPath>()
+              .where((path) => path.circle != null && !path.fill);
+          expect(bubbles, hasLength(2));
           expect(
-            canvas.operations.whereType<ArchitectVectorPath>().any(
-              (p) =>
-                  p.fill &&
-                  (p.bounds.width - p.bounds.height).abs() < 1e-3 &&
-                  p.bounds.width >= minTightDiameter - 1e-3 &&
-                  p.bounds.width < maxBubbleWidth,
-            ),
-            isTrue,
+            bubbles.first.circle!.$2 * 2,
+            greaterThan(labels.first.bounds.width),
           );
         }
       }
@@ -147,7 +129,7 @@ void main() {
       widths.add(label.bounds.width);
       expect(
         label.size / zoom * 20 * ArchitectDrawingScale.fontCapRatio,
-        closeTo(1.9, 1e-8),
+        closeTo(3, 1e-8),
       );
     }
     expect(widths[1] / widths[0], closeTo(4, 1e-5));

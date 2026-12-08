@@ -5405,6 +5405,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectGhostStoreys => 'Ghost storeys';
 
   @override
+  String get architectGhostStoreyAboveOnly => 'Storey above only';
+
+  @override
   String get architectUpperOverhangs => 'Upper floor erkers & balconies';
 
   @override
@@ -6487,6 +6490,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectNorthSymbolLetter => 'N';
+
+  @override
+  String get architectNorthTemplate => 'Template';
+
+  @override
+  String get architectNorthCompass => 'Compass';
+
+  @override
+  String get architectNorthArrow => 'Arrow';
+
+  @override
+  String get architectNorthDiamond => 'Diamond';
 
   @override
   String get architectFacadeNorth => 'North';
@@ -7823,7 +7838,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectSheetPlacementTextHint =>
-      'Set text heights in millimetres on paper for this drawing. Reset a size to use the project profile.';
+      'Sizes are in millimetres at 1:50 and scale with the drawing. Reset a size to use the project profile.';
 
   @override
   String get architectSheetProject => 'Project';
@@ -7930,10 +7945,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectSettingsTabGeneral => 'General';
 
   @override
-  String get architectSettingsTabFonts => 'Layout fonts';
+  String get architectSettingsTabFonts => 'Text at 1:50';
 
   @override
-  String get architectLayoutFonts => 'Layout font sizes';
+  String get architectLayoutFonts => 'Text sizes at 1:50';
 
   @override
   String get architectLayoutFontsResetScale => 'Reset scale';

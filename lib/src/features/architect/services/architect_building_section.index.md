@@ -19,6 +19,7 @@
 | `_appendLandscapeCutRegions` | Uses resolved pathway landings and vertical riser breaks from `ArchitectPathwayGeometry.buildSectionPaths`. |
 | `[TAG:SECTION_PAD_PROFILES]` | Open paths for exposed flat pad spans, keyed by terrain boundary ID. Station offsets and view reflection match the drawn terrain. The projection editor uses these paths for selection and elevation edits. |
 | Roof framing | `ArchitectRoofFraming` builds hip and valley timber and paired rafter layouts. `[TAG:ROOF_FRAMING_SECTIONS]` in `architect_roof_geometry.dart` slices the same solids that `[TAG:ROOF_DIAGONAL_TIMBER]` in `architect_3d_builder.dart` renders. |
+| Ridge ends | `[TAG:ROOF_RIDGE_END_SECTIONS]` supplies general-section profiles and local projection exclusions. `forView` reflects the exclusions and the stepped builders shift them before `[TAG:SECTION_PLOT_STYLE]` clips the projected strokes. |
 | `cutMasks` in `ArchitectBuildingSection.build` | Triangulates cut contours for projection occlusion. Roof masks preserve the short end edges of thin layers. |
 | `[TAG:SPANDREL_INFILL]` | Continuous drop beams, RC lintels, and aerated concrete infill |
 | `[TAG:TIE_BEAMS]` | Intermediate RC tie beams on tall masonry walls |

@@ -303,6 +303,106 @@ void main() {
     }
   });
 
+  test('General sections simplify only localized cuts at ridge ends', () {
+    final project = automaticHipProject(7);
+    final floor = project.activeStorey;
+    for (final (x, hasRidge, simplify) in [
+      (2.99, false, true),
+      (3.0, true, true),
+      (2.5, false, false),
+    ]) {
+      final cut = ArchitectSection(
+        id: 'ridge-end',
+        start: Offset(x, -1),
+        end: Offset(x, 7),
+      );
+      final detail = ArchitectRoofGeometry.buildSectionSlices(
+        storey: floor,
+        sectionLine: cut,
+        project: project,
+      );
+      final general = ArchitectRoofGeometry.buildSectionSlices(
+        storey: floor,
+        sectionLine: cut,
+        project: project,
+        simplifyRidgeEnds: true,
+      );
+      Iterable<ArchitectRoofSectionMember> members(
+        List<ArchitectRoofSectionSlice> slices,
+        ArchitectRoofMemberKind kind,
+      ) => slices.expand((s) => s.members).where((m) => m.kind == kind);
+
+      expect(
+        members(detail, ArchitectRoofMemberKind.diagonalRafter),
+        hasLength(2),
+      );
+      expect(
+        members(general, ArchitectRoofMemberKind.diagonalRafter),
+        hasLength(simplify ? 0 : 2),
+      );
+      final ridge = members(detail, ArchitectRoofMemberKind.ridgePurlin);
+      expect(ridge, hasLength(hasRidge ? 1 : 0));
+      expect(
+        members(
+          general,
+          ArchitectRoofMemberKind.ridgePurlin,
+        ).map((m) => m.path.getBounds()),
+        ridge.map((m) => m.path.getBounds()),
+      );
+      expect(general, hasLength(detail.length));
+      for (final (i, slice) in general.indexed) {
+        expect(
+          sectionArea(
+            Path.combine(
+              PathOperation.xor,
+              slice.envelopePath,
+              detail[i].envelopePath,
+            ),
+          ),
+          lessThan(1e-7),
+        );
+      }
+      final section = ArchitectBuildingSection.build(project, cut);
+      expect(section.ridgeEndProjectionExclusions.isNotEmpty, simplify);
+    }
+  });
+
+  test(
+    'Stepped longitudinal sections align the ridge end exclusions',
+    () async {
+      final project = automaticHipProject(7);
+      const cut = ArchitectSection(
+        id: 'longitudinal',
+        start: Offset(-1, 3),
+        end: Offset(8, 3),
+        steps: [Offset(2, .02)],
+      );
+      final synchronous = ArchitectBuildingSection.build(project, cut);
+      final asynchronous = await ArchitectBuildingSection.buildAsync(
+        project,
+        cut,
+      );
+      final exclusions = synchronous.ridgeEndProjectionExclusions;
+      expect(exclusions, isNotEmpty);
+      expect(asynchronous.ridgeEndProjectionExclusions, exclusions);
+      for (final station in [4.0, 5.0]) {
+        expect(
+          exclusions.any((r) => (r.center.dx - station).abs() < 1e-5),
+          isTrue,
+        );
+      }
+      expect(
+        synchronous
+            .forView(cut)
+            .ridgeEndProjectionExclusions
+            .map((r) => r.center.dx),
+        orderedEquals(
+          exclusions.map((r) => closeTo(cut.length - r.center.dx, 1e-5)),
+        ),
+      );
+    },
+  );
+
   test('Reference roof sections cut the hips without double material', () {
     final project = attachedDrainageProject();
     final floor = project.roofStorey!;

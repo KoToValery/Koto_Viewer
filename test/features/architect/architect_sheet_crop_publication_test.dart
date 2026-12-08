@@ -372,7 +372,7 @@ void main() {
   );
 
   test(
-    'visibility cache is canonical and custom scales retain paper text sizes',
+    'visibility cache is canonical and custom scales preserve text proportions',
     () {
       final project = _project();
       final first = ArchitectDrawingPublisher.build(
@@ -393,7 +393,7 @@ void main() {
       ArchitectVectorText text(ArchitectVectorScene scene) => scene.operations
           .whereType<ArchitectVectorText>()
           .firstWhere((op) => op.sources.contains('annotation'));
-      expect(text(at75).size, closeTo(text(at100).size, 1e-8));
+      expect(text(at75).size, closeTo(text(at100).size * 100 / 75, 1e-8));
       expect(at75.denominator, 75);
     },
   );

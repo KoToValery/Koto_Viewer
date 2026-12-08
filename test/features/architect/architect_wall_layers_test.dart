@@ -74,6 +74,17 @@ void main() {
     ]) {
       expectNoOverlap(region);
     }
+    final projected = ArchitectWallLayers.forProject(
+      p.updateActiveStorey(
+        p.activeStorey.copyWith(
+          walls: [
+            wall.copyWith(cutDisplayMode: ArchitectCutDisplayMode.projected),
+          ],
+        ),
+      ),
+    );
+    expect(projected.uncutBody.computeMetrics(), isNotEmpty);
+    expectNoOverlap(projected.uncutBody);
     final l10n = lookupAppLocalizations(const Locale('bg'));
     final model = ArchitectVectorCanvas();
     Architect2dPainter(
@@ -95,6 +106,10 @@ void main() {
       (model.operations, 1.0),
       (published.operations, 10.0),
     ]) {
+      expect(
+        operations.whereType<ArchitectVectorPath>().where((op) => op.knockout),
+        isEmpty,
+      );
       final hatches = operations.where((op) => op.role == 'wallHatch');
       expect(hatches, isNotEmpty);
       for (final op in hatches) {

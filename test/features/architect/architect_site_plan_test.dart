@@ -654,7 +654,7 @@ void main() {
         expect(label.rotation, closeTo(-math.pi / 6, 1e-6));
         expect(
           label.size * ArchitectDrawingScale.fontCapRatio,
-          closeTo(1.1, 1e-6),
+          closeTo(.75, 1e-6),
         );
         expect(label.text, isNot(contains('[M]')));
       }
@@ -669,7 +669,7 @@ void main() {
       }
       expect(
         ofRole('projectLevel').single.size * ArchitectDrawingScale.fontCapRatio,
-        closeTo(1.35, 1e-6),
+        closeTo(.75, 1e-6),
       );
       final filtered = ArchitectSheetComposer.placementContent(
         withDrawing,

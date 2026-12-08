@@ -5,6 +5,7 @@ import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../models/architect_section.dart';
 import '../models/architect_elevation.dart';
 import '../models/architect_project.dart';
+import '../rendering/architect_elevation_markers.dart';
 import '../services/architect_command_controller.dart';
 import '../services/architect_view_placement.dart';
 import '../services/architect_workspace_view_controller.dart';
@@ -55,6 +56,8 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
       Offset(p.dx * (second! - first!).distance / _originalLength, p.dy),
   ];
   ArchitectProject get project => widget.controller.project;
+  bool get isSection => widget.type == ArchitectWorkspaceView.section;
+  double get snapTolerance => 10 / widget.scale;
   ArchitectSection? get section =>
       project.sections.where((s) => s.id == widget.id).firstOrNull;
   ArchitectElevation? get elevation =>
@@ -162,11 +165,18 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
 
   void moveHandle(Offset screen) {
     final p = widget.toModel(screen);
+    Offset snap(Offset point, Offset anchor) => isSection
+        ? ArchitectViewPlacement.snapRidge(
+            project, point, snapTolerance, anchor: anchor,
+          )?.point ?? point
+        : point;
     setState(() {
-      if (_handle == 0 && (p - second!).distance >= .1) {
-        first = p;
-      } else if (_handle == 1 && (p - first!).distance >= .1) {
-        second = p - direction * (_steps.lastOrNull?.dy ?? 0);
+      if (_handle == 0) {
+        final next = snap(p, second!);
+        if ((next - second!).distance >= .1) first = next;
+      } else if (_handle == 1) {
+        final next = snap(p - direction * (_steps.lastOrNull?.dy ?? 0), first!);
+        if ((next - first!).distance >= .1) second = next;
       } else if (_depth != null && _handle == 2) {
         final delta = p - first!;
         final value = delta.dx * direction.dx + delta.dy * direction.dy;
@@ -205,13 +215,16 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
         () => first = ArchitectViewPlacement.snapStart(
           project,
           raw,
-          10 / widget.scale,
+          snapTolerance,
+          followRidge: isSection,
         ),
       );
       return;
     }
     if (second == null) {
-      final end = ArchitectViewPlacement.snapEnd(project, first!, raw);
+      final end = ArchitectViewPlacement.snapEnd(
+        project, first!, raw, ridgeTolerance: isSection ? snapTolerance : null,
+      );
       if ((end - first!).distance < .01) return;
       setState(() => second = end);
       return;
@@ -302,8 +315,14 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
       children: [
         Positioned.fill(
           child: MouseRegion(
-            onHover: (e) =>
-                setState(() => pointer = widget.toModel(e.localPosition)),
+            onHover: (e) {
+              final raw = widget.toModel(e.localPosition);
+              setState(() => pointer = isSection && first != null && second == null
+                  ? ArchitectViewPlacement.snapEnd(
+                      project, first!, raw, ridgeTolerance: snapTolerance,
+                    )
+                  : raw);
+            },
             child: Listener(
               onPointerDown: (e) => _pointerDown = e.localPosition,
               child: GestureDetector(
@@ -362,6 +381,7 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
                     widget.toScreen,
                     direction,
                     widget.mode,
+                    isSection,
                     widget.mode == 'edit'
                         ? editSteps
                         : widget.mode == 'step' || widget.mode == 'depth'
@@ -493,6 +513,7 @@ class _MarkerPainter extends CustomPainter {
   final Offset Function(Offset) screen;
   final Offset direction;
   final String mode;
+  final bool isSection;
   final List<Offset> steps;
   final double? depth;
   _MarkerPainter(
@@ -502,6 +523,7 @@ class _MarkerPainter extends CustomPainter {
     this.screen,
     this.direction,
     this.mode,
+    this.isSection,
     this.steps,
     this.depth,
   );
@@ -536,7 +558,11 @@ class _MarkerPainter extends CustomPainter {
       canvas.drawCircle(a, 5, paint);
       canvas.drawCircle(b, 5, paint);
     }
-    canvas.drawPath(path, paint);
+    if (isSection) {
+      drawArchitectSectionLine(canvas, path, 1, paint.color);
+    } else {
+      canvas.drawPath(path, paint);
+    }
     final d =
         second != null && pointer != null && mode != 'step' && mode != 'edit'
         ? ArchitectViewPlacement.resolve(first!, second!, pointer!)?.depth

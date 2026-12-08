@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_project.dart';
 import '../models/architect_wall.dart';
+import '../rendering/architect_snap_geometry.dart';
 
 double _dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
 
@@ -60,11 +62,52 @@ class ArchitectViewPlacement {
     ],
   ];
 
+  /// Follow the ridge through the first pick, including along its extension.
+  static ({Offset point, (Offset, Offset) ridge})? snapRidge(
+    ArchitectProject project,
+    Offset point,
+    double tolerance, {
+    Offset? anchor,
+  }) {
+    ({Offset point, (Offset, Offset) ridge})? best;
+    var distance = tolerance;
+    var priority = -1;
+    for (final ridge in ArchitectSnapGeometry.of(project).roofRidges) {
+      final (a, b) = ridge;
+      final span = b - a;
+      if (span.distanceSquared < 1e-8) continue;
+      final alongSameRidge = anchor != null &&
+          (BimLineGeometry.closest(anchor, a, b) - anchor).distance < .001;
+      final projected = alongSameRidge
+          ? a + span * (_dot(point - a, span) / span.distanceSquared)
+          : BimLineGeometry.closest(point, a, b);
+      final endpoint = (point - a).distanceSquared <= (point - b).distanceSquared
+          ? a
+          : b;
+      final atEndpoint = (point - endpoint).distance < tolerance;
+      final candidate = atEndpoint ? endpoint : projected;
+      final gap = (candidate - point).distance;
+      final rank = (alongSameRidge ? 2 : 0) + (atEndpoint ? 1 : 0);
+      if (gap < tolerance &&
+          (rank > priority || (rank == priority && gap < distance))) {
+        distance = gap;
+        best = (point: candidate, ridge: ridge);
+        priority = rank;
+      }
+    }
+    return best;
+  }
+
   static Offset snapStart(
     ArchitectProject project,
     Offset point,
-    double tolerance,
-  ) {
+    double tolerance, {
+    bool followRidge = false,
+  }) {
+    if (followRidge) {
+      final snap = snapRidge(project, point, tolerance);
+      if (snap != null) return snap.point;
+    }
     Offset result = point;
     var best = tolerance;
     for (final anchor in anchors(project)) {
@@ -77,7 +120,16 @@ class ArchitectViewPlacement {
     return result;
   }
 
-  static Offset snapEnd(ArchitectProject project, Offset start, Offset point) {
+  static Offset snapEnd(
+    ArchitectProject project,
+    Offset start,
+    Offset point, {
+    double? ridgeTolerance,
+  }) {
+    if (ridgeTolerance != null) {
+      final snap = snapRidge(project, point, ridgeTolerance, anchor: start);
+      if (snap != null) return snap.point;
+    }
     final delta = point - start;
     if (delta.distance < .01) return point;
     final candidates = <Offset>[
@@ -112,8 +164,9 @@ class ArchitectViewPlacement {
     Rect bounds,
     Offset start,
     Offset? end,
-    Offset? pointer,
-  ) {
+    Offset? pointer, {
+    double? ridgeTolerance,
+  }) {
     final walls = project.storeys
         .expand((s) => s.walls)
         .where((w) => w.length > .01)
@@ -130,7 +183,7 @@ class ArchitectViewPlacement {
         end ??
         (pointer == null
             ? start + axis * math.max(bounds.width, bounds.height) * .65
-            : snapEnd(project, start, pointer));
+            : snapEnd(project, start, pointer, ridgeTolerance: ridgeTolerance));
     if ((candidate - start).distance < .01) {
       candidate = start + axis * math.max(bounds.width, bounds.height) * .65;
     }

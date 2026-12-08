@@ -139,23 +139,19 @@ void main() {
         );
       }
 
-      final masks = scene.operations
+      final openingMasks = scene.operations
           .whereType<ArchitectVectorPath>()
-          .where((op) => op.knockout)
-          .toList();
-      final doorMask = masks.singleWhere((op) => op.sources.contains('door'));
-      final windowMask = masks.singleWhere((op) => op.sources.contains('w2'));
-      expect(doorMask.color, Colors.white);
-      expect(windowMask.color, Colors.white);
+          .where(
+            (op) =>
+                op.knockout &&
+                op.sources.any({'door', 'window', 'w1', 'w2'}.contains),
+          );
+      expect(openingMasks, isEmpty);
       final hatch = scene.operations
           .whereType<ArchitectVectorPath>()
           .firstWhere((op) => op.sources.contains('hatch-under-window'));
       expect(
-        scene.operations.indexOf(hatch),
-        lessThan(scene.operations.indexOf(windowMask)),
-      );
-      expect(
-        windowMask.path.contains(
+        hatch.clip!.contains(
           Offset(30 + windowCenter.dx * 10, 30 + windowCenter.dy * 10),
         ),
         isTrue,

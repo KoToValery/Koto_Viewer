@@ -8,6 +8,7 @@ import 'package:kotoview/src/features/architect/models/architect_slab_assembly.d
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_canvas_palette.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_path_solid.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_roof_painter_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_snap_geometry.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
@@ -856,7 +857,10 @@ void main() {
       expect(facade.path.getBounds().bottom, closeTo(.245, 1e-5));
       expect(facade.path.getBounds().top, greaterThanOrEqualTo(.125 - 1e-5));
       expect(facade.width, lessThan(core.width));
-      expect(facade.path.computeMetrics().length, greaterThan(1));
+      expect(
+        facade.path.computeMetrics().fold(0.0, (sum, metric) => sum + metric.length),
+        closeTo(6.24, 1e-5),
+      );
 
       final plain = floor.copyWith(
         walls: [wall.copyWith(thickness: .25, insulationThicknessOverride: 0)],
@@ -885,6 +889,70 @@ void main() {
         paper.singleWhere((op) => op.role == 'roofFacadeOutline').width,
         closeTo(.13, 1e-6),
       );
+    });
+
+    test('Roof wall core closes inset reference corners at A1 and B3', () {
+      const references = [
+        (Offset(.12, .12), Offset(3, .12)),
+        (Offset(2.88, 0), Offset(2.88, 3)),
+        (Offset(3, 3.12), Offset(6, 3.12)),
+        (Offset(5.88, 3), Offset(5.88, 6)),
+        (Offset(6, 5.88), Offset(0, 5.88)),
+        (Offset(.12, 6), Offset(.12, .12)),
+      ];
+      final project = ArchitectProject(
+        id: 'roof-corners',
+        name: 'Roof corners',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        activeStoreyId: 'roof',
+        storeys: [
+          ArchitectStorey(
+            id: 'floor',
+            name: 'Ground',
+            walls: [
+              for (final (index, (start, end)) in references.indexed)
+                ArchitectWall(
+                  id: 'wall-$index',
+                  startPoint: start,
+                  endPoint: end,
+                  referenceLine: WallReferenceLine.inner,
+                  exteriorSide: WallExteriorSide.right,
+                  thickness: .37,
+                  insulationThicknessOverride: .12,
+                ),
+            ],
+          ),
+          const ArchitectStorey(id: 'empty', name: 'Empty', elevation: 3),
+          const ArchitectStorey(
+            id: 'roof',
+            name: 'Roof',
+            elevation: 6,
+            isRoof: true,
+          ),
+        ],
+      );
+      final scene = ArchitectDrawingPublisher.build(
+        project,
+        const ArchitectSavedDrawing(
+          id: 'roof-plan',
+          sourceId: 'roof',
+          kind: ArchitectDrawingKind.plan,
+        ),
+        100,
+        lookupAppLocalizations(const Locale('en')),
+      );
+      final core = scene.operations
+          .whereType<ArchitectVectorPath>()
+          .singleWhere((op) => op.role == 'roofSupportCore');
+      final perimeter = ArchitectPathSolid.contours(core.path).single;
+      for (final corner in const [Offset(-1.3, -1.3), Offset(61.3, 28.7)]) {
+        expect(
+          perimeter.any((point) => (point - corner).distance < .001),
+          isTrue,
+          reason: '$corner is a joined exterior corner on the sheet',
+        );
+      }
     });
 
     test('drawSupportingWallUnderlay runs cleanly and lower-level roofs render with elevation badge', () {

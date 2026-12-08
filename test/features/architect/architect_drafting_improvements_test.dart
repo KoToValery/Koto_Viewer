@@ -393,7 +393,7 @@ void main() {
           ArchitectAnnotationRole.ordinary,
           100,
         ),
-        3.5,
+        1.25,
       );
       expect(
         copied.document.textMm(
@@ -402,7 +402,7 @@ void main() {
           ArchitectAnnotationRole.ordinary,
           50,
         ),
-        3.5,
+        2.5,
       );
       expect(
         ArchitectProject.fromJson(

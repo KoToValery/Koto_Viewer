@@ -37,6 +37,9 @@
 when the caller does not supply `drawingViewKey`. Floor, roof and Site Plan
 rendering use their `plan:` keys.
 
+`_drawActiveDrafting` uses `drawArchitectSectionLine` for the section
+preview. The saved plan markers and the direction picker share that style.
+
 The Site Plan model pass gives `ArchitectSiteParcelPainter` the same
 ground-floor perimeter used by `drawBuildingSiteUnderlay`. Its boundary,
 area, trimmed dashed offsets and clearance dimensions use the shared
@@ -57,7 +60,7 @@ clearance dimensions while retaining parcel and setback lines.
 | `_drawNewPointPreview`, `_drawPolygonEditing`, `_drawZones` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Polygon edit handles and zone fills. Selected stair grips use the visible pathway network. |
 | `_drawZoneSchedule`, `_drawZoneDrafting`, `_drawZoneExtrudePreview` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Zone schedule table and zone drafting previews |
 | `_drawDraftingGrid`, `_drawGridAxes` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Background drafting grid and axis lines/bubbles |
-| `_drawWalls`, `_drawWallLayers` | `[TAG:ARCH_PAINTER_DRAW_WALLS]` | Wall geometry and material hatches. Fenestration painters mask straight openings. Publication masks curved and special walls through the wall's own opening cutout before adding the symbols. |
+| `_drawWalls`, `_drawWallLayers` | `[TAG:ARCH_PAINTER_DRAW_WALLS]` | `ArchitectWallLayers.forProject` subtracts door and window openings from wall contours and material hatches before the fenestration painters add the symbols. The workspace and publisher share these cut layers. |
 | `_drawActiveDrafting`, `_drawDraftMarker`, `_drawDashedLine` | `[TAG:ARCH_PAINTER_DRAW_ACTIVE]` | Active tool rubber-bands, snap markers, and previews |
 | `shouldRepaint` | `[TAG:ARCH_PAINTER_SHOULD_REPAINT]` | Repaint diffing across all painter inputs |
 

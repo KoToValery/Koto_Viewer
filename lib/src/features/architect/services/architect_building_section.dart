@@ -112,6 +112,7 @@ class ArchitectBuildingSection {
   final List<ArchitectSectionRegion> regions;
   final Rect bounds;
   final Map<String, Path> roofProfiles;
+  final List<Rect> ridgeEndProjectionExclusions;
   final bool viewCoordinates;
 
   /// Visible surfaces behind the cut, already masked by cut solids. These are
@@ -125,6 +126,7 @@ class ArchitectBuildingSection {
     this.regions,
     this.bounds, {
     this.roofProfiles = const {},
+    this.ridgeEndProjectionExclusions = const [],
     this.background,
     this.viewCoordinates = false,
     this.existingTerrainLine,
@@ -186,6 +188,9 @@ class ArchitectBuildingSection {
           ),
       ],
       box(bounds),
+      ridgeEndProjectionExclusions: ridgeEndProjectionExclusions
+          .map(box)
+          .toList(),
       viewCoordinates: true,
       roofProfiles: {
         for (final e in roofProfiles.entries) e.key: path(e.value),
@@ -351,6 +356,7 @@ class ArchitectBuildingSection {
       final proposedTerrainCombined = Path();
       final proposedHatchCombined = Path();
       final padProfiles = <String, Path>{};
+      final ridgeEndProjectionExclusions = <Rect>[];
       Rect? bounds;
       for (final s in cut.segments) {
         final depth = cut.viewDepth == null ? null : cut.viewDepth! - s.offset;
@@ -366,6 +372,9 @@ class ArchitectBuildingSection {
           ),
         );
         final shift = Offset(s.station, 0);
+        ridgeEndProjectionExclusions.addAll(
+          part.ridgeEndProjectionExclusions.map((rect) => rect.shift(shift)),
+        );
         if (part.existingTerrainLine != null) {
           existingTerrainCombined.addPath(part.existingTerrainLine!, shift);
         }
@@ -420,6 +429,7 @@ class ArchitectBuildingSection {
       return ArchitectBuildingSection(
         regions,
         box,
+        ridgeEndProjectionExclusions: ridgeEndProjectionExclusions,
         roofProfiles: {
           for (final e in profiles.entries)
             e.key: ArchitectMeshSection.unionPaths(e.value),
@@ -444,6 +454,7 @@ class ArchitectBuildingSection {
     final highPriorityCutouts = <Path>[];
     final roofWallCapCutouts = <Path>[];
     final roofProfiles = <String, Path>{};
+    final ridgeEndProjectionExclusions = <Rect>[];
     final cutOpeningIds = <String>{};
     final cutOpeningAperturePaths = <String, Path>{};
     final extraCutMaskPaths = <Path>[];
@@ -460,10 +471,12 @@ class ArchitectBuildingSection {
         storey: floor,
         sectionLine: cut,
         lowerStorey: lowerFloor,
+        simplifyRidgeEnds: true,
       );
       if (slices.isNotEmpty) {
         storeyRoofSlices[floor.id] = slices;
         for (final s in slices) {
+          ridgeEndProjectionExclusions.addAll(s.ridgeEndProjectionExclusions);
           highPriorityCutouts.add(s.envelopePath);
           final capTop = s.bottomProfile.isEmpty
               ? 1e4
@@ -1907,6 +1920,7 @@ class ArchitectBuildingSection {
         roofProfiles,
         cutOpeningAperturePaths,
         const ArchitectBuildingElevation([], Rect.zero),
+        ridgeEndProjectionExclusions: ridgeEndProjectionExclusions,
         existingTerrainLine: existingTerrainPath,
         proposedTerrainLine: proposedTerrainPath,
         proposedTerrainHatchBand: proposedHatchBand,
@@ -1937,6 +1951,7 @@ class ArchitectBuildingSection {
       roofProfiles,
       cutOpeningAperturePaths,
       projected,
+      ridgeEndProjectionExclusions: ridgeEndProjectionExclusions,
       existingTerrainLine: existingTerrainPath,
       proposedTerrainLine: proposedTerrainPath,
       proposedTerrainHatchBand: proposedHatchBand,
@@ -2108,6 +2123,7 @@ class ArchitectBuildingSection {
       final proposedTerrainCombined = Path();
       final proposedHatchCombined = Path();
       final padProfiles = <String, Path>{};
+      final ridgeEndProjectionExclusions = <Rect>[];
       Rect? bounds;
       for (final segment in cut.segments) {
         final depth = cut.viewDepth == null
@@ -2125,6 +2141,9 @@ class ArchitectBuildingSection {
           ),
         );
         final shift = Offset(segment.station, 0);
+        ridgeEndProjectionExclusions.addAll(
+          part.ridgeEndProjectionExclusions.map((rect) => rect.shift(shift)),
+        );
         if (part.existingTerrainLine != null) {
           existingTerrainCombined.addPath(part.existingTerrainLine!, shift);
         }
@@ -2178,6 +2197,7 @@ class ArchitectBuildingSection {
       return ArchitectBuildingSection(
         regions,
         box,
+        ridgeEndProjectionExclusions: ridgeEndProjectionExclusions,
         roofProfiles: {
           for (final e in profiles.entries)
             e.key: ArchitectMeshSection.unionPaths(e.value),
@@ -2237,6 +2257,7 @@ class ArchitectBuildingSection {
       partial.roofProfiles,
       request.apertures,
       projected,
+      ridgeEndProjectionExclusions: partial.ridgeEndProjectionExclusions,
       existingTerrainLine: partial.existingTerrainLine,
       proposedTerrainLine: partial.proposedTerrainLine,
       proposedTerrainHatchBand: partial.proposedTerrainHatchBand,
@@ -2250,6 +2271,7 @@ class ArchitectBuildingSection {
     Map<String, Path> roofProfiles,
     Map<String, Path> cutOpeningAperturePaths,
     ArchitectBuildingElevation projected, {
+    required List<Rect> ridgeEndProjectionExclusions,
     Path? existingTerrainLine,
     Path? proposedTerrainLine,
     Path? proposedTerrainHatchBand,
@@ -2311,6 +2333,7 @@ class ArchitectBuildingSection {
       regions,
       Rect.fromLTRB(0, vertical.top, cut.length, vertical.bottom),
       roofProfiles: roofProfiles,
+      ridgeEndProjectionExclusions: ridgeEndProjectionExclusions,
       background: background,
       existingTerrainLine: existingTerrainLine,
       proposedTerrainLine: proposedTerrainLine,

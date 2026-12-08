@@ -51,7 +51,12 @@ class ArchitectTypographyProfilePanel extends StatelessWidget {
 
   double _valueFor(ArchitectAnnotationRole role, Map<String, double> sizes) =>
       resolveMm?.call(role, sizes) ??
-      ArchitectDocument(profileMm: sizes).textMm('', '', role, 100);
+      ArchitectDocument(profileMm: sizes).textMm(
+        '',
+        '',
+        role,
+        ArchitectDrawingScale.layoutTextReferenceScale,
+      );
 
   bool _isCustom(ArchitectAnnotationRole role) =>
       _profile.containsKey(role.name);
@@ -315,7 +320,9 @@ Future<void> showArchitectAnnotationSettings(
           if (reset) {
             sizes.remove(key);
           } else {
-            sizes[key] = value!;
+            sizes[key] = ArchitectDrawingScale(
+              scale,
+            ).textAtReferenceScale(value!);
           }
           controller.commit(
             controller.project.copyWith(
