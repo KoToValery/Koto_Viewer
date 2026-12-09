@@ -721,7 +721,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         if (value.key == 'elevation' && e['leaderAnchor'] != null) {
           final marker = ArchitectElevationMarker.fromJson(e);
           e.addAll(marker.moveInProjection(
-            Offset(0, marker.elevation - value.value),
+            marker.elevation - value.value,
           ).toJson());
           continue;
         }

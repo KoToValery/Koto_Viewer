@@ -424,7 +424,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ARC_EXACT_PLACEMENT] Chord input, shaping, exact rise, commit
 //   ↳ [SUB]        [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment
 //   ↳ [SUB]        [TAG:POLYGON_ANGLE_LOCK] Temporary on-canvas contour angle constraint
-//   ↳ [SUB]        [TAG:PROJECTION_LEVEL] Placement and axis-constrained level movement
+//   ↳ [SUB]        [TAG:PROJECTION_LEVEL] Level placement and vertical movement
 //   ↳ [SUB]        [TAG:SLAB_DRAFT_CONTROLS] Manual slab defaults and contour actions
 //   ↳ [SUB]        [TAG:CEILING_GRID_ORIGIN] Suspended ceiling drafting and grid placement
 //   ↳ [SUB]        [TAG:STATE_LIFECYCLE] Lifecycle: initState & dispose
@@ -10301,27 +10301,29 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   Offset? _projectionLevelAnchor;
   bool _projectionLevelMoveDialog = false;
 
-  // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Placement and axis-constrained level movement ---
+  // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Level placement and vertical movement ---
   ArchitectElevationMarker? _projectionLevelFor(ArchitectProject project, String? id) {
     if (_commands.isPlan || id == null) return null;
     return project.activeStorey.elevationMarkers.where((m) => m.id == id).firstOrNull;
   }
 
-  Offset _levelAxisDelta(Offset delta) => delta.dx.abs() >= delta.dy.abs()
-      ? Offset(delta.dx, 0)
-      : Offset(0, delta.dy);
+  Offset _projectionLevelLabelPosition(Offset anchor, Offset rawModel) =>
+      Offset(
+        ArchitectSnapHelper.precision(_project).inputPoint(rawModel).dx,
+        anchor.dy,
+      );
 
   ArchitectProject _moveProjectionLevel(
     ArchitectProject source,
     ArchitectElevationMarker marker,
-    Offset delta,
+    double dy,
   ) {
     final storey = source.activeStorey;
     return source.updateActiveStorey(
       storey.copyWith(
         elevationMarkers: [
           for (final m in storey.elevationMarkers)
-            if (m.id == marker.id) marker.moveInProjection(delta) else m,
+            if (m.id == marker.id) marker.moveInProjection(dy) else m,
         ],
       ),
     );
@@ -10334,7 +10336,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   ) async {
     if (_projectionLevelMoveDialog) return;
     _projectionLevelMoveDialog = true;
-    _elementMovePreview = _moveProjectionLevel(source, marker, Offset(0, dy));
+    _elementMovePreview = _moveProjectionLevel(source, marker, dy);
     _repaintPreview();
     final units = marker.units ?? source.levelUnits;
     final decimals = marker.decimals ?? source.levelDecimals;
@@ -10353,7 +10355,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         return;
       }
       _commands.commit(
-        _moveProjectionLevel(source, marker, Offset(0, -units.fromUnit(distance))),
+        _moveProjectionLevel(source, marker, -units.fromUnit(distance)),
       );
       _saveBiMProjectIfAttached();
     } finally {
@@ -13230,7 +13232,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _leaderDragTextOnly = singleLeaderTextOnly;
 
-        _groupDragIds = singleLeaderTextOnly ? {} : _effectiveSelection;
+        final singleProjectedLevel =
+            _projectionLevelFor(_project, _effectiveSelection.singleOrNull) !=
+            null;
+        _groupDragIds = singleLeaderTextOnly || singleProjectedLevel
+            ? {}
+            : _effectiveSelection;
 
         _draggingElementId = id;
 
@@ -15551,10 +15558,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_activeTool == ArchitectTool.level &&
         !_commands.isPlan &&
         _effectiveSelection.isEmpty) {
-      if (_projectionLevelAnchor == null) {
+      final anchor = _projectionLevelAnchor;
+      if (anchor == null) {
         _cursorModel = _snapElement(rawModel).point;
       } else {
-        _cursorModel = ArchitectSnapHelper.precision(_project).inputPoint(rawModel);
+        _cursorModel = _projectionLevelLabelPosition(anchor, rawModel);
         _activeSnapLabel = null;
         _activeMagneticGuides = const [];
       }
@@ -16622,9 +16630,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final levelSource = _elementMoveOriginal!;
       final level = _projectionLevelFor(levelSource, _draggingElementId);
       if (level != null) {
-        delta = _levelAxisDelta(delta);
-        _elementMoveDelta = delta;
-        _elementMovePreview = _moveProjectionLevel(levelSource, level, delta);
+        _elementMoveDelta = Offset(0, delta.dy);
+        _elementMovePreview = _moveProjectionLevel(levelSource, level, delta.dy);
         _repaintPreview();
         return;
       }
@@ -18286,12 +18293,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _commitActiveHandleDrag(Offset screenPos) {
     final levelSource = _elementMoveOriginal;
     final levelDelta = _elementMoveDelta;
-    final level = levelSource == null
+    final level = levelSource == null || _groupDragIds.isNotEmpty
         ? null
         : _projectionLevelFor(levelSource, _draggingElementId);
-    if (level != null && levelDelta != null && levelDelta.dy.abs() > 1e-7) {
+    if (level != null) {
       _cancelActiveDrags();
-      unawaited(_editProjectionLevelMove(levelSource!, level, levelDelta.dy));
+      if (levelDelta != null && levelDelta.dy.abs() > 1e-7) {
+        unawaited(_editProjectionLevelMove(levelSource!, level, levelDelta.dy));
+      } else {
+        _repaintPreview();
+      }
       return;
     }
 
@@ -21120,7 +21131,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final anchor = _projectionLevelAnchor;
       final point = anchor == null
           ? _snapElement(rawModel).point
-          : ArchitectSnapHelper.precision(_project).inputPoint(rawModel);
+          : _projectionLevelLabelPosition(anchor, rawModel);
       if (!_commands.isPlan && anchor == null) {
         setState(() {
           _projectionLevelAnchor = point;
@@ -32579,7 +32590,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       frame: _effectiveUnderlayFrame,
       visibility: _effectiveUnderlayLayerVisibility,
       magnetic: _magnetEnabled,
-      ortho: _orthoEnabled || level != null,
+      ortho: _orthoEnabled,
+      verticalOnly: level != null,
       orthoLabel: context.l10n.snapOrtho,
       ridgeLabel: context.l10n.architectRoofSnapRidgeAlignment,
     );
@@ -32622,9 +32634,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final delta = _dragController.deltaModel;
     if (source == null || delta == null || delta.distance <= 1e-7) return;
     if (level != null) {
-      final movement = _levelAxisDelta(delta);
-      _elementMovePreview = _moveProjectionLevel(source, level, movement);
-      _elementMoveDelta = movement;
+      _elementMovePreview = _moveProjectionLevel(source, level, delta.dy);
+      _elementMoveDelta = delta;
       return;
     }
     if (source.northSymbol case final north?

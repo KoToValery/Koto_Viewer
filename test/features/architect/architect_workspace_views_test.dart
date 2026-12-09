@@ -163,24 +163,31 @@ void main() {
       final placed = drawing().elevationMarkers.single;
       expect(placed.symbol, symbol);
       expect((placed.leaderAnchor! - anchor).distance, lessThan(.002));
-      expect((placed.position - label).distance, lessThan(.002));
+      expect(placed.position.dx, closeTo(label.dx, .002));
+      expect(placed.position.dy, placed.leaderAnchor!.dy);
       expect(placed.elevation, closeTo(-anchor.dy, .002));
       expect(
         ArchitectElevationMarker.fromJson(placed.toJson()).leaderAnchor,
         placed.leaderAnchor,
       );
+      final legacy = ArchitectElevationMarker.fromJson({
+        ...placed.toJson(),
+        'position': {'x': placed.position.dx, 'y': label.dy},
+      });
+      expect(legacy.position, placed.position);
 
       final canvas = ArchitectVectorCanvas();
       ArchitectElementsPainterHelper.drawElevationMarkers(
         canvas: canvas,
         storey: source.project.activeStorey.copyWith(
-          elevationMarkers: [placed],
+          elevationMarkers: [legacy],
         ),
         zoomScale: scale,
       );
       final dashed = canvas.operations
           .whereType<ArchitectVectorPath>()
           .singleWhere((path) => path.lineType == 'DASHED');
+      expect(dashed.dashPattern, [9 / scale, 5 / scale]);
       final expectedBounds = Rect.fromPoints(
         placed.leaderAnchor!,
         placed.position,
@@ -204,21 +211,18 @@ void main() {
       expect(workspace.overlay(tester).selectedElementIds, {placed.id});
 
       final start = workspace.screen(tester, placed.position);
-      final shift =
-          workspace.screen(tester, placed.position + const Offset(.5, .08)) -
-          start;
+      final shift = Offset(.5 * scale, 0);
       await tester.dragFrom(start, shift, kind: PointerDeviceKind.mouse);
       await projection.settleProjection(tester);
       final moved = drawing().elevationMarkers.single;
-      expect(moved.position.dx, closeTo(placed.position.dx + .5, .02));
-      expect(moved.position.dy, placed.position.dy);
+      expect(moved.position, placed.position);
       expect(moved.elevation, placed.elevation);
       expect(moved.leaderAnchor, placed.leaderAnchor);
 
       final dragStart = workspace.screen(tester, moved.position);
       final dragEnd = workspace.screen(
         tester,
-        moved.position + const Offset(.04, -.5),
+        moved.position + const Offset(.8, -.5),
       );
       final gesture = await tester.startGesture(
         dragStart,
@@ -233,6 +237,8 @@ void main() {
           .elevationMarkers
           .single;
       expect(preview.elevation, closeTo(moved.elevation + .5, .02));
+      expect(preview.position.dx, moved.position.dx);
+      expect(preview.position.dy, preview.leaderAnchor!.dy);
       expect(drawing().elevationMarkers.single.elevation, moved.elevation);
       await gesture.up();
       await tester.pump();

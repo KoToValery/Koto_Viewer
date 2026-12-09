@@ -834,7 +834,7 @@ class ArchitectDimension {
 
 class ArchitectElevationMarker {
   final String id;
-  final Offset position;
+  final Offset _position;
   final Offset? leaderAnchor;
   final double elevation;
   final String? label;
@@ -844,14 +844,23 @@ class ArchitectElevationMarker {
 
   const ArchitectElevationMarker({
     required this.id,
-    required this.position,
+    required Offset position,
     this.leaderAnchor,
     required this.elevation,
     this.label,
     this.symbol = ArchitectLevelSymbol.automatic,
     this.units,
     this.decimals,
-  });
+  }) : _position = position;
+
+  /// A projected label sits at the height of its witness point, including
+  /// drawings saved when the label could be placed off-level.
+  Offset get position {
+    final anchor = leaderAnchor;
+    return anchor == null || anchor.dy == _position.dy
+        ? _position
+        : Offset(_position.dx, anchor.dy);
+  }
 
   String get formattedElevation => formatArchitectLevel(
     elevation,
@@ -859,12 +868,12 @@ class ArchitectElevationMarker {
     decimals: decimals ?? 2,
   );
 
-  ArchitectElevationMarker moveInProjection(Offset delta) => copyWith(
-    position: position + delta,
-    elevation: elevation - delta.dy,
+  ArchitectElevationMarker moveInProjection(double dy) => copyWith(
+    position: position + Offset(0, dy),
+    elevation: elevation - dy,
     leaderAnchor: leaderAnchor == null
         ? null
-        : leaderAnchor! + Offset(0, delta.dy),
+        : leaderAnchor! + Offset(0, dy),
   );
 
   ArchitectElevationMarker copyWith({

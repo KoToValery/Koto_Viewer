@@ -219,6 +219,15 @@ void main() {
     );
     expect((drag.currentPointModel! - target).distance, lessThan(1e-9));
     expect(drag.deltaModel!.dy, closeTo(-2, 1e-9));
+
+    drag.updateTargetHover(
+      target + const Offset(4, .003),
+      project: model,
+      scale: 1000,
+      verticalOnly: true,
+    );
+    expect(drag.currentPointModel!.dx, coreFace.dx);
+    expect(drag.currentPointModel!.dy, closeTo(target.dy, 1e-9));
   });
 
   for (final locked in [true, false]) {

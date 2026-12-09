@@ -430,6 +430,7 @@ class ArchitectDragController extends ChangeNotifier {
     Map<String, bool> visibility = const {},
     bool magnetic = true,
     bool ortho = false,
+    bool verticalOnly = false,
     String? orthoLabel,
     String? ridgeLabel,
   }) {
@@ -439,7 +440,9 @@ class ArchitectDragController extends ChangeNotifier {
     }
 
     final base = _basePointModel!;
+    final constrained = ortho || verticalOnly;
     Offset constrainOrtho(Offset p) {
+      if (verticalOnly) return Offset(base.dx, p.dy);
       final dx = p.dx - base.dx;
       final dy = p.dy - base.dy;
       return dx.abs() >= dy.abs()
@@ -447,7 +450,7 @@ class ArchitectDragController extends ChangeNotifier {
           : Offset(base.dx, p.dy);
     }
 
-    final effectiveRaw = ortho ? constrainOrtho(rawModelPoint) : rawModelPoint;
+    final effectiveRaw = constrained ? constrainOrtho(rawModelPoint) : rawModelPoint;
     final tolerance = (22.0 / math.max(scale, 1e-4)).clamp(0.08, 0.60);
     if (magnetic && !_isUnderlay && _elementIds.length == 1) {
       final section = project.sections
@@ -460,7 +463,7 @@ class ArchitectDragController extends ChangeNotifier {
           section,
           delta,
           tolerance,
-          moveDirection: ortho
+          moveDirection: constrained
               ? (delta.dy == 0 ? const Offset(1, 0) : const Offset(0, 1))
               : null,
         );
@@ -490,7 +493,7 @@ class ArchitectDragController extends ChangeNotifier {
       visibility: visibility,
     );
 
-    if (ortho) {
+    if (constrained) {
       final target = constrainOrtho(snap.point);
       _currentPointModel = target;
       _isSnapped = true;

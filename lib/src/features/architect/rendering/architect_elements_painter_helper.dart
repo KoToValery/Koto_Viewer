@@ -1008,10 +1008,10 @@ class ArchitectElementsPainterHelper {
           Path()..moveTo(anchor.dx, anchor.dy)..lineTo(p.dx, p.dy),
           Paint()
             ..color = color
-            ..strokeWidth = .65 / safeZoom
+            ..strokeWidth = .85 / safeZoom
             ..style = PaintingStyle.stroke,
           lineType: 'DASHED',
-          dashPattern: [3 / safeZoom, 2 / safeZoom],
+          dashPattern: [9 / safeZoom, 5 / safeZoom],
         );
       }
       final fillPaint = Paint()
