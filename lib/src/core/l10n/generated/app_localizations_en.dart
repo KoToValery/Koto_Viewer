@@ -12387,6 +12387,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDecorativeClearHoles => 'Clear openings';
 
   @override
+  String get architectDecorativeDeleteOpening => 'Delete opening';
+
+  @override
   String get architectDecorativeSaveLibrary => 'Save to library';
 
   @override
@@ -13611,6 +13614,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get architectEdgeExtendHint =>
       'Extend adjacent sides while keeping their angles.';
+
+  @override
+  String get architectEdgeExtend => 'Extend sides';
 
   @override
   String get architectCornerEdits => 'Corners';

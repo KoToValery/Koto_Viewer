@@ -83,6 +83,8 @@ class ArchitectDecorativeElement {
   final Offset normal;
   final double baseOffset;
   final double normalOffset;
+  final double frontRotation;
+  final bool frontMirrored;
 
   /// Front silhouette in `(u, z)` coordinates (metres, `u >= 0, z >= 0`).
   final List<Offset> frontPolygon;
@@ -119,6 +121,8 @@ class ArchitectDecorativeElement {
     this.normal = const Offset(0, 1),
     this.baseOffset = 0.0,
     this.normalOffset = 0.0,
+    this.frontRotation = 0,
+    this.frontMirrored = false,
     required this.frontPolygon,
     this.frontHoles = const [],
     required this.sidePolygon,
@@ -400,6 +404,20 @@ class ArchitectDecorativeElement {
     );
   }
 
+  /// Rotates the completed solid around its local depth axis.
+  bool get hasFrontTransform => frontRotation != 0 || frontMirrored;
+
+  ArchitectDecorativeElement rotatedOnFront(double angleRad) =>
+      copyWith(frontRotation: (frontRotation + angleRad) % (2 * math.pi));
+
+  /// Reflects the finished front about its vertical or horizontal centre line.
+  ArchitectDecorativeElement mirroredOnFront({required bool verticalAxis}) =>
+      copyWith(
+        frontRotation: ((verticalAxis ? 0 : math.pi) - frontRotation) %
+            (2 * math.pi),
+        frontMirrored: !frontMirrored,
+      );
+
   ArchitectDecorativeElement mirroredInPlan(Offset lineA, Offset lineB) {
     final dir = lineB - lineA;
     final len = dir.distance;
@@ -437,6 +455,8 @@ class ArchitectDecorativeElement {
     Offset? normal,
     double? baseOffset,
     double? normalOffset,
+    double? frontRotation,
+    bool? frontMirrored,
     List<Offset>? frontPolygon,
     List<List<Offset>>? frontHoles,
     List<Offset>? sidePolygon,
@@ -462,6 +482,8 @@ class ArchitectDecorativeElement {
     normal: normal ?? this.normal,
     baseOffset: baseOffset ?? this.baseOffset,
     normalOffset: normalOffset ?? this.normalOffset,
+    frontRotation: frontRotation ?? this.frontRotation,
+    frontMirrored: frontMirrored ?? this.frontMirrored,
     frontPolygon: frontPolygon ?? this.frontPolygon,
     frontHoles: frontHoles ?? this.frontHoles,
     sidePolygon: sidePolygon ?? this.sidePolygon,
@@ -487,6 +509,8 @@ class ArchitectDecorativeElement {
     'normal': {'x': normal.dx, 'y': normal.dy},
     'baseOffset': baseOffset,
     if (normalOffset != 0.0) 'normalOffset': normalOffset,
+    if (frontRotation != 0) 'frontRotation': frontRotation,
+    if (frontMirrored) 'frontMirrored': true,
     'frontPolygon': [
       for (final p in frontPolygon) {'x': p.dx, 'y': p.dy},
     ],
@@ -565,6 +589,8 @@ class ArchitectDecorativeElement {
       normal: normal,
       baseOffset: (json['baseOffset'] as num?)?.toDouble() ?? 0.0,
       normalOffset: (json['normalOffset'] as num?)?.toDouble() ?? 0.0,
+      frontRotation: (json['frontRotation'] as num?)?.toDouble() ?? 0,
+      frontMirrored: json['frontMirrored'] == true,
       frontPolygon: readPoly(json['frontPolygon']),
       frontHoles: readHoles(json['frontHoles']),
       sidePolygon: readPoly(json['sidePolygon']),

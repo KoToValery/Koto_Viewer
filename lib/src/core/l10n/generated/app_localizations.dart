@@ -22584,6 +22584,12 @@ abstract class AppLocalizations {
   /// **'Clear openings'**
   String get architectDecorativeClearHoles;
 
+  /// No description provided for @architectDecorativeDeleteOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete opening'**
+  String get architectDecorativeDeleteOpening;
+
   /// No description provided for @architectDecorativeSaveLibrary.
   ///
   /// In en, this message translates to:
@@ -24809,6 +24815,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extend adjacent sides while keeping their angles.'**
   String get architectEdgeExtendHint;
+
+  /// No description provided for @architectEdgeExtend.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend sides'**
+  String get architectEdgeExtend;
 
   /// No description provided for @architectCornerEdits.
   ///

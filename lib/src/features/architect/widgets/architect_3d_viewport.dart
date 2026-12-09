@@ -32,6 +32,7 @@ class Architect3dViewport extends StatefulWidget {
   final VoidCallback? onBackToPlan;
   final ValueChanged<String>? onProperties;
   final ValueChanged<String>? onDeleteDecorative;
+  final void Function(String id, {required bool rotate})? onTransformDecorative;
   final Widget? Function(String elementId)? selectionSettingsBuilder;
   final void Function(Offset position, double elevation)? onPlaceLevel;
   final Future<void> Function(String levelId)? onEditLevelElevation;
@@ -50,6 +51,7 @@ class Architect3dViewport extends StatefulWidget {
     this.onBackToPlan,
     this.onProperties,
     this.onDeleteDecorative,
+    this.onTransformDecorative,
     this.selectionSettingsBuilder,
     this.onPlaceLevel,
     this.onEditLevelElevation,
@@ -1102,6 +1104,18 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                           label: l10n.architectTerrainModeSpot,
                           color: const Color(0xFF00E5FF),
                         ),
+                      if (canDeleteDecorative &&
+                          widget.onTransformDecorative != null)
+                        for (final action in [
+                          BimEditAction.rotate,
+                          BimEditAction.mirrorMove,
+                        ])
+                          ArchitectRadialMenuItem(
+                            action: action,
+                            icon: BimEditActions.contextIcon(action),
+                            label: BimEditActions.contextLabel(action, l10n),
+                            color: const Color(0xFF00E5FF),
+                          ),
                       if (canDeleteDecorative)
                         ArchitectRadialMenuItem(
                           action: BimEditAction.delete,
@@ -1120,6 +1134,12 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                       if (action == BimEditAction.delete &&
                           canDeleteDecorative) {
                         widget.onDeleteDecorative?.call(selectedId);
+                      } else if (action == BimEditAction.rotate ||
+                          action == BimEditAction.mirrorMove) {
+                        widget.onTransformDecorative?.call(
+                          selectedId,
+                          rotate: action == BimEditAction.rotate,
+                        );
                       } else if (action == BimEditAction.edit &&
                           _isTerrainSelected) {
                         setState(() => _placementTool = _PlacementTool.spotZ);

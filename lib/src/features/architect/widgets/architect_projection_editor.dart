@@ -20,6 +20,7 @@ import 'architect_ceiling_properties_dialog.dart';
 import 'architect_element_properties_dialog.dart';
 import 'architect_properties_shell.dart';
 import 'architect_dialog.dart';
+import 'architect_decorative_transform.dart';
 import 'architect_pad_elevation_fields.dart';
 import '../services/architect_landscape_tool.dart';
 import 'architect_roof_layers_dialog.dart';
@@ -756,6 +757,20 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
         ),
         if (ref?.isDecorative == true) ...[
           PopupMenuItem(
+            value: 'rotate',
+            child: AppMenuLabel(
+              icon: AppIconId.rotate,
+              child: Text(l.architectRadialRotate),
+            ),
+          ),
+          PopupMenuItem(
+            value: 'mirror',
+            child: AppMenuLabel(
+              icon: AppIconId.mirrorMove,
+              child: Text(l.architectMirrorMove),
+            ),
+          ),
+          PopupMenuItem(
             value: 'move-horizontal',
             child: AppMenuLabel(
               icon: AppIconId.move,
@@ -792,6 +807,11 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
         await moveNumber(false);
       case 'move-horizontal':
         await moveNumber(true);
+      case 'rotate':
+      case 'mirror':
+        await transformArchitectDecorative(
+          context, widget.controller, hit, rotate: action == 'rotate',
+        );
       case 'duplicate':
         if (ref != null) await _duplicateDecorative(ref);
       case 'delete':
@@ -1219,6 +1239,24 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                                 ),
                               ],
                             ),
+                          if (ref.isDecorative) ...[
+                            IconButton(
+                              key: const ValueKey('projection-decor-rotate'),
+                              tooltip: l.architectRadialRotate,
+                              onPressed: () => transformArchitectDecorative(
+                                context, widget.controller, ref.id, rotate: true,
+                              ),
+                              icon: const AppIcon(AppIconId.rotate),
+                            ),
+                            IconButton(
+                              key: const ValueKey('projection-decor-mirror'),
+                              tooltip: l.architectMirrorMove,
+                              onPressed: () => transformArchitectDecorative(
+                                context, widget.controller, ref.id, rotate: false,
+                              ),
+                              icon: const AppIcon(AppIconId.mirrorMove),
+                            ),
+                          ],
                           if (ref.isDecorative)
                             IconButton(
                               tooltip: l.architectRadialDuplicate,

@@ -58,6 +58,7 @@ import '../widgets/architect_tool_catalog.dart';
 import '../models/architect_floor_drain.dart';
 import '../services/architect_decorative_library_service.dart';
 import '../widgets/architect_decorative_drafting_overlay.dart';
+import '../widgets/architect_decorative_transform.dart';
 import '../services/architect_projection_editing.dart';
 import 'decorative_editor_screen.dart';
 
@@ -47476,6 +47477,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     onBackToPlan: _returnToPlan,
 
     onProperties: _show3dProperties,
+    onTransformDecorative: (id, {required rotate}) => unawaited(
+      transformArchitectDecorative(
+        context, _modelCommands, id, rotate: rotate,
+      ),
+    ),
     onDeleteDecorative: (id) {
       final ref = ArchitectProjectionEditing.find(_modelCommands.project, id);
       if (ref?.isDecorative != true) return;

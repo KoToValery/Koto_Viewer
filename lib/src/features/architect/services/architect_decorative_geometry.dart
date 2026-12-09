@@ -38,20 +38,45 @@ class ArchitectDecorativeGeometry {
     return _buildProfilePath(element.sidePolygon, element.sideHoles);
   }
 
+  /// Keeps the implicit frame aperture when the first custom cut is added.
+  static List<List<Offset>> frontOpeningsForCut(
+    ArchitectDecorativeElement element,
+  ) {
+    final frame = element.frameWidth;
+    if (element.frontHoles.isNotEmpty || frame == null || frame <= 1e-4) {
+      return element.frontHoles;
+    }
+    return [
+      for (final loop in _frameOpenings(_normalizedOuter(element.frontPolygon), frame))
+        [for (final p in loop) Offset(p.x, p.y)],
+    ];
+  }
+
+  static List<List<clip.PointD>> _normalizedOuter(List<Offset> outer) {
+    if (outer.length < 3) return const [];
+    final engine = clip.ClipperD(roundingDecimalPrecision: 6)
+      ..addSubject([for (final p in outer) clip.PointD(p.dx, p.dy)]);
+    return engine.executeClosed(clip.ClipType.union, clip.FillRule.nonZero) ??
+        const [];
+  }
+
+  static Iterable<List<clip.PointD>> _frameOpenings(
+    List<List<clip.PointD>> outer,
+    double frame,
+  ) sync* {
+    for (final loop in outer) {
+      final opening = _insetLoop(loop, frame);
+      if (opening != null && opening.length >= 3) yield opening;
+    }
+  }
+
   static Path _buildProfilePath(
     List<Offset> outer,
     List<List<Offset>> holes, {
     double? frameInset,
   }) {
-    if (outer.length < 3) return Path();
-    final subjectLoop = [for (final p in outer) clip.PointD(p.dx, p.dy)];
-    final normEngine = clip.ClipperD(roundingDecimalPrecision: 6)
-      ..addSubject(subjectLoop);
-    final normOuter = normEngine.executeClosed(
-      clip.ClipType.union,
-      clip.FillRule.nonZero,
-    );
-    if (normOuter == null || normOuter.isEmpty) return Path();
+    final normOuter = _normalizedOuter(outer);
+    if (normOuter.isEmpty) return Path();
 
     final clipLoops = <List<clip.PointD>>[];
     for (final hole in holes) {
@@ -61,12 +86,7 @@ class ArchitectDecorativeGeometry {
     }
 
     if (frameInset != null && frameInset > 1e-4 && clipLoops.isEmpty) {
-      for (final outerLoop in normOuter) {
-        final insetLoop = _insetLoop(outerLoop, frameInset);
-        if (insetLoop != null && insetLoop.length >= 3) {
-          clipLoops.add(insetLoop);
-        }
-      }
+      clipLoops.addAll(_frameOpenings(normOuter, frameInset));
     }
 
     List<List<clip.PointD>> finalContours = normOuter;
@@ -261,7 +281,50 @@ class ArchitectDecorativeGeometry {
       }
     }
 
-    return _localMeshCache[element] = List.unmodifiable(result);
+    if (!element.hasFrontTransform || result.isEmpty) {
+      return _localMeshCache[element] = List.unmodifiable(result);
+    }
+
+    final center = _meshFrontBounds(result).center;
+    final c = math.cos(element.frontRotation);
+    final s = math.sin(element.frontRotation);
+    Vector3 map(Vector3 p) {
+      final u = (p.x - center.dx) * (element.frontMirrored ? -1 : 1);
+      final z = p.z - center.dy;
+      return Vector3(center.dx + u * c - z * s, p.y, center.dy + u * s + z * c);
+    }
+
+    return _localMeshCache[element] = List.unmodifiable([
+      for (final triangle in result)
+        Triangle3D(
+          v0: map(triangle.v0),
+          v1: map(element.frontMirrored ? triangle.v2 : triangle.v1),
+          v2: map(element.frontMirrored ? triangle.v1 : triangle.v2),
+          color: triangle.color,
+        ),
+    ]);
+  }
+
+  static Rect _meshFrontBounds(List<Triangle3D> mesh) {
+    var left = double.infinity, bottom = double.infinity;
+    var right = double.negativeInfinity, top = double.negativeInfinity;
+    for (final triangle in mesh) {
+      for (final p in [triangle.v0, triangle.v1, triangle.v2]) {
+        left = math.min(left, p.x);
+        right = math.max(right, p.x);
+        bottom = math.min(bottom, p.z);
+        top = math.max(top, p.z);
+      }
+    }
+    return Rect.fromLTRB(left, bottom, right, top);
+  }
+
+  static Rect _placedFrontBounds(ArchitectDecorativeElement element) {
+    if (element.hasFrontTransform) {
+      final mesh = buildLocalMesh(element);
+      if (mesh.isNotEmpty) return _meshFrontBounds(mesh);
+    }
+    return element.frontBounds;
   }
 
   /// Builds the world-space 3D mesh for [element] on [storey].
@@ -616,7 +679,7 @@ class ArchitectDecorativeGeometry {
     final nLen = element.normal.distance;
     final t = tLen > 1e-6 ? element.tangent / tLen : const Offset(1, 0);
     final n = nLen > 1e-6 ? element.normal / nLen : Offset(-t.dy, t.dx);
-    final fb = element.frontBounds;
+    final fb = _placedFrontBounds(element);
     final sb = element.sideBounds;
     final u0 = fb.left, u1 = fb.right;
     final v0 = element.normalOffset + sb.left;
@@ -647,9 +710,9 @@ class ArchitectDecorativeGeometry {
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
     }
-    final zBottom =
-        storey.elevation + element.baseOffset + element.frontBounds.top;
-    final zTop = zBottom + element.height;
+    final front = _placedFrontBounds(element);
+    final zBottom = storey.elevation + element.baseOffset + front.top;
+    final zTop = zBottom + (element.hasFrontTransform ? front.height : element.height);
     return Rect.fromLTRB(minX, zBottom, maxX, zTop);
   }
 }

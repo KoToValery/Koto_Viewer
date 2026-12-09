@@ -12428,6 +12428,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDecorativeClearHoles => 'Изчисти отвори';
 
   @override
+  String get architectDecorativeDeleteOpening => 'Изтрий отвора';
+
+  @override
   String get architectDecorativeSaveLibrary => 'Запази в библиотека';
 
   @override
@@ -13659,6 +13662,9 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get architectEdgeExtendHint =>
       'Удължаване на съседните страни със запазване на ъглите.';
+
+  @override
+  String get architectEdgeExtend => 'Удължи страните';
 
   @override
   String get architectCornerEdits => 'Ъгли';
