@@ -1,4 +1,3 @@
-import 'architect_dialog.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import '../rendering/architect_hatch_geometry.dart';
 import '../models/architect_hatch_pattern.dart';
@@ -6,6 +5,7 @@ import 'architect_projection_drawing_menu.dart';
 import '../rendering/architect_2d_painter.dart' show ArchitectTool;
 import '../rendering/architect_vector_scene.dart';
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_elevation.dart';
@@ -706,45 +706,77 @@ class ArchitectFacadePainter extends CustomPainter {
         );
       }
     }
-    final labels = <Rect>[];
+    final symbols = <({String id, Offset start, Offset end, Path? roof, Rect label, ArchitectTextPainter text})>[];
     Offset screen(Offset p) => MatrixUtils.transformPoint(matrix, p);
+    String format(double value) => (value - value.round()).abs() < .05
+        ? value.round().toString()
+        : value.toStringAsFixed(1);
     for (final slope in geometry.slopes) {
       final a = screen(slope.start), b = screen(slope.end);
-      if ((b - a).distance < 8) continue;
-      final u = (b - a) / (b - a).distance;
-      final n = Offset(-u.dy, u.dx);
-      canvas.drawLine(a, b, symbolPaint);
-      canvas.drawPath(
-        Path()
-          ..moveTo((b - u * 7 + n * 3).dx, (b - u * 7 + n * 3).dy)
-          ..lineTo(b.dx, b.dy)
-          ..lineTo((b - u * 7 - n * 3).dx, (b - u * 7 - n * 3).dy),
-        symbolPaint,
-      );
-      final percent = (slope.percent - slope.percent.round()).abs() < .05
-          ? slope.percent.round().toString()
-          : slope.percent.toStringAsFixed(1);
       final text = ArchitectTextPainter(
         elementId: 'slope',
         role: ArchitectAnnotationRole.dimension,
         modelScale: 1 / scale,
         text: TextSpan(
-          text: '$percent%',
+          text: '${format(slope.percent)}%\n${format(slope.degrees)}°',
           style: TextStyle(color: stroke, fontSize: 12, fontFamily: fontFamily),
         ),
+        textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
       )..layout();
       var box = Rect.fromCenter(
-        center: (a + b) / 2 - Offset(0, text.height / 2 + 6),
+        center: (a + b) / 2,
         width: text.width + 6,
-        height: text.height + 2,
+        height: text.height + 4,
       );
-      while (labels.any((r) => r.overlaps(box))) {
+      final delta = b - a;
+      if (delta.distance < box.size.longestSide + 16) {
+        box = box.shift(delta.dx.abs() > delta.dy.abs()
+            ? Offset(0, -box.height / 2 - 7 - delta.dy.abs() / 2)
+            : Offset(box.width / 2 + 7 + delta.dx.abs() / 2, 0));
+      }
+      while (symbols.any((s) => s.label.overlaps(box))) {
         box = box.shift(Offset(0, -box.height - 2));
       }
-      labels.add(box);
-
-      text.paint(canvas, box.topLeft + const Offset(3, 1));
+      symbols.add((
+        id: slope.id,
+        start: a,
+        end: b,
+        roof: geometry.elementPaths[slope.id]?.transform(matrix.storage),
+        label: box,
+        text: text,
+      ));
+    }
+    for (final symbol in symbols) {
+      final a = symbol.start, b = symbol.end;
+      final length = (b - a).distance;
+      if (length < 8) continue;
+      final u = (b - a) / length;
+      final head = math.min(7.0, length * .35);
+      final base = b - u * head;
+      final normal = Offset(-u.dy, u.dx) * (head * 3 / 7);
+      canvas.save();
+      architectDrawingSources(canvas, {symbol.id}, 'roofSlope');
+      if (symbol.roof case final roof?) canvas.clipPath(roof);
+      final bounds = Rect.fromPoints(a, b).inflate(head);
+      for (final other in symbols) {
+        if (bounds.overlaps(other.label)) {
+          canvas.clipRect(other.label, clipOp: ClipOp.difference);
+        }
+      }
+      canvas.drawLine(a, b, symbolPaint);
+      canvas.drawPath(
+        Path()
+          ..moveTo((base + normal).dx, (base + normal).dy)
+          ..lineTo(b.dx, b.dy)
+          ..lineTo((base - normal).dx, (base - normal).dy),
+        symbolPaint,
+      );
+      canvas.restore();
+    }
+    for (final symbol in symbols) {
+      architectDrawingSources(canvas, {symbol.id}, 'roofSlope');
+      symbol.text.paint(canvas, symbol.label.topLeft + const Offset(3, 2));
     }
   }
 

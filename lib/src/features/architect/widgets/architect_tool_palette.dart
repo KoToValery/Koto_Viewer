@@ -42,7 +42,7 @@ export 'architect_tool_catalog.dart' show ArchitectToolCategory;
 //
 // [SEC-01-WIDGET]  [TAG:ARCH_PALETTE_WIDGET] Declarations: `ArchitectToolPalette`
 // [SEC-02-STATE]   [TAG:ARCH_PALETTE_STATE] `_ArchitectToolPaletteState` state fields (51 fields: `category`, `c
-// [SEC-03-BUILD]   [TAG:ARCH_PALETTE_BUILD_LAYOUT] Widget Build & HUD Layout: `build`, `_buildToolButton` (2 methods)
+// [SEC-03-BUILD]   [TAG:ARCH_PALETTE_BUILD_LAYOUT] Category Rail & Bottom Tools: `build`, `_buildBottomTools`, `_buildT
 // [SEC-04-WALLS]   [TAG:ARCH_PALETTE_WALL_OPS] Wall Drafting, Splitting & Joints: `_buildWallSubBar`, `_chooseWallT
 // [SEC-05-OPENINGS] [TAG:ARCH_PALETTE_FENEST_OPENINGS] Doors, Windows & Openings: `_buildWindowSubBar`, `_buildDoorSubBar`
 // [SEC-06-BUILD]   [TAG:ARCH_PALETTE_COMPONENT_SUB] Widget Build & HUD Layout: `_buildComponentSubBar`, `_buildColumnSub
@@ -74,6 +74,7 @@ typedef ArchitectToolWorkspaceBuilder =
 
 /// Shares selection between the tool categories and contextual bottom bar.
 class ArchitectToolPalette extends StatefulWidget {
+  final ({bool enabled, VoidCallback onToggle})? drawingSnap;
   final ArchitectToolWorkspaceBuilder? workspaceBuilder;
   final bool openingSettingsOnly;
   final ArchitectTool activeTool;
@@ -245,6 +246,7 @@ class ArchitectToolPalette extends StatefulWidget {
     this.hasSiteParcel = false,
     this.viewSwitchEpoch = 0,
     this.interactionMode,
+    this.drawingSnap,
     this.selectionTool,
     this.onDrawSelection,
     this.onSelectAll,
@@ -944,6 +946,22 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                             ),
                           ),
                   ),
+                  if (widget.drawingSnap case final snap?
+                      when category == ArchitectToolCategory.drawing ||
+                           category == ArchitectToolCategory.annotations)
+                    IconButton(
+                      key: const ValueKey('architect-projection-snap'),
+                      tooltip: snap.enabled
+                          ? l10n.snapEnabledTooltip
+                          : l10n.snapDisabledTooltip,
+                      isSelected: snap.enabled,
+                      onPressed: snap.onToggle,
+                      icon: const AppIcon(AppIconId.magnet),
+                      selectedIcon: AppIcon(
+                        AppIconId.magnet,
+                        color: colors.primary,
+                      ),
+                    ),
                   if (category != ArchitectToolCategory.selection)
                     _buildToolButton(
                       tool: ArchitectTool.pan,

@@ -131,6 +131,7 @@ class ArchitectDraftingSeed {
     ArchitectTool.cadRect: {'colorValue', 'colorPresetId', 'strokeWidth'},
     ArchitectTool.cadCircle: {'colorValue', 'colorPresetId', 'strokeWidth'},
     ArchitectTool.hatch: {'hatchScale', 'hatchAngle', 'hatchBorder'},
+    ArchitectTool.mask: {'maskBorder', 'lineStyle'},
     ArchitectTool.axis: {'bubbleAtStart', 'bubbleAtEnd'},
     ArchitectTool.section: {'viewDepth', 'visibility'},
     ArchitectTool.elevation: {'viewDepth'},
@@ -245,6 +246,7 @@ class ArchitectDraftingSeed {
         'rect' => ArchitectTool.cadRect,
         'circle' => ArchitectTool.cadCircle,
         'hatch' => ArchitectTool.hatch,
+        'mask' => ArchitectTool.mask,
         _ => ArchitectTool.cadLine,
       };
       yield (tool, value);

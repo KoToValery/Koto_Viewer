@@ -511,7 +511,7 @@ class ArchitectSelection {
         return ArchitectEllipseGeometry.fromPrimitive(p).path;
       }
       if (p.id == id && p.isPolygon) {
-        return ArchitectContour.path(p.polygonCorners, p.holes);
+        return ArchitectContour.path(p.polygonCorners, p.holes, bulges: p.bulges);
       }
     }
     for (final m in s.elevationMarkers) {

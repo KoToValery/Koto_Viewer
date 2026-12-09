@@ -114,6 +114,7 @@ class _ArchitectElementPropertiesDialogState
   ArchitectHatchPattern? _hatchPattern;
   ArchitectDrawingColor? _hatchColor;
   bool? _hatchBorder;
+  bool? _maskBorder;
   bool _preserveDimensionsOnStyleChange = true;
   bool _preserveWallPosition = true;
   bool get _supportsHatch => widget.elementIds.every(
@@ -121,6 +122,12 @@ class _ArchitectElementPropertiesDialogState
       (p) => p.id == id && p.type == CadPrimitiveType.hatch,
     ),
   );
+  bool get _supportsMask => widget.elementIds.isNotEmpty &&
+      widget.elementIds.every(
+        (id) => widget.project.activeStorey.cadPrimitives.any(
+          (p) => p.id == id && p.type == CadPrimitiveType.mask,
+        ),
+      );
   bool get _areWalls => widget.elementIds.every(
     (id) => widget.project.activeStorey.walls.any((w) => w.id == id),
   );
@@ -160,6 +167,13 @@ class _ArchitectElementPropertiesDialogState
       if (colors.length == 1) _hatchColor = colors.single;
       final borders = hatches.map((p) => p.hatchBorder).toSet();
       if (borders.length == 1) _hatchBorder = borders.single;
+    }
+    if (_supportsMask) {
+      final borders = widget.project.activeStorey.cadPrimitives
+          .where((p) => widget.elementIds.contains(p.id))
+          .map((p) => p.maskBorder ?? false)
+          .toSet();
+      if (borders.length == 1) _maskBorder = borders.single;
     }
     if (_supportsLineStyle) {
       final styles = widget.project.activeStorey.cadPrimitives
@@ -1295,6 +1309,8 @@ class _ArchitectElementPropertiesDialogState
             ),
           )
         ? l.architectToolHatch
+        : _supportsMask
+        ? l.architectToolMask
         : l.architectProperties;
     return ids.length == 1 ? name : l.propertiesSelection(name, ids.length);
   }
@@ -1913,6 +1929,18 @@ class _ArchitectElementPropertiesDialogState
               }),
             ),
           ],
+          if (_supportsMask)
+            CheckboxListTile(
+              key: const ValueKey('architect-property-mask-border'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.architectMaskBorderShow),
+              tristate: true,
+              value: _maskBorder,
+              onChanged: (value) => setState(() {
+                _maskBorder = value ?? false;
+                texts['maskBorder'] = '${value ?? false}';
+              }),
+            ),
           if (_supportsLineStyle)
             ArchitectLineStylePicker(
               key: const ValueKey('architect-property-line-style'),

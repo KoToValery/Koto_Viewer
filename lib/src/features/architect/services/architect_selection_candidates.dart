@@ -152,6 +152,8 @@ class ArchitectSelectionCandidates {
       final kind = kinds[id];
       if (kind == null ||
           !allowed(id) ||
+          (kind == ArchitectTool.mask &&
+              !project.isElementVisible(id, ArchitectLayer.cadLayerId)) ||
           (!includeComponents && kind == ArchitectTool.component)) {
         continue;
       }
@@ -204,7 +206,19 @@ class ArchitectSelectionCandidates {
         near.add(id);
       }
     }
-    return [...exact, ...near, ...padInterior, ...terrainInterior];
+    final masks = {
+      for (final primitive in nearby.activeStorey.cadPrimitives.reversed)
+        if (primitive.type == CadPrimitiveType.mask &&
+            exact.contains(primitive.id))
+          primitive.id,
+    };
+    return [
+      ...masks,
+      ...exact.where((id) => !masks.contains(id)),
+      ...near,
+      ...padInterior,
+      ...terrainInterior,
+    ];
   }
 
   /// Exact annular-sector/cap distance, independent of drawing tessellation.

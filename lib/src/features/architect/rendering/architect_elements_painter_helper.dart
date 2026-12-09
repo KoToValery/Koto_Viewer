@@ -1297,6 +1297,22 @@ class ArchitectElementsPainterHelper {
         );
         if (!hatchSelectionOnly) {
           architectDrawKnockout(canvas, boundary, palette.background);
+          if (prim.maskBorder == true) {
+            _drawCadStyledPath(
+              canvas: canvas,
+              path: boundary,
+              style: prim.lineStyle,
+              patternUnits: patternUnits,
+              visible: visible,
+              paint: Paint()
+                ..color = palette.foreground(const Color(0xFF20252A))
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = ArchitectLinePresentation.stroke(
+                    zoomScale, .18, pixels: 1, canvas: canvas,
+                    denominator: dimensionScale.denominator,
+                  ),
+            );
+          }
         }
         if (isSelected) {
           canvas.drawPath(

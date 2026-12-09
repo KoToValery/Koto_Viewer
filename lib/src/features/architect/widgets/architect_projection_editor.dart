@@ -27,6 +27,25 @@ import 'architect_slab_layers_dialog.dart';
 import 'architect_stair_properties_dialog.dart';
 import 'architect_wall_drafting_panel.dart';
 
+// ============================================================================
+// MASTER ARCHITECT PROJECTION EDITOR LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_projection_editor.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-WIDGET]  [TAG:ARCH_EDITOR_WIDGET] Declarations: `navigateArchitectProjection`, `ArchitectProjectionEdi
+// [SEC-02-STATE]   [TAG:ARCH_EDITOR_STATE] `_ProjectionEditorState` state fields (28 fields: `_candidates`, `_c
+// [SEC-03-CORE]    [TAG:ARCH_EDITOR_CORE_LOGIC] Core Operations & Helpers: `label`, `apply`, `didUpdateWidget`, `upd
+// [SEC-04-CORE]    [TAG:ARCH_EDITOR_PROPERTIES] Core Operations & Helpers: `properties`, `moveNumber` (2 methods)
+// [SEC-05-CORE]    [TAG:ARCH_EDITOR_CONTEXT_MENU] Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_
+// [SEC-06-HITS]    [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingMask` (1 methods)
+// [SEC-07-BUILD]   [TAG:ARCH_EDITOR_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods)
+// [SEC-08-WIDGET]  [TAG:ARCH_EDITOR_WIDGET_2] Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainte
+// ============================================================================
+
+
+// === SECTION: [SEC-01-WIDGET] WIDGET DECLARATIONS & PUBLIC API ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_WIDGET] Declarations: `navigateArchitectProjection`, `ArchitectProjectionEditor` ---
 void navigateArchitectProjection(
   TransformationController transform,
   Offset delta,
@@ -54,6 +73,9 @@ class ArchitectProjectionEditor extends StatefulWidget {
   final Offset Function(Offset) toView, toScreen;
   final void Function(Offset, double, Offset)? onNavigate;
   final ValueChanged<Offset>? onMissTap;
+  final String? Function(Offset)? hitDrawingMask;
+  final void Function(String, Offset, {required bool contextMenu})?
+      onPickDrawingMask;
   final Future<void> Function(
     ArchitectDecorativeElement element,
     String storeyId,
@@ -77,6 +99,8 @@ class ArchitectProjectionEditor extends StatefulWidget {
     required this.scale,
     this.onNavigate,
     this.onMissTap,
+    this.hitDrawingMask,
+    this.onPickDrawingMask,
     this.onOpenDecorativeStudio,
     this.initialSelection,
     this.handleLength = ArchitectOffsetGrip.defaultLength,
@@ -86,6 +110,8 @@ class ArchitectProjectionEditor extends StatefulWidget {
   State<ArchitectProjectionEditor> createState() => _ProjectionEditorState();
 }
 
+// === SECTION: [SEC-02-STATE] PROJECTIONEDITORSTATE STATE & FIELDS ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_STATE] `_ProjectionEditorState` state fields (28 fields: `_candidates`, `_candidateProject`, `_candidateScreenOrigin`, `_touchInput`, `_pendingSelection`) ---
 class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   ArchitectSelectionCandidates? _candidates;
   ArchitectProject? _candidateProject;
@@ -93,6 +119,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   bool _touchInput = false;
   String? _pendingSelection;
 
+// === SECTION: [SEC-03-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_CORE_LOGIC] Core Operations & Helpers: `label`, `apply`, `didUpdateWidget`, `updateDrag` (10 methods) ---
   @override
   void initState() {
     super.initState();
@@ -302,6 +330,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     }
   }
 
+// === SECTION: [SEC-04-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_PROPERTIES] Core Operations & Helpers: `properties`, `moveNumber` (2 methods) ---
   Future<void> moveNumber(bool horizontal) async {
     if (_candidates != null) setState(() => _candidates = null);
     final target = id;
@@ -552,6 +582,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     widget.onPropertiesPreview?.call(null);
   }
 
+// === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_CONTEXT_MENU] Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_editDecorativeNumber`, `_hitDecorativeStretchHandle` (7 methods) ---
   void align(String side) {
     final target = id;
     if (target == null) return;
@@ -679,6 +711,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 
   Future<void> contextMenu(Offset local, Offset global) async {
+    if (_pickDrawingMask(local, contextMenu: true)) return;
     if (_candidates != null) setState(() => _candidates = null);
     final hits = ArchitectProjectionEditing.pickAll(
       project,
@@ -768,6 +801,18 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     }
   }
 
+// === SECTION: [SEC-06-HITS] HIT TESTING & CANDIDATE PICKING ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingMask` (1 methods) ---
+  bool _pickDrawingMask(Offset local, {required bool contextMenu}) {
+    final id = widget.hitDrawingMask?.call(local);
+    final pick = widget.onPickDrawingMask;
+    if (id == null || pick == null) return false;
+    pick(id, local, contextMenu: contextMenu);
+    return true;
+  }
+
+// === SECTION: [SEC-07-BUILD] WIDGET BUILD & HUD LAYOUT ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods) ---
   @override
   Widget build(BuildContext context) {
     final ref = selected, l = context.l10n;
@@ -815,15 +860,16 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 });
               }
               _pointerDownView = widget.toView(event.localPosition);
-              final stretchHit = _hitDecorativeStretchHandle(
-                event.localPosition,
-              );
+              final maskHit = widget.hitDrawingMask?.call(event.localPosition);
+              final stretchHit = maskHit == null
+                  ? _hitDecorativeStretchHandle(event.localPosition)
+                  : null;
               if (stretchHit != null) {
                 _stretchingIsLeft = stretchHit;
                 _pointerDownHit = id;
               } else {
                 _stretchingIsLeft = null;
-                _pointerDownHit = ArchitectProjectionEditing.pick(
+                _pointerDownHit = maskHit != null ? null : ArchitectProjectionEditing.pick(
                   project,
                   widget.paths,
                   _pointerDownView!,
@@ -869,6 +915,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             onSecondaryTapUp: (d) =>
                 contextMenu(d.localPosition, d.globalPosition),
             onTapUp: (details) {
+              if (_pickDrawingMask(details.localPosition, contextMenu: false)) return;
               for (final entry in measureRects.entries) {
                 if (entry.value.inflate(6).contains(details.localPosition)) {
                   editDistance(entry.key);
@@ -1284,6 +1331,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 }
 
+// === SECTION: [SEC-08-WIDGET] WIDGET DECLARATIONS & PUBLIC API ===
+// --- SUBSECTION: [TAG:ARCH_EDITOR_WIDGET_2] Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainter`, `_ProjectionNumberDialog`, `_ProjectionNumberDialogState` ---
 List<ArchitectOffsetGrip> _decorativeStretchGrips(
   Rect bounds,
   Offset Function(Offset) screen,

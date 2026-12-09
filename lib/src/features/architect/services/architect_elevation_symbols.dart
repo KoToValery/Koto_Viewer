@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../bim_editing/geometry/bim_line_geometry.dart';
 import '../models/architect_elevation.dart';
 import '../models/architect_fenestration_style.dart';
 import '../models/architect_project.dart';
 import '../../dxf_3d_viewer/models/mesh_3d.dart';
+import '../rendering/architect_path_solid.dart';
 
 /// Closed-leaf operation symbols, independent of the leaf's 3D opening angle.
 /// Coordinates retain depth so foreground building parts can hide the symbols.
@@ -177,6 +179,41 @@ class ArchitectElevationSlope {
   final double percent;
   const ArchitectElevationSlope(this.id, this.start, this.end, this.percent);
 
+  double get degrees => math.atan(percent / 100) * 180 / math.pi;
+
+  static (Offset, Offset) _arrowInside(
+    Path path,
+    Offset anchor,
+    Offset direction,
+    double halfLength,
+  ) {
+    var before = -halfLength;
+    var after = halfLength;
+    for (final ring in ArchitectPathSolid.contours(
+      path,
+      preserveShortEdges: true,
+    )) {
+      for (var i = 0; i < ring.length; i++) {
+        final intersection = BimLineGeometry.intersection(
+          anchor,
+          anchor + direction,
+          ring[i],
+          ring[(i + 1) % ring.length],
+          secondFinite: true,
+        );
+        if (intersection == null) continue;
+        final distance = BimLineGeometry.dot(intersection - anchor, direction);
+        if (distance < 0 && distance > before) before = distance;
+        if (distance > 0 && distance < after) after = distance;
+      }
+    }
+    // Leave room between the arrow and the printed roof outline.
+    return (
+      anchor + direction * (before * .85),
+      anchor + direction * (after * .85),
+    );
+  }
+
   static List<ArchitectElevationSlope> build(
     ArchitectProject project,
     ArchitectElevation view,
@@ -211,14 +248,17 @@ class ArchitectElevationSlope {
           -math.tan(roof.slopeRadians),
         );
         if (downhill.distance < 1e-6) continue;
-        final half =
-            downhill / downhill.distance * (box.width * .18).clamp(.25, .65);
-        final centre = anchor + Offset(0, box.height < .6 ? .45 : 0);
+        final (start, end) = _arrowInside(
+          path,
+          anchor,
+          downhill / downhill.distance,
+          math.min(box.size.longestSide * .18, .45),
+        );
         result.add(
           ArchitectElevationSlope(
             roof.id,
-            centre - half,
-            centre + half,
+            start,
+            end,
             roof.slopePercent.abs(),
           ),
         );

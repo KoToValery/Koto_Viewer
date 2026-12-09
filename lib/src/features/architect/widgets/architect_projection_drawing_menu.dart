@@ -20,6 +20,7 @@ class ArchitectProjectionDrawingMenu extends StatelessWidget {
       ArchitectTool.cadLine: (AppIconId.line, l.architectToolCadLine),
       ArchitectTool.cadRect: (AppIconId.rectangle, l.architectToolCadRect),
       ArchitectTool.hatch: (AppIconId.hatch, l.architectToolHatch),
+      ArchitectTool.mask: (AppIconId.mask, l.architectToolMask),
       ArchitectTool.cadCircle: (AppIconId.radioOff,
         l.architectToolCadCircle),
       ArchitectTool.text: (AppIconId.text, l.architectToolText),

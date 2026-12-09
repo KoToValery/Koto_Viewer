@@ -1,11 +1,14 @@
 import 'dart:math' as math;
+import 'dart:ui' show Path, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/features/architect/models/architect_elevation.dart';
 import 'package:kotoview/src/features/architect/models/architect_fenestration_style.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_building_elevation.dart';
 import 'package:kotoview/src/features/architect/services/architect_elevation_symbols.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_elevations_screen.dart';
 import 'architect_elevation_test.dart' as fixture;
 
 void main() {
@@ -219,9 +222,32 @@ void main() {
             ),
             fixture.facade,
           );
-      final a = geometry([roof('r', 3)]).slopes.single;
+      final facade = geometry([roof('r', 3)]);
+      final a = facade.slopes.single;
       expect(a.percent, closeTo(math.tan(math.pi / 6) * 100, 1e-6));
+      expect(a.degrees, closeTo(30, 1e-6));
       expect(a.end.dy, lessThan(a.start.dy));
+      final canvas = ArchitectVectorCanvas();
+      ArchitectFacadePainter(
+        facade,
+        facade.bounds.center,
+        140,
+      ).paint(canvas, const Size(1600, 1300));
+      final labels = canvas.operations
+          .whereType<ArchitectVectorText>()
+          .toList();
+      expect(labels.map((label) => label.text), ['57.7%', '30°']);
+      expect(labels.last.position.dy, greaterThan(labels.first.position.dy));
+      final arrows = canvas.operations
+          .whereType<ArchitectVectorPath>()
+          .where((op) => op.role == 'roofSlope')
+          .toList();
+      expect(arrows, hasLength(2));
+      for (final arrow in arrows) {
+        for (final label in labels) {
+          expect(arrow.clip!.contains(label.bounds.center), false);
+        }
+      }
       final b = geometry([roof('r', 3, reverse: true)]).slopes.single;
       expect((a.end - a.start).dx * (b.end - b.start).dx, lessThan(0));
       expect(geometry([roof('r', 3, slope: 0)]).slopes, isEmpty);
@@ -241,4 +267,33 @@ void main() {
       );
     },
   );
+
+  test('short roof arrows stay wholly inside the visible patch', () {
+    final sample = fixture.elevationProject();
+    final roof = ArchitectRoofPlane(
+      id: 'tiny',
+      storeyId: sample.storeys.last.id,
+      points: const [Offset.zero, Offset(.7, 0), Offset(0, .6)],
+      slopeDegrees: 22,
+    );
+    final project = sample.copyWith(
+      storeys: [
+        sample.storeys.first,
+        sample.storeys.last.copyWith(roofs: [roof]),
+      ],
+    );
+    final visible = Path()
+      ..addPolygon(const [Offset(0, 3), Offset(.7, 3), Offset(.3, 3.13)], true);
+    final slope = ArchitectElevationSlope.build(project, fixture.facade, {
+      roof.id: visible,
+    }).single;
+    expect(slope.degrees, closeTo(22, 1e-6));
+    expect((slope.end - slope.start).distance, greaterThan(0));
+    for (var i = 0; i <= 20; i++) {
+      expect(
+        visible.contains(Offset.lerp(slope.start, slope.end, i / 20)!),
+        true,
+      );
+    }
+  });
 }

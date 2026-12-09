@@ -8,9 +8,11 @@ import 'architect_path_solid.dart';
 import 'architect_roof_painter_helper.dart';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:flutter/widgets.dart' show Matrix4;
 import '../../bim_editing/scene/bim_point_index.dart';
 import '../../bim_editing/scene/bim_bounds_index.dart';
 import '../models/architect_column.dart';
+import '../models/architect_contour.dart';
 import '../models/architect_elements.dart';
 import '../models/architect_project.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
@@ -48,9 +50,16 @@ class ArchitectSnapGeometry {
           wallCoresOnly: false,
         ));
 
+  /// Adds the visible elevation or section outlines to its 2D drawing layer.
+  static ArchitectSnapGeometry forProjection(
+    ArchitectProject drawing,
+    Map<String, Path> paths,
+  ) => ArchitectSnapGeometry._(drawing, projectedPaths: paths);
+
   ArchitectSnapGeometry._(
     ArchitectProject project, {
     bool wallCoresOnly = true,
+    Map<String, Path> projectedPaths = const {},
   }) {
     void point(Offset p, String label, String owner) {
       if (!p.dx.isFinite || !p.dy.isFinite) return;
@@ -783,6 +792,34 @@ class ArchitectSnapGeometry {
           'Axis intersection',
           '@axes',
         );
+      }
+    }
+    final flip = Matrix4.diagonal3Values(1, -1, 1).storage;
+    Path? mask;
+    if (projectedPaths.isNotEmpty) {
+      for (final primitive in floor.cadPrimitives) {
+        if (primitive.type != CadPrimitiveType.mask ||
+            !project.isElementVisible(primitive.id, ArchitectLayer.cadLayerId)) {
+          continue;
+        }
+        final next = ArchitectContour.path(
+          primitive.polygonCorners,
+          primitive.holes,
+          bulges: primitive.bulges,
+        );
+        mask = mask == null ? next : Path.combine(PathOperation.union, mask, next);
+      }
+    }
+    for (final entry in projectedPaths.entries) {
+      final path = entry.value.transform(flip);
+      final visible = mask == null || !path.getBounds().overlaps(mask.getBounds())
+          ? path
+          : Path.combine(PathOperation.difference, path, mask);
+      for (final contour in ArchitectPathSolid.contours(
+        visible,
+        preserveShortEdges: true,
+      )) {
+        polygon(contour, entry.key);
       }
     }
     for (final edge in edges) {

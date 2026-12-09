@@ -2,6 +2,7 @@ import 'architect_projection_test_helper.dart' as projection;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,8 @@ import 'package:kotoview/src/features/architect/models/architect_section.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_workspace_view_controller.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_projection_editor.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
 import 'architect_elevation_test.dart' as fixture;
 import 'architect_elevation_ui_test.dart' as qa;
 import 'architect_tool_test_helper.dart' as tools;
@@ -48,6 +51,110 @@ void main() {
     }
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('a facade mask takes priority and exposes standard commands', (
+    tester,
+  ) async {
+    final source = ArchitectCommandController(project());
+    addTearDown(source.dispose);
+    final view = ArchitectWorkspaceViewController(source);
+    addTearDown(view.dispose);
+    view.select(ArchitectWorkspaceView.elevation, fixture.facade.id);
+    view.execute(
+      PlaceArchitectCadPrimitive(
+        storeyId: view.project.activeStoreyId,
+        primitive: const ArchitectCadPrimitive(
+          id: 'mask',
+          type: CadPrimitiveType.mask,
+          startPoint: Offset(-3.3, -2.5),
+          endPoint: Offset(-1.6, -.7),
+          polygon: [
+            Offset(-3.3, -2.5),
+            Offset(-1.6, -2.5),
+            Offset(-1.6, -.7),
+            Offset(-3.3, -.7),
+          ],
+        ),
+      ),
+    );
+    await workspace.open(tester, source);
+    await select(tester, 'elevation', fixture.facade.id);
+    await tester.tapAt(
+      workspace.screen(tester, const Offset(-2.4, -1.6)),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    expect(workspace.overlay(tester).selectedElementIds, {'mask'});
+    final menu = find.byType(ArchitectRadialMenu);
+    expect(menu, findsOneWidget);
+    tester.widget<ArchitectRadialMenu>(menu).onDismiss();
+    await tester.pumpAndSettle();
+    final properties = find.byKey(
+      const ValueKey('architect-selection-properties'),
+    );
+    await tester.ensureVisible(properties);
+    await tester.tap(properties);
+    await tester.pumpAndSettle();
+    final border = find.byKey(const ValueKey('architect-property-mask-border'));
+    await tester.ensureVisible(border);
+    await tester.tap(border);
+    await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
+    await projection.settleProjection(tester);
+    expect(
+      source.project.elevations.single.drawing.cadPrimitives.single.maskBorder,
+      true,
+    );
+    source.undo();
+    expect(
+      source.project.elevations.single.drawing.cadPrimitives.single.maskBorder,
+      isNot(true),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (kind, viewId, geometryId) in [
+    ('elevation', fixture.facade.id, 'w00'),
+    ('section', 'cut', 'left0'),
+  ]) {
+    testWidgets('a 2D line snaps to a visible $kind contour', (tester) async {
+      final source = ArchitectCommandController(project());
+      addTearDown(source.dispose);
+      await workspace.open(tester, source);
+      await select(tester, kind, viewId);
+      final editor = tester.widget<ArchitectProjectionEditor>(
+        find.byType(ArchitectProjectionEditor),
+      );
+      final anchor = editor.paths[geometryId]!
+          .computeMetrics()
+          .first
+          .getTangentForOffset(0)!
+          .position;
+      final target = Offset(anchor.dx, -anchor.dy);
+      final raw = target + const Offset(4, 4) / workspace.camera(tester).scale;
+      await tools.choose(tester, Icons.timeline_rounded);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-projection-snap')),
+        findsOneWidget,
+      );
+      await workspace.wallTap(tester, raw);
+      final inward = target.dx > 0 ? -2.0 : 2.0;
+      await workspace.wallTap(tester, raw + Offset(inward, -.6));
+      await tester.tap(find.byKey(const ValueKey('wall-end')));
+      await projection.settleProjection(tester);
+      final drawing = kind == 'elevation'
+          ? source.project.elevations.single.drawing
+          : source.project.sections.single.drawing.reflectedHorizontally(
+              source.project.sections.single.length,
+            );
+      expect(
+        (drawing.cadPrimitives.single.startPoint - target).distance,
+        lessThan(.002),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test(
     'view drafting persists separately with shared history and old-file defaults',
@@ -310,6 +417,9 @@ void main() {
         );
         await tools.choose(tester, Icons.change_history_rounded);
         await projection.settleProjection(tester);
+        final snap = find.byKey(const ValueKey('architect-projection-snap'));
+        await tester.tap(snap);
+        await tester.pump();
         await workspace.wallTap(tester, const Offset(4, -3));
         expect(
           source

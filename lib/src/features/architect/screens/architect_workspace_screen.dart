@@ -19,6 +19,7 @@ import '../widgets/architect_terrain_move_overlay.dart';
 import '../widgets/architect_underlay_bar.dart';
 import '../widgets/architect_area_mask_overlay.dart';
 import '../models/architect_mask_regions.dart';
+import '../models/architect_contour.dart';
 import '../widgets/architect_cad_import_dialog.dart';
 import '../../bim_projects/services/bim_underlay_picker_helper.dart';
 import '../widgets/architect_dialog.dart';
@@ -274,6 +275,7 @@ import '../rendering/architect_ghost_storey_painter.dart';
 import '../widgets/architect_workspace_settings_dialog.dart';
 
 import '../rendering/architect_snap_helper.dart';
+import '../rendering/architect_snap_geometry.dart';
 
 import '../rendering/architect_midpoint_tracking.dart';
 
@@ -1181,6 +1183,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectProject? _projectionSource;
   ({String view, String id})? _newProjectionSelection;
+  ({
+    ArchitectProject drawing,
+    Map<String, Path> paths,
+    ArchitectSnapGeometry geometry,
+  })? _projectionDraftSnap;
 
   ({ArchitectWorkspaceView type, String? id, String mode})? _viewDraft;
 
@@ -1358,6 +1365,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _selectWorkspaceView(ArchitectWorkspaceView type, String? id) {
 
     _newProjectionSelection = null;
+    _projectionDraftSnap = null;
     _terrainDrafting = false;
     _selectedCadUnderlayId = null;
 
@@ -1940,6 +1948,15 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
 
         onMissTap: (p) => _handleTap(_screenToModel(p)),
+        // Drawing masks sit above the projected BIM geometry.
+        hitDrawingMask: (p) => _drawingMaskAt(
+          _screenToModel(p),
+          tolerance: 8 / _currentScale,
+        ),
+        onPickDrawingMask: (id, p, {required contextMenu}) {
+          if (!_applySelectionId(id, _screenToModel(p), direct: true)) return;
+          if (contextMenu) _onContextHold(p);
+        },
         onOpenDecorativeStudio: _openDecorativeStudio,
 
       );
@@ -9569,7 +9586,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   bool _toggleSnapShortcut() {
-    if (!_commands.isPlan || _is3DView || _printPreview || _isTextInputFocused) {
+    if (_is3DView || _printPreview || _isTextInputFocused) {
       return false;
     }
     _changeViewPreference(() => _magnetEnabled = !_magnetEnabled);
@@ -14493,6 +14510,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   ArchitectSnapResult _snapWall(Offset raw, {Offset? anchor}) {
+    if (!_commands.isPlan) return _snapElement(raw, anchor: anchor);
     Offset effectiveRaw() => _constrainOrtho(raw, anchor);
     if (anchor != null && _wallStartAttachment?.corePoint != null) {
       _orientWallReference(effectiveRaw());
@@ -14606,6 +14624,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final wallCoresOnly =
         !(_activeTool.isLandscapeTool || (source ?? _project).activeStorey.isSite);
     final effectiveRaw = _constrainOrtho(raw, anchor);
+    final project = source ?? _project;
+    final projectionGeometry = _projectionSnapGeometry(project);
     final snap = anchor == null
 
         ? ArchitectSnapHelper.snapFree(
@@ -14614,7 +14634,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             rawPoint: effectiveRaw,
 
-            project: source ?? _project,
+            project: project,
+            projectionGeometry: projectionGeometry,
 
             tolerance: (tolerancePixels ?? (_touchInput ? 12 : 8)) / _currentScale,
 
@@ -14643,7 +14664,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             anchor: anchor,
 
-            project: source ?? _project,
+            project: project,
+            projectionGeometry: projectionGeometry,
 
             tolerance: (tolerancePixels ?? (_touchInput ? 12 : 8)) / _currentScale,
 
@@ -14690,6 +14712,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   }
 
+  ArchitectSnapGeometry? _projectionSnapGeometry(ArchitectProject drawing) {
+    if (_commands.isPlan || !_magnetEnabled) return null;
+    _cacheProjection();
+    final paths = _facadeGeometry?.elementPaths ?? _sectionGeometry?.elementPaths;
+    if (paths == null || paths.isEmpty) return null;
+    final previous = _projectionDraftSnap;
+    if (previous != null &&
+        identical(previous.drawing, drawing) &&
+        identical(previous.paths, paths)) {
+      return previous.geometry;
+    }
+    final geometry = ArchitectSnapGeometry.forProjection(drawing, paths);
+    _projectionDraftSnap = (drawing: drawing, paths: paths, geometry: geometry);
+    return geometry;
+  }
 
 
   ArchitectSnapResult _snapTransformPoint(Offset raw, bool touch,
@@ -14837,6 +14874,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   ArchitectSnapResult _snapDimensionPoint(Offset raw, {Offset? anchor}) {
+    final project = _project;
+    final projectionGeometry = _projectionSnapGeometry(project);
 
     final excludedIds = <String>{
 
@@ -14852,7 +14891,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             rawPoint: raw,
 
-            project: _project,
+            project: project,
+            projectionGeometry: projectionGeometry,
 
             tolerance: (_touchInput ? 14 : 10) / _currentScale,
 
@@ -14884,7 +14924,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             anchor: anchor,
 
-            project: _project,
+            project: project,
+            projectionGeometry: projectionGeometry,
 
             tolerance: (_touchInput ? 14 : 10) / _currentScale,
 
@@ -25800,11 +25841,36 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return null;
   }
 
+  String? _drawingMaskAt(Offset point, {double tolerance = 0}) {
+    final project = _project;
+    for (final primitive in project.activeStorey.cadPrimitives.reversed) {
+      if (primitive.type != CadPrimitiveType.mask ||
+          !project.isElementVisible(primitive.id, ArchitectLayer.cadLayerId)) {
+        continue;
+      }
+      if (ArchitectSelectionCandidates.pathHit(
+        ArchitectContour.path(
+          primitive.polygonCorners,
+          primitive.holes,
+          bulges: primitive.bulges,
+        ),
+        point,
+        tolerance,
+      )) {
+        return primitive.id;
+      }
+    }
+    return null;
+  }
+
   String? _hitSelection(Offset point) {
     if (_activeTool == ArchitectTool.section) return _hitSection(point);
     if (_activeTool == ArchitectTool.elevation) return _hitElevation(point);
 
     if (_acceptsAnySelection || _activeTool.usesComponent) {
+      if ((_acceptsAnySelection ? _drawingMaskAt(point) : null) case final mask?) {
+        return mask;
+      }
       final secHit = _hitSection(point);
       if (secHit != null) return secHit;
       final elvHit = _hitElevation(point);
@@ -26847,7 +26913,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final items = _buildElementRadialMenuItems(elementId);
 
-    if (_commands.isPlan && ArchitectRotation.supports(_project.activeStorey, _effectiveSelection,
+    if ((_commands.isPlan || _selectedMask != null) &&
+        ArchitectRotation.supports(_project.activeStorey, _effectiveSelection,
         ) &&
         !items.any((item) => item.action == ArchitectRadialAction.rotate)) {
       items.add(_radialItem(action: ArchitectRadialAction.rotate, color: const Color(0xFF40C4FF),
@@ -29776,7 +29843,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     final selectedWall = _selectedWall;
-    if (selectedWall != null) {
+    if (selectedWall != null && _drawingMaskAt(point) == null) {
       final (ratio, dist) = selectedWall.projectPoint(point);
       final screenDist = dist * _currentScale;
       final ratioTol = (40.0 / _currentScale) / math.max(selectedWall.length, 0.01);
@@ -36636,6 +36703,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ]);
       }
     }
+    if (_selectedMask case final mask?) {
+      actions.addAll([
+        action(
+          'architect-mask-duplicate',
+          l.architectRadialDuplicate,
+          Icons.copy,
+          () => _beginDuplicateMove(mask.id),
+          commandId: 'duplicate',
+        ),
+        action(
+          'architect-mask-rotate',
+          l.architectRadialRotate,
+          Icons.rotate_right,
+          _startRotation,
+          commandId: 'rotate',
+        ),
+      ]);
+    }
     if (ids.length == 1 && _hasSelectedTerrainContourOrSpot) {
       actions.add(
         action(
@@ -38288,6 +38373,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       zonePresets: _zonePresets,
 
       drawingOnly: !_commands.isPlan,
+      drawingSnap: !_commands.isPlan && !_is3DView && !_printPreview
+          ? (enabled: _magnetEnabled, onToggle: _toggleSnapShortcut)
+          : null,
       wallsReadOnly: _commands.isCeilingPlan,
 
       sitePlan: _commands.isPlan && _project.activeStorey.isSite,
@@ -46019,7 +46107,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
         applyDraftingDefaults: true,
       );
-      setState(_elementTool.cancelSlabDrafting);
+      _changeTool(ArchitectTool.select, toggle: false);
+      _applySelectionId(id, points.first, direct: true);
       _saveBiMProjectIfAttached();
       HapticFeedback.lightImpact();
     } on ArgumentError {

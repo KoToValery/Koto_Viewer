@@ -47,6 +47,7 @@ class ArchitectSnapHelper {
     required Offset anchor,
     required Offset rawPoint,
     required ArchitectProject project,
+    ArchitectSnapGeometry? projectionGeometry,
     double tolerance = .20,
     bool magnetic = true,
     bool alignment = false,
@@ -64,6 +65,7 @@ class ArchitectSnapHelper {
     raw: rawPoint,
     anchor: anchor,
     project: project,
+    projectionGeometry: projectionGeometry,
     radius: tolerance.clamp(0.0, .60),
     magnetic: magnetic,
     alignment: alignment,
@@ -82,6 +84,7 @@ class ArchitectSnapHelper {
   static ArchitectSnapResult snapFree({
     required Offset rawPoint,
     required ArchitectProject project,
+    ArchitectSnapGeometry? projectionGeometry,
     double tolerance = .20,
     bool magnetic = true,
     bool alignment = false,
@@ -99,6 +102,7 @@ class ArchitectSnapHelper {
   }) => _resolve(
     raw: rawPoint,
     project: project,
+    projectionGeometry: projectionGeometry,
     radius: tolerance.clamp(0.0, .60),
     magnetic: magnetic,
     alignment: alignment,
@@ -237,6 +241,7 @@ class ArchitectSnapHelper {
     required Offset raw,
     Offset? anchor,
     required ArchitectProject project,
+    ArchitectSnapGeometry? projectionGeometry,
     required double radius,
     required bool magnetic,
     required bool alignment,
@@ -255,7 +260,7 @@ class ArchitectSnapHelper {
     if (!magnetic || radius <= 0) {
       return ArchitectSnapResult(point: precision(project).inputPoint(raw));
     }
-    final geometry = ArchitectSnapGeometry.of(
+    final geometry = projectionGeometry ?? ArchitectSnapGeometry.of(
       project,
       wallCoresOnly: wallCoresOnly,
     );
