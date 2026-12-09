@@ -192,12 +192,13 @@ class ArchitectDrawingScale {
       defaultMmFor(ArchitectAnnotationRole.dimension, denominator);
 
   /// Paper spacing, with enough room for larger user-defined lettering.
-  /// 6 mm at 1:50 = 30 cm; 4 mm at 1:100 = 40 cm in the model.
+  /// Standard dimension rows are 30 cm apart at 1:50 and 1:100.
   double dimensionRowSpacing(double textMm) {
-    final base = denominator <= layoutTextReferenceScale || denominator >= 500
-        ? 6.0
-        : 4.0;
-    // Keep the established spacing for larger custom dimension lettering.
+    final base = switch (denominator) {
+      <= layoutTextReferenceScale || >= 500 => 6.0,
+      100 => 3.0,
+      _ => 4.0,
+    };
     final factor = textMm / textOnPaper(_ordinaryTextMm);
     return paperToModel(base * (factor > 1 ? factor : 1));
   }

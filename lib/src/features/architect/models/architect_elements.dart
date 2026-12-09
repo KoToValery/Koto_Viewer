@@ -651,6 +651,8 @@ class ArchitectDimension {
   final bool showOverall;
   final ArchitectDimensionStyle style;
   final double arcBulge;
+  // Saved facade side along [normal], independent of the placed line offset.
+  final bool? exteriorOnPositiveSide;
 
   const ArchitectDimension({
     required this.id,
@@ -663,6 +665,7 @@ class ArchitectDimension {
     this.showOverall = true,
     this.style = ArchitectDimensionStyle.exterior,
     this.arcBulge = 0.0,
+    this.exteriorOnPositiveSide,
   });
 
   bool get isChain => anchors.isNotEmpty;
@@ -766,6 +769,7 @@ class ArchitectDimension {
     bool? showOverall,
     ArchitectDimensionStyle? style,
     double? arcBulge,
+    bool? exteriorOnPositiveSide,
   }) => ArchitectDimension(
     id: id ?? this.id,
     startPoint: startPoint ?? this.startPoint,
@@ -777,6 +781,7 @@ class ArchitectDimension {
     showOverall: showOverall ?? this.showOverall,
     style: style ?? this.style,
     arcBulge: arcBulge ?? this.arcBulge,
+    exteriorOnPositiveSide: exteriorOnPositiveSide ?? this.exteriorOnPositiveSide,
   );
 
   Map<String, dynamic> toJson() => {
@@ -791,6 +796,8 @@ class ArchitectDimension {
       'direction': {'x': direction!.dx, 'y': direction!.dy},
     if (anchors.isNotEmpty) 'showOverall': showOverall,
     if (isCurved) 'arcBulge': arcBulge,
+    if (exteriorOnPositiveSide != null)
+      'exteriorOnPositiveSide': exteriorOnPositiveSide,
   };
 
   factory ArchitectDimension.fromJson(Map<String, dynamic> json) =>
@@ -805,6 +812,7 @@ class ArchitectDimension {
           (json['endPoint']['y'] as num).toDouble(),
         ),
         offsetDistance: (json['offsetDistance'] as num?)?.toDouble() ?? 0.50,
+        exteriorOnPositiveSide: json['exteriorOnPositiveSide'] as bool?,
         customText: json['customText'] as String?,
         showOverall: json['showOverall'] as bool? ?? true,
         style:

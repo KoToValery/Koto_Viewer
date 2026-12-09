@@ -2019,6 +2019,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectDimension? _smartDimensionHover;
 
+  // [TAG:DIMENSION_PLACEMENT] Primary canvas gesture owns the row offset.
+  bool get _isPositioningDimension =>
+      _activeTool == ArchitectTool.dimension &&
+      _dimensionPlacing &&
+      _effectiveSelection.isEmpty &&
+      !_multiSelect;
+
   Offset? _selectionCyclePoint;
 
   List<String> _selectionCycleIds = [];
@@ -2112,6 +2119,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       customText: _dimensionEditing?.customText,
 
+      exteriorOnPositiveSide: switch (_dimensionEditing) {
+        final source? when _dimensionStyle == ArchitectDimensionStyle.exterior =>
+          source.exteriorOnPositiveSide ?? (source.offsetDistance >= 0),
+        _ => null,
+      },
     );
 
   }
@@ -2731,6 +2743,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final dimension = draft.copyWith(
 
       id: _dimensionEditing?.id ?? ArchitectElementId.next('dimension'),
+      exteriorOnPositiveSide:
+          draft.style == ArchitectDimensionStyle.exterior && !draft.isCurved
+          ? draft.exteriorOnPositiveSide ?? (draft.offsetDistance >= 0)
+          : null,
 
     );
 
@@ -12882,6 +12898,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return;
     }
+    if (_isPositioningDimension) {
+      _touchInput = event.kind == PointerDeviceKind.touch;
+      _handleMoved = false;
+      if (_draftOverlayContains(event.localPosition)) {
+        _draftCancelPointer = event.pointer;
+      }
+      return;
+    }
     if (_startUnderlayCrop(_screenToModel(event.localPosition))) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
@@ -14213,6 +14237,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (_draftCancelPointer == event.pointer) return;
+    if (_isPositioningDimension) {
+      _updatePointerPreview(event.localPosition);
+      return;
+    }
     // Explicit unlock permits a fine nudge without a large initial excursion.
     final fineEndpointAdjustment = _wallEndpointOriginal != null &&
         _wallEndpointOriginal!.id == _wallAngleUnlockedId;
@@ -17822,6 +17850,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     if (_commandReviewOnly) return;
+    if (_isPositioningDimension && _draftCancelPointer != event.pointer) {
+      _handleDimensionChainTap(_screenToModel(event.localPosition));
+      return;
+    }
     if (_zoneStampDrag != null) {
       _finishZoneStampDrag(event.localPosition);
       return;
@@ -43459,7 +43491,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         onToolHoldStart: _beginPlacementHold,
 
-        onSelectionHold: _stairDraft == null && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
+        onSelectionHold: !_isPositioningDimension && _stairDraft == null && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
 
             ? (screenPoint) {
                 final hadSelection = _selectedElementId != null;
@@ -43474,7 +43506,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         onSecondaryTap: !_pickingCeilingOrigin && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null
             ? _onViewportSecondaryTap : null,
-        onContextHold: _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
+        onContextHold: !_isPositioningDimension && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
 
             ? _onContextHold
 
@@ -43489,6 +43521,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         isDraggingHandle: () => _stairDraft != null ? _isHandleEngaged : _dragController.isActive
             ? _isHandleEngaged
             : (_northMoveSource != null && _isHandleEngaged) ||
+            _isPositioningDimension ||
             _selectionBoxDown != null ||
             _newPointTargetId != null || _isActivelyDraggingHandle ||
             (!_touchInput && _hasActiveCanvasEditSession) ||

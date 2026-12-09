@@ -83,6 +83,7 @@ class ArchitectDimensionChain {
       offsetDistance: dot(dimension.lineStart - next.startPoint, next.normal),
       showOverall: dimension.showOverall,
       customText: dimension.customText,
+      exteriorOnPositiveSide: dimension.exteriorOnPositiveSide,
     );
   }
 
@@ -161,6 +162,7 @@ class ArchitectDimensionChain {
       offsetDistance: dot(dimension.lineStart - next.startPoint, next.normal),
       showOverall: dimension.showOverall,
       customText: dimension.customText,
+      exteriorOnPositiveSide: dimension.exteriorOnPositiveSide,
     );
   }
 
@@ -471,7 +473,11 @@ class ArchitectDimensionChain {
           direction: dim.unitVector,
           offset: dim.offsetDistance,
           style: dim.style,
-        ).copyWith(customText: dim.customText, showOverall: dim.showOverall);
+        ).copyWith(
+          customText: dim.customText,
+          showOverall: dim.showOverall,
+          exteriorOnPositiveSide: dim.exteriorOnPositiveSide,
+        );
         // Removing the first witness must not move the already positioned line.
         if (anchors.length != dim.anchors.length) {
           next = next.copyWith(

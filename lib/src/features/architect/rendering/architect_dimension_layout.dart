@@ -22,6 +22,14 @@ class DimensionTier {
 }
 
 class ArchitectDimensionLayout {
+  static Offset outwardFor(ArchitectDimension dimension) {
+    final savedSide = dimension.style == ArchitectDimensionStyle.exterior
+        ? dimension.exteriorOnPositiveSide
+        : null;
+    final positive = savedSide ?? (dimension.offsetDistance >= 0);
+    return positive ? dimension.normal : -dimension.normal;
+  }
+
   /// Resolve the same annotation profile for painting, drafting and picking.
   /// Camera zoom only magnifies this model-space layout.
   static double rowSpacingFor(
@@ -135,9 +143,11 @@ class ArchitectDimensionLayout {
     ArchitectDimensionScale dimensionScale = ArchitectDimensionScale.scale100,
   }) {
     final n = dimension.normal;
-    final extension = n * ArchitectDrawingScale(
-      ArchitectTextScope.current?.denominator ?? dimensionScale.denominator,
-    ).paperToModel(1);
+    final extension =
+        n *
+        ArchitectDrawingScale(
+          ArchitectTextScope.current?.denominator ?? dimensionScale.denominator,
+        ).paperToModel(1);
     // Independent short strokes at each row; never bridge back to the wall.
     return [
       for (final tier in tiers)
@@ -158,7 +168,7 @@ class ArchitectDimensionLayout {
         dimension.dimensionPoints.length < 2) {
       return null;
     }
-    final outward = dimension.normal * (dimension.offsetDistance < 0 ? -1 : 1);
+    final outward = outwardFor(dimension);
     final rowSpacing = rowSpacingFor(
       dimension,
       dimensionScale: dimensionScale,
@@ -180,7 +190,7 @@ class ArchitectDimensionLayout {
   }) {
     if (dimension.length < 1e-4) return const [];
     final u = dimension.unitVector;
-    final outward = dimension.normal * (dimension.offsetDistance < 0 ? -1 : 1);
+    final outward = outwardFor(dimension);
     double along(Offset p) =>
         ArchitectDimensionChain.dot(p - dimension.startPoint, u);
     final tiers = <DimensionTier>[];
@@ -240,68 +250,61 @@ class ArchitectDimensionLayout {
     final low = corePositions.first, high = corePositions.last;
     bool inSpan(double t) => t >= low - 1e-6 && t <= high + 1e-6;
     final structural = List<double>.of(corePositions);
+    final openingBoundaries = <double>[low, high];
     final openings = [
       for (final a in dimension.anchors)
         if (a.feature == 'opening') along(a.point),
     ];
 
-    // Only parallel walls behind the placed line can belong to this facade.
-    // At each opening, the nearest wall masks openings on walls behind it.
-    final candidates = <ArchitectWall>[
-      for (final wall in storey?.walls ?? const <ArchitectWall>[])
-        if (!wall.isCurved &&
-            ArchitectDimensionChain.dot(wall.unitVector, u).abs() > .9999 &&
-            math.max(along(wall.coreCenterStart), along(wall.coreCenterEnd)) >=
-                low - 1e-6 &&
-            math.min(along(wall.coreCenterStart), along(wall.coreCenterEnd)) <=
-                high + 1e-6 &&
+    // Look in from the facade side. Moving the paper line through a setback
+    // must not change which walls mask the openings behind them.
+    final candidates =
+        <({ArchitectWall wall, double start, double end, double face})>[];
+    for (final wall in storey?.walls ?? const <ArchitectWall>[]) {
+      if (wall.isCurved ||
+          ArchitectDimensionChain.dot(wall.unitVector, u).abs() <= .9999) {
+        continue;
+      }
+      final a = along(wall.coreCenterStart), b = along(wall.coreCenterEnd);
+      final start = math.min(a, b), end = math.max(a, b);
+      if (end <= low + 1e-6 || start >= high - 1e-6) continue;
+      candidates.add((
+        wall: wall,
+        start: start,
+        end: end,
+        face:
             ArchitectDimensionChain.dot(
-                  dimension.lineStart - wall.coreCenterStart,
-                  outward,
-                ) >=
-                -1e-6)
-          wall,
-    ];
-    double depth(ArchitectWall wall) =>
-        ArchitectDimensionChain.dot(
-          dimension.lineStart - wall.coreCenterStart,
-          outward,
-        ) -
-        wall.coreThickness / 2;
-    bool visibleAt(ArchitectWall wall, double position) => !candidates.any(
+              wall.coreCenterStart - dimension.startPoint,
+              outward,
+            ) +
+            wall.coreThickness / 2,
+      ));
+    }
+    bool visibleAt(double face, double position) => !candidates.any(
       (other) =>
-          other.id != wall.id &&
-          depth(other) < depth(wall) - 1e-6 &&
-          position >
-              math.min(
-                    along(other.coreCenterStart),
-                    along(other.coreCenterEnd),
-                  ) +
-                  1e-6 &&
-          position <
-              math.max(
-                    along(other.coreCenterStart),
-                    along(other.coreCenterEnd),
-                  ) -
-                  1e-6,
+          other.face > face + 1e-6 &&
+          position > other.start + 1e-6 &&
+          position < other.end - 1e-6,
     );
-    for (final wall in candidates) {
-      final start = along(wall.coreCenterStart),
-          end = along(wall.coreCenterEnd);
-      final middle =
-          (math.max(low, math.min(start, end)) +
-              math.min(high, math.max(start, end))) /
-          2;
-      if (visibleAt(wall, middle)) {
-        // Centerline ends at wall junctions must not add tiny duplicate spans
-        // beside the already selected wall faces.
-        for (final position in [start, end]) {
-          if (inSpan(position) &&
-              !structural.any(
-                (p) => (p - position).abs() <= wall.coreThickness / 2 + 1e-6,
-              )) {
-            structural.add(position);
-          }
+    for (final (:wall, :start, :end, :face) in candidates) {
+      final probe = math.min(1e-5, (end - start) / 2);
+      for (final (position, inside) in [
+        (start, start + probe),
+        (end, end - probe),
+      ]) {
+        if (!inSpan(position) || !visibleAt(face, inside)) continue;
+        // Prefer a selected core face at the junction to a centerline end.
+        var boundary = position;
+        var distance = wall.coreThickness / 2 + 1e-6;
+        for (final core in corePositions) {
+          final gap = (core - position).abs();
+          if (gap > distance) continue;
+          boundary = core;
+          distance = gap;
+        }
+        openingBoundaries.add(boundary);
+        if (!structural.any((p) => (p - boundary).abs() <= 1e-6)) {
+          structural.add(boundary);
         }
       }
       for (final opening in [
@@ -314,7 +317,7 @@ class ArchitectDimensionLayout {
         final half = opening.$3 / 2;
         if (!inSpan(center - half) ||
             !inSpan(center + half) ||
-            !visibleAt(wall, center)) {
+            !visibleAt(face, center)) {
           continue;
         }
         openings.addAll(
@@ -326,7 +329,7 @@ class ArchitectDimensionLayout {
       }
     }
 
-    if (openings.isNotEmpty) row(1, [low, ...openings, high]);
+    if (openings.isNotEmpty) row(1, [...openingBoundaries, ...openings]);
     row(2, structural);
     if (dimension.showOverall) row(3, [low, high]);
 

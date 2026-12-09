@@ -566,7 +566,7 @@ class ArchitectElementsPainterHelper {
 
       final tickSize = paperScale.paperToModel(.8);
       final tickVec = (u + n) * (tickSize / 1.414);
-      final outward = n * (dim.offsetDistance < 0 ? -1 : 1);
+      final outward = ArchitectDimensionLayout.outwardFor(dim);
       final textAngle = ArchitectDimensionLayout.textAngle(u);
       final textDown = Offset(-math.sin(textAngle), math.cos(textAngle));
       final outwardFollowsTextDown =

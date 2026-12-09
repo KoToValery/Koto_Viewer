@@ -2200,6 +2200,10 @@ class ArchitectElementTool extends ChangeNotifier {
         startPoint: BimTransform2D.mirror(dim.startPoint, origin, direction),
         endPoint: BimTransform2D.mirror(dim.endPoint, origin, direction),
         offsetDistance: -dim.offsetDistance,
+        exteriorOnPositiveSide: switch (dim.exteriorOnPositiveSide) {
+          final side? => !side,
+          null => null,
+        },
         arcBulge: -dim.arcBulge,
         direction: dim.direction == null
             ? null

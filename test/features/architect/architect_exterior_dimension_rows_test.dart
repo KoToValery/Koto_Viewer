@@ -154,7 +154,7 @@ void main() {
       expectValues(spans(tiers[1]), [4, 6]);
       expectValues(spans(tiers[2]), [10]);
       expectValues(spans(tiers[3]), [3.8, 5.8]);
-      expectValues(tiers.map((t) => t.line.$1.dy), [2, 2.4, 2.8, 3.2]);
+      expectValues(tiers.map((t) => t.line.$1.dy), [2, 2.3, 2.6, 2.9]);
       expect(dimension().anchors.any((a) => a.feature == 'opening'), isFalse);
     },
   );
@@ -170,7 +170,7 @@ void main() {
         gridAxes: axes,
       );
       expectValues(tiers.first.points.map((p) => p.dx), [0, 4, 6, 10]);
-      expectValues(tiers.map((t) => t.line.$1.dy), [-6, -6.4, -6.8, -7.2]);
+      expectValues(tiers.map((t) => t.line.$1.dy), [-6, -6.3, -6.6, -6.9]);
     },
   );
 
@@ -208,9 +208,50 @@ void main() {
       scale: 100,
       storey: scene().copyWith(walls: [first, second, back]),
     );
-    expectValues(tiers.first.points.map((p) => p.dx), [0, 1.5, 2.5, 6, 8, 10]);
+    expectValues(tiers.first.points.map((p) => p.dx), [
+      0,
+      1.5,
+      2.5,
+      4,
+      6,
+      8,
+      10,
+    ]);
     expectValues(spans(tiers[1]), [4, 6]);
   });
+
+  test(
+    'Moving a legacy exterior row preserves its facade through save and undo',
+    () {
+      final model = editing.seeded(scene());
+      addTearDown(model.dispose);
+      List<DimensionTier> rows(ArchitectProject project) =>
+          ArchitectDimensionLayout.layoutTiers(
+            dimension: project.activeStorey.dimensions.single,
+            scale: 100,
+            dimensionScale: ArchitectDimensionScale.scale50,
+            storey: project.activeStorey,
+            gridAxes: axes,
+          );
+      final original = rows(model.project);
+      const move = MoveArchitectElements(
+        storeyId: 's',
+        elementIds: {'dim'},
+        delta: Offset(0, -3),
+      );
+      final preview = rows(move.apply(model.project));
+      expect(preview.map((t) => t.tierIndex), [1, 2, 3, 4]);
+      for (var i = 0; i < original.length; i++) {
+        expectValues(spans(preview[i]), spans(original[i]));
+      }
+      expectValues(preview.map((t) => t.line.$1.dy), [-1, -.7, -.4, -.1]);
+      model.execute(move);
+      final saved = ArchitectProject.fromJson(model.project.toJson());
+      expectValues(spans(rows(saved).first), spans(original.first));
+      model.undo();
+      expect(rows(model.project).first.line, original.first.line);
+    },
+  );
 
   test(
     'Empty rows are omitted; two endpoints still produce overall; Interior stays one row',

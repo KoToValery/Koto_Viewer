@@ -364,7 +364,13 @@ class ArchitectDimensionEditingAdapter
         nextOffset = (a.radius - 0.05) * a.bulge.sign;
       }
     }
-    return source.copyWith(offsetDistance: nextOffset);
+    return source.copyWith(
+      offsetDistance: nextOffset,
+      exteriorOnPositiveSide:
+          source.style == ArchitectDimensionStyle.exterior && !source.isCurved
+          ? source.exteriorOnPositiveSide ?? (source.offsetDistance >= 0)
+          : null,
+    );
   }
 }
 

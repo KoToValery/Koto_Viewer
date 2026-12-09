@@ -683,13 +683,21 @@ void main() {
         find.byKey(const ValueKey('architect-dimension-finish')),
       );
       await tester.pumpAndSettle();
-      await workspace.wallTap(tester, const Offset(2, 3.2));
+      final start = workspace.screen(tester, const Offset(2, 2.1));
+      final target = workspace.screen(tester, const Offset(2, 3.2));
+      final placement = await tester.startGesture(start);
+      await placement.moveTo(target);
+      await tester.pump();
+      expect(workspace.screen(tester, const Offset(2, 2.1)), start);
+      expect(preview(tester)!.lineStart.dy, closeTo(3.2, .01));
+      expect(model.project.activeStorey.dimensions, isEmpty);
+      await placement.up();
+      await tester.pumpAndSettle();
       expect(model.project.activeStorey.dimensions, hasLength(1));
       expect(model.undoCount, 1);
       final d = model.project.activeStorey.dimensions.single;
       expect(d.lineStart.dy, closeTo(3.2, .01));
-      await tool_ui.prepare(tester, Icons.near_me_outlined);
-      await tester.tap(findCommandIcon(Icons.near_me_outlined));
+      await tool_ui.choose(tester, Icons.near_me_outlined);
       await tester.pumpAndSettle();
       await workspace.wallTap(tester, const Offset(2, 3.2));
       expect(workspace.overlay(tester).selectedElementIds, {d.id});

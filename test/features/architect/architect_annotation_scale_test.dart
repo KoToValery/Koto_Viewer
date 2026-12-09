@@ -581,7 +581,7 @@ void main() {
     () {
       for (final (scale, gap) in [
         (ArchitectDimensionScale.scale50, .3),
-        (ArchitectDimensionScale.scale100, .4),
+        (ArchitectDimensionScale.scale100, .3),
         (ArchitectDimensionScale.scale500, 3.0),
       ]) {
         for (final zoom in [10.0, 80.0, 320.0]) {
@@ -629,7 +629,7 @@ void main() {
           document: noViewScale,
           viewKey: 'plan:s',
         ),
-        closeTo(.6133333333, 1e-9),
+        closeTo(.46, 1e-9),
       );
       expect(
         ArchitectDimensionLayout.rowSpacingFor(
@@ -637,14 +637,14 @@ void main() {
           document: noViewScale,
           viewKey: 'plan:s',
         ),
-        closeTo(.88, 1e-9),
+        closeTo(.66, 1e-9),
       );
       // A sheet placement can use another scale from the saved working view.
       ArchitectTextScope(document, 'plan:s', 100, 30, publication: true).run(
         () {
           expect(
             ArchitectDimensionLayout.rowSpacingFor(dimension()),
-            closeTo(.6133333333, 1e-9),
+            closeTo(.46, 1e-9),
           );
         },
       );
@@ -1001,7 +1001,7 @@ void main() {
       expect(lines.length, greaterThanOrEqualTo(3));
       expect(
         (rows[1].line.$1.dy - rows[0].line.$1.dy).abs(),
-        closeTo(1.1733333333, 1e-9),
+        closeTo(.88, 1e-9),
       );
     },
   );
@@ -1092,7 +1092,7 @@ void main() {
           document: preview.document,
           viewKey: preview.viewKey,
         ),
-        closeTo(1.1733333333, 1e-9),
+        closeTo(.88, 1e-9),
       );
       expect(tester.takeException(), isNull);
     },

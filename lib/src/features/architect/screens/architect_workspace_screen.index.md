@@ -16,6 +16,14 @@ The existing add-view command creates a missing roof storey and saves it.
 During drag and freeform stair placement the controls
 hide while the left space keeps the viewport input origin stable.
 
+### Dimension placement
+
+`[TAG:DIMENSION_PLACEMENT]` marks `_isPositioningDimension`. The viewport
+routes the primary pointer to `_updatePointerPreview` and commits the offset on
+release through `_handleDimensionChainTap`. Two-finger and mouse navigation
+stay in `BimEditingViewport`. Placed dimensions use the normal element move
+command and retain their facade side through `ArchitectDimensionEditingAdapter`.
+
 ### Layout typography
 
 `_previewTypography` receives draft paper sizes from the workspace settings and
