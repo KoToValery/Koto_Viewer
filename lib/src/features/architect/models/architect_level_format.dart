@@ -26,4 +26,9 @@ enum ArchitectLevelSymbol {
   halfFilledTriangle,
   quadrantTarget,
   diamond,
+  elevationVertical,
+  elevationVerticalFilled;
+
+  bool get hasVerticalLine =>
+      this == elevationVertical || this == elevationVerticalFilled;
 }

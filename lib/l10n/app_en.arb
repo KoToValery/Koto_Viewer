@@ -6410,6 +6410,8 @@
   "architectLevelElevation": "Elevation / section",
   "architectLevelElevationFilled": "Filled triangle",
   "architectLevelHalfFilled": "Half-filled triangle",
+  "architectLevelVertical": "Vertical line",
+  "architectLevelVerticalFilled": "Vertical line, filled",
   "architectLevelTarget": "Target quadrants",
   "architectLevelDiamond": "Benchmark diamond",
   "architectInheritProject": "Use project setting",

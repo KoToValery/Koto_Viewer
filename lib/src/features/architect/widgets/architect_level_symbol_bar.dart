@@ -3,31 +3,47 @@ import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_level_format.dart';
+import '../rendering/architect_level_symbol_geometry.dart';
+
+Map<ArchitectLevelSymbol, String> architectLevelSymbolLabels(
+  AppLocalizations l, {
+  required bool showProjectionSymbols,
+}) => {
+  ArchitectLevelSymbol.automatic: l.wallAutomatic,
+  ArchitectLevelSymbol.plan: l.architectLevelPlan,
+  ArchitectLevelSymbol.quadrantTarget: l.architectLevelTarget,
+  ArchitectLevelSymbol.diamond: l.architectLevelDiamond,
+  ArchitectLevelSymbol.elevation: l.architectLevelElevation,
+  ArchitectLevelSymbol.elevationFilled: l.architectLevelElevationFilled,
+  ArchitectLevelSymbol.halfFilledTriangle: l.architectLevelHalfFilled,
+  if (showProjectionSymbols) ...{
+    ArchitectLevelSymbol.elevationVertical: l.architectLevelVertical,
+    ArchitectLevelSymbol.elevationVerticalFilled:
+        l.architectLevelVerticalFilled,
+  },
+};
 
 /// Compact floating symbol selector bar shown while the Level Marker drafting
 /// tool is active and nothing is selected.
 class ArchitectLevelSymbolBar extends StatelessWidget {
   final ArchitectLevelSymbol activeSymbol;
   final ValueChanged<ArchitectLevelSymbol> onSelected;
+  final bool showProjectionSymbols;
 
   const ArchitectLevelSymbolBar({
     super.key,
     required this.activeSymbol,
     required this.onSelected,
+    this.showProjectionSymbols = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final entries = <(ArchitectLevelSymbol, String)>[
-      (ArchitectLevelSymbol.automatic, l.wallAutomatic),
-      (ArchitectLevelSymbol.plan, l.architectLevelPlan),
-      (ArchitectLevelSymbol.quadrantTarget, l.architectLevelTarget),
-      (ArchitectLevelSymbol.diamond, l.architectLevelDiamond),
-      (ArchitectLevelSymbol.elevation, l.architectLevelElevation),
-      (ArchitectLevelSymbol.elevationFilled, l.architectLevelElevationFilled),
-      (ArchitectLevelSymbol.halfFilledTriangle, l.architectLevelHalfFilled),
-    ];
+    final entries = architectLevelSymbolLabels(
+      l,
+      showProjectionSymbols: showProjectionSymbols,
+    );
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -61,7 +77,8 @@ class ArchitectLevelSymbolBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                for (final (symbol, label) in entries)
+                for (final MapEntry(key: symbol, value: label)
+                    in entries.entries)
                   Tooltip(
                     message: label,
                     child: IconButton(
@@ -73,23 +90,13 @@ class ArchitectLevelSymbolBar extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.all(4),
                       onPressed: () => onSelected(symbol),
-                      icon: symbol == ArchitectLevelSymbol.automatic
-                          ? Icon(
-                              Icons.auto_awesome,
-                              size: 18,
-                              color: activeSymbol == symbol
-                                  ? Colors.cyanAccent
-                                  : Colors.white70,
-                            )
-                          : CustomPaint(
-                              size: const Size(18, 18),
-                              painter: _LevelSymbolPreviewPainter(
-                                symbol: symbol,
-                                color: activeSymbol == symbol
-                                    ? Colors.cyanAccent
-                                    : Colors.white70,
-                              ),
-                            ),
+                      icon: ArchitectLevelSymbolIcon(
+                        symbol: symbol,
+                        color: activeSymbol == symbol
+                            ? Colors.cyanAccent
+                            : Colors.white70,
+                        size: 20,
+                      ),
                     ),
                   ),
               ],
@@ -101,103 +108,61 @@ class ArchitectLevelSymbolBar extends StatelessWidget {
   }
 }
 
-class _LevelSymbolPreviewPainter extends CustomPainter {
+/// A miniature of the drawing symbol; the surrounding control supplies its label.
+class ArchitectLevelSymbolIcon extends StatelessWidget {
   final ArchitectLevelSymbol symbol;
-  final Color color;
+  final Color? color;
+  final double size;
 
-  const _LevelSymbolPreviewPainter({
+  const ArchitectLevelSymbolIcon({
+    super.key,
     required this.symbol,
-    required this.color,
+    this.color,
+    this.size = 22,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final fill = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    final center = Offset(size.width / 2, size.height / 2);
-    final r = size.shortestSide * 0.34;
-    switch (symbol) {
-      case ArchitectLevelSymbol.automatic:
-      case ArchitectLevelSymbol.plan:
-        canvas.drawCircle(center, r, stroke);
-        canvas.drawLine(
-          Offset(center.dx - r * 1.35, center.dy),
-          Offset(center.dx + r * 1.35, center.dy),
-          stroke,
-        );
-        canvas.drawLine(
-          Offset(center.dx, center.dy - r * 1.35),
-          Offset(center.dx, center.dy + r * 1.35),
-          stroke,
-        );
-      case ArchitectLevelSymbol.quadrantTarget:
-        final rect = Rect.fromCircle(center: center, radius: r);
-        canvas.drawArc(rect, 0, math.pi / 2, true, fill);
-        canvas.drawArc(rect, math.pi, math.pi / 2, true, fill);
-        canvas.drawCircle(center, r, stroke);
-        canvas.drawLine(
-          Offset(center.dx - r * 1.35, center.dy),
-          Offset(center.dx + r * 1.35, center.dy),
-          stroke,
-        );
-        canvas.drawLine(
-          Offset(center.dx, center.dy - r * 1.35),
-          Offset(center.dx, center.dy + r * 1.35),
-          stroke,
-        );
-      case ArchitectLevelSymbol.diamond:
-        final path = Path()
-          ..moveTo(center.dx, center.dy - r)
-          ..lineTo(center.dx + r, center.dy)
-          ..lineTo(center.dx, center.dy + r)
-          ..lineTo(center.dx - r, center.dy)
-          ..close();
-        final half = Path()
-          ..moveTo(center.dx - r, center.dy)
-          ..lineTo(center.dx + r, center.dy)
-          ..lineTo(center.dx, center.dy + r)
-          ..close();
-        canvas.drawPath(half, fill);
-        canvas.drawPath(path, stroke);
-        canvas.drawLine(
-          Offset(center.dx - r * 1.35, center.dy),
-          Offset(center.dx + r * 1.35, center.dy),
-          stroke,
-        );
-      case ArchitectLevelSymbol.elevation:
-      case ArchitectLevelSymbol.elevationFilled:
-      case ArchitectLevelSymbol.halfFilledTriangle:
-        final tipY = center.dy + r * 0.85;
-        final topY = center.dy - r * 0.9;
-        final tri = Path()
-          ..moveTo(center.dx - r * 0.25, tipY)
-          ..lineTo(center.dx - r * 1.15, topY)
-          ..lineTo(center.dx + r * 0.65, topY)
-          ..close();
-        if (symbol == ArchitectLevelSymbol.elevationFilled) {
-          canvas.drawPath(tri, fill);
-        } else if (symbol == ArchitectLevelSymbol.halfFilledTriangle) {
-          canvas.drawPath(
-            Path()
-              ..moveTo(center.dx - r * 0.25, tipY)
-              ..lineTo(center.dx - r * 0.25, topY)
-              ..lineTo(center.dx + r * 0.65, topY)
-              ..close(),
-            fill,
-          );
-        }
-        canvas.drawPath(tri, stroke);
-        canvas.drawLine(
-          Offset(center.dx - r * 0.25, tipY),
-          Offset(center.dx + r * 1.45, tipY),
-          stroke,
-        );
+  Widget build(BuildContext context) {
+    final foreground = color ?? Theme.of(context).colorScheme.onSurface;
+    if (symbol == ArchitectLevelSymbol.automatic) {
+      return Icon(Icons.auto_awesome_outlined, color: foreground, size: size);
     }
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _LevelSymbolPreviewPainter(symbol, foreground),
+    );
+  }
+}
+
+class _LevelSymbolPreviewPainter extends CustomPainter {
+  final ArchitectLevelSymbol symbol;
+  final Color color;
+  const _LevelSymbolPreviewPainter(this.symbol, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const shelfEnd = 2.5;
+    final bounds = ArchitectLevelSymbolGeometry.bounds(symbol, 1, shelfEnd);
+    final scale = math.min(
+      (size.width - 3) / bounds.width,
+      (size.height - 3) / bounds.height,
+    );
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(scale);
+    canvas.translate(-bounds.center.dx, -bounds.center.dy);
+    ArchitectLevelSymbolGeometry.paint(
+      canvas,
+      symbol: symbol,
+      s: 1,
+      shelfEnd: shelfEnd,
+      stroke: Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.35 / scale,
+      fill: Paint()..color = color,
+    );
+    canvas.restore();
   }
 
   @override

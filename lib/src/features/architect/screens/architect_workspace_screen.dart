@@ -10294,6 +10294,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   ArchitectLineEndCap _activeLeaderArrowStyle = ArchitectLineEndCap.arrowFilled;
   double _activeLeaderArrowSize = 2.5;
   ArchitectLevelSymbol _activeLevelSymbol = ArchitectLevelSymbol.automatic;
+  ArchitectLevelSymbol get _levelDraftSymbol =>
+      _commands.isPlan && _activeLevelSymbol.hasVerticalLine
+      ? ArchitectLevelSymbol.automatic
+      : _activeLevelSymbol;
   Offset? _projectionLevelAnchor;
   bool _projectionLevelMoveDialog = false;
 
@@ -21139,7 +21143,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             : -(anchor ?? point).dy,
 
         leaderAnchor: anchor,
-        symbol: _activeLevelSymbol,
+        symbol: _levelDraftSymbol,
 
       );
 
@@ -44883,7 +44887,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ArchitectLevelSymbolBar(
-                activeSymbol: _activeLevelSymbol,
+                activeSymbol: _levelDraftSymbol,
+                showProjectionSymbols: !_commands.isPlan,
                 onSelected: (symbol) => setState(() => _activeLevelSymbol = symbol),
               ),
               if (!_commands.isPlan)
@@ -46974,7 +46979,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               position: _cursorModel ?? anchor,
               elevation: -anchor.dy,
               leaderAnchor: anchor,
-              symbol: _activeLevelSymbol,
+              symbol: _levelDraftSymbol,
             ),
           ],
         ),

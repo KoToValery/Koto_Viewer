@@ -6,11 +6,13 @@ import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_elements_painter_helper.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection_candidates.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_level_symbol_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_tool_test_helper.dart' as tool_ui;
@@ -47,6 +49,45 @@ void main() {
         expect(restored.elevation, 3.15);
       }
       expect(storey.elevationMarkers, hasLength(ArchitectLevelSymbol.values.length));
+    });
+
+    test('vertical level signs draw the long stem and the selected fill', () {
+      for (final (symbol, filled) in [
+        (ArchitectLevelSymbol.elevationVertical, false),
+        (ArchitectLevelSymbol.elevationVerticalFilled, true),
+      ]) {
+        final marker = ArchitectElevationMarker(
+          id: 'level',
+          position: const Offset(2, 1),
+          elevation: 3,
+          symbol: symbol,
+        );
+        final storey = ArchitectStorey(
+          id: 'view:facade',
+          name: '',
+          elevationMarkers: [marker],
+        );
+        final canvas = ArchitectVectorCanvas();
+        ArchitectElementsPainterHelper.drawElevationMarkers(
+          canvas: canvas,
+          storey: storey,
+          zoomScale: 50,
+        );
+        final signs = canvas.operations.whereType<ArchitectVectorPath>();
+        final stem = signs.singleWhere((op) {
+          final bounds = op.path.getBounds();
+          return bounds.width < 1e-6 && bounds.height > .5;
+        });
+        final bounds = stem.path.getBounds();
+        expect(bounds.bottomCenter, marker.position);
+        expect(signs.any((op) => op.fill), filled);
+        final hitBounds = ArchitectElementsPainterHelper.elevationMarkerBounds(
+          marker,
+          storey: storey,
+          zoomScale: 50,
+        );
+        expect(hitBounds.top, closeTo(bounds.top, .0001));
+      }
     });
 
     test('Draws all predefined symbols cleanly without () for blank labels and places text closer', () {
@@ -288,6 +329,7 @@ void main() {
       await tester.tap(find.text('План').first);
       await tester.pumpAndSettle();
 
+      expect(find.byType(ArchitectLevelSymbolIcon), findsWidgets);
       expect(find.text('Плътен триъгълник'), findsWidgets);
       expect(find.text('Полуплътен триъгълник'), findsWidgets);
       expect(find.text('Кръг с квадранти'), findsWidgets);
@@ -299,6 +341,54 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
       await tester.pump();
       expect(savedTexts['symbol'], ArchitectLevelSymbol.diamond.name);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('facade properties show previews and save the vertical symbol', (
+      tester,
+    ) async {
+      final project = _projectWith(
+        const ArchitectStorey(
+          id: 'view:facade',
+          name: '',
+          elevationMarkers: [
+            ArchitectElevationMarker(id: 'level', position: Offset.zero, elevation: 0),
+          ],
+        ),
+      );
+      Map<String, String> patch = {};
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('bg'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ArchitectElementPropertiesDialog(
+              project: project,
+              elementIds: const {'level'},
+              onApply: (_, texts) {
+                patch = texts;
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Авто').first);
+      await tester.pumpAndSettle();
+      final icons = tester.widgetList<ArchitectLevelSymbolIcon>(
+        find.byType(ArchitectLevelSymbolIcon),
+      ).map((icon) => icon.symbol);
+      expect(icons, containsAll([
+        ArchitectLevelSymbol.elevationVertical,
+        ArchitectLevelSymbol.elevationVerticalFilled,
+      ]));
+      await tester.tap(find.text('Вертикална линия, плътен').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
+      await tester.pump();
+      expect(patch['symbol'], ArchitectLevelSymbol.elevationVerticalFilled.name);
       expect(tester.takeException(), isNull);
     });
 

@@ -141,6 +141,13 @@ void main() {
       final snapProbe = anchor + const Offset(4, 4) / scale;
       await tools.choose(tester, Icons.change_history_rounded);
       await tester.pumpAndSettle();
+      final symbol = kind == 'elevation'
+          ? ArchitectLevelSymbol.elevationVertical
+          : ArchitectLevelSymbol.elevationVerticalFilled;
+      final symbolButton = find.byKey(ValueKey('architect-level-symbol-${symbol.name}'));
+      await tester.ensureVisible(symbolButton);
+      await tester.tap(symbolButton);
+      await tester.pump();
 
       ArchitectViewDrawing drawing() {
         if (kind == 'elevation')
@@ -154,6 +161,7 @@ void main() {
       await workspace.wallTap(tester, label);
       await projection.settleProjection(tester);
       final placed = drawing().elevationMarkers.single;
+      expect(placed.symbol, symbol);
       expect((placed.leaderAnchor! - anchor).distance, lessThan(.002));
       expect((placed.position - label).distance, lessThan(.002));
       expect(placed.elevation, closeTo(-anchor.dy, .002));

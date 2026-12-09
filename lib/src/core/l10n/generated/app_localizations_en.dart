@@ -11743,6 +11743,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLevelHalfFilled => 'Half-filled triangle';
 
   @override
+  String get architectLevelVertical => 'Vertical line';
+
+  @override
+  String get architectLevelVerticalFilled => 'Vertical line, filled';
+
+  @override
   String get architectLevelTarget => 'Target quadrants';
 
   @override

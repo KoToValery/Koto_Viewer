@@ -3,6 +3,7 @@ import '../services/architect_spline_geometry.dart';
 import 'architect_annotation_layout.dart';
 import 'architect_component_opening_painter.dart';
 import 'architect_line_presentation.dart';
+import 'architect_level_symbol_geometry.dart';
 import '../models/architect_contour.dart';
 import '../models/architect_line_style.dart';
 import 'architect_hatch_geometry.dart';
@@ -806,6 +807,7 @@ class ArchitectElementsPainterHelper {
     double textModelH,
     Rect symbolLocalRect,
     Rect textLocalRect,
+    List<Rect> symbolHitRects,
   }) _levelMarkerLayout({
     required ArchitectElevationMarker marker,
     required ArchitectStorey storey,
@@ -847,13 +849,12 @@ class ArchitectElementsPainterHelper {
     )..layout();
     final textModelW = tp.width / safeZoom;
     final textModelH = tp.height / safeZoom;
-    final isPointSymbol =
-        symbol == ArchitectLevelSymbol.plan ||
-        symbol == ArchitectLevelSymbol.quadrantTarget ||
-        symbol == ArchitectLevelSymbol.diamond;
+    final isPointSymbol = ArchitectLevelSymbolGeometry.isPoint(symbol);
     // Place the elevation text close to the symbol body while clearing strokes.
     final textOffset = isPointSymbol
         ? Offset(s * 1.32, -s * 0.15)
+        : symbol.hasVerticalLine
+        ? Offset(s * .55, -s * 1.45)
         : Offset(s * 1.05, -s * 0.20);
     final textLocalRect = Rect.fromLTWH(
       textOffset.dx,
@@ -861,14 +862,22 @@ class ArchitectElementsPainterHelper {
       textModelW,
       textModelH,
     );
-    final symbolLocalRect = isPointSymbol
-        ? Rect.fromLTRB(-s * 1.30, -s * 1.30, s * 1.30, s * 1.30)
-        : Rect.fromLTRB(
-            -s,
-            -s * 1.5,
-            math.max(s * 3.6, textOffset.dx + textModelW + s * 0.25),
-            0,
-          );
+    final symbolLocalRect = ArchitectLevelSymbolGeometry.bounds(
+      symbol,
+      s,
+      math.max(s * 3.6, textOffset.dx + textModelW + s * 0.25),
+    );
+    final symbolHitRects = symbol.hasVerticalLine
+        ? [
+            Rect.fromLTRB(
+              -s,
+              s * ArchitectLevelSymbolGeometry.verticalShelf,
+              symbolLocalRect.right,
+              0,
+            ),
+            Rect.fromLTRB(-s * .12, symbolLocalRect.top, s * .12, 0),
+          ]
+        : [symbolLocalRect];
     return (
       symbol: symbol,
       s: s,
@@ -879,6 +888,7 @@ class ArchitectElementsPainterHelper {
       textModelH: textModelH,
       symbolLocalRect: symbolLocalRect,
       textLocalRect: textLocalRect,
+      symbolHitRects: symbolHitRects,
     );
   }
 
@@ -938,15 +948,20 @@ class ArchitectElementsPainterHelper {
       storey: storey,
       zoomScale: renderScale,
     );
-    final local = layout.symbolLocalRect
-        .expandToInclude(layout.textLocalRect)
-        .inflate(0.015);
-    return Path()..addPolygon([
-      _levelLocalToWorld(marker.position, local.topLeft, layout.viewRot),
-      _levelLocalToWorld(marker.position, local.topRight, layout.viewRot),
-      _levelLocalToWorld(marker.position, local.bottomRight, layout.viewRot),
-      _levelLocalToWorld(marker.position, local.bottomLeft, layout.viewRot),
-    ], true);
+    final outline = Path();
+    final regions = layout.symbol.hasVerticalLine
+        ? [...layout.symbolHitRects, layout.textLocalRect]
+        : [layout.symbolLocalRect.expandToInclude(layout.textLocalRect)];
+    for (final region in regions) {
+      final local = region.inflate(.015);
+      outline.addPolygon([
+        _levelLocalToWorld(marker.position, local.topLeft, layout.viewRot),
+        _levelLocalToWorld(marker.position, local.topRight, layout.viewRot),
+        _levelLocalToWorld(marker.position, local.bottomRight, layout.viewRot),
+        _levelLocalToWorld(marker.position, local.bottomLeft, layout.viewRot),
+      ], true);
+    }
+    return outline;
   });
 
   /// Returns whether [point] hits either the symbol geometry or text label of [marker].
@@ -964,7 +979,7 @@ class ArchitectElementsPainterHelper {
       zoomScale: renderScale,
     );
     final local = _levelWorldToLocal(marker.position, point, layout.viewRot);
-    return layout.symbolLocalRect.inflate(tolerance).contains(local) ||
+    return layout.symbolHitRects.any((rect) => rect.inflate(tolerance).contains(local)) ||
         layout.textLocalRect.inflate(tolerance).contains(local);
   });
 
@@ -1012,86 +1027,14 @@ class ArchitectElementsPainterHelper {
       canvas.save();
       canvas.translate(p.dx, p.dy);
       if (layout.viewRot.abs() > 1e-6) canvas.rotate(-layout.viewRot);
-      switch (layout.symbol) {
-        case ArchitectLevelSymbol.automatic:
-        case ArchitectLevelSymbol.plan:
-          canvas.drawCircle(Offset.zero, s, markerPaint);
-          canvas.drawLine(
-            Offset(-s * 1.30, 0),
-            Offset(s * 1.30, 0),
-            markerPaint,
-          );
-          canvas.drawLine(
-            Offset(0, -s * 1.30),
-            Offset(0, s * 1.30),
-            markerPaint,
-          );
-        case ArchitectLevelSymbol.quadrantTarget:
-          canvas.drawCircle(Offset.zero, s, markerPaint);
-          final circleRect = Rect.fromCircle(center: Offset.zero, radius: s);
-          canvas.drawArc(circleRect, 0, math.pi / 2, true, fillPaint);
-          canvas.drawArc(circleRect, math.pi, math.pi / 2, true, fillPaint);
-          canvas.drawLine(
-            Offset(-s * 1.30, 0),
-            Offset(s * 1.30, 0),
-            markerPaint,
-          );
-          canvas.drawLine(
-            Offset(0, -s * 1.30),
-            Offset(0, s * 1.30),
-            markerPaint,
-          );
-        case ArchitectLevelSymbol.diamond:
-          final diamondPath = Path()
-            ..moveTo(0, -s)
-            ..lineTo(s, 0)
-            ..lineTo(0, s)
-            ..lineTo(-s, 0)
-            ..close();
-          final halfDiamond = Path()
-            ..moveTo(-s, 0)
-            ..lineTo(s, 0)
-            ..lineTo(0, s)
-            ..close();
-          canvas.drawPath(halfDiamond, fillPaint);
-          canvas.drawPath(diamondPath, markerPaint);
-          canvas.drawLine(
-            Offset(-s * 1.30, 0),
-            Offset(s * 1.30, 0),
-            markerPaint,
-          );
-          canvas.drawLine(
-            Offset(0, -s * 1.30),
-            Offset(0, s * 1.30),
-            markerPaint,
-          );
-        case ArchitectLevelSymbol.elevation:
-        case ArchitectLevelSymbol.elevationFilled:
-        case ArchitectLevelSymbol.halfFilledTriangle:
-          final tri = Path()
-            ..moveTo(0, 0)
-            ..lineTo(-s, -s * 1.5)
-            ..lineTo(s, -s * 1.5)
-            ..close();
-          if (layout.symbol == ArchitectLevelSymbol.elevationFilled) {
-            canvas.drawPath(tri, fillPaint);
-          } else if (layout.symbol == ArchitectLevelSymbol.halfFilledTriangle) {
-            canvas.drawPath(
-              Path()
-                ..moveTo(0, 0)
-                ..lineTo(0, -s * 1.5)
-                ..lineTo(s, -s * 1.5)
-                ..close(),
-              fillPaint,
-            );
-          }
-          canvas.drawPath(tri, markerPaint);
-          final shelfEnd = math.max(
-            s * 3.6,
-            layout.textOffset.dx + layout.textModelW + s * 0.25,
-          );
-          canvas.drawLine(Offset.zero, Offset(shelfEnd, 0), markerPaint);
-      }
+      ArchitectLevelSymbolGeometry.paint(
+        canvas,
+        symbol: layout.symbol,
+        s: s,
+        shelfEnd: layout.symbolLocalRect.right,
+        stroke: markerPaint,
+        fill: fillPaint,
+      );
 
       canvas.save();
       canvas.translate(layout.textOffset.dx, layout.textOffset.dy);

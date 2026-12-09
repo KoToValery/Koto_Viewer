@@ -21372,6 +21372,18 @@ abstract class AppLocalizations {
   /// **'Half-filled triangle'**
   String get architectLevelHalfFilled;
 
+  /// No description provided for @architectLevelVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical line'**
+  String get architectLevelVertical;
+
+  /// No description provided for @architectLevelVerticalFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical line, filled'**
+  String get architectLevelVerticalFilled;
+
   /// No description provided for @architectLevelTarget.
   ///
   /// In en, this message translates to:

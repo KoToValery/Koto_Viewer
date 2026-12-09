@@ -10,6 +10,7 @@ import 'architect_drawing_color_picker.dart';
 import 'architect_hatch_picker.dart';
 import '../services/architect_hatch_patterns.dart';
 import 'architect_line_style_picker.dart';
+import 'architect_level_symbol_bar.dart';
 import '../services/architect_line_styles.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -1027,7 +1028,12 @@ class _ArchitectElementPropertiesDialogState
     }
   }
 
-  Widget _choice(String key, String label, Map<String, String> options) =>
+  Widget _choice(
+    String key,
+    String label,
+    Map<String, String> options, {
+    Widget Function(String)? leading,
+  }) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: DropdownButtonFormField<String>(
@@ -1040,7 +1046,20 @@ class _ArchitectElementPropertiesDialogState
           ),
           items: [
             for (final e in options.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value)),
+              DropdownMenuItem(
+                value: e.key,
+                child: leading == null
+                    ? Text(e.value)
+                    : Row(
+                        children: [
+                          leading(e.key),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(e.value, overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
+              ),
           ],
           onChanged: (v) {
             if (v != null) setState(() => texts[key] = v);
@@ -1220,15 +1239,23 @@ class _ArchitectElementPropertiesDialogState
   ];
 
   List<Widget> _levelFields(AppLocalizations l) => [
-    _choice('symbol', l.architectLevelSymbol, {
-      'automatic': l.wallAutomatic,
-      'plan': l.architectLevelPlan,
-      'elevation': l.architectLevelElevation,
-      'elevationFilled': l.architectLevelElevationFilled,
-      'halfFilledTriangle': l.architectLevelHalfFilled,
-      'quadrantTarget': l.architectLevelTarget,
-      'diamond': l.architectLevelDiamond,
-    }),
+    _choice(
+      'symbol',
+      l.architectLevelSymbol,
+      {
+        for (final entry in architectLevelSymbolLabels(
+          l,
+          showProjectionSymbols: widget.project.activeStoreyId.startsWith('view:') ||
+              records.any((r) => ArchitectLevelSymbol.values.any(
+                (symbol) => symbol.hasVerticalLine && symbol.name == r['symbol'],
+              )),
+        ).entries)
+          entry.key.name: entry.value,
+      },
+      leading: (name) => ArchitectLevelSymbolIcon(
+        symbol: ArchitectLevelSymbol.values.byName(name),
+      ),
+    ),
     _choice('levelUnits', l.architectLevelFormat, {
       'inherit': l.architectInheritProject,
       for (final u in ArchitectUnit.values) u.name: u.symbol,

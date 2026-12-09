@@ -11782,6 +11782,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLevelHalfFilled => 'Полуплътен триъгълник';
 
   @override
+  String get architectLevelVertical => 'Вертикална линия';
+
+  @override
+  String get architectLevelVerticalFilled => 'Вертикална линия, плътен';
+
+  @override
   String get architectLevelTarget => 'Кръг с квадранти';
 
   @override

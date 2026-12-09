@@ -1,4 +1,9 @@
 # Architect Element Properties Dialog — Reference & Navigation Map
+
+The level-symbol field uses the same labelled previews as
+`ArchitectLevelSymbolBar`. The two symbols with a vertical stem are offered in
+projected drawings and remain editable when already present on a selected level.
+
 > **Path**: `lib/src/features/architect/widgets/architect_element_properties_dialog.dart`  
 > **Primary class**: `_ArchitectElementPropertiesDialogState` (+1 more)  
 > **Important**: Treat this map as a discovery aid, not a specification. Verify concrete symbols, anchors, and behavior in the current source with `rg -n`.

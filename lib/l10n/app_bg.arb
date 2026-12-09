@@ -4045,6 +4045,8 @@
   "architectLevelElevation": "Фасада / разрез",
   "architectLevelElevationFilled": "Плътен триъгълник",
   "architectLevelHalfFilled": "Полуплътен триъгълник",
+  "architectLevelVertical": "Вертикална линия",
+  "architectLevelVerticalFilled": "Вертикална линия, плътен",
   "architectLevelTarget": "Кръг с квадранти",
   "architectLevelDiamond": "Реперен ромб",
   "architectInheritProject": "От проекта",
