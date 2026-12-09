@@ -12475,11 +12475,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get architectDecorativeHintSection =>
-      'Начертайте профил в разреза. Докоснете началната точка за затваряне.';
+      'Начертайте профила в разрез. Плъзнете изнесената точка за точно позициониране. Изберете началната точка или „Завърши“, за да затворите контура.';
 
   @override
   String get architectDecorativeHintFacade =>
-      'Начертайте декоративна форма по фасадата.';
+      'Начертайте контура по фасадата. Плъзнете изнесената точка за точно позициониране. Изберете началната точка или „Завърши“, за да затворите контура.';
+
+  @override
+  String get architectDecorativePlacePoint => 'Постави точка';
+
+  @override
+  String get architectDecorativeInvalidProfile =>
+      'Контурът трябва да е затворен и без пресичащи се страни.';
 
   @override
   String get architectDecorativeHintFrame =>

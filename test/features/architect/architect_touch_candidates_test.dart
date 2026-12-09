@@ -13,6 +13,7 @@ import 'package:kotoview/src/features/architect/models/architect_grid_axis.dart'
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
+import 'package:kotoview/src/features/architect/services/architect_column_clearance.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_projection_editing.dart';
@@ -391,17 +392,57 @@ void main() {
       await workspace.wallTap(tester, Offset.zero);
       await tester.pumpAndSettle();
       expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
-      await workspace.wallTap(tester, const Offset(-2, -2));
+      await workspace.wallTap(tester, const Offset(-2, 2));
       await tester.pumpAndSettle();
       expect(find.byType(ArchitectCandidatePicker), findsNothing);
       await workspace.wallTap(tester, Offset.zero);
       await tester.pumpAndSettle();
+      expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
+      await tapKey(tester, 'architect-category-rail-selection');
+      expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
       await tapKey(tester, 'architect-multi-select');
       expect(find.byType(ArchitectCandidatePicker), findsNothing);
       expect(model.undoCount, 0);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('column clearance opens and saves after overlap selection', (
+    tester,
+  ) async {
+    final model = editing.seeded(scene);
+    addTearDown(model.dispose);
+    await phone(tester, model, language: 'bg', textScale: 1.6);
+    await workspace.wallTap(tester, Offset.zero);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'architect-candidate-list');
+    await tapKey(tester, 'architect-candidate-row-column');
+
+    const gapKey = 'column:column:wall:wall:start';
+    double clearance() => ArchitectColumnClearance.forColumn(
+      model.project,
+      'column',
+    ).singleWhere((gap) => gap.key == gapKey).distance;
+    final original = clearance();
+    await tapKey(tester, 'wall-clearance-$gapKey');
+    expect(find.byType(Dialog), findsOneWidget);
+    await tapKey(tester, 'wall-cancel');
+    expect(clearance(), original);
+    expect(model.undoCount, 0);
+
+    await tapKey(tester, 'wall-clearance-$gapKey');
+    for (final digit
+        in model.project.units.toUnit(1).round().toString().split('')) {
+      await tapKey(tester, 'wall-key-$digit');
+    }
+    await tapKey(tester, 'wall-end');
+    expect(find.byType(Dialog), findsNothing);
+    expect(clearance(), closeTo(1, 1e-6));
+    expect(model.undoCount, 1);
+    model.undo();
+    expect(clearance(), closeTo(original, 1e-6));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'many identical hits scroll and external revisions close the sheet',

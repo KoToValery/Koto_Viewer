@@ -5,8 +5,10 @@ import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../dxf_3d_viewer/models/mesh_3d.dart';
 import '../models/architect_project.dart';
+import '../rendering/architect_offset_grip.dart';
 import '../services/architect_decorative_geometry.dart';
 import '../services/architect_decorative_library_service.dart';
+import '../services/architect_polygon_geometry.dart';
 import '../widgets/architect_decorative_bar.dart';
 import '../widgets/architect_wall_drafting_panel.dart';
 
@@ -14,12 +16,16 @@ class DecorativeEditorScreen extends StatefulWidget {
   final ArchitectDecorativeElement? initialElement;
   final ArchitectUnit unit;
   final int decimals;
+  final bool startsInSection;
+  final double handleLength;
 
   const DecorativeEditorScreen({
     super.key,
     this.initialElement,
     this.unit = ArchitectUnit.centimeters,
     this.decimals = 1,
+    this.startsInSection = false,
+    this.handleLength = ArchitectOffsetGrip.defaultLength,
   });
 
   @override
@@ -35,6 +41,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   Offset? _holeStart;
   Offset? _holeCurrent;
   int? _draggingVertexIndex;
+  ({bool front, int index})? _selectedVertex;
+  ArchitectDecorativeElement? _beforeVertexDrag;
+  Offset Function(Offset)? _dragToLocal;
 
   // 3D Orbit camera state
   double _yaw = -0.65;
@@ -44,7 +53,11 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(
+      length: 3,
+      initialIndex: widget.startsInSection ? 1 : 0,
+      vsync: this,
+    );
     _element =
         widget.initialElement ??
         ArchitectDecorativeElement.standardCatalog().first;
@@ -105,9 +118,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       id: _element.id.startsWith('preset_')
           ? 'custom_${DateTime.now().millisecondsSinceEpoch}'
           : _element.id,
-      name: _nameController.text.trim().isEmpty
-          ? l.architectCategoryDecorative
-          : _nameController.text.trim(),
+      name: _nameController.text.trim(),
     );
     await ArchitectDecorativeLibraryService.instance.saveTemplate(updated);
     if (!mounted) return;
@@ -118,12 +129,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   }
 
   void _applyAndClose() {
-    final l = context.l10n;
-    final updated = _element.copyWith(
-      name: _nameController.text.trim().isEmpty
-          ? l.architectCategoryDecorative
-          : _nameController.text.trim(),
-    );
+    final updated = _element.copyWith(name: _nameController.text.trim());
     Navigator.pop(context, updated);
   }
 
@@ -195,9 +201,22 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                             label: Text(preset.localizedPresetName(l)),
                             onSelected: (_) {
                               setState(() {
-                                _element = preset.copyWith(id: _element.id);
-                                _nameController.text = preset
-                                    .localizedPresetName(l);
+                                _element = _element.copyWith(
+                                  presetId: preset.presetId,
+                                  clearPresetId: preset.presetId == null,
+                                  frontPolygon: preset.frontPolygon,
+                                  frontHoles: preset.frontHoles,
+                                  sidePolygon: preset.sidePolygon,
+                                  sideHoles: preset.sideHoles,
+                                  spanLength: preset.spanLength,
+                                  depth: preset.depth,
+                                  frameWidth: preset.frameWidth,
+                                  clearFrameWidth: preset.frameWidth == null,
+                                  material: preset.material,
+                                  customColor: preset.customColor,
+                                  clearCustomColor: preset.customColor == null,
+                                );
+                                _selectedVertex = null;
                               });
                             },
                           ),
@@ -210,6 +229,18 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
+                      SizedBox(
+                        width: 140,
+                        child: TextField(
+                          controller: _nameController,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            labelText: l.architectPropertyName,
+                            hintText: _element.localizedPresetName(l),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       ActionChip(
                         key: const ValueKey('studio-width-chip'),
                         label: Text(
@@ -347,6 +378,40 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
           return Offset(snapX.clamp(0.0, maxX), snapY.clamp(0.0, maxY));
         }
 
+        final selection = _selectedVertex;
+        final selectedIndex =
+            !_holeMode &&
+                selection?.front == isFront &&
+                selection!.index < contour.length
+            ? selection.index
+            : null;
+        final grip = selectedIndex == null
+            ? null
+            : ArchitectOffsetGrip(
+                toScreen(contour[selectedIndex]),
+                ArchitectOffsetGrip.diagonal(widget.handleLength),
+              );
+
+        int? vertexAt(Offset position) {
+          if (grip?.hit(position) == true) return selectedIndex;
+          var distance = 14.0;
+          int? vertex;
+          for (var i = 0; i < contour.length; i++) {
+            final gap = (toScreen(contour[i]) - position).distance;
+            if (gap < distance) {
+              vertex = i;
+              distance = gap;
+            }
+          }
+          return vertex;
+        }
+
+        void setContour(List<Offset> next) {
+          _element = isFront
+              ? _element.copyWith(frontPolygon: next)
+              : _element.copyWith(sidePolygon: next);
+        }
+
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -354,37 +419,56 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
               behavior: HitTestBehavior.opaque,
               onTapUp: (details) {
                 if (_holeMode) return;
+                final pos = details.localPosition;
+                final vertex = vertexAt(pos);
+                if (vertex != null) {
+                  setState(
+                    () => _selectedVertex = (front: isFront, index: vertex),
+                  );
+                  return;
+                }
                 // Check if user tapped an edge midpoint to insert a new vertex
                 for (var i = 0; i < contour.length; i++) {
                   final a = contour[i];
                   final b = contour[(i + 1) % contour.length];
                   final midScreen = toScreen((a + b) / 2);
                   if ((details.localPosition - midScreen).distance <= 18) {
-                    final next = List<Offset>.from(contour)
-                      ..insert(i + 1, (a + b) / 2);
+                    final next = BimPolygonGeometry.insertMidpoint(contour, i)!;
                     setState(() {
-                      _element = isFront
-                          ? _element.copyWith(frontPolygon: next)
-                          : _element.copyWith(sidePolygon: next);
+                      setContour(next);
+                      _selectedVertex = (front: isFront, index: i + 1);
                     });
                     return;
                   }
                 }
+                setState(() => _selectedVertex = null);
+              },
+              onPanDown: (details) {
+                if (_holeMode) {
+                  _holeStart = toLocal(details.localPosition);
+                  return;
+                }
+                final index = vertexAt(details.localPosition);
+                if (index == null) return;
+                _draggingVertexIndex = index;
+                _beforeVertexDrag = _element;
+                final pointerOffset =
+                    toScreen(contour[index]) - details.localPosition;
+                _dragToLocal = (position) => toLocal(position + pointerOffset);
               },
               onPanStart: (details) {
-                final pos = details.localPosition;
                 if (_holeMode) {
                   setState(() {
-                    _holeStart = toLocal(pos);
+                    _holeStart ??= toLocal(details.localPosition);
                     _holeCurrent = _holeStart;
                   });
                   return;
                 }
-                for (var i = 0; i < contour.length; i++) {
-                  if ((toScreen(contour[i]) - pos).distance <= 22) {
-                    _draggingVertexIndex = i;
-                    return;
-                  }
+                final index = _draggingVertexIndex;
+                if (index != null) {
+                  setState(
+                    () => _selectedVertex = (front: isFront, index: index),
+                  );
                 }
               },
               onPanUpdate: (details) {
@@ -395,14 +479,13 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   });
                   return;
                 }
-                if (_draggingVertexIndex != null) {
+                final index = _draggingVertexIndex;
+                if (index != null && _dragToLocal != null) {
                   final next = List<Offset>.from(contour);
-                  next[_draggingVertexIndex!] = toLocal(pos);
-                  setState(() {
-                    _element = isFront
-                        ? _element.copyWith(frontPolygon: next)
-                        : _element.copyWith(sidePolygon: next);
-                  });
+                  next[index] = _dragToLocal!(pos);
+                  if (BimPolygonGeometry.valid(next)) {
+                    setState(() => setContour(next));
+                  }
                 }
               },
               onPanEnd: (_) {
@@ -432,8 +515,18 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   _holeStart = null;
                   _holeCurrent = null;
                   _draggingVertexIndex = null;
+                  _beforeVertexDrag = null;
+                  _dragToLocal = null;
                 });
               },
+              onPanCancel: () => setState(() {
+                _element = _beforeVertexDrag ?? _element;
+                _draggingVertexIndex = null;
+                _beforeVertexDrag = null;
+                _dragToLocal = null;
+                _holeStart = null;
+                _holeCurrent = null;
+              }),
               child: CustomPaint(
                 painter: _Decorative2dStudioPainter(
                   element: _element,
@@ -441,6 +534,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   toScreen: toScreen,
                   holeStart: _holeStart,
                   holeCurrent: _holeCurrent,
+                  grip: grip,
                   unit: widget.unit,
                   decimals: widget.decimals,
                 ),
@@ -463,6 +557,23 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        if (selectedIndex != null && contour.length > 3)
+                          IconButton(
+                            tooltip: l.architectSheetCropRemovePoint,
+                            icon: const AppIcon(AppIconId.delete),
+                            onPressed: () {
+                              final next = BimPolygonGeometry.removeVertex(
+                                contour,
+                                selectedIndex,
+                              );
+                              if (next != null) {
+                                setState(() {
+                                  setContour(next);
+                                  _selectedVertex = null;
+                                });
+                              }
+                            },
+                          ),
                         FilterChip(
                           key: ValueKey(
                             'studio-hole-mode-${isFront ? 'front' : 'side'}',
@@ -534,6 +645,7 @@ class _Decorative2dStudioPainter extends CustomPainter {
   final ArchitectDecorativeElement element;
   final bool isFront;
   final Offset Function(Offset) toScreen;
+  final ArchitectOffsetGrip? grip;
   final Offset? holeStart;
   final Offset? holeCurrent;
   final ArchitectUnit unit;
@@ -543,6 +655,7 @@ class _Decorative2dStudioPainter extends CustomPainter {
     required this.element,
     required this.isFront,
     required this.toScreen,
+    required this.grip,
     this.holeStart,
     this.holeCurrent,
     required this.unit,
@@ -566,8 +679,16 @@ class _Decorative2dStudioPainter extends CustomPainter {
     for (var i = 1; i < 4; i++) {
       final gx = boxRect.left + boxRect.width * (i / 4);
       final gy = boxRect.top + boxRect.height * (i / 4);
-      canvas.drawLine(Offset(gx, boxRect.top), Offset(gx, boxRect.bottom), gridPaint);
-      canvas.drawLine(Offset(boxRect.left, gy), Offset(boxRect.right, gy), gridPaint);
+      canvas.drawLine(
+        Offset(gx, boxRect.top),
+        Offset(gx, boxRect.bottom),
+        gridPaint,
+      );
+      canvas.drawLine(
+        Offset(boxRect.left, gy),
+        Offset(boxRect.right, gy),
+        gridPaint,
+      );
     }
     canvas.drawRect(
       boxRect,
@@ -594,10 +715,7 @@ class _Decorative2dStudioPainter extends CustomPainter {
       ..setEntry(1, 3, p0.dy);
     final screenPath = path.transform(m.storage);
 
-    canvas.drawPath(
-      screenPath,
-      Paint()..color = const Color(0x3300838F),
-    );
+    canvas.drawPath(screenPath, Paint()..color = const Color(0x3300838F));
     canvas.drawPath(
       screenPath,
       Paint()
@@ -634,6 +752,7 @@ class _Decorative2dStudioPainter extends CustomPainter {
           ..strokeWidth = 2.0,
       );
     }
+    grip?.paint(canvas);
 
     // Active hole drag preview
     if (holeStart != null && holeCurrent != null) {

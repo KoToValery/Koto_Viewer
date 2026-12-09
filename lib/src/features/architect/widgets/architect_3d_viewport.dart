@@ -31,6 +31,7 @@ class Architect3dViewport extends StatefulWidget {
   final Cad3DController controller;
   final VoidCallback? onBackToPlan;
   final ValueChanged<String>? onProperties;
+  final ValueChanged<String>? onDeleteDecorative;
   final Widget? Function(String elementId)? selectionSettingsBuilder;
   final void Function(Offset position, double elevation)? onPlaceLevel;
   final Future<void> Function(String levelId)? onEditLevelElevation;
@@ -48,6 +49,7 @@ class Architect3dViewport extends StatefulWidget {
     required this.controller,
     this.onBackToPlan,
     this.onProperties,
+    this.onDeleteDecorative,
     this.selectionSettingsBuilder,
     this.onPlaceLevel,
     this.onEditLevelElevation,
@@ -594,6 +596,13 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
     final compactTouch = MediaQuery.sizeOf(context).shortestSide < 600;
     final mesh = _highlightedMesh ?? _scene?.mesh;
     final selectedId = _selectedId;
+    final canDeleteDecorative =
+        selectedId != null &&
+        widget.onDeleteDecorative != null &&
+        widget.project.storeys.any(
+          (storey) =>
+              storey.decorativeElements.any((decor) => decor.id == selectedId),
+        );
     final selectedSpotZId = _selectedSpotZId;
     final selectedLevelId = _selectedLevelId;
     final selectedMeasureId = _selectedMeasureId;
@@ -1064,6 +1073,7 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                   selectedId != null &&
                   menuPosition != null &&
                   (widget.onProperties != null ||
+                      canDeleteDecorative ||
                       (_isTerrainSelected && _hasSpotZActions)))
                 Positioned.fill(
                   child: ArchitectRadialMenu(
@@ -1092,10 +1102,26 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                           label: l10n.architectTerrainModeSpot,
                           color: const Color(0xFF00E5FF),
                         ),
+                      if (canDeleteDecorative)
+                        ArchitectRadialMenuItem(
+                          action: BimEditAction.delete,
+                          icon: BimEditActions.contextIcon(
+                            BimEditAction.delete,
+                          ),
+                          label: BimEditActions.contextLabel(
+                            BimEditAction.delete,
+                            l10n,
+                          ),
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                     ],
                     onActionSelected: (action) {
                       setState(() => _menuPosition = null);
-                      if (action == BimEditAction.edit && _isTerrainSelected) {
+                      if (action == BimEditAction.delete &&
+                          canDeleteDecorative) {
+                        widget.onDeleteDecorative?.call(selectedId);
+                      } else if (action == BimEditAction.edit &&
+                          _isTerrainSelected) {
                         setState(() => _placementTool = _PlacementTool.spotZ);
                       } else {
                         widget.onProperties?.call(selectedId);

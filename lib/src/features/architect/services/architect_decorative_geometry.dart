@@ -445,7 +445,9 @@ class ArchitectDecorativeGeometry {
       final outerOffset = _wallOuterOffsetToward(bestWall, normal);
       originPlan = onCenterline + normal * outerOffset;
     } else {
-      originPlan = originRef + right * minX;
+      // Keep an unhosted solid inside the facade's projected half-space.
+      originPlan =
+          originRef + right * minX + inward * math.max(0, depth + normalOffset);
     }
 
     final localContour = [

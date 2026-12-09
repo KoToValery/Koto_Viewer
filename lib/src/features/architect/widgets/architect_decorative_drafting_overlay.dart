@@ -5,11 +5,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart';
+import '../rendering/architect_offset_grip.dart';
 import '../services/architect_command_controller.dart';
 import '../services/architect_decorative_geometry.dart';
 import '../services/architect_element_tool.dart';
+import '../services/architect_polygon_geometry.dart';
 import '../services/architect_projection_editing.dart';
 import 'architect_wall_drafting_panel.dart';
 
@@ -27,7 +30,9 @@ class ArchitectDecorativeDraftingOverlay extends StatefulWidget {
   final Offset Function(Offset) toScreen;
   final void Function(Offset, double, Offset)? onNavigate;
   final double scale;
-  final VoidCallback? onOpenStudio;
+  final double handleLength;
+  final ValueChanged<String?> onFinish;
+  final BimOverlayKeyboardActions? keyboardActions;
 
   const ArchitectDecorativeDraftingOverlay({
     super.key,
@@ -44,7 +49,9 @@ class ArchitectDecorativeDraftingOverlay extends StatefulWidget {
     required this.toScreen,
     this.onNavigate,
     required this.scale,
-    this.onOpenStudio,
+    this.handleLength = ArchitectOffsetGrip.defaultLength,
+    required this.onFinish,
+    this.keyboardActions,
   });
 
   @override
@@ -59,18 +66,71 @@ class _ArchitectDecorativeDraftingOverlayState
   Offset? _snappedPoint;
   bool _isSemiArch = false;
   double _lastScale = 1.0;
+  Offset? _touchLeader;
+  Offset _aimFromPointer = Offset.zero;
+  bool _touch = false;
+  bool _navigating = false;
+  bool _invalidProfile = false;
+
+  ArchitectOffsetGrip? get _grip {
+    final cursor = _cursorView;
+    final leader = _touchLeader;
+    return cursor == null || leader == null
+        ? null
+        : ArchitectOffsetGrip(widget.toScreen(cursor), leader);
+  }
 
   ArchitectProject get _project => widget.controller.project;
+
+  void _attachKeyboardActions() {
+    widget.keyboardActions?.attach(
+      this,
+      onConfirm: () {
+        if (widget.activeTool == ArchitectTool.decorativeProfile &&
+            widget.elementTool.activeDecorativePreset == null &&
+            _points.length >= 3) {
+          _commitProfile();
+          return true;
+        }
+        final cursor = _cursorView;
+        if (cursor == null) return false;
+        _acceptPoint(cursor);
+        return true;
+      },
+      onCancel: () {
+        widget.onFinish(null);
+        return true;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyboardActions();
+  }
 
   @override
   void didUpdateWidget(covariant ArchitectDecorativeDraftingOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.keyboardActions != oldWidget.keyboardActions) {
+      oldWidget.keyboardActions?.detach(this);
+      _attachKeyboardActions();
+    }
     if (oldWidget.activeTool != widget.activeTool ||
         oldWidget.elevation != widget.elevation) {
       _points.clear();
       _cursorView = null;
       _snappedPoint = null;
+      _touchLeader = null;
+      _invalidProfile = false;
     }
+  }
+
+  @override
+  void dispose() {
+    widget.keyboardActions?.detach(this);
+    super.dispose();
   }
 
   /// Resolves magnetic vertex/midpoint/orthogonal snap in (X, Z) view coordinates.
@@ -89,7 +149,10 @@ class _ArchitectDecorativeDraftingOverlayState
     }
 
     // 2. Snap to vertices and corners of visible projection paths
-    for (final path in [...widget.paths.values, ...widget.roofProfiles.values]) {
+    for (final path in [
+      ...widget.paths.values,
+      ...widget.roofProfiles.values,
+    ]) {
       final b = path.getBounds();
       for (final corner in [
         b.topLeft,
@@ -149,9 +212,7 @@ class _ArchitectDecorativeDraftingOverlayState
     return rawView;
   }
 
-  void _handleTapView(Offset rawView) {
-    final pt = _resolveSnap(rawView);
-
+  void _acceptPoint(Offset pt) {
     // Preset placement if a template is active
     final preset = widget.elementTool.activeDecorativePreset;
     if (preset != null &&
@@ -162,12 +223,13 @@ class _ArchitectDecorativeDraftingOverlayState
 
     switch (widget.activeTool) {
       case ArchitectTool.decorativeProfile:
-        if (_points.length >= 3 &&
-            (pt - _points.first).distance <= 14.0 / widget.scale) {
+        if (_points.length >= 3 && pt == _points.first) {
           _commitProfile();
           return;
         }
+        if (_points.contains(pt)) return;
         setState(() {
+          _invalidProfile = false;
           _points.add(pt);
           _cursorView = pt;
         });
@@ -193,7 +255,8 @@ class _ArchitectDecorativeDraftingOverlayState
   void _placePresetAt(Offset viewPt, ArchitectDecorativeElement preset) {
     final id = ArchitectElementId.next('decor');
     final w = preset.spanLength;
-    final h = preset.height;
+    final depth = widget.elementTool.decorativeDepth;
+    final span = widget.elementTool.decorativeSpanLength;
     final List<Offset> viewContour = [
       for (final p in preset.frontPolygon)
         Offset(viewPt.dx - w / 2 + p.dx, viewPt.dy + p.dy),
@@ -213,7 +276,7 @@ class _ArchitectDecorativeDraftingOverlayState
                     Offset(viewPt.dx - w / 2 + p.dx, viewPt.dy + p.dy),
                 ],
             ],
-            depth: widget.elementTool.decorativeDepth,
+            depth: depth,
             normalOffset: widget.elementTool.decorativeNormalOffset,
             frameWidth: preset.frameWidth,
             material: widget.elementTool.decorativeMaterial,
@@ -228,27 +291,42 @@ class _ArchitectDecorativeDraftingOverlayState
               for (final p in preset.sidePolygon)
                 Offset(viewPt.dx + p.dx, viewPt.dy + p.dy),
             ],
-            spanLength: widget.elementTool.decorativeSpanLength,
+            sectionHoles: [
+              for (final hole in preset.sideHoles)
+                [for (final p in hole) viewPt + p],
+            ],
+            spanLength: span,
+            frameWidth: preset.frameWidth,
             normalOffset: widget.elementTool.decorativeNormalOffset,
             material: widget.elementTool.decorativeMaterial,
             name: preset.name,
           );
-    final withProfile = created.element
-        .copyWith(
-          sidePolygon: preset.sidePolygon,
-          sideHoles: preset.sideHoles,
-        )
-        .withHeight(h);
-    widget.controller.execute(
-      CreateArchitectDecorativeElement(
-        storeyId: created.storeyId,
-        element: withProfile,
+    final profile = widget.elevation
+        ? preset.withDepth(depth)
+        : preset.withWidth(span);
+    final withProfile = widget.elevation
+        ? created.element.copyWith(
+            sidePolygon: profile.sidePolygon,
+            sideHoles: profile.sideHoles,
+          )
+        : created.element.copyWith(
+            frontPolygon: profile.frontPolygon,
+            frontHoles: profile.frontHoles,
+          );
+    _create(
+      created.storeyId,
+      withProfile.copyWith(
+        presetId: preset.presetId,
+        showOnPlan: preset.showOnPlan,
       ),
     );
   }
 
   void _commitProfile() {
-    if (_points.length < 3) return;
+    if (!BimPolygonGeometry.valid(_points)) {
+      setState(() => _invalidProfile = true);
+      return;
+    }
     final id = ArchitectElementId.next('decor');
     final created = widget.elevation
         ? ArchitectDecorativeGeometry.createFromElevation(
@@ -272,27 +350,20 @@ class _ArchitectDecorativeDraftingOverlayState
             normalOffset: widget.elementTool.decorativeNormalOffset,
             material: widget.elementTool.decorativeMaterial,
           );
+    _create(created.storeyId, created.element);
+  }
+
+  void _create(String storeyId, ArchitectDecorativeElement element) {
     widget.controller.execute(
-      CreateArchitectDecorativeElement(
-        storeyId: created.storeyId,
-        element: created.element,
-      ),
+      CreateArchitectDecorativeElement(storeyId: storeyId, element: element),
     );
-    setState(() {
-      _points.clear();
-      _cursorView = null;
-      _snappedPoint = null;
-    });
+    widget.onFinish(element.id);
   }
 
   void _commitTwoPointTool(Offset p1, Offset p2) {
     final rect = Rect.fromPoints(p1, p2);
     if (widget.activeTool == ArchitectTool.decorativeVoid) {
       _commitVoidCutout(rect);
-      setState(() {
-        _points.clear();
-        _cursorView = null;
-      });
       return;
     }
 
@@ -360,17 +431,7 @@ class _ArchitectDecorativeDraftingOverlayState
             frameWidth: frameW,
             material: widget.elementTool.decorativeMaterial,
           );
-    widget.controller.execute(
-      CreateArchitectDecorativeElement(
-        storeyId: created.storeyId,
-        element: created.element,
-      ),
-    );
-    setState(() {
-      _points.clear();
-      _cursorView = null;
-      _snappedPoint = null;
-    });
+    _create(created.storeyId, created.element);
   }
 
   void _commitVoidCutout(Rect viewRect) {
@@ -409,8 +470,14 @@ class _ArchitectDecorativeDraftingOverlayState
           element: updated,
         ),
       );
+      widget.onFinish(decor.id);
       return;
     }
+    setState(() {
+      _points.clear();
+      _cursorView = null;
+      _snappedPoint = null;
+    });
   }
 
   Future<void> _promptSegmentLength() async {
@@ -449,14 +516,7 @@ class _ArchitectDecorativeDraftingOverlayState
       final lenMetres = unit.fromUnit(result);
       final unitDir = dir / dir.distance;
       final targetPt = last + unitDir * lenMetres;
-      if (widget.activeTool == ArchitectTool.decorativeProfile) {
-        setState(() {
-          _points.add(targetPt);
-          _cursorView = targetPt;
-        });
-      } else {
-        _commitTwoPointTool(last, targetPt);
-      }
+      _acceptPoint(targetPt);
     }
   }
 
@@ -483,9 +543,22 @@ class _ArchitectDecorativeDraftingOverlayState
       fit: StackFit.expand,
       children: [
         Listener(
+          onPointerDown: (event) {
+            if (_navigating) return;
+            _touch = event.kind == PointerDeviceKind.touch;
+            final grip = _grip;
+            _aimFromPointer =
+                _touch && grip != null && grip.hit(event.localPosition)
+                ? grip.anchor - event.localPosition
+                : -ArchitectOffsetGrip.diagonal(
+                    _touch ? widget.handleLength : 0,
+                  );
+          },
           onPointerHover: (event) {
             final viewPt = widget.toView(event.localPosition);
             setState(() {
+              _touch = false;
+              _touchLeader = null;
               _cursorView = _resolveSnap(viewPt);
             });
           },
@@ -503,20 +576,33 @@ class _ArchitectDecorativeDraftingOverlayState
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (details) {
-              final rawView = widget.toView(details.localPosition);
-              _handleTapView(rawView);
+              final grip = _grip;
+              if (_touch && grip != null && grip.hit(details.localPosition)) {
+                _acceptPoint(_cursorView!);
+              } else {
+                final pt = _resolveSnap(widget.toView(details.localPosition));
+                if (_touch) {
+                  setState(() {
+                    _cursorView = pt;
+                    _touchLeader = widget.handleLength > 0
+                        ? ArchitectOffsetGrip.diagonal(widget.handleLength)
+                        : null;
+                  });
+                } else {
+                  _acceptPoint(pt);
+                }
+              }
             },
             onScaleStart: (details) {
               _lastScale = 1.0;
+              _navigating = details.pointerCount > 1;
               if (details.pointerCount == 1) {
-                final rawView = widget.toView(details.localFocalPoint);
-                setState(() {
-                  _cursorView = _resolveSnap(rawView);
-                });
+                _aim(details.localFocalPoint);
               }
             },
             onScaleUpdate: (details) {
               if (details.pointerCount >= 2) {
+                _navigating = true;
                 widget.onNavigate?.call(
                   details.focalPointDelta,
                   details.scale / _lastScale,
@@ -525,17 +611,16 @@ class _ArchitectDecorativeDraftingOverlayState
                 _lastScale = details.scale;
                 return;
               }
-              final rawView = widget.toView(details.localFocalPoint);
-              setState(() {
-                _cursorView = _resolveSnap(rawView);
-              });
+              if (!_navigating) _aim(details.localFocalPoint);
             },
+            onScaleEnd: (_) => _navigating = false,
             child: CustomPaint(
               painter: _DecorativeDraftPainter(
                 activeTool: widget.activeTool,
                 points: _points,
                 cursorView: _cursorView,
                 snappedPoint: _snappedPoint,
+                grip: _grip,
                 frameWidth: widget.elementTool.decorativeFrameWidth,
                 isSemiArch: _isSemiArch,
                 toScreen: widget.toScreen,
@@ -567,15 +652,13 @@ class _ArchitectDecorativeDraftingOverlayState
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      Icon(
-                        Icons.architecture,
-                        size: 18,
-                        color: colors.primary,
+                      Icon(Icons.architecture, size: 18, color: colors.primary),
+                      Tooltip(
+                        message: _hintText(l),
+                        child: const Icon(Icons.help_outline, size: 18),
                       ),
-                      Text(
-                        _hintText(l),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (_invalidProfile)
+                        Text(l.architectDecorativeInvalidProfile),
                       if (widget.activeTool == ArchitectTool.decorativeArc)
                         FilterChip(
                           visualDensity: VisualDensity.compact,
@@ -599,8 +682,16 @@ class _ArchitectDecorativeDraftingOverlayState
                           tooltip: l.commandIconUndo,
                           onPressed: () => setState(() {
                             _points.removeLast();
+                            _invalidProfile = false;
                           }),
                           icon: const AppIcon(AppIconId.undo, size: 18),
+                        ),
+                      if (_touch && _cursorView != null)
+                        IconButton(
+                          key: const ValueKey('decorative-draft-point'),
+                          tooltip: l.architectDecorativePlacePoint,
+                          onPressed: () => _acceptPoint(_cursorView!),
+                          icon: const Icon(Icons.add_location_alt_outlined),
                         ),
                       if (_points.length >= 3 &&
                           widget.activeTool == ArchitectTool.decorativeProfile)
@@ -608,18 +699,14 @@ class _ArchitectDecorativeDraftingOverlayState
                           key: const ValueKey('decorative-draft-finish'),
                           onPressed: _commitProfile,
                           icon: const AppIcon(AppIconId.confirm, size: 16),
-                          label: Text(l.save),
+                          label: Text(l.architectDimensionFinish),
                         ),
-                      if (_points.isNotEmpty)
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          tooltip: l.cancel,
-                          onPressed: () => setState(() {
-                            _points.clear();
-                            _cursorView = null;
-                          }),
-                          icon: const AppIcon(AppIconId.close, size: 18),
-                        ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: l.cancel,
+                        onPressed: () => widget.onFinish(null),
+                        icon: const AppIcon(AppIconId.close, size: 18),
+                      ),
                     ],
                   ),
                 ),
@@ -630,6 +717,15 @@ class _ArchitectDecorativeDraftingOverlayState
       ],
     );
   }
+
+  void _aim(Offset screen) {
+    setState(() {
+      _cursorView = _resolveSnap(widget.toView(screen + _aimFromPointer));
+      _touchLeader = _touch && widget.handleLength > 0
+          ? ArchitectOffsetGrip.diagonal(widget.handleLength)
+          : null;
+    });
+  }
 }
 
 class _DecorativeDraftPainter extends CustomPainter {
@@ -637,6 +733,7 @@ class _DecorativeDraftPainter extends CustomPainter {
   final List<Offset> points;
   final Offset? cursorView;
   final Offset? snappedPoint;
+  final ArchitectOffsetGrip? grip;
   final double frameWidth;
   final bool isSemiArch;
   final Offset Function(Offset) toScreen;
@@ -648,6 +745,7 @@ class _DecorativeDraftPainter extends CustomPainter {
     required this.points,
     required this.cursorView,
     required this.snappedPoint,
+    required this.grip,
     required this.frameWidth,
     required this.isSemiArch,
     required this.toScreen,
@@ -790,6 +888,7 @@ class _DecorativeDraftPainter extends CustomPainter {
         snapPaint,
       );
     }
+    grip?.paint(canvas);
   }
 
   void _drawDimensionBadge(Canvas canvas, Offset center, String text) {

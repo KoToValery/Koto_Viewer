@@ -56,6 +56,7 @@ import '../widgets/architect_tool_catalog.dart';
 import '../models/architect_floor_drain.dart';
 import '../services/architect_decorative_library_service.dart';
 import '../widgets/architect_decorative_drafting_overlay.dart';
+import '../services/architect_projection_editing.dart';
 import 'decorative_editor_screen.dart';
 
 import '../services/architect_floor_drain_commands.dart';
@@ -1179,6 +1180,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   ArchitectProject? _projectionSource;
+  ({String view, String id})? _newProjectionSelection;
 
   ({ArchitectWorkspaceView type, String? id, String mode})? _viewDraft;
 
@@ -1355,6 +1357,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _selectWorkspaceView(ArchitectWorkspaceView type, String? id) {
 
+    _newProjectionSelection = null;
     _terrainDrafting = false;
     _selectedCadUnderlayId = null;
 
@@ -1854,7 +1857,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           <String, Path>{};
 
-      if (_activeTool.isDecorativeTool) {
+      if (_interactionMode == ArchitectInteractionMode.drawing &&
+          _activeTool.isDecorativeTool &&
+          _activeTool != ArchitectTool.decorativeLibrary) {
         return ArchitectDecorativeDraftingOverlay(
           key: ValueKey(
             'workspace-decor-draft:$_workspaceViewKey:${_activeTool.name}',
@@ -1879,7 +1884,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             focal: focal,
             scaleFactor: factor,
           ),
-          onOpenStudio: () => _openDecorativeStudio(),
+          handleLength: _handleOffsetLength,
+          keyboardActions: _decorativeKeyboardActions,
+          onFinish: (id) {
+            _changeTool(ArchitectTool.select, toggle: false);
+            if (id != null) {
+              _newProjectionSelection = (view: _workspaceViewKey, id: id);
+            }
+          },
         );
       }
 
@@ -1893,6 +1905,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           },
 
         key: ValueKey('workspace-editor:$_workspaceViewKey'),
+        initialSelection: _newProjectionSelection?.view == _workspaceViewKey
+            ? _newProjectionSelection?.id
+            : null,
+        handleLength: _handleOffsetLength,
+        geometryLoading: _projectionLoading,
 
         controller: _modelCommands,
 
@@ -7538,6 +7555,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
     setState(() {
+    _newProjectionSelection = null;
     _discardGeometryCommand();
     _touchCandidates = null;
     final previousMode = _interactionMode;
@@ -8743,6 +8761,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   bool _orthoEnabled = false;
 
   final _terrainKeyboardActions = BimOverlayKeyboardActions();
+  final _decorativeKeyboardActions = BimOverlayKeyboardActions();
   final _viewPlacementKeyboardActions = BimOverlayKeyboardActions();
   final _areaMaskKeyboardActions = BimOverlayKeyboardActions();
   final _siteOrientationKeyboardActions = BimOverlayKeyboardActions();
@@ -9176,6 +9195,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return false;
     }
     if (_terrainDrafting) return _terrainKeyboardActions.confirm();
+    if (_decorativeKeyboardActions.confirm()) return true;
     if (_underlayMaskEdit != null) return _areaMaskKeyboardActions.confirm();
     if (_siteParcelEditingSetbacks != null) {
       return _siteParcelKeyboardActions.confirm();
@@ -9276,6 +9296,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return true;
     }
     if (_terrainDrafting) return _terrainKeyboardActions.cancel();
+    if (_decorativeKeyboardActions.cancel()) return true;
     if (_underlayMaskEdit != null) return _areaMaskKeyboardActions.cancel();
     if (_siteCadVisibilityActive) {
       setState(() => _siteCadVisibilityActive = false);
@@ -24937,43 +24958,45 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Future<void> _editColumnClearance(ArchitectWallClearance gap) async {
     var distance = gap.distance;
+    final project = _project;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => architectAlertDialog(
-        title: Text(context.l10n.architectColumnClearance),
-        content: SizedBox(
-          width: 220,
-          child: ArchitectWallDraftingPanel(
-            title: context.l10n.architectColumnClearance,
-            endLabel: context.l10n.save,
-            keypadInitiallyOpen: true,
-            showContinue: false,
-            showDirection: false,
-            onContinue: () {},
-            onUnlock: () {},
-            length: _project.units.toUnit(distance),
-            unit: _project.units.symbol,
-            decimals: _project.distanceDecimals,
-            minimumLength: 0,
-            onLength: (v) => distance = _project.units.fromUnit(v),
-            onEnd: () {
-              try {
-                _commands.execute(
-                  SetArchitectColumnClearance(
-                    storeyId: _project.activeStoreyId,
-                    columnId: gap.wallId,
-                    key: gap.key,
-                    distance: distance,
-                  ),
-                );
-                _saveBiMProjectIfAttached();
-                Navigator.pop(ctx);
-                setState(() {});
-              } on ArgumentError {
-                _operationError();
-              }
-            },
-            onCancel: () => Navigator.pop(ctx),
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: 288,
+          child: SingleChildScrollView(
+            child: ArchitectWallDraftingPanel(
+              title: ctx.l10n.architectColumnClearance,
+              endLabel: ctx.l10n.save,
+              keypadInitiallyOpen: true,
+              showContinue: false,
+              showDirection: false,
+              onContinue: () {},
+              onUnlock: () {},
+              length: project.units.toUnit(distance),
+              unit: project.units.symbol,
+              decimals: project.distanceDecimals,
+              minimumLength: 0,
+              onLength: (v) => distance = project.units.fromUnit(v),
+              onEnd: () {
+                try {
+                  _commands.execute(
+                    SetArchitectColumnClearance(
+                      storeyId: project.activeStoreyId,
+                      columnId: gap.wallId,
+                      key: gap.key,
+                      distance: distance,
+                    ),
+                  );
+                  _saveBiMProjectIfAttached();
+                  Navigator.pop(ctx);
+                } on ArgumentError {
+                  _operationError();
+                }
+              },
+              onCancel: () => Navigator.pop(ctx),
+            ),
           ),
         ),
       ),
@@ -25641,6 +25664,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     ArchitectDecorativeElement? initialElement,
     String? storeyId,
   ]) async {
+    final document = _modelCommands.project;
     final result = await Navigator.push<ArchitectDecorativeElement>(
       context,
       MaterialPageRoute(
@@ -25649,12 +25673,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               initialElement ?? _elementTool.activeDecorativePreset,
           unit: _project.units,
           decimals: _project.distanceDecimals,
+          startsInSection: storeyId != null &&
+              !_is3DView &&
+              _commands.view == ArchitectWorkspaceView.section,
+          handleLength: _handleOffsetLength,
         ),
       ),
     );
     if (result != null && mounted) {
       if (initialElement != null && storeyId != null) {
-        _commands.execute(
+        if (!identical(document, _modelCommands.project)) return;
+        _modelCommands.execute(
           UpdateArchitectDecorativeElement(
             storeyId: storeyId,
             element: result,
@@ -31328,6 +31357,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
     if (ids.length == 1) {
+      final decor = source.activeStorey.decorativeElements
+          .where((element) => element.id == ids.single)
+          .firstOrNull;
+      if (decor != null) {
+        _openDecorativeStudio(decor, source.activeStorey.id);
+        return;
+      }
       if (modelProject == null && source.activeStorey.isSite) {
         final singleId = ids.single;
         if (singleId == ArchitectSiteParcel.elementId &&
@@ -47139,6 +47175,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     onBackToPlan: _returnToPlan,
 
     onProperties: _show3dProperties,
+    onDeleteDecorative: (id) {
+      final ref = ArchitectProjectionEditing.find(_modelCommands.project, id);
+      if (ref?.isDecorative != true) return;
+      _modelCommands.execute(
+        DeleteArchitectDecorativeElement(storeyId: ref!.storey.id, elementId: id),
+      );
+    },
     selectionSettingsBuilder: selectionSettingsBuilder,
     onPlaceLevel: _place3dLevel,
     onEditLevelElevation: _edit3dLevelElevation,
