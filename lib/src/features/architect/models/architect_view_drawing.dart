@@ -40,7 +40,10 @@ class ArchitectViewDrawing {
       ],
       elevationMarkers: [
         for (final m in elevationMarkers)
-          m.copyWith(position: point(m.position)),
+          m.copyWith(
+            position: point(m.position),
+            leaderAnchor: m.leaderAnchor == null ? null : point(m.leaderAnchor!),
+          ),
       ],
       cadPrimitives: [
         for (final p in cadPrimitives)

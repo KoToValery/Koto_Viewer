@@ -835,6 +835,7 @@ class ArchitectDimension {
 class ArchitectElevationMarker {
   final String id;
   final Offset position;
+  final Offset? leaderAnchor;
   final double elevation;
   final String? label;
   final ArchitectLevelSymbol symbol;
@@ -844,6 +845,7 @@ class ArchitectElevationMarker {
   const ArchitectElevationMarker({
     required this.id,
     required this.position,
+    this.leaderAnchor,
     required this.elevation,
     this.label,
     this.symbol = ArchitectLevelSymbol.automatic,
@@ -857,9 +859,18 @@ class ArchitectElevationMarker {
     decimals: decimals ?? 2,
   );
 
+  ArchitectElevationMarker moveInProjection(Offset delta) => copyWith(
+    position: position + delta,
+    elevation: elevation - delta.dy,
+    leaderAnchor: leaderAnchor == null
+        ? null
+        : leaderAnchor! + Offset(0, delta.dy),
+  );
+
   ArchitectElevationMarker copyWith({
     String? id,
     Offset? position,
+    Offset? leaderAnchor,
     double? elevation,
     String? label,
     ArchitectLevelSymbol? symbol,
@@ -870,6 +881,7 @@ class ArchitectElevationMarker {
   }) => ArchitectElevationMarker(
     id: id ?? this.id,
     position: position ?? this.position,
+    leaderAnchor: leaderAnchor ?? this.leaderAnchor,
     elevation: elevation ?? this.elevation,
     label: label ?? this.label,
     symbol: symbol ?? this.symbol,
@@ -880,6 +892,8 @@ class ArchitectElevationMarker {
   Map<String, dynamic> toJson() => {
     'id': id,
     'position': {'x': position.dx, 'y': position.dy},
+    if (leaderAnchor case final anchor?)
+      'leaderAnchor': {'x': anchor.dx, 'y': anchor.dy},
     'elevation': elevation,
     'label': label,
     'symbol': symbol.name,
@@ -894,6 +908,11 @@ class ArchitectElevationMarker {
           (json['position']['x'] as num).toDouble(),
           (json['position']['y'] as num).toDouble(),
         ),
+        leaderAnchor: switch (json['leaderAnchor']) {
+          {'x': final num x, 'y': final num y} =>
+            Offset(x.toDouble(), y.toDouble()),
+          _ => null,
+        },
         elevation: (json['elevation'] as num?)?.toDouble() ?? 0,
         label: json['label'] as String?,
         symbol:

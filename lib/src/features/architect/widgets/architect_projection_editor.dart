@@ -38,7 +38,7 @@ import 'architect_wall_drafting_panel.dart';
 // [SEC-03-CORE]    [TAG:ARCH_EDITOR_CORE_LOGIC] Core Operations & Helpers: `label`, `apply`, `didUpdateWidget`, `upd
 // [SEC-04-CORE]    [TAG:ARCH_EDITOR_PROPERTIES] Core Operations & Helpers: `properties`, `moveNumber` (2 methods)
 // [SEC-05-CORE]    [TAG:ARCH_EDITOR_CONTEXT_MENU] Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_
-// [SEC-06-HITS]    [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingMask` (1 methods)
+// [SEC-06-HITS]    [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods)
 // [SEC-07-BUILD]   [TAG:ARCH_EDITOR_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods)
 // [SEC-08-WIDGET]  [TAG:ARCH_EDITOR_WIDGET_2] Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainte
 // ============================================================================
@@ -73,9 +73,9 @@ class ArchitectProjectionEditor extends StatefulWidget {
   final Offset Function(Offset) toView, toScreen;
   final void Function(Offset, double, Offset)? onNavigate;
   final ValueChanged<Offset>? onMissTap;
-  final String? Function(Offset)? hitDrawingMask;
+  final String? Function(Offset)? hitDrawingOverlay;
   final void Function(String, Offset, {required bool contextMenu})?
-      onPickDrawingMask;
+      onPickDrawingOverlay;
   final Future<void> Function(
     ArchitectDecorativeElement element,
     String storeyId,
@@ -99,8 +99,8 @@ class ArchitectProjectionEditor extends StatefulWidget {
     required this.scale,
     this.onNavigate,
     this.onMissTap,
-    this.hitDrawingMask,
-    this.onPickDrawingMask,
+    this.hitDrawingOverlay,
+    this.onPickDrawingOverlay,
     this.onOpenDecorativeStudio,
     this.initialSelection,
     this.handleLength = ArchitectOffsetGrip.defaultLength,
@@ -711,7 +711,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 
   Future<void> contextMenu(Offset local, Offset global) async {
-    if (_pickDrawingMask(local, contextMenu: true)) return;
+    if (_pickDrawingOverlay(local, contextMenu: true)) return;
     if (_candidates != null) setState(() => _candidates = null);
     final hits = ArchitectProjectionEditing.pickAll(
       project,
@@ -802,10 +802,10 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 
 // === SECTION: [SEC-06-HITS] HIT TESTING & CANDIDATE PICKING ===
-// --- SUBSECTION: [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingMask` (1 methods) ---
-  bool _pickDrawingMask(Offset local, {required bool contextMenu}) {
-    final id = widget.hitDrawingMask?.call(local);
-    final pick = widget.onPickDrawingMask;
+// --- SUBSECTION: [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods) ---
+  bool _pickDrawingOverlay(Offset local, {required bool contextMenu}) {
+    final id = widget.hitDrawingOverlay?.call(local);
+    final pick = widget.onPickDrawingOverlay;
     if (id == null || pick == null) return false;
     pick(id, local, contextMenu: contextMenu);
     return true;
@@ -860,8 +860,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 });
               }
               _pointerDownView = widget.toView(event.localPosition);
-              final maskHit = widget.hitDrawingMask?.call(event.localPosition);
-              final stretchHit = maskHit == null
+              final drawingHit = widget.hitDrawingOverlay?.call(event.localPosition);
+              final stretchHit = drawingHit == null
                   ? _hitDecorativeStretchHandle(event.localPosition)
                   : null;
               if (stretchHit != null) {
@@ -869,7 +869,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 _pointerDownHit = id;
               } else {
                 _stretchingIsLeft = null;
-                _pointerDownHit = maskHit != null ? null : ArchitectProjectionEditing.pick(
+                _pointerDownHit = drawingHit != null ? null : ArchitectProjectionEditing.pick(
                   project,
                   widget.paths,
                   _pointerDownView!,
@@ -915,7 +915,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             onSecondaryTapUp: (d) =>
                 contextMenu(d.localPosition, d.globalPosition),
             onTapUp: (details) {
-              if (_pickDrawingMask(details.localPosition, contextMenu: false)) return;
+              if (_pickDrawingOverlay(details.localPosition, contextMenu: false)) return;
               for (final entry in measureRects.entries) {
                 if (entry.value.inflate(6).contains(details.localPosition)) {
                   editDistance(entry.key);

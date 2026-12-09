@@ -11,9 +11,9 @@
 2. Search the current Dart source with `rg -n "\[TAG:<NAME>\]|<SymbolName>" lib/src/features/architect/widgets/architect_projection_editor.dart`.
 3. For behavior changes, read the target implementation and its immediate callers/callees; follow the Reference-First protocol in `AGENTS.md` / `GEMINI.md`.
 
-The workspace passes `hitDrawingMask` and `onPickDrawingMask` so its 2D
-mask can intercept taps, holds and secondary clicks before BIM picking.
-The workspace owns the mask selection, contour handles and menu commands.
+The workspace passes `hitDrawingOverlay` and `onPickDrawingOverlay` so
+2D levels and masks receive taps, holds and secondary clicks before BIM picking.
+The workspace owns selection, handles and menu commands for these annotations.
 
 ---
 
@@ -27,7 +27,7 @@ The workspace owns the mask selection, contour handles and menu commands.
 | `[SEC-03-CORE]` | `[TAG:ARCH_EDITOR_CORE_LOGIC]` | Core Operations & Helpers: `label`, `apply`, `didUpdateWidget`, `updateDrag` (10 methods) |
 | `[SEC-04-CORE]` | `[TAG:ARCH_EDITOR_PROPERTIES]` | Core Operations & Helpers: `properties`, `moveNumber` (2 methods) |
 | `[SEC-05-CORE]` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_editDecorativeNumber`, `_hitDecorativeStretchHandle` (7 methods) |
-| `[SEC-06-HITS]` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | Hit Testing & Candidate Picking: `_pickDrawingMask` (1 methods) |
+| `[SEC-06-HITS]` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods) |
 | `[SEC-07-BUILD]` | `[TAG:ARCH_EDITOR_BUILD_LAYOUT]` | Widget Build & HUD Layout: `build` (1 methods) |
 | `[SEC-08-WIDGET]` | `[TAG:ARCH_EDITOR_WIDGET_2]` | Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainter`, `_ProjectionNumberDialog`, `_ProjectionNumberDialogState` |
 
@@ -54,7 +54,7 @@ The workspace owns the mask selection, contour handles and menu commands.
 | `navigateArchitectProjection` | `(top-level)` | `[TAG:ARCH_EDITOR_WIDGET]` | void navigateArchitectProjection( |
 | `Function` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | final Offset Function(Offset) toView, toScreen |
 | `Function` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | final void Function(Offset, double, Offset)? onNavigate |
-| `Function` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | final String? Function(Offset)? hitDrawingMask |
+| `Function` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | final String? Function(Offset)? hitDrawingOverlay |
 | `Function` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | final void Function(String, Offset, {required bool contextMenu})? onPickDra |
 | `Function` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | final Future<void> Function( ArchitectDecorativeElement element, String sto |
 | `ArchitectProjectionEditor` | `ArchitectProjectionEditor` | `[TAG:ARCH_EDITOR_WIDGET]` | const ArchitectProjectionEditor({ super.key, this.onPropertiesPreview, requ |
@@ -78,7 +78,7 @@ The workspace owns the mask selection, contour handles and menu commands.
 | `_editDecorativeNumber` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Future<void> _editDecorativeNumber( String title, double currentMetres, Arc |
 | `startPitch` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | void startPitch() |
 | `contextMenu` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Future<void> contextMenu(Offset local, Offset global) async |
-| `_pickDrawingMask` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | bool _pickDrawingMask(Offset local, |
+| `_pickDrawingOverlay` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | bool _pickDrawingOverlay(Offset local, |
 | `build` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_BUILD_LAYOUT]` | Widget build(BuildContext context) |
 | `_decorativeStretchGrips` | `(top-level)` | `[TAG:ARCH_EDITOR_WIDGET_2]` | List<ArchitectOffsetGrip> _decorativeStretchGrips( |
 | `Function` | `_ProjectionSelectionPainter` | `[TAG:ARCH_EDITOR_WIDGET_2]` | final Offset Function(Offset) screen |

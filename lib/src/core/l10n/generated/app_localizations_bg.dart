@@ -11764,6 +11764,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLevelFormat => 'Единици за коти';
 
   @override
+  String get architectProjectionLevelPoint => 'Посочи точката';
+
+  @override
+  String get architectProjectionLevelLabel => 'Изнеси котата';
+
+  @override
   String get architectLevelSymbol => 'Символ';
 
   @override

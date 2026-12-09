@@ -4038,6 +4038,8 @@
   "commandUiCheck": "Проверка",
   "architectColumnClearance": "Разстояние от колона",
   "architectLevelFormat": "Единици за коти",
+  "architectProjectionLevelPoint": "Посочи точката",
+  "architectProjectionLevelLabel": "Изнеси котата",
   "architectLevelSymbol": "Символ",
   "architectLevelPlan": "План",
   "architectLevelElevation": "Фасада / разрез",

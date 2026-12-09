@@ -6403,6 +6403,8 @@
   "commandUiCheck": "Check",
   "architectColumnClearance": "Column clearance",
   "architectLevelFormat": "Level units",
+  "architectProjectionLevelPoint": "Pick level point",
+  "architectProjectionLevelLabel": "Place level label",
   "architectLevelSymbol": "Symbol",
   "architectLevelPlan": "Plan",
   "architectLevelElevation": "Elevation / section",

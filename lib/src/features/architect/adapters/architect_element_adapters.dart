@@ -400,7 +400,15 @@ class ArchitectElevationEditingAdapter
   static ArchitectElevationMarker _withPoints(
     ArchitectElevationMarker source,
     List<Offset> points,
-  ) => source.copyWith(position: points[0]);
+  ) {
+    final delta = points[0] - source.position;
+    final anchor = source.leaderAnchor;
+    return source.copyWith(
+      position: points[0],
+      leaderAnchor: anchor == null ? null : anchor + delta,
+      elevation: anchor == null ? source.elevation : source.elevation - delta.dy,
+    );
+  }
 }
 
 class ArchitectCadEditingAdapter

@@ -718,6 +718,13 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           // radius edit uses that reference's actual chord.
           continue;
         }
+        if (value.key == 'elevation' && e['leaderAnchor'] != null) {
+          final marker = ArchitectElevationMarker.fromJson(e);
+          e.addAll(marker.moveInProjection(
+            Offset(0, marker.elevation - value.value),
+          ).toJson());
+          continue;
+        }
         e[value.key] = value.key == 'stepCount'
             ? value.value.toInt()
             : value.value;

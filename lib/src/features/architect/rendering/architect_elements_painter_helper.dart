@@ -916,12 +916,14 @@ class ArchitectElementsPainterHelper {
       _levelLocalToWorld(marker.position, local.bottomRight, layout.viewRot),
       _levelLocalToWorld(marker.position, local.bottomLeft, layout.viewRot),
     ];
-    return Rect.fromLTRB(
+    final bounds = Rect.fromLTRB(
       pts.map((p) => p.dx).reduce(math.min),
       pts.map((p) => p.dy).reduce(math.min),
       pts.map((p) => p.dx).reduce(math.max),
       pts.map((p) => p.dy).reduce(math.max),
     );
+    final anchor = marker.leaderAnchor;
+    return anchor == null ? bounds : bounds.expandToInclude(anchor & Size.zero);
   });
 
   /// Pickable/selection outline of [marker] covering its symbol and text label.
@@ -985,6 +987,18 @@ class ArchitectElementsPainterHelper {
         ..color = color
         ..strokeWidth = 1.0 / safeZoom
         ..style = PaintingStyle.stroke;
+      if (marker.leaderAnchor case final anchor? when anchor != p) {
+        architectDrawStyledPath(
+          canvas,
+          Path()..moveTo(anchor.dx, anchor.dy)..lineTo(p.dx, p.dy),
+          Paint()
+            ..color = color
+            ..strokeWidth = .65 / safeZoom
+            ..style = PaintingStyle.stroke,
+          lineType: 'DASHED',
+          dashPattern: [3 / safeZoom, 2 / safeZoom],
+        );
+      }
       final fillPaint = Paint()
         ..color = color
         ..style = PaintingStyle.fill;

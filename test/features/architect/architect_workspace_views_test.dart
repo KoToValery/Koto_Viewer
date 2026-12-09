@@ -12,6 +12,9 @@ import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
+import 'package:kotoview/src/features/architect/models/architect_view_drawing.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_elements_painter_helper.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_workspace_view_controller.dart';
@@ -117,6 +120,133 @@ void main() {
     ('elevation', fixture.facade.id, 'w00'),
     ('section', 'cut', 'left0'),
   ]) {
+    testWidgets('a $kind level keeps its snapped point and placed label', (
+      tester,
+    ) async {
+      final source = ArchitectCommandController(project());
+      addTearDown(source.dispose);
+      await workspace.open(tester, source);
+      await select(tester, kind, viewId);
+      final editor = tester.widget<ArchitectProjectionEditor>(
+        find.byType(ArchitectProjectionEditor),
+      );
+      final vertex = editor.paths[geometryId]!
+          .computeMetrics()
+          .first
+          .getTangentForOffset(0)!
+          .position;
+      final anchor = Offset(vertex.dx, -vertex.dy);
+      final label = anchor + Offset(anchor.dx > 0 ? -2 : 2, -.6);
+      final scale = workspace.camera(tester).scale;
+      final snapProbe = anchor + const Offset(4, 4) / scale;
+      await tools.choose(tester, Icons.change_history_rounded);
+      await tester.pumpAndSettle();
+
+      ArchitectViewDrawing drawing() {
+        if (kind == 'elevation')
+          return source.project.elevations.single.drawing;
+        final section = source.project.sections.single;
+        return section.drawing.reflectedHorizontally(section.length);
+      }
+
+      await workspace.wallTap(tester, snapProbe);
+      expect(drawing().elevationMarkers, isEmpty);
+      await workspace.wallTap(tester, label);
+      await projection.settleProjection(tester);
+      final placed = drawing().elevationMarkers.single;
+      expect((placed.leaderAnchor! - anchor).distance, lessThan(.002));
+      expect((placed.position - label).distance, lessThan(.002));
+      expect(placed.elevation, closeTo(-anchor.dy, .002));
+      expect(
+        ArchitectElevationMarker.fromJson(placed.toJson()).leaderAnchor,
+        placed.leaderAnchor,
+      );
+
+      final canvas = ArchitectVectorCanvas();
+      ArchitectElementsPainterHelper.drawElevationMarkers(
+        canvas: canvas,
+        storey: source.project.activeStorey.copyWith(
+          elevationMarkers: [placed],
+        ),
+        zoomScale: scale,
+      );
+      final dashed = canvas.operations
+          .whereType<ArchitectVectorPath>()
+          .singleWhere((path) => path.lineType == 'DASHED');
+      final expectedBounds = Rect.fromPoints(
+        placed.leaderAnchor!,
+        placed.position,
+      );
+      expect(
+        (dashed.path.getBounds().topLeft - expectedBounds.topLeft).distance,
+        lessThan(1e-5),
+      );
+      expect(
+        (dashed.path.getBounds().bottomRight - expectedBounds.bottomRight)
+            .distance,
+        lessThan(1e-5),
+      );
+
+      if (kind == 'section') return;
+
+      await tools.choose(tester, Icons.near_me_outlined);
+      await tester.pumpAndSettle();
+      await workspace.wallTap(tester, placed.position);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementIds, {placed.id});
+
+      final start = workspace.screen(tester, placed.position);
+      final shift =
+          workspace.screen(tester, placed.position + const Offset(.5, .08)) -
+          start;
+      await tester.dragFrom(start, shift, kind: PointerDeviceKind.mouse);
+      await projection.settleProjection(tester);
+      final moved = drawing().elevationMarkers.single;
+      expect(moved.position.dx, closeTo(placed.position.dx + .5, .02));
+      expect(moved.position.dy, placed.position.dy);
+      expect(moved.elevation, placed.elevation);
+      expect(moved.leaderAnchor, placed.leaderAnchor);
+
+      final dragStart = workspace.screen(tester, moved.position);
+      final dragEnd = workspace.screen(
+        tester,
+        moved.position + const Offset(.04, -.5),
+      );
+      final gesture = await tester.startGesture(
+        dragStart,
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveTo(dragEnd);
+      await tester.pump();
+      final preview = workspace
+          .overlay(tester)
+          .project
+          .activeStorey
+          .elevationMarkers
+          .single;
+      expect(preview.elevation, closeTo(moved.elevation + .5, .02));
+      expect(drawing().elevationMarkers.single.elevation, moved.elevation);
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final apply = find.byKey(const ValueKey('bim-numeric-dialog-apply'));
+      expect(apply, findsOneWidget);
+      for (final digit
+          in source.project.levelUnits.toUnit(1).round().toString().split('')) {
+        await tester.tap(find.byKey(ValueKey('bim-number-key-$digit')));
+        await tester.pump();
+      }
+      await tester.tap(apply);
+      await projection.settleProjection(tester);
+      final corrected = drawing().elevationMarkers.single;
+      expect(corrected.elevation, closeTo(moved.elevation + 1, .002));
+      expect(corrected.position, moved.position + const Offset(0, -1));
+      expect(corrected.leaderAnchor, moved.leaderAnchor! + const Offset(0, -1));
+      source.undo();
+      expect(drawing().elevationMarkers.single.elevation, moved.elevation);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a 2D line snaps to a visible $kind contour', (tester) async {
       final source = ArchitectCommandController(project());
       addTearDown(source.dispose);
@@ -421,6 +551,7 @@ void main() {
         await tester.tap(snap);
         await tester.pump();
         await workspace.wallTap(tester, const Offset(4, -3));
+        await workspace.wallTap(tester, const Offset(4.5, -3));
         expect(
           source
               .project

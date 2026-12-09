@@ -21336,6 +21336,18 @@ abstract class AppLocalizations {
   /// **'Level units'**
   String get architectLevelFormat;
 
+  /// No description provided for @architectProjectionLevelPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick level point'**
+  String get architectProjectionLevelPoint;
+
+  /// No description provided for @architectProjectionLevelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Place level label'**
+  String get architectProjectionLevelLabel;
+
   /// No description provided for @architectLevelSymbol.
   ///
   /// In en, this message translates to:

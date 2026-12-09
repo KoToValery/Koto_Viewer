@@ -11725,6 +11725,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLevelFormat => 'Level units';
 
   @override
+  String get architectProjectionLevelPoint => 'Pick level point';
+
+  @override
+  String get architectProjectionLevelLabel => 'Place level label';
+
+  @override
   String get architectLevelSymbol => 'Symbol';
 
   @override

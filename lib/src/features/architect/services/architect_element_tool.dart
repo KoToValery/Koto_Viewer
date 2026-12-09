@@ -546,12 +546,14 @@ class ArchitectElementTool extends ChangeNotifier {
     required ArchitectStorey storey,
     required Offset point,
     required double elevation,
+    Offset? leaderAnchor,
     ArchitectLevelSymbol symbol = ArchitectLevelSymbol.automatic,
   }) {
     final now = ArchitectElementId.next('element');
     final newMarker = ArchitectElevationMarker(
       id: 'elev_$now',
       position: point,
+      leaderAnchor: leaderAnchor,
       elevation: elevation,
       symbol: symbol,
     );
@@ -1307,7 +1309,16 @@ class ArchitectElementTool extends ChangeNotifier {
         storey.copyWith(
           elevationMarkers: [
             ...storey.elevationMarkers,
-            marker.copyWith(id: newId, position: marker.position + offset),
+            marker.copyWith(
+              id: newId,
+              position: marker.position + offset,
+              leaderAnchor: marker.leaderAnchor == null
+                  ? null
+                  : marker.leaderAnchor! + offset,
+              elevation: marker.leaderAnchor == null
+                  ? marker.elevation
+                  : marker.elevation - offset.dy,
+            ),
           ],
         ),
         newId,
@@ -2246,9 +2257,17 @@ class ArchitectElementTool extends ChangeNotifier {
     );
     if (elevIndex != -1) {
       final elev = storey.elevationMarkers[elevIndex];
+      final anchor = elev.leaderAnchor;
+      final reflectedAnchor = anchor == null
+          ? null
+          : BimTransform2D.mirror(anchor, origin, direction);
       final newElev = elev.copyWith(
         id: targetId,
         position: BimTransform2D.mirror(elev.position, origin, direction),
+        leaderAnchor: reflectedAnchor,
+        elevation: anchor == null
+            ? elev.elevation
+            : elev.elevation + anchor.dy - reflectedAnchor!.dy,
       );
       if (isDuplicate) {
         return (
