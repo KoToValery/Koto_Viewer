@@ -205,6 +205,11 @@ void main() {
         );
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
+        final offset = find.byKey(const ValueKey('slab-core-offset'));
+        expect(offset, findsOneWidget);
+        await tester.enterText(offset, '1.5');
+        await tester.tap(find.byKey(const ValueKey('slab-composition-tab')));
+        await tester.pumpAndSettle();
         final core = find.byKey(const ValueKey('slab-core-thickness'));
         expect(tester.widget<TextField>(core).controller!.text, '20');
         expect(
@@ -222,13 +227,6 @@ void main() {
         );
         await tester.ensureVisible(core);
         await tester.enterText(core, '22.5');
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('slab-details-tab')),
-        );
-        await tester.tap(find.byKey(const ValueKey('slab-details-tab')));
-        await tester.pumpAndSettle();
-        final offset = find.byKey(const ValueKey('slab-core-offset'));
-        await tester.enterText(offset, '1.5');
         await tester.tap(find.byKey(const ValueKey('slab-layers-save')));
         await tester.pumpAndSettle();
         expect(
@@ -354,6 +352,8 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const ValueKey('slab-composition-tab')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('slab-core-thickness')));
       await tester.pumpAndSettle();
       expect(

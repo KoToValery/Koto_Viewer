@@ -233,6 +233,8 @@ void main() {
       ),
     );
     final badge = canvas.operations.whereType<ArchitectVectorText>().single;
+    expect(badge.text, contains('°'));
+    expect(badge.text, isNot(contains('+')));
     final hole = ArchitectServiceGeometry.penetrations(
       project,
       roofFloor,

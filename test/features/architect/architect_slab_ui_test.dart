@@ -70,7 +70,7 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
-    'workspace opens slab layers through properties and saves to shared history',
+    'workspace opens the offset tab and moves the slab in one history entry',
     (tester) async {
       final controller = ArchitectCommandController(fixture.slabProject());
       addTearDown(controller.dispose);
@@ -86,19 +86,20 @@ void main() {
 
       expect(find.byType(ArchitectSlabLayersDialog), findsOneWidget);
       await tester.enterText(
-        find.byKey(const ValueKey('slab-core-thickness')),
-        '.22',
+        find.byKey(const ValueKey('slab-core-offset')),
+        '-.22',
       );
       await tester.tap(find.byKey(const ValueKey('slab-layers-save')));
       await projection.settleProjection(tester);
       expect(
         controller.project.activeStorey.slabs.single.assemblyId,
-        isNotNull,
+        isNull,
       );
-      expect(controller.project.activeStorey.slabs.single.thickness, .22);
+      expect(controller.project.activeStorey.slabs.single.thickness, .2);
+      expect(controller.project.activeStorey.slabs.single.coreTopOffset, -.22);
       controller.undo();
       await projection.settleProjection(tester);
-      expect(controller.project.activeStorey.slabs.single.assemblyId, isNull);
+      expect(controller.project.activeStorey.slabs.single.coreTopOffset, 0);
       await tester.tap(find.byKey(const ValueKey('architect-view-section')));
       await projection.settleProjection(tester);
       await tester.tap(
@@ -146,6 +147,8 @@ void main() {
       await tester.tap(find.text('Open'));
       await projection.settleProjection(tester);
       expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('slab-composition-tab')));
+      await projection.settleProjection(tester);
       final lower = find.widgetWithText(
         ChoiceChip,
         locale == 'bg' ? 'Под бетона' : 'Below concrete',

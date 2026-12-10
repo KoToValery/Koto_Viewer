@@ -6114,7 +6114,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get slabCore => 'Бетон';
 
   @override
-  String get slabCoreOffset => 'Отместване бетон';
+  String get slabOffsetTab => 'Отместване';
+
+  @override
+  String get slabCoreOffset => 'Отместване от котата на етажа';
 
   @override
   String get slabFinishedLevel => 'Готов под';

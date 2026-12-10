@@ -37,6 +37,8 @@ class ArchitectSlabLayersDialog extends StatefulWidget {
   State<ArchitectSlabLayersDialog> createState() => _SlabLayersState();
 }
 
+enum _SlabTab { offset, composition, details, textures }
+
 class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   late ArchitectSlabAssembly draft;
   late final TextEditingController thickness, offset, name;
@@ -46,8 +48,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   Offset? first;
   bool setDirection = false;
   bool lower = false;
-  bool details = false;
-  bool _showTextures = false;
+  _SlabTab _tab = _SlabTab.offset;
   late ArchitectSurfaceTexture _texture = widget.slab.surfaceTexture;
   bool _compositionModified = false;
   SlabUsage? filter;
@@ -90,6 +91,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
     );
     name = TextEditingController(text: draft.customName);
     _baseline = _fingerprint;
+    _initialOffset = offset.text;
     _loadLibrary();
   }
 
@@ -173,7 +175,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
     try {
       if (invalidLayers.isNotEmpty) {
         setState(() {
-          details = false;
+          _tab = _SlabTab.composition;
           lower = !draft.above.any((layer) => invalidLayers.contains(layer.id));
           error = context.l10n.architectWallInvalidThickness;
         });
@@ -182,9 +184,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
       named.validate();
       if (number(thickness.text) == null ||
           number(thickness.text)! <= 0 ||
-          !number(thickness.text)!.isFinite ||
-          number(offset.text) == null ||
-          !number(offset.text)!.isFinite) {
+          !number(thickness.text)!.isFinite) {
         throw ArgumentError();
       }
       if (draft.hasSlope && direction == null) {
@@ -199,26 +199,30 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   }
 
   late String _baseline;
+  late final String _initialOffset;
   Timer? _previewTimer;
   late final _instanceId = ArchitectElementId.next('assembly');
   String get _fingerprint => jsonEncode([
     named.toJson(),
     thickness.text,
-    offset.text,
     direction,
     onlyThis,
   ]);
   bool get _textureChanged => _texture != widget.slab.surfaceTexture;
-  bool get _dirty => _fingerprint != _baseline || _textureChanged;
+  bool get _offsetChanged => offset.text != _initialOffset;
+  bool get _dirty => _fingerprint != _baseline || _offsetChanged || _textureChanged;
 
   ArchitectProject _candidate() {
     var project = widget.project;
+    if (_offsetChanged && number(offset.text) == null) {
+      throw ArgumentError('Invalid slab offset');
+    }
     if (_fingerprint != _baseline) {
       named.validate();
-      final t = number(thickness.text), o = number(offset.text);
+      final t = number(thickness.text);
       if (t == null ||
+          !t.isFinite ||
           t <= 0 ||
-          o == null ||
           (draft.hasSlope && direction == null)) {
         throw ArgumentError('Invalid slab');
       }
@@ -229,15 +233,22 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
         named.copyWith(id: onlyThis ? _instanceId : draft.id),
         onlyThis: onlyThis,
         thickness: distance(thickness, widget.slab.thickness),
-        coreTopOffset: distance(offset, widget.slab.coreTopOffset),
+        coreTopOffset: widget.slab.coreTopOffset,
         direction: direction,
       );
     }
-    if (!_textureChanged) return project;
+    if (!_textureChanged && !_offsetChanged) return project;
     final current = project.activeStorey;
     return project.updateActiveStorey(current.copyWith(slabs: [
       for (final slab in current.slabs)
-        slab.id == widget.slab.id ? slab.copyWith(surfaceTexture: _texture) : slab,
+        slab.id == widget.slab.id
+            ? slab.copyWith(
+                coreTopOffset: _offsetChanged
+                    ? distance(offset, widget.slab.coreTopOffset)
+                    : slab.coreTopOffset,
+                surfaceTexture: _texture,
+              )
+            : slab,
     ]));
   }
 
@@ -262,6 +273,13 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
       return;
     }
     final assemblyChanged = _fingerprint != _baseline;
+    if (_offsetChanged && number(offset.text) == null) {
+      setState(() {
+        _tab = _SlabTab.offset;
+        error = context.l10n.slabInvalid;
+      });
+      return;
+    }
     if (assemblyChanged && !valid()) return;
     if (widget.isCurrent?.call() == false) {
       setState(() => error = context.l10n.propertiesStale);
@@ -362,7 +380,9 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
       ],
     );
     final surfaces = ArchitectSlabGeometry.surfaces(
-      previewProject,
+      _tab == _SlabTab.offset && _fingerprint == _baseline
+          ? widget.project
+          : previewProject,
       storey,
       previewSlab,
     );
@@ -382,76 +402,77 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ArchitectCompositionHeader(
-              key: const ValueKey('slab-composition-header'),
-              title: named.label(l),
-              onChoose: choosePreset,
-              summary:
-                  '${l.slabCore}: ${architectCompositionLength(previewSlab.thickness, unit)} · '
-                  '${l.compositionTotal}: ${architectCompositionLength(previewSlab.thickness + draft.upperThickness + draft.lowerThickness, unit)}',
-              scope: sharedCount > 0
-                  ? Tooltip(
-                      message: l.slabSharedHelp,
-                      child: DropdownButtonFormField<bool>(
-                        key: ValueKey('slab-edit-scope-$onlyThis'),
-                        initialValue: onlyThis,
-                        isExpanded: true,
-                        decoration: const InputDecoration(isDense: true),
-                        items: [
-                          DropdownMenuItem(
-                            value: true,
-                            child: Text(l.slabOnlyThis),
-                          ),
-                          DropdownMenuItem(
-                            value: false,
-                            child: Text(l.compositionScopeType(sharedCount)),
-                          ),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => onlyThis = value ?? true),
-                      ),
-                    )
-                  : Text(
-                      l.slabOnlyThis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-            ),
             Wrap(
               spacing: 8,
               children: [
                 ChoiceChip(
+                  key: const ValueKey('slab-offset-tab'),
+                  label: Text(l.slabOffsetTab),
+                  selected: _tab == _SlabTab.offset,
+                  onSelected: (_) => setState(() => _tab = _SlabTab.offset),
+                ),
+                ChoiceChip(
                   key: const ValueKey('slab-composition-tab'),
                   label: Text(l.compositionTab),
-                  selected: !_showTextures && !details,
-                  onSelected: (_) => setState(() {
-                    _showTextures = false;
-                    details = false;
-                  }),
+                  selected: _tab == _SlabTab.composition,
+                  onSelected: (_) => setState(() => _tab = _SlabTab.composition),
                 ),
                 ChoiceChip(
                   key: const ValueKey('slab-details-tab'),
                   label: Text(l.compositionDetails),
-                  selected: !_showTextures && details,
-                  onSelected: (_) => setState(() {
-                    _showTextures = false;
-                    details = true;
-                  }),
+                  selected: _tab == _SlabTab.details,
+                  onSelected: (_) => setState(() => _tab = _SlabTab.details),
                 ),
                 ChoiceChip(
                   key: const ValueKey('slab-textures-tab'),
                   label: Text(l.architectTextures),
-                  selected: _showTextures,
-                  onSelected: (_) => setState(() => _showTextures = true),
+                  selected: _tab == _SlabTab.textures,
+                  onSelected: (_) => setState(() => _tab = _SlabTab.textures),
                 ),
               ],
             ),
-            if (_showTextures)
+            if (_tab != _SlabTab.offset)
+              ArchitectCompositionHeader(
+                key: const ValueKey('slab-composition-header'),
+                title: named.label(l),
+                onChoose: choosePreset,
+                summary:
+                    '${l.slabCore}: ${architectCompositionLength(previewSlab.thickness, unit)} · '
+                    '${l.compositionTotal}: ${architectCompositionLength(previewSlab.thickness + draft.upperThickness + draft.lowerThickness, unit)}',
+                scope: sharedCount > 0
+                    ? Tooltip(
+                        message: l.slabSharedHelp,
+                        child: DropdownButtonFormField<bool>(
+                          key: ValueKey('slab-edit-scope-$onlyThis'),
+                          initialValue: onlyThis,
+                          isExpanded: true,
+                          decoration: const InputDecoration(isDense: true),
+                          items: [
+                            DropdownMenuItem(
+                              value: true,
+                              child: Text(l.slabOnlyThis),
+                            ),
+                            DropdownMenuItem(
+                              value: false,
+                              child: Text(l.compositionScopeType(sharedCount)),
+                            ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => onlyThis = value ?? true),
+                        ),
+                      )
+                    : Text(
+                        l.slabOnlyThis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+              ),
+            if (_tab == _SlabTab.textures)
               ArchitectTextureChoices(
                 options: ArchitectSurfaceTexture.floor,
                 selected: _texture,
                 onSelected: (value) => setState(() => _texture = value),
               )
-            else if (details) ...[
+            else if (_tab == _SlabTab.details) ...[
               Row(
                 children: [
                   Expanded(
@@ -588,6 +609,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
                   floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),
               ),
+            ] else if (_tab == _SlabTab.offset) ...[
               TextField(
                 key: const ValueKey('slab-core-offset'),
                 controller: offset,
@@ -608,12 +630,12 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
                 onChanged: (_) => setState(() {}),
               ),
               Text(
-                '${l.slabFinishedLevel}: ${surfaces.first.topAt(p).toStringAsFixed(3)} m · '
-                '${l.slabBottomLevel}: ${surfaces.last.bottomAt(p).toStringAsFixed(3)} m',
+                '${l.slabFinishedLevel}: ${widget.project.formatLevel(surfaces.first.topAt(p))} · '
+                '${l.slabBottomLevel}: ${widget.project.formatLevel(surfaces.last.bottomAt(p))}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
-            if (!details) ...[
+            if (_tab == _SlabTab.composition) ...[
               Row(
                 children: [
                   Expanded(

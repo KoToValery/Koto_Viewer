@@ -6095,7 +6095,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slabCore => 'Concrete';
 
   @override
-  String get slabCoreOffset => 'Concrete top offset';
+  String get slabOffsetTab => 'Offset';
+
+  @override
+  String get slabCoreOffset => 'Offset from storey level';
 
   @override
   String get slabFinishedLevel => 'Finished level';

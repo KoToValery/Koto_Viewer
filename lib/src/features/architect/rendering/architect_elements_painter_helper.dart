@@ -177,31 +177,6 @@ class ArchitectElementsPainterHelper {
 
       if (isSelected) canvas.drawPath(path, slabFillPaint);
       canvas.drawPath(path, border);
-
-      if (ArchitectTextScope.current != null || zoomScale > 12.0) {
-        final c = slab.centroid;
-        canvas.save();
-        canvas.translate(c.dx, c.dy);
-        canvas.scale(ArchitectPaperStyle.annotationScale);
-        final tp = ArchitectTextPainter(
-          elementId: slab.id,
-          role: ArchitectAnnotationRole.ordinary,
-          modelScale: ArchitectPaperStyle.annotationScale,
-          text: TextSpan(
-            text: slab.label,
-            style: TextStyle(
-              color: palette.foreground(const Color(0xFF37474F)),
-              fontFamily: 'ArchitectNoto',
-              fontSize: 12.0,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
-        canvas.restore();
-      }
     }
   }
 

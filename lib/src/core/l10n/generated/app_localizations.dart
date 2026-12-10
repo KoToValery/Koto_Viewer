@@ -10727,10 +10727,16 @@ abstract class AppLocalizations {
   /// **'Concrete'**
   String get slabCore;
 
+  /// No description provided for @slabOffsetTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Offset'**
+  String get slabOffsetTab;
+
   /// No description provided for @slabCoreOffset.
   ///
   /// In en, this message translates to:
-  /// **'Concrete top offset'**
+  /// **'Offset from storey level'**
   String get slabCoreOffset;
 
   /// No description provided for @slabFinishedLevel.

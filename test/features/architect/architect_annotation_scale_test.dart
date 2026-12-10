@@ -756,15 +756,11 @@ void main() {
     );
   });
 
-  test('Slab omits area label, overhang omits text, terrain uses site role', () {
+  test('Slab and overhang omit text, terrain uses site role', () {
     final p = project();
     final scene = ArchitectDrawingPublisher.build(p, drawing, 50, l);
     final texts = scene.operations.whereType<ArchitectVectorText>().toList();
-    expect(texts.any((t) => t.sources.contains('slab') && t.text == 'Slab'), isTrue);
-    expect(
-      texts.any((t) => t.sources.contains('slab') && t.text.contains('m²')),
-      isFalse,
-    );
+    expect(texts.where((t) => t.sources.contains('slab')), isEmpty);
 
     final overhangCanvas = ArchitectVectorCanvas();
     ArchitectOverhangPainterHelper.drawOverhangs(

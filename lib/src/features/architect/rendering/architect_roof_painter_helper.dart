@@ -871,6 +871,7 @@ class ArchitectRoofPainterHelper {
           color: isSelected ? const Color(0xFFFFCC80) : baseColor,
           isSelected: isSelected,
           isLowerLevel: isLowerLevel,
+          showElevation: !storey.isRoof && project?.activeStorey.isRoof != true,
           position: junctions.labelPoint(roof),
           availableArea: path,
           avoid: [
@@ -1312,6 +1313,7 @@ class ArchitectRoofPainterHelper {
     required Color color,
     bool isSelected = false,
     bool isLowerLevel = false,
+    required bool showElevation,
     Offset? position,
     Path? availableArea,
     List<Rect> avoid = const [],
@@ -1320,7 +1322,7 @@ class ArchitectRoofPainterHelper {
     if (scope != null) {
       scale = 11 / scope.height(roof.id, ArchitectAnnotationRole.ordinary);
     }
-    // Label: slope degrees, percent, and elevation badge
+    // The Roof Lines plan uses a slope-only badge for every roof level.
     final degText = roof.slopeDegrees.toStringAsFixed(
       roof.slopeDegrees % 1 == 0 ? 0 : 1,
     );
@@ -1334,7 +1336,9 @@ class ArchitectRoofPainterHelper {
     final ridgeZ = storey.elevation + roof.ridgeTopElevation;
     final sign = ridgeZ >= 0 ? '+' : '';
     final ridgeLabel = scope?.length(ridgeZ) ?? ridgeZ.toStringAsFixed(2);
-    final label = isLowerLevel
+    final label = !showElevation
+        ? slopeText
+        : isLowerLevel
         ? '${scope?.length(storey.elevation) ?? storey.elevationLabel}  $degText°'
         : '$slopeText  $sign$ridgeLabel';
 
