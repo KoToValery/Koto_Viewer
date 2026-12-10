@@ -89,6 +89,8 @@ Future<AppLocalizations> _selectOpening(
   }
   await tester.tapAt(workspace.screen(tester, const Offset(.45, 0)));
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('architect-candidate-list')));
+  await tester.pumpAndSettle();
   expect(commands.undoCount, 0);
   return AppLocalizations.of(
     tester.element(find.byType(ArchitectToolPalette)),

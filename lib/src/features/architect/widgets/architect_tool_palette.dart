@@ -13,7 +13,7 @@ import 'architect_component_labels.dart';
 import '../components/definitions/service_components.dart';
 import 'component_dimensions_dialog.dart';
 import '../../../core/l10n/l10n_extensions.dart';
-import '../../bim_editing/widgets/bim_numeric_keypad.dart';
+import 'architect_opening_dimensions.dart';
 import '../models/architect_column.dart';
 import '../models/architect_decorative_element.dart';
 import '../models/architect_elements.dart';
@@ -702,6 +702,17 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
   Widget _buildBottomTools(BuildContext context, {Widget? openingSettings}) {
     final l10n = context.l10n;
+    final mobilePlanMultiSelect = _iconOnlyTools &&
+        !widget.drawingOnly &&
+        mode == ArchitectInteractionMode.multiSelect;
+    final showContextualOptions = !mobilePlanMultiSelect &&
+        (mode == ArchitectInteractionMode.drawing ||
+            widget.selectedDoor != null ||
+            widget.selectedWindow != null ||
+            widget.selectedColumn != null ||
+            widget.selectedBeam != null ||
+            widget.selectedStair != null ||
+            widget.selectedTerrain);
     final compactComponents =
         activeTool == ArchitectTool.component &&
         mode == ArchitectInteractionMode.drawing &&
@@ -730,13 +741,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (mode == ArchitectInteractionMode.drawing ||
-                  widget.selectedDoor != null ||
-                  widget.selectedWindow != null ||
-                  widget.selectedColumn != null ||
-                  widget.selectedBeam != null ||
-                  widget.selectedStair != null ||
-                  widget.selectedTerrain) ...[
+              if (showContextualOptions) ...[
                 // Contextual Sub-bar for Active Tool parameters or Selection
                 if (widget.selectedDoor != null ||
                     activeTool == ArchitectTool.door)
@@ -1251,78 +1256,6 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
   // === SECTION: [SEC-05-OPENINGS] DOORS, WINDOWS & OPENINGS ===
   // --- SUBSECTION: [TAG:ARCH_PALETTE_FENEST_OPENINGS] Doors, Windows & Openings: `_buildWindowSubBar`, `_buildDoorSubBar` (2 methods) ---
-  Widget _buildNumericKeypadChip({
-    Key? key,
-    required String label,
-    required double displayValue,
-    required String unitLabel,
-    String? chipSuffix,
-    int decimals = 1,
-    required double min,
-    required double max,
-    bool allowNegative = false,
-    bool warning = false,
-    String? warningTooltip,
-    required ValueChanged<double>? onChanged,
-  }) {
-    final l10n = context.l10n;
-    final formatted = ArchitectUnit.trimZeros(
-      displayValue.toStringAsFixed(decimals),
-    );
-    final suffix = chipSuffix ?? ' $unitLabel';
-    final chip = ActionChip(
-      key: key,
-      side: warning ? BorderSide(color: colors.error, width: 1.3) : null,
-      backgroundColor: warning
-          ? colors.errorContainer.withValues(alpha: 0.72)
-          : null,
-      label: warning
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 15,
-                  color: colors.error,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '$formatted$suffix',
-                  style: TextStyle(
-                    color: colors.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            )
-          : Text('$formatted$suffix'),
-      onPressed: onChanged == null
-          ? null
-          : () async {
-              final entered = await BimNumericKeypad.showInputDialog(
-                context,
-                title: label,
-                initialText: formatted,
-                unitLabel: unitLabel,
-                decimals: decimals,
-                allowNegative: allowNegative,
-                min: min,
-                max: max,
-                cancelLabel: l10n.cancel,
-                applyLabel: l10n.applyAction,
-              );
-              if (entered != null) {
-                onChanged(entered);
-              }
-            },
-      visualDensity: VisualDensity.compact,
-    );
-    if (warning && warningTooltip != null) {
-      return Tooltip(message: warningTooltip, child: chip);
-    }
-    return chip;
-  }
-
   Widget _buildOpeningDimensionChip({
     Key? key,
     required String label,
@@ -1333,7 +1266,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     bool warning = false,
     String? warningTooltip,
     required ValueChanged<double>? onChangedMeters,
-  }) => _buildNumericKeypadChip(
+  }) => architectNumericKeypadChip(
+    context,
     key: key,
     label: label,
     displayValue: valueMeters * 100,
@@ -1353,39 +1287,6 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     child: Text(
       text,
       style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-    ),
-  );
-
-  Widget _buildOpeningDimensionsRow(
-    List<
-      ({
-        Key key,
-        String label,
-        double valueMeters,
-        double minCm,
-        double maxCm,
-        ValueChanged<double>? onChangedMeters,
-      })
-    >
-    fields,
-  ) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    physics: const BouncingScrollPhysics(),
-    child: Row(
-      children: [
-        for (var i = 0; i < fields.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          _buildOpeningDimensionLabel(fields[i].label),
-          _buildOpeningDimensionChip(
-            key: fields[i].key,
-            label: fields[i].label,
-            valueMeters: fields[i].valueMeters,
-            minCm: fields[i].minCm,
-            maxCm: fields[i].maxCm,
-            onChangedMeters: fields[i].onChangedMeters,
-          ),
-        ],
-      ],
     ),
   );
 
@@ -1494,32 +1395,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         const SizedBox(height: 4),
 
         // ROW 2: Width, Height, Sill (direct value input)
-        _buildOpeningDimensionsRow([
-          (
-            key: const ValueKey('door-width-input'),
-            label: l10n.architectDoorWidth,
-            valueMeters: effectiveWidth,
-            minCm: 30,
-            maxCm: 600,
-            onChangedMeters: onDoorWidthChanged,
-          ),
-          (
-            key: const ValueKey('door-height-input'),
-            label: l10n.architectDoorHeight,
-            valueMeters: effectiveHeight,
-            minCm: 100,
-            maxCm: 500,
-            onChangedMeters: onDoorHeightChanged,
-          ),
-          (
-            key: const ValueKey('door-sill-input'),
-            label: l10n.architectDoorSill,
-            valueMeters: effectiveSill,
-            minCm: 0,
-            maxCm: 300,
-            onChangedMeters: onDoorSillChanged,
-          ),
-        ]),
+        ArchitectOpeningDimensions(
+          isDoor: true,
+          width: effectiveWidth,
+          height: effectiveHeight,
+          sill: effectiveSill,
+          onWidth: onDoorWidthChanged,
+          onHeight: onDoorHeightChanged,
+          onSill: onDoorSillChanged,
+        ),
       ],
     );
   }
@@ -1626,32 +1510,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         const SizedBox(height: 4),
 
         // ROW 2: Width, Height, Sill (direct value input)
-        _buildOpeningDimensionsRow([
-          (
-            key: const ValueKey('window-width-input'),
-            label: l10n.architectWindowWidth,
-            valueMeters: effectiveWidth,
-            minCm: 20,
-            maxCm: 1000,
-            onChangedMeters: onWindowWidthChanged,
-          ),
-          (
-            key: const ValueKey('window-height-input'),
-            label: l10n.architectWindowHeight,
-            valueMeters: effectiveHeight,
-            minCm: 20,
-            maxCm: 500,
-            onChangedMeters: onWindowHeightChanged,
-          ),
-          (
-            key: const ValueKey('window-sill-input'),
-            label: l10n.architectWindowSill,
-            valueMeters: effectiveSill,
-            minCm: 0,
-            maxCm: 300,
-            onChangedMeters: onWindowSillChanged,
-          ),
-        ]),
+        ArchitectOpeningDimensions(
+          isDoor: false,
+          width: effectiveWidth,
+          height: effectiveHeight,
+          sill: effectiveSill,
+          onWidth: onWindowWidthChanged,
+          onHeight: onWindowHeightChanged,
+          onSill: onWindowSillChanged,
+        ),
       ],
     );
   }
@@ -1791,7 +1658,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           ),
           const SizedBox(width: 10),
           _buildOpeningDimensionLabel(l10n.propertiesSlope),
-          _buildNumericKeypadChip(
+          architectNumericKeypadChip(
+            context,
             key: const ValueKey('beam-slope-input'),
             label: l10n.propertiesSlope,
             displayValue: effectiveSlopeDegrees,

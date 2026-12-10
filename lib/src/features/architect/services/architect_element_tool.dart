@@ -2458,7 +2458,7 @@ class ArchitectElementTool extends ChangeNotifier {
   }
 
   // === SECTION: [SEC-03-HELPERS] [TAG:ELEMENT_HELPERS] Deletion, connected chains and distance ===
-  ArchitectStorey deleteElementsByIds(
+  static ArchitectStorey deleteElementsByIds(
     ArchitectStorey storey,
     Set<String> elementIds,
   ) {

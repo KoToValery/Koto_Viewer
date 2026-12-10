@@ -13,6 +13,7 @@ import '../rendering/architect_offset_grip.dart';
 import '../screens/decorative_editor_screen.dart';
 import '../services/architect_ceiling_geometry.dart';
 import '../services/architect_command_controller.dart';
+import '../services/architect_element_tool.dart';
 import '../services/architect_stair_rules.dart';
 import '../services/architect_projection_editing.dart';
 import '../services/architect_projection_snap.dart';
@@ -21,6 +22,8 @@ import 'architect_element_properties_dialog.dart';
 import 'architect_properties_shell.dart';
 import 'architect_dialog.dart';
 import 'architect_decorative_transform.dart';
+import 'architect_opening_dimensions.dart';
+import 'architect_selection_action_bar.dart';
 import 'architect_pad_elevation_fields.dart';
 import '../services/architect_landscape_tool.dart';
 import 'architect_roof_layers_dialog.dart';
@@ -40,7 +43,7 @@ import 'architect_wall_drafting_panel.dart';
 // [SEC-04-CORE]    [TAG:ARCH_EDITOR_PROPERTIES] Core Operations & Helpers: `properties`, `moveNumber` (2 methods)
 // [SEC-05-CORE]    [TAG:ARCH_EDITOR_CONTEXT_MENU] Profile grips and context actions
 // [SEC-06-HITS]    [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods)
-// [SEC-07-BUILD]   [TAG:ARCH_EDITOR_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods)
+// [SEC-07-BUILD]   [TAG:ARCH_EDITOR_BUILD_LAYOUT] Selection actions, opening dimensions and candidate preview
 // [SEC-08-WIDGET]  [TAG:ARCH_EDITOR_WIDGET_2] Profile grip geometry, selection painter and numeric dialog
 // ============================================================================
 
@@ -145,9 +148,15 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   void _chooseCandidate(int index) {
     final session = _candidates;
     if (session == null) return;
+    setState(() => _candidates = session.at(index));
+  }
+
+  void _confirmCandidate() {
+    final session = _candidates;
+    if (session == null) return;
     setState(() {
-      _candidates = session.at(index);
-      id = _candidates!.current;
+      _candidates = null;
+      id = session.current;
       _pipeSelectionRevision++;
       error = null;
     });
@@ -651,6 +660,33 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     }
   }
 
+  void _clearSelection() => setState(() {
+    id = null;
+    error = null;
+    _candidates = null;
+  });
+
+  void _deleteSelected(ArchitectProjectedElement ref) {
+    if (ref.isDecorative) {
+      _deleteDecorative(ref);
+      return;
+    }
+    if (apply(() {
+      final ids = {ref.id};
+      if (ref.kind == ArchitectProjectionKind.terrainPad) {
+        return ArchitectLandscapeTool.deleteSelected(
+          project: project,
+          selectedIds: ids,
+        );
+      }
+      return project.updateStorey(
+        ArchitectElementTool.deleteElementsByIds(ref.storey, ids),
+      );
+    })) {
+      _clearSelection();
+    }
+  }
+
   Future<void> _duplicateDecorative(ArchitectProjectedElement ref) async {
     final document = project;
     final value = await number(
@@ -826,8 +862,218 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     return true;
   }
 
-// === SECTION: [SEC-07-BUILD] WIDGET BUILD & HUD LAYOUT ===
-// --- SUBSECTION: [TAG:ARCH_EDITOR_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods) ---
+  // === SECTION: [SEC-07-BUILD] WIDGET BUILD & HUD LAYOUT ===
+  // --- SUBSECTION: [TAG:ARCH_EDITOR_BUILD_LAYOUT] Selection actions, opening dimensions and candidate preview ---
+  Widget _openingDimensions(ArchitectProjectedElement ref) {
+    final door = ref.host?.doors.where((d) => d.id == ref.id).firstOrNull;
+    final window = ref.host?.windows.where((w) => w.id == ref.id).firstOrNull;
+    if (door == null && window == null) return const SizedBox.shrink();
+    void update(String field, double value) {
+      if (!mounted || id != ref.id) return;
+      apply(
+        () => ArchitectProjectionEditing.properties(project, ref.id, {
+          field: value,
+        }, const {}),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: ArchitectOpeningDimensions(
+          isDoor: door != null,
+          width: door?.width ?? window!.width,
+          height: door?.height ?? window!.height,
+          sill: door?.sillHeight ?? window!.sillHeight,
+          onWidth: (value) => update('width', value),
+          onHeight: (value) => update('height', value),
+          onSill: (value) => update('sillHeight', value),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectionActions(
+    BuildContext context,
+    ArchitectProjectedElement ref,
+  ) {
+    final l = context.l10n;
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final colors = Theme.of(context).colorScheme;
+    ArchitectSelectionAction action(
+      String key,
+      String label,
+      AppIconId icon,
+      VoidCallback callback, {
+      Color? color,
+      bool? isSelected,
+    }) => ArchitectSelectionAction(
+      id: key,
+      label: label,
+      icon: AppIcon(
+        icon,
+        size: 20,
+        color: color ?? (compact ? colors.onSurface : Colors.white70),
+      ),
+      onPressed: callback,
+      primary: true,
+      isSelected: isSelected,
+    );
+
+    void flipOpening(String field, bool value) {
+      apply(
+        () => ArchitectProjectionEditing.properties(project, ref.id, const {}, {
+          field: (!value).toString(),
+        }),
+      );
+    }
+
+    final door = ref.host?.doors.where((d) => d.id == ref.id).firstOrNull;
+    final window = ref.host?.windows.where((w) => w.id == ref.id).firstOrNull;
+    final canAlign =
+        ref.hasFacadeClearances && widget.elevation && !ref.isCeiling;
+    return ArchitectSelectionActionBar(
+      count: 1,
+      showCount: false,
+      actions: [
+        action(
+          'projection-move-z',
+          l.architectRoofMoveVerticalAction,
+          AppIconId.swapVertical,
+          () => moveNumber(false),
+        ),
+        if (widget.elevation || ref.isDecorative)
+          action(
+            'projection-move-x',
+            l.architectProjectionHorizontal,
+            AppIconId.swapHorizontal,
+            () => moveNumber(true),
+          ),
+        action(
+          'projection-properties',
+          ref.isDecorative ? l.commandIconEdit : l.architectProperties,
+          AppIconId.properties,
+          properties,
+        ),
+        if (door != null) ...[
+          action(
+            'architect-door-flip-swing',
+            l.architectDoorFlipSwing,
+            AppIconId.swapVertical,
+            () => flipOpening('openInward', door.openInward),
+          ),
+          action(
+            'architect-door-flip-hinge',
+            l.architectDoorFlipHinge,
+            AppIconId.swapHorizontal,
+            () => flipOpening('isHingeLeft', door.isHingeLeft),
+          ),
+        ],
+        if (window != null)
+          action(
+            'architect-window-flip-side',
+            l.architectWindowFlipSide,
+            AppIconId.mirrorMove,
+            () => flipOpening('isFlipped', window.isFlipped),
+          ),
+        if (ref.kind == ArchitectProjectionKind.roof) ...[
+          action(
+            'projection-roof-pitch',
+            l.architectRoofPitchEdit,
+            AppIconId.rotate,
+            startPitch,
+          ),
+          action(
+            'projection-roof-snap',
+            roofSnapEnabled ? l.snapEnabledTooltip : l.snapDisabledTooltip,
+            roofSnapEnabled ? AppIconId.grid : AppIconId.gridOff,
+            () => setState(() => roofSnapEnabled = !roofSnapEnabled),
+            isSelected: roofSnapEnabled,
+          ),
+        ],
+        if (ref.isDecorative) ...[
+          action(
+            'projection-decor-rotate',
+            l.architectRadialRotate,
+            AppIconId.rotate,
+            () => transformArchitectDecorative(
+              context,
+              widget.controller,
+              ref.id,
+              rotate: true,
+              viewRight: widget.right,
+            ),
+          ),
+          action(
+            'projection-decor-mirror',
+            l.architectMirrorMove,
+            AppIconId.mirrorMove,
+            () => transformArchitectDecorative(
+              context,
+              widget.controller,
+              ref.id,
+              rotate: false,
+              viewRight: widget.right,
+            ),
+          ),
+          action(
+            'projection-decor-duplicate',
+            l.architectRadialDuplicate,
+            AppIconId.duplicate,
+            () => _duplicateDecorative(ref),
+          ),
+        ],
+        action(
+          ref.isDecorative
+              ? 'projection-decor-delete'
+              : 'architect-selection-delete',
+          l.delete,
+          AppIconId.delete,
+          () => _deleteSelected(ref),
+          color: compact ? colors.error : Colors.redAccent,
+        ),
+        action(
+          'architect-clear-selection',
+          l.architectSelectionClear,
+          AppIconId.close,
+          _clearSelection,
+        ),
+        if (canAlign)
+          ArchitectSelectionAction(
+            id: 'projection-align',
+            label: l.architectWallAlign,
+            icon: const AppIcon(AppIconId.alignLeft),
+            children: [
+              action(
+                'projection-align-left',
+                l.architectProjectionAlignLeft,
+                AppIconId.alignLeft,
+                () => align('left'),
+              ),
+              action(
+                'projection-align-right',
+                l.architectProjectionAlignRight,
+                AppIconId.alignRight,
+                () => align('right'),
+              ),
+              action(
+                'projection-align-sill',
+                l.architectProjectionAlignSill,
+                AppIconId.alignBottom,
+                () => align('sill'),
+              ),
+              action(
+                'projection-align-head',
+                l.architectProjectionAlignHead,
+                AppIconId.alignTop,
+                () => align('head'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ref = selected, l = context.l10n;
@@ -955,11 +1201,11 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
               final hit = hits.firstOrNull;
               setState(() {
                 _pipeSelectionRevision++;
-                id = hit;
                 error = null;
                 _candidates = _touchInput && hits.length > 1
                     ? ArchitectSelectionCandidates(hits, point)
                     : null;
+                id = _candidates == null ? hit : null;
                 _candidateProject = project;
                 _candidateScreenOrigin = widget.toScreen(Offset.zero);
               });
@@ -1131,6 +1377,40 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             ),
           ),
         ),
+        if (_candidates case final session?)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                key: const ValueKey('architect-candidate-preview'),
+                painter: ArchitectCandidateOutline(
+                  widget.paths[session.current]!,
+                  widget.toScreen,
+                ),
+              ),
+            ),
+          ),
+        if (_candidates case final session?)
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ArchitectCandidatePicker(
+                  labels: architectCandidateLabels(
+                    context,
+                    project,
+                    session.ids,
+                    includeStorey: true,
+                  ),
+                  index: session.index,
+                  onIndex: _chooseCandidate,
+                  onConfirm: _confirmCandidate,
+                ),
+              ),
+            ),
+          ),
         if (ref != null)
           Positioned(
             left: 8,
@@ -1138,193 +1418,56 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             bottom: 8,
             child: SafeArea(
               top: false,
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_candidates != null)
-                        ArchitectCandidatePicker(
-                          labels: architectCandidateLabels(
-                            context,
-                            project,
-                            _candidates!.ids,
-                            includeStorey: true,
-                          ),
-                          index: _candidates!.index,
-                          onIndex: _chooseCandidate,
-                          isSelected: (candidate) => candidate == id,
-                          willRemove: (_) => false,
-                        ),
-                      if (error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (error != null)
+                    Material(
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
-                      Wrap(
+                      ),
+                    ),
+                  _selectionActions(context, ref),
+                  if (ref.isOpening) _openingDimensions(ref),
+                  if (ref.hasFacadeClearances && !ref.isDecorative)
+                    Card(
+                      child: Wrap(
                         alignment: WrapAlignment.center,
+                        spacing: 4,
                         children: [
-                          TextButton.icon(
-                            key: const ValueKey('projection-properties'),
-                            onPressed: properties,
-                            icon: const AppIcon(AppIconId.properties, size: 18),
-                            label: Text(ref.isDecorative ? l.commandIconEdit : l.architectProperties),
-                          ),
-                          IconButton(
-                            key: const ValueKey('projection-move-z'),
-                            tooltip: l.architectRoofMoveVerticalAction,
-                            onPressed: () => moveNumber(false),
-                            icon: const AppIcon(AppIconId.swapVertical),
-                          ),
-                          if (ref.kind == ArchitectProjectionKind.roof)
-                            IconButton(
-                              key: const ValueKey('projection-roof-pitch'),
-                              tooltip: l.architectRoofPitchEdit,
-                              icon: const AppIcon(AppIconId.rotate),
-                              onPressed: startPitch,
-                            ),
-                          if (ref.kind == ArchitectProjectionKind.roof)
-                            IconButton(
-                              key: const ValueKey('projection-roof-snap'),
-                              tooltip: roofSnapEnabled
-                                  ? l.snapEnabledTooltip
-                                  : l.snapDisabledTooltip,
-                              isSelected: roofSnapEnabled,
-                              onPressed: () => setState(
-                                () => roofSnapEnabled = !roofSnapEnabled,
+                          for (final measure in measures)
+                            if (widget.elevation ||
+                                measure.kind == ArchitectOpeningDistance.sill ||
+                                measure.kind == ArchitectOpeningDistance.head)
+                              TextButton(
+                                key: ValueKey(
+                                  'projection-distance-${measure.kind.name}',
+                                ),
+                                onPressed: () => editDistance(measure),
+                                child: Text(
+                                  '${label(measure.kind)} ${project.formatLength(measure.value)}',
+                                ),
                               ),
-                              icon: const AppIcon(AppIconId.gridOff),
-                              selectedIcon: const AppIcon(AppIconId.grid),
-                            ),
-                          if (widget.elevation || ref.isDecorative)
-                            IconButton(
-                              key: const ValueKey('projection-move-x'),
-                              tooltip: l.architectProjectionHorizontal,
-                              onPressed: () => moveNumber(true),
-                              icon: const AppIcon(AppIconId.swapHorizontal),
-                            ),
-                          if (ref.hasFacadeClearances &&
-                              widget.elevation &&
-                              !ref.isCeiling)
-                            PopupMenuButton<String>(
-                              tooltip: l.architectWallAlign,
-                              icon: const AppIcon(AppIconId.alignLeft),
-                              onSelected: align,
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'left',
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.alignLeft,
-                                    child: Text(l.architectProjectionAlignLeft),
-                                ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'right',
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.alignRight,
-                                    child: Text(l.architectProjectionAlignRight,
-                                    ),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'sill',
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.alignBottom,
-                                    child: Text(l.architectProjectionAlignSill),
-                                ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'head',
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.alignTop,
-                                    child: Text(l.architectProjectionAlignHead),
-                                ),
-                                ),
-                              ],
-                            ),
-                          if (ref.isDecorative) ...[
-                            IconButton(
-                              key: const ValueKey('projection-decor-rotate'),
-                              tooltip: l.architectRadialRotate,
-                              onPressed: () => transformArchitectDecorative(
-                                context, widget.controller, ref.id, rotate: true,
-                                viewRight: widget.right,
+                          if (!measures.any(
+                            (m) => m.kind == ArchitectOpeningDistance.head,
+                          ))
+                            Tooltip(
+                              message: l.architectProjectionNoSlab,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Text(l.architectProjectionNoSlab),
                               ),
-                              icon: const AppIcon(AppIconId.rotate),
                             ),
-                            IconButton(
-                              key: const ValueKey('projection-decor-mirror'),
-                              tooltip: l.architectMirrorMove,
-                              onPressed: () => transformArchitectDecorative(
-                                context, widget.controller, ref.id, rotate: false,
-                                viewRight: widget.right,
-                              ),
-                              icon: const AppIcon(AppIconId.mirrorMove),
-                            ),
-                          ],
-                          if (ref.isDecorative)
-                            IconButton(
-                              tooltip: l.architectRadialDuplicate,
-                              onPressed: () => _duplicateDecorative(ref),
-                              icon: const AppIcon(AppIconId.duplicate),
-                            ),
-                          if (ref.isDecorative)
-                            IconButton(
-                              key: const ValueKey('projection-decor-delete'),
-                              tooltip: l.delete,
-                              onPressed: () => _deleteDecorative(ref),
-                              icon: const AppIcon(AppIconId.delete),
-                            ),
-                          IconButton(
-                            tooltip: l.architectDeselect,
-                            onPressed: () => setState(() {
-                              id = null;
-                              error = null;
-                            }),
-                            icon: const AppIcon(AppIconId.close),
-                          ),
                         ],
                       ),
-                      if (ref.hasFacadeClearances && !ref.isDecorative)
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 4,
-                          children: [
-                            for (final measure in measures)
-                              if (widget.elevation ||
-                                  measure.kind ==
-                                      ArchitectOpeningDistance.sill ||
-                                  measure.kind == ArchitectOpeningDistance.head)
-                                TextButton(
-                                  key: ValueKey(
-                                    'projection-distance-${measure.kind.name}',
-                                  ),
-                                  onPressed: () => editDistance(measure),
-                                  child: Text(
-                                    '${label(measure.kind)} ${project.formatLength(measure.value)}',
-                                  ),
-                                ),
-                            if (!measures.any(
-                              (m) => m.kind == ArchitectOpeningDistance.head,
-                            ))
-                              Tooltip(
-                                message: l.architectProjectionNoSlab,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Text(l.architectProjectionNoSlab),
-                                ),
-                              ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
               ),
             ),
           ),

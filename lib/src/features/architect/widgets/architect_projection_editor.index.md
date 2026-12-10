@@ -25,6 +25,12 @@ translation. `ArchitectProjectionSnap.decorative` matches profile contours to
 visible walls, wall layers in section, and opening edges. Stretch grips are
 available in elevations. Profile dimensions are edited in the studio.
 
+The candidate picker previews a dashed projection outline until the user
+confirms the displayed element. Confirmed selections use
+`ArchitectSelectionActionBar`. `ArchitectOpeningDimensions` provides the same
+width, height and sill controls as the plan, while projection commands update
+the opening on its owning storey.
+
 ---
 
 ## 2. Source section registry
@@ -38,7 +44,7 @@ available in elevations. Profile dimensions are edited in the studio.
 | `[SEC-04-CORE]` | `[TAG:ARCH_EDITOR_PROPERTIES]` | Core Operations & Helpers: `properties`, `moveNumber` (2 methods) |
 | `[SEC-05-CORE]` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | `contextMenu`, `_duplicateDecorative`, `_hitDecorativeMoveHandle`, `_hitDecorativeStretchHandle` |
 | `[SEC-06-HITS]` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods) |
-| `[SEC-07-BUILD]` | `[TAG:ARCH_EDITOR_BUILD_LAYOUT]` | Widget Build & HUD Layout: `build` (1 methods) |
+| `[SEC-07-BUILD]` | `[TAG:ARCH_EDITOR_BUILD_LAYOUT]` | `_selectionActions`, `_openingDimensions`, candidate preview and `build` |
 | `[SEC-08-WIDGET]` | `[TAG:ARCH_EDITOR_WIDGET_2]` | `_decorativeMoveGrip`, `_decorativeStretchGrips`, `_ProjectionSelectionPainter`, `_ProjectionNumberDialog` |
 
 ---

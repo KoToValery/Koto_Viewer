@@ -32,7 +32,7 @@ underlay. The Landscape category also exposes parcel and setback tools.
 The workspace owns selection, command activation, and the floating add button.
 
 Opening dimensions: `_buildDoorSubBar` and `_buildWindowSubBar` under
-`[TAG:ARCH_PALETTE_FENEST_OPENINGS]` share `_buildOpeningDimensionsRow` to show
+`[TAG:ARCH_PALETTE_FENEST_OPENINGS]` share `ArchitectOpeningDimensions` to show
 one direct numeric-keypad chip each for width, height, and sill in both
 placement and selected-opening editing modes. The existing parameter callbacks
 update drafting defaults or the selected opening through the workspace's normal
@@ -40,6 +40,8 @@ editing/history path.
 In 3D, `openingSettingsOnly` displays the same opening sub-bars without the
 category rail or drawing tools. `drawingSnap` exposes the workspace snap
 setting in the Drawing and Annotations categories in facades and sections.
+On phones, plan multi-selection uses the selection controls instead of the
+single-element parameter row, keeping the canvas height stable.
 
 Object controls: `_buildComponentSubBar` under `[TAG:ARCH_PALETTE_COMPONENT_SUB]`
 keeps the Object toggle distinct from the library opener. Its compact row is

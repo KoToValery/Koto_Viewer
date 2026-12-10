@@ -458,6 +458,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:DRAG_TOOL] ARCHITECT 2-POINT SNAP DRAG METHODS
 // [SEC-09-SELECT]  [TAG:SELECTION_BAR] Selection HUD, Action Bars & Layer Modals
 //   ↳ [SUB]        [TAG:MIRROR_WORKFLOW] Mirror axis picking, preview and commit
+//   ↳ [SUB]        [TAG:FENESTRATION_SELECTION_FLIP] Opening flips from the selection bar
 //   ↳ [SUB]        [TAG:FENESTRATION_SELECTION_UPDATES] Live Door & Window Parameter Mutators
 //   ↳ [SUB]        [TAG:WALL_OPERATION_AXES] Core-axis corner edits and saved placement references
 // [SEC-10-GRIDS]   [TAG:GRID_AXIS] Grid Axes Alignments, Offsets & Numbering
@@ -2513,11 +2514,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _chooseTouchCandidate(int index) {
     final session = _touchCandidates;
     if (session == null) return;
-    final next = session.at(index);
-    setState(() => _touchCandidates = next);
-    if (!_multiSelect) {
-      _applySelectionId(next.current, next.point, direct: true);
-    }
+    setState(() => _touchCandidates = session.at(index));
+  }
+
+  void _confirmTouchCandidate() {
+    final session = _touchCandidates;
+    if (session == null) return;
+    setState(() => _touchCandidates = null);
+    _applySelectionId(session.current, session.point, direct: true);
   }
 
   void _applyTouchCandidate() {
@@ -2537,8 +2541,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       labels: architectCandidateLabels(context, _project, session.ids),
       index: session.index,
       onIndex: _chooseTouchCandidate,
+      onConfirm: _multiSelect ? _applyTouchCandidate : _confirmTouchCandidate,
       onApply: _multiSelect ? _applyTouchCandidate : null,
-      isSelected: _candidateSelected,
       willRemove: _candidateWillRemove,
     );
   }
@@ -30187,13 +30191,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_cutOpeningTargetId != null) return false;
     if (_touchInput && invalidateGesture) {
       final ids = _touchHits(point);
+      if (ids.length > 1 && !_multiSelect) _clearSelection();
       setState(() => _touchCandidates = ids.length > 1
           ? ArchitectSelectionCandidates(ids, point) : null,
       );
       if (ids.isEmpty) return false;
-      if (ids.length > 1 && _multiSelect) return true;
+      if (ids.length > 1) return true;
       return _applySelectionId(ids.first, point,
-        invalidateGesture: invalidateGesture, toggle: toggle, direct: ids.length > 1,
+        invalidateGesture: invalidateGesture, toggle: toggle,
       );
     }
     final id = _nextSelection(point, advance: invalidateGesture);
@@ -34620,7 +34625,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final hadWalls = _project.activeStorey.walls.any((w) => ids.contains(w.id));
 
-    final storey = _elementTool.deleteElementsByIds(_project.activeStorey, ids);
+    final storey = ArchitectElementTool.deleteElementsByIds(
+      _project.activeStorey,
+      ids,
+    );
 
     final nextStorey = storey.copyWith(
       zones: storey.zones.where((z) => !ids.contains(z.id)).toList(),
@@ -35671,80 +35679,23 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-  void _flipDoorsSwing(Set<String> doorIds) {
-    if (doorIds.isEmpty) return;
+  // --- SUBSECTION: [TAG:FENESTRATION_SELECTION_FLIP] Opening flips from the selection bar ---
+  void _previewOpeningFlip(String property, Map<String, bool> currentValues) {
+    if (currentValues.isEmpty) return;
+    final storeyId = _project.activeStoreyId;
+    _beginGeometryCommand(ArchitectRadialAction.flip);
     try {
-      for (final id in doorIds) {
-        final door = _project.activeStorey.walls
-            .expand((w) => w.doors)
-            .where((d) => d.id == id)
-            .firstOrNull;
-        if (door != null) {
-          _commands.execute(
-            SetArchitectElementProperties(
-              storeyId: _project.activeStoreyId,
-              elementIds: {id},
-              textValues: {'openInward': (!door.openInward).toString()},
-            ),
-          );
-        }
-      }
-      _saveBiMProjectIfAttached();
-      HapticFeedback.lightImpact();
-      setState(() {});
+      _commands.executeBatch([
+        for (final entry in currentValues.entries)
+          SetArchitectElementProperties(
+            storeyId: storeyId,
+            elementIds: {entry.key},
+            textValues: {property: (!entry.value).toString()},
+          ),
+      ]);
+      if (!_commandReady) _cancelGeometryCommand();
     } on ArgumentError {
-      _operationError();
-    }
-  }
-
-  void _flipDoorsHinge(Set<String> doorIds) {
-    if (doorIds.isEmpty) return;
-    try {
-      for (final id in doorIds) {
-        final door = _project.activeStorey.walls
-            .expand((w) => w.doors)
-            .where((d) => d.id == id)
-            .firstOrNull;
-        if (door != null) {
-          _commands.execute(
-            SetArchitectElementProperties(
-              storeyId: _project.activeStoreyId,
-              elementIds: {id},
-              textValues: {'isHingeLeft': (!door.isHingeLeft).toString()},
-            ),
-          );
-        }
-      }
-      _saveBiMProjectIfAttached();
-      HapticFeedback.lightImpact();
-      setState(() {});
-    } on ArgumentError {
-      _operationError();
-    }
-  }
-
-  void _flipWindowsSide(Set<String> windowIds) {
-    if (windowIds.isEmpty) return;
-    try {
-      for (final id in windowIds) {
-        final window = _project.activeStorey.walls
-            .expand((w) => w.windows)
-            .where((w) => w.id == id)
-            .firstOrNull;
-        if (window != null) {
-          _commands.execute(
-            SetArchitectElementProperties(
-              storeyId: _project.activeStoreyId,
-              elementIds: {id},
-              textValues: {'isFlipped': (!window.isFlipped).toString()},
-            ),
-          );
-        }
-      }
-      _saveBiMProjectIfAttached();
-      HapticFeedback.lightImpact();
-      setState(() {});
-    } on ArgumentError {
+      _cancelGeometryCommand();
       _operationError();
     }
   }
@@ -36908,13 +36859,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
     if (onlyDoors) {
-      final doorIds = doors.map((d) => d.id).toSet();
       actions.addAll([
         action(
           'architect-door-flip-swing',
           l.architectDoorFlipSwing,
           Icons.swap_vert,
-          () => _flipDoorsSwing(doorIds),
+          () => _previewOpeningFlip('openInward', {
+            for (final door in doors) door.id: door.openInward,
+          }),
           color: accent,
           desktopWidth: 32,
         ),
@@ -36922,7 +36874,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           'architect-door-flip-hinge',
           l.architectDoorFlipHinge,
           Icons.swap_horiz,
-          () => _flipDoorsHinge(doorIds),
+          () => _previewOpeningFlip('isHingeLeft', {
+            for (final door in doors) door.id: door.isHingeLeft,
+          }),
           color: accent,
           desktopWidth: 32,
         ),
@@ -36941,7 +36895,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           'architect-window-flip-side',
           l.architectWindowFlipSide,
           Icons.flip,
-          () => _flipWindowsSide(windows.map((w) => w.id).toSet()),
+          () => _previewOpeningFlip('isFlipped', {
+            for (final window in windows) window.id: window.isFlipped,
+          }),
           color: accent,
           desktopWidth: 32,
         ),
@@ -37330,7 +37286,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             l.architectWallAttach,
             Icons.join_inner,
             _triggerWallAttach,
-            primary: true,
             color: _wallAttachSourceId != null ? Colors.amber : null,
             tooltip: l.architectWallAttach,
           ),
@@ -37341,7 +37296,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             l.architectWallDetach,
             Icons.link_off,
             _triggerWallDetach,
-            primary: true,
             color: _pendingDetachWallIds != null ? Colors.amber : null,
             tooltip: l.architectWallDetachPrompt,
           ),
@@ -40220,6 +40174,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
 
       final workspaceWidth = MediaQuery.sizeOf(context).width;
+      final keepPlanToolbarSpace =
+          workspaceWidth < 600 && _commands.isPlan && !_is3DView &&
+          _stairDraft == null;
       final showInspector =
           workspaceWidth >= 1100 &&
           _showDesktopInspector &&
@@ -40234,7 +40191,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return Scaffold(
         backgroundColor: const Color(0xFF141419),
         appBar: appBar,
-        bottomNavigationBar: showTools ? tools : null,
+        bottomNavigationBar: keepPlanToolbarSpace && tools != null
+            ? Visibility(
+                visible: showTools,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: tools,
+              )
+            : showTools
+            ? tools
+            : null,
         body: Column(
           children: [
             _workspaceNavigationBar(
@@ -44528,7 +44495,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       ),
 
-      if (_touchCandidates != null && _multiSelect)
+      if (_touchCandidates != null)
         Positioned.fill(child: IgnorePointer(child: CustomPaint(
           key: const ValueKey('architect-candidate-preview'),
           painter: ArchitectCandidateOutline(
