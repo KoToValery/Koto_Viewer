@@ -25941,8 +25941,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               initialElement ?? _elementTool.activeDecorativePreset,
           unit: _project.units,
           decimals: _project.distanceDecimals,
-          startsInSection: storeyId != null &&
-              !_is3DView &&
+          startsInSection: !_is3DView &&
               _commands.view == ArchitectWorkspaceView.section,
           editingPlacedElement: storeyId != null,
           handleLength: _handleOffsetLength,

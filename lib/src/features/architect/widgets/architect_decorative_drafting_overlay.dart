@@ -663,16 +663,8 @@ class _ArchitectDecorativeDraftingOverlayState
                 _acceptPoint(_cursorView!);
               } else {
                 final pt = _resolveSnap(widget.toView(details.localPosition));
-                if (_touch) {
-                  setState(() {
-                    _cursorView = pt;
-                    _touchLeader = widget.handleLength > 0
-                        ? ArchitectOffsetGrip.diagonal(widget.handleLength)
-                        : null;
-                  });
-                } else {
-                  _acceptPoint(pt);
-                }
+                setState(() => _touchLeader = null);
+                _acceptPoint(pt);
               }
             },
             onScaleStart: (details) {
@@ -779,7 +771,7 @@ class _ArchitectDecorativeDraftingOverlayState
                           }),
                           icon: const AppIcon(AppIconId.undo, size: 18),
                         ),
-                      if (_touch && _cursorView != null)
+                      if (_touchLeader != null && _cursorView != null)
                         IconButton(
                           key: const ValueKey('decorative-draft-point'),
                           tooltip: l.architectDecorativePlacePoint,

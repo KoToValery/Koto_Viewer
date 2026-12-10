@@ -12458,11 +12458,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get architectDecorativeHintSection =>
-      'Draw the profile in section. Drag the offset grip for precise placement. Select the first point or Finish to close.';
+      'Tap or click to place points in the section. Select the first point or Finish to close.';
 
   @override
   String get architectDecorativeHintFacade =>
-      'Draw the outline on the facade. Drag the offset grip for precise placement. Select the first point or Finish to close.';
+      'Tap or click to place points on the facade. Select the first point or Finish to close.';
 
   @override
   String get architectDecorativePlacePoint => 'Place point';

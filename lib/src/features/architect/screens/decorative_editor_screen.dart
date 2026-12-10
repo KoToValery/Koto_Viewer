@@ -1,6 +1,7 @@
 // === SECTION: 3D DECORATIVE DETAIL STUDIO SCREEN ===
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -8,6 +9,7 @@ import '../../dxf_3d_viewer/models/mesh_3d.dart';
 import '../models/architect_project.dart';
 import '../models/architect_contour.dart';
 import '../rendering/architect_offset_grip.dart';
+import '../rendering/architect_decorative_studio_painter.dart';
 import '../rendering/architect_snap_helper.dart';
 import '../services/architect_decorative_geometry.dart';
 import '../services/architect_decorative_library_service.dart';
@@ -22,15 +24,9 @@ import '../widgets/architect_numeric_keypad.dart';
 import '../widgets/architect_transform_point_input.dart';
 import '../widgets/architect_wall_drafting_panel.dart';
 
-enum _OpeningShape { polygon, rectangle, clear }
+enum _OpeningShape { outline, polygon, rectangle, clear }
 
-enum _ContourAction {
-  move,
-  pull,
-  extend,
-  removePoint,
-  deleteOpening,
-}
+enum _ContourAction { move, pull, extend, removePoint, deleteOpening }
 
 class DecorativeEditorScreen extends StatefulWidget {
   final ArchitectDecorativeElement? initialElement;
@@ -69,6 +65,10 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   ({bool front, int ring, List<Offset> points})? _edgePreview;
   bool? _dragFront;
   Offset Function(Offset)? _dragToLocal;
+  final _contourView = <bool, ({Size fit, double zoom, Offset pan})>{};
+  Offset? _contourDown;
+  double _contourGestureScale = 1;
+  bool _navigatingContour = false;
 
   // 3D Orbit camera state
   double _yaw = -0.65;
@@ -85,7 +85,11 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     );
     _element =
         widget.initialElement ??
-        ArchitectDecorativeElement.standardCatalog().first;
+        const ArchitectDecorativeElement(
+          id: '',
+          frontPolygon: [],
+          sidePolygon: [],
+        );
     _nameController = TextEditingController(text: _element.name);
   }
 
@@ -132,7 +136,10 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     if (result != null && mounted) {
       final metres = widget.unit.fromUnit(result);
       if (allowZero || metres >= 0.005) {
-        setState(() => onChanged(metres));
+        setState(() {
+          onChanged(metres);
+          _contourView.clear();
+        });
       }
     }
   }
@@ -158,7 +165,10 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(ctx.l10n.cancel),
+        ),
       ],
     ),
   );
@@ -166,17 +176,24 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   String? _savedTemplateId;
   bool _saving = false;
 
+  ArchitectDecorativeElement? _libraryTemplate(
+    ArchitectDecorativeLibraryService library,
+  ) => library.customTemplates
+      .where(
+        (item) =>
+            item.id == (_savedTemplateId ?? _element.id) ||
+            (_savedTemplateId == null && item.id == _element.presetId),
+      )
+      .firstOrNull;
+
   Future<ArchitectDecorativeElement?> _saveToLibrary({bool? asNew}) async {
-    if (_saving) return null;
+    if (_saving || !_element.hasValidGeometry || _opening != null) return null;
     _saving = true;
     try {
       final library = ArchitectDecorativeLibraryService.instance;
       await library.init();
       if (!mounted) return null;
-      final template = library.customTemplates.where((item) =>
-        item.id == (_savedTemplateId ?? _element.id) ||
-        (_savedTemplateId == null && item.id == _element.presetId),
-      ).firstOrNull;
+      final template = _libraryTemplate(library);
       final create = asNew ?? await _chooseSave(canOverwrite: template != null);
       if (!mounted || create == null || (!create && template == null)) {
         return null;
@@ -201,7 +218,17 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   }
 
   Future<void> _applyAndClose() async {
-    if (_saving) return;
+    if (_saving || !_element.hasValidGeometry || _opening != null) return;
+    if (!widget.editingPlacedElement) {
+      final library = ArchitectDecorativeLibraryService.instance;
+      await library.init();
+      if (!mounted) return;
+      if (_libraryTemplate(library) == null) {
+        final saved = await _saveToLibrary(asNew: true);
+        if (mounted && saved != null) Navigator.pop(context, saved);
+        return;
+      }
+    }
     final asNew = await _chooseSave(canOverwrite: true);
     if (!mounted || asNew == null) return;
     if (asNew) {
@@ -244,11 +271,15 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       context,
       title: l.architectPolygonExactOffset,
       unitLabel: unit.symbol,
-      initialText: unit.toUnit(drag.distance.abs()).toStringAsFixed(widget.decimals),
+      initialText: unit
+          .toUnit(drag.distance.abs())
+          .toStringAsFixed(widget.decimals),
       decimals: widget.decimals,
       min: 0,
       validate: (value) {
-        final points = drag.atDistance(unit.fromUnit(value) * drag.distance.sign);
+        final points = drag.atDistance(
+          unit.fromUnit(value) * drag.distance.sign,
+        );
         return points != null && fits(points)
             ? null
             : ring == 0
@@ -289,9 +320,18 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     List<Offset> candidate(double value, bool all) {
       final index = all ? null : vertex;
       return fillet
-          ? ArchitectChamferFillet.polygonFillet(points, vertexIndex: index, radius: value)
-          : ArchitectChamferFillet.polygonChamfer(points, vertexIndex: index, distance: value);
+          ? ArchitectChamferFillet.polygonFillet(
+              points,
+              vertexIndex: index,
+              radius: value,
+            )
+          : ArchitectChamferFillet.polygonChamfer(
+              points,
+              vertexIndex: index,
+              distance: value,
+            );
     }
+
     final options = await showArchitectChamferFilletDialog(
       context,
       unitToMeters: unit.scaleToMeters,
@@ -329,8 +369,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final templates = ArchitectDecorativeLibraryService.instance
-        .getAllTemplates();
+    final templates =
+        ArchitectDecorativeLibraryService.instance.customTemplates;
+    final canSave = _opening == null && _element.hasValidGeometry;
 
     return Scaffold(
       appBar: AppBar(
@@ -345,14 +386,14 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
           IconButton(
             key: const ValueKey('decorative-studio-save-library'),
             tooltip: l.architectDecorativeSaveLibrary,
-            onPressed: _saveToLibrary,
+            onPressed: canSave ? _saveToLibrary : null,
             icon: const AppIcon(AppIconId.bookmarkAdd),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton.icon(
               key: const ValueKey('decorative-studio-apply'),
-              onPressed: _opening == null ? _applyAndClose : null,
+              onPressed: canSave ? _applyAndClose : null,
               icon: const AppIcon(AppIconId.confirm, size: 18),
               label: Text(l.save),
             ),
@@ -393,47 +434,53 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final preset in templates)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            selected: (_savedTemplateId ?? _element.id) == preset.id,
-                            label: Text(preset.localizedPresetName(l)),
-                            onSelected: (_) {
-                              setState(() {
-                                _savedTemplateId = preset.id;
-                                _element = _element.copyWith(
-                                  presetId: preset.presetId,
-                                  frontRotation: preset.frontRotation,
-                                  frontMirrored: preset.frontMirrored,
-                                  projectionTransform: preset.projectionTransform,
-                                  clearPresetId: preset.presetId == null,
-                                  frontPolygon: preset.frontPolygon,
-                                  frontHoles: preset.frontHoles,
-                                  sidePolygon: preset.sidePolygon,
-                                  sideHoles: preset.sideHoles,
-                                  spanLength: preset.spanLength,
-                                  depth: preset.depth,
-                                  frameWidth: preset.frameWidth,
-                                  clearFrameWidth: preset.frameWidth == null,
-                                  material: preset.material,
-                                  customColor: preset.customColor,
-                                  clearCustomColor: preset.customColor == null,
-                                );
-                                _selectedHandle = null;
-                                _cancelOpening();
-                              });
-                            },
+                if (templates.isNotEmpty)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final preset in templates)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              selected:
+                                  (_savedTemplateId ?? _element.id) ==
+                                  preset.id,
+                              label: Text(preset.localizedPresetName(l)),
+                              onSelected: (_) {
+                                setState(() {
+                                  _savedTemplateId = preset.id;
+                                  _element = _element.copyWith(
+                                    presetId: preset.presetId,
+                                    frontRotation: preset.frontRotation,
+                                    frontMirrored: preset.frontMirrored,
+                                    projectionTransform:
+                                        preset.projectionTransform,
+                                    clearPresetId: preset.presetId == null,
+                                    frontPolygon: preset.frontPolygon,
+                                    frontHoles: preset.frontHoles,
+                                    sidePolygon: preset.sidePolygon,
+                                    sideHoles: preset.sideHoles,
+                                    spanLength: preset.spanLength,
+                                    depth: preset.depth,
+                                    frameWidth: preset.frameWidth,
+                                    clearFrameWidth: preset.frameWidth == null,
+                                    material: preset.material,
+                                    customColor: preset.customColor,
+                                    clearCustomColor:
+                                        preset.customColor == null,
+                                  );
+                                  _selectedHandle = null;
+                                  _contourView.clear();
+                                  _cancelOpening();
+                                });
+                              },
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
+                if (templates.isNotEmpty) const SizedBox(height: 6),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -559,6 +606,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     final holes = isFront ? _element.frontHoles : _element.sideHoles;
     final rings = [outer, ...holes];
     final opening = _opening?.front == isFront ? _opening!.shape : null;
+    final drawingOutline = opening == _OpeningShape.outline;
     final selection = _selectedHandle?.front == isFront
         ? _selectedHandle
         : null;
@@ -573,11 +621,16 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
         ? _element.copyWith(frontHoles: next)
         : _element.copyWith(sideHoles: next);
 
-    ArchitectDecorativeElement withRing(int which, List<Offset> next) =>
-        which == 0
-        ? (isFront
-              ? _element.copyWith(frontPolygon: next)
-              : _element.copyWith(sidePolygon: next))
+    ArchitectDecorativeElement withRing(
+      int which,
+      List<Offset> next, {
+      bool preview = false,
+    }) => which == 0
+        ? !preview
+              ? _element.withOutline(next, front: isFront)
+              : (isFront
+                    ? _element.copyWith(frontPolygon: next)
+                    : _element.copyWith(sidePolygon: next))
         : withHoles([
             for (final (i, hole) in holes.indexed) i + 1 == which ? next : hole,
           ]);
@@ -585,13 +638,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     // Legacy clipped openings can still be selected and repaired. Every new or
     // edited opening goes through the same contour validation as Cut Opening.
     bool fits(int which, List<Offset> points) {
-      if (!points.every(
-        (p) =>
-            p.dx >= -1e-8 &&
-            p.dx <= maxX + 1e-8 &&
-            p.dy >= -1e-8 &&
-            p.dy <= maxY + 1e-8,
-      )) {
+      if (!points.every((p) => p.isFinite)) {
         return false;
       }
       if (which == 0) {
@@ -612,7 +659,20 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       _selectedHandle = (front: isFront, ring: ring, index: index, edge: edge);
     }
 
-    void addOpening(List<Offset> points) {
+    void finishContour(List<Offset> points) {
+      if (drawingOutline) {
+        if (!fits(0, points)) {
+          setState(() => _openingInvalid = true);
+          return;
+        }
+        setState(() {
+          _element = withRing(0, points);
+          _contourView.remove(isFront);
+          select(0);
+          _cancelOpening();
+        });
+        return;
+      }
       final existing = isFront
           ? ArchitectDecorativeGeometry.frontOpeningsForCut(_element)
           : holes;
@@ -634,11 +694,11 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
 
     void pickOpening(Offset point) {
       if (_openingPoints.isNotEmpty && opening == _OpeningShape.rectangle) {
-        addOpening(rectangle(_openingPoints.first, point));
+        finishContour(rectangle(_openingPoints.first, point));
         return;
       }
       if (_openingPoints.length >= 3 && point == _openingPoints.first) {
-        addOpening(_openingPoints);
+        finishContour(_openingPoints);
         return;
       }
       if (_openingPoints.contains(point)) return;
@@ -654,21 +714,45 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
         const pad = 44.0;
         final availW = math.max(100.0, constraints.maxWidth - pad * 2);
         final availH = math.max(100.0, constraints.maxHeight - pad * 2 - 48);
-        final scale = math.min(
-          availW / math.max(maxX, 0.05),
-          availH / math.max(maxY, 0.05),
+        final view = _contourView.putIfAbsent(
+          isFront,
+          () => (fit: Size(maxX, maxY), zoom: 1, pan: Offset.zero),
         );
-        final origin = Offset(
-          (constraints.maxWidth - maxX * scale) / 2,
-          pad + (availH + maxY * scale) / 2,
-        );
+        final scale =
+            view.zoom *
+            math.min(
+              availW / math.max(view.fit.width, 0.05),
+              availH / math.max(view.fit.height, 0.05),
+            );
+        final center = Offset(constraints.maxWidth / 2, pad + availH / 2);
+        final origin =
+            center +
+            view.pan +
+            Offset(-view.fit.width * scale, view.fit.height * scale) / 2;
+        void navigate(Offset delta, double factor, Offset focal) {
+          final current = _contourView[isFront] ?? view;
+          final zoom = (current.zoom * factor).clamp(.05, 32.0);
+          final ratio = zoom / current.zoom;
+          setState(
+            () => _contourView[isFront] = (
+              fit: current.fit,
+              zoom: zoom,
+              pan:
+                  focal -
+                  center +
+                  delta +
+                  (center + current.pan - focal) * ratio,
+            ),
+          );
+        }
+
         Offset toScreen(Offset p) =>
             origin + Offset(p.dx * scale, -p.dy * scale);
         Offset toLocal(Offset p) =>
             Offset((p.dx - origin.dx) / scale, (origin.dy - p.dy) / scale);
         Offset onGrid(Offset point) => Offset(
-          ((point.dx / .005).round() * .005).clamp(0, maxX),
-          ((point.dy / .005).round() * .005).clamp(0, maxY),
+          (point.dx / .005).round() * .005,
+          (point.dy / .005).round() * .005,
         );
 
         ArchitectSnapResult snapDirection(
@@ -687,12 +771,6 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
             final gap = (snap.point - delta).distance;
             if (snap.isSnapped && gap < tolerance) {
               final snapped = anchor + snap.point;
-              if (snapped.dx < 0 ||
-                  snapped.dx > maxX ||
-                  snapped.dy < 0 ||
-                  snapped.dy > maxY) {
-                continue;
-              }
               tolerance = gap;
               best = ArchitectSnapResult(
                 point: snapped,
@@ -708,7 +786,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
 
         ArchitectSnapResult snapOpening(Offset raw, bool touch) {
           final first = _openingPoints.firstOrNull;
-          if (opening == _OpeningShape.polygon &&
+          if (opening != _OpeningShape.rectangle &&
               _openingPoints.length >= 3 &&
               (raw - first!).distance * scale <= 12) {
             return ArchitectSnapResult(point: first, isSnapped: true);
@@ -846,103 +924,147 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
         return Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
-              key: ValueKey('studio-contour-${isFront ? 'front' : 'side'}'),
-              behavior: HitTestBehavior.opaque,
-              onTapUp: opening != null
-                  ? null
-                  : (details) {
-                      final hit = pickRing(details.localPosition);
-                      setState(() {
-                        if (hit == null) {
-                          _selectedHandle = null;
-                        } else {
-                          final grabbed = startHandle(
-                            hit,
-                            details.localPosition,
-                          );
-                          select(
-                            hit,
-                            grabbed ? _contourEditor.index : null,
-                            grabbed && _contourEditor.edge,
-                          );
-                        }
-                        _contourEditor.cancel();
-                      });
-                    },
-              onPanDown: opening != null
-                  ? null
-                  : (details) {
-                      final hit = pickRing(details.localPosition);
-                      if (hit != null &&
-                          startHandle(hit, details.localPosition)) {
-                        _dragFront = isFront;
-                        _dragToLocal = toLocal;
-                      }
-                    },
-              onPanStart: opening != null
-                  ? null
-                  : (_) {
-                      final hit = int.tryParse(_contourEditor.elementId ?? '');
-                      if (hit != null) {
-                        setState(
-                          () => select(
-                            hit,
-                            _contourEditor.index,
-                            _contourEditor.edge,
-                          ),
-                        );
-                      }
-                    },
-              onPanUpdate: opening != null
-                  ? null
-                  : (details) {
-                      final hit = int.tryParse(_contourEditor.elementId ?? '');
-                      final toDragPoint = _dragToLocal;
-                      if (hit == null || toDragPoint == null) return;
-                      final points = rings[hit];
-                      final i = _contourEditor.index!;
-                      final anchors = _contourEditor.edge
-                          ? [
-                              points[(i - 1 + points.length) % points.length],
-                              points[(i + 2) % points.length],
-                            ]
-                          : [
-                              points[(i - 1 + points.length) % points.length],
-                              points[(i + 1) % points.length],
-                            ];
-                      setState(
-                        () => _contourEditor.update(
-                          toDragPoint(details.localPosition),
-                          (point) => snapDirection(point, anchors),
-                          6 / scale,
-                        ),
+            Listener(
+              onPointerDown: (event) => _contourDown = event.localPosition,
+              onPointerCancel: (_) => setState(() {
+                _contourEditor.cancel();
+                _dragFront = null;
+                _dragToLocal = null;
+                _contourDown = null;
+              }),
+              onPointerSignal: (event) {
+                if (event is PointerScrollEvent) {
+                  GestureBinding.instance.pointerSignalResolver.register(
+                    event,
+                    (_) {
+                      navigate(
+                        Offset.zero,
+                        math.exp(-event.scrollDelta.dy / 240),
+                        event.localPosition,
                       );
                     },
-              onPanEnd: opening != null ? null : (_) => endDrag(),
-              onPanCancel: opening != null
-                  ? null
-                  : () => setState(() {
-                      _contourEditor.cancel();
-                      _dragFront = null;
-                      _dragToLocal = null;
-                    }),
-              child: CustomPaint(
-                painter: _Decorative2dStudioPainter(
-                  element: previewRing != null && preview != null && !invalid
-                      ? withRing(previewRing, preview)
-                      : _element,
-                  isFront: isFront,
-                  invalid: invalid,
-                  toScreen: toScreen,
-                  grip: grip,
-                  handles: opening != null
-                      ? const []
-                      : (previewRing == ring ? preview ?? contour : contour),
-                  draft: draft,
-                  guides: editing
-                      ? _contourEditor.activeSnap?.magneticGuides ?? const []
-                      : const [],
+                  );
+                }
+              },
+              child: GestureDetector(
+                key: ValueKey('studio-contour-${isFront ? 'front' : 'side'}'),
+                behavior: HitTestBehavior.opaque,
+                onTapUp: opening != null
+                    ? null
+                    : (details) {
+                        final hit = pickRing(details.localPosition);
+                        setState(() {
+                          if (hit == null) {
+                            _selectedHandle = null;
+                          } else {
+                            final grabbed = startHandle(
+                              hit,
+                              details.localPosition,
+                            );
+                            select(
+                              hit,
+                              grabbed ? _contourEditor.index : null,
+                              grabbed && _contourEditor.edge,
+                            );
+                          }
+                          _contourEditor.cancel();
+                        });
+                      },
+                onScaleStart: opening != null
+                    ? null
+                    : (details) {
+                        _contourGestureScale = 1;
+                        final down = _contourDown ?? details.localFocalPoint;
+                        final hit = details.pointerCount == 1
+                            ? pickRing(down)
+                            : null;
+                        _navigatingContour =
+                            hit == null || !startHandle(hit, down);
+                        if (!_navigatingContour) {
+                          _dragFront = isFront;
+                          _dragToLocal = toLocal;
+                          setState(
+                            () => select(
+                              hit!,
+                              _contourEditor.index,
+                              _contourEditor.edge,
+                            ),
+                          );
+                        }
+                      },
+                onScaleUpdate: opening != null
+                    ? null
+                    : (details) {
+                        if (details.pointerCount > 1 && !_navigatingContour) {
+                          _navigatingContour = true;
+                          _contourEditor.cancel();
+                          _dragFront = null;
+                          _dragToLocal = null;
+                        }
+                        if (_navigatingContour) {
+                          navigate(
+                            details.focalPointDelta,
+                            details.scale / _contourGestureScale,
+                            details.localFocalPoint,
+                          );
+                          _contourGestureScale = details.scale;
+                          return;
+                        }
+                        final hit = int.tryParse(
+                          _contourEditor.elementId ?? '',
+                        );
+                        final toDragPoint = _dragToLocal;
+                        if (hit == null || toDragPoint == null) return;
+                        final points = rings[hit];
+                        final i = _contourEditor.index!;
+                        final anchors = _contourEditor.edge
+                            ? [
+                                points[(i - 1 + points.length) % points.length],
+                                points[(i + 2) % points.length],
+                              ]
+                            : [
+                                points[(i - 1 + points.length) % points.length],
+                                points[(i + 1) % points.length],
+                              ];
+                        setState(
+                          () => _contourEditor.update(
+                            toDragPoint(details.localFocalPoint),
+                            (point) => snapDirection(point, anchors),
+                            6 / scale,
+                          ),
+                        );
+                      },
+                onScaleEnd: opening != null
+                    ? null
+                    : (_) {
+                        if (!_navigatingContour && _dragToLocal != null) {
+                          endDrag();
+                        }
+                        _navigatingContour = false;
+                        _contourDown = null;
+                      },
+                child: CustomPaint(
+                  painter: ArchitectDecorativeStudioPainter(
+                    element: previewRing != null && preview != null && !invalid
+                        ? withRing(previewRing, preview, preview: true)
+                        : _element,
+                    isFront: isFront,
+                    invalid: invalid,
+                    toScreen: toScreen,
+                    scale: scale,
+                    unit: widget.unit,
+                    decimals: widget.decimals,
+                    previewRing: previewRing,
+                    preview: preview,
+                    grip: grip,
+                    handles: opening != null
+                        ? const []
+                        : (previewRing == ring ? preview ?? contour : contour),
+                    draft: draft,
+                    guides: editing
+                        ? _contourEditor.activeSnap?.magneticGuides ?? const []
+                        : const [],
+                  ),
                 ),
               ),
             ),
@@ -955,10 +1077,36 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   snap: snapOpening,
                   onAim: (result) => setState(() => _openingAim = result.point),
                   onPick: (result) => pickOpening(result.point),
-                  onNavigate: (_, _, _) {},
-                  localizeSnap: (label) => label,
+                  onNavigate: navigate,
+                  localizeSnap: (_) => null,
                 ),
               ),
+            Positioned(
+              right: 8,
+              top: 8,
+              child: Card(
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: l.commandIconZoomOut,
+                      onPressed: () => navigate(Offset.zero, 1 / 1.4, center),
+                      icon: const AppIcon(AppIconId.zoomOut),
+                    ),
+                    IconButton(
+                      tooltip: l.commandIconZoomIn,
+                      onPressed: () => navigate(Offset.zero, 1.4, center),
+                      icon: const AppIcon(AppIconId.zoomIn),
+                    ),
+                    IconButton(
+                      tooltip: l.commandUiFitToView,
+                      onPressed: () =>
+                          setState(() => _contourView.remove(isFront)),
+                      icon: const AppIcon(AppIconId.fitView),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             if (opening != null && _openingInvalid)
               Positioned(
                 left: 12,
@@ -969,7 +1117,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                     child: Padding(
                       padding: const EdgeInsets.all(8),
                       child: Text(
-                        l.architectCutOpeningInvalid,
+                        drawingOutline
+                            ? l.architectDecorativeInvalidProfile
+                            : l.architectCutOpeningInvalid,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -987,172 +1137,199 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: opening == null
                         ? [
-                            PopupMenuButton<_OpeningShape>(
-                              key: ValueKey(
-                                'studio-hole-mode-${isFront ? 'front' : 'side'}',
-                              ),
-                              tooltip: l.architectCutOpening,
-                              icon: const AppIcon(AppIconId.cutOpening),
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: _OpeningShape.polygon,
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.polygon,
-                                    child: Text(l.architectSheetCropPolygon),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: _OpeningShape.rectangle,
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.rectangle,
-                                    child: Text(l.architectSheetCropRectangle),
-                                  ),
-                                ),
-                                if (holes.isNotEmpty)
-                                  PopupMenuItem(
-                                    value: _OpeningShape.clear,
-                                    child: Text(
-                                      l.architectDecorativeClearHoles,
-                                    ),
-                                  ),
-                              ],
-                              onSelected: (shape) => setState(() {
+                            IconButton(
+                              key: const ValueKey('studio-draw-outline'),
+                              tooltip: l.architectToolDecorativeProfile,
+                              onPressed: () => setState(() {
                                 _contourEditor.cancel();
                                 _selectedHandle = null;
-                                if (shape == _OpeningShape.clear) {
-                                  _element = withHoles(const []);
-                                } else {
-                                  _opening = (front: isFront, shape: shape);
-                                }
+                                _opening = (
+                                  front: isFront,
+                                  shape: _OpeningShape.outline,
+                                );
                               }),
+                              icon: const AppIcon(AppIconId.polygon),
                             ),
-                            if (edge && index != null)
-                              IconButton(
-                                tooltip: l.architectSheetCropAddPoint,
-                                icon: const Icon(
-                                  Icons.add_location_alt_outlined,
+                            if (outer.isNotEmpty) ...[
+                              PopupMenuButton<_OpeningShape>(
+                                key: ValueKey(
+                                  'studio-hole-mode-${isFront ? 'front' : 'side'}',
                                 ),
-                                onPressed: () {
-                                  final next =
-                                      BimPolygonGeometry.insertMidpoint(
-                                        contour,
-                                        index,
-                                      );
-                                  if (next == null) return;
-                                  setState(() {
-                                    _element = withRing(ring, next);
-                                    select(ring, index + 1);
-                                  });
-                                },
-                              ),
-                            for (final (fillet, icon, label) in [
-                              (false, AppIconId.chamfer, l.architectChamfer),
-                              (true, AppIconId.fillet, l.architectFillet),
-                            ])
-                              IconButton(
-                                key: ValueKey(fillet ? 'studio-fillet' : 'studio-chamfer'),
-                                tooltip: label,
-                                icon: AppIcon(icon),
-                                onPressed: () => _finishCorners(
-                                  points: contour,
-                                  vertex: edge ? null : index,
-                                  fillet: fillet,
-                                  valid: (points) => fits(ring, points),
-                                  apply: (points) => _element = withRing(ring, points),
-                                ),
-                              ),
-                            PopupMenuButton<_ContourAction>(
-                              key: const ValueKey('studio-contour-actions'),
-                              tooltip: l.architectApartmentEditContour,
-                              icon: const Icon(Icons.more_horiz),
-                              itemBuilder: (_) => [
-                                if (edge) ...[
-                                  CheckedPopupMenuItem(
-                                    value: _ContourAction.move,
-                                    checked:
-                                        _contourEdgeMode ==
-                                        ArchitectPolygonEdgeMode.move,
-                                    child: Text(l.architectEdgeMove),
+                                tooltip: l.architectCutOpening,
+                                icon: const AppIcon(AppIconId.cutOpening),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: _OpeningShape.polygon,
+                                    child: AppMenuLabel(
+                                      icon: AppIconId.polygon,
+                                      child: Text(l.architectSheetCropPolygon),
+                                    ),
                                   ),
-                                  CheckedPopupMenuItem(
-                                    value: _ContourAction.pull,
-                                    checked:
-                                        _contourEdgeMode ==
-                                        ArchitectPolygonEdgeMode.pull,
-                                    child: Text(l.architectEdgePull),
+                                  PopupMenuItem(
+                                    value: _OpeningShape.rectangle,
+                                    child: AppMenuLabel(
+                                      icon: AppIconId.rectangle,
+                                      child: Text(
+                                        l.architectSheetCropRectangle,
+                                      ),
+                                    ),
                                   ),
-                                  CheckedPopupMenuItem(
-                                    value: _ContourAction.extend,
-                                    checked:
-                                        _contourEdgeMode ==
-                                        ArchitectPolygonEdgeMode.extendCatheti,
-                                    child: Text(l.architectEdgeExtend),
-                                  ),
+                                  if (holes.isNotEmpty)
+                                    PopupMenuItem(
+                                      value: _OpeningShape.clear,
+                                      child: Text(
+                                        l.architectDecorativeClearHoles,
+                                      ),
+                                    ),
                                 ],
-                                if (!edge &&
-                                    index != null &&
-                                    contour.length > 3)
-                                  PopupMenuItem(
-                                    value: _ContourAction.removePoint,
-                                    child: Text(
-                                      l.architectSheetCropRemovePoint,
-                                    ),
+                                onSelected: (shape) => setState(() {
+                                  _contourEditor.cancel();
+                                  _selectedHandle = null;
+                                  if (shape == _OpeningShape.clear) {
+                                    _element = withHoles(const []);
+                                  } else {
+                                    _opening = (front: isFront, shape: shape);
+                                  }
+                                }),
+                              ),
+                              if (edge && index != null)
+                                IconButton(
+                                  tooltip: l.architectSheetCropAddPoint,
+                                  icon: const Icon(
+                                    Icons.add_location_alt_outlined,
                                   ),
-                                if (ring > 0)
-                                  PopupMenuItem(
-                                    value: _ContourAction.deleteOpening,
-                                    child: Text(
-                                      l.architectDecorativeDeleteOpening,
-                                    ),
-                                  ),
-                              ],
-                              onSelected: (action) {
-                                switch (action) {
-                                  case _ContourAction.removePoint:
+                                  onPressed: () {
                                     final next =
-                                        BimPolygonGeometry.removeVertex(
+                                        BimPolygonGeometry.insertMidpoint(
                                           contour,
-                                          index!,
+                                          index,
                                         );
-                                    if (next == null || !fits(ring, next)) {
-                                      _showContourError(
-                                        ring > 0
-                                            ? l.architectCutOpeningInvalid
-                                            : l.architectDecorativeInvalidProfile,
-                                      );
-                                      return;
-                                    }
+                                    if (next == null) return;
                                     setState(() {
                                       _element = withRing(ring, next);
-                                      select(ring);
+                                      select(ring, index + 1);
                                     });
-                                  case _ContourAction.deleteOpening:
-                                    setState(() {
-                                      _element = withHoles(
-                                        [...holes]..removeAt(ring - 1),
-                                      );
-                                      _selectedHandle = null;
-                                    });
-                                  case _ContourAction.move:
-                                  case _ContourAction.pull:
-                                  case _ContourAction.extend:
-                                    setState(
-                                      () => _contourEdgeMode = switch (action) {
-                                        _ContourAction.pull =>
+                                  },
+                                ),
+                              for (final (fillet, icon, label) in [
+                                (false, AppIconId.chamfer, l.architectChamfer),
+                                (true, AppIconId.fillet, l.architectFillet),
+                              ])
+                                IconButton(
+                                  key: ValueKey(
+                                    fillet ? 'studio-fillet' : 'studio-chamfer',
+                                  ),
+                                  tooltip: label,
+                                  icon: AppIcon(icon),
+                                  onPressed: () => _finishCorners(
+                                    points: contour,
+                                    vertex: edge ? null : index,
+                                    fillet: fillet,
+                                    valid: (points) => fits(ring, points),
+                                    apply: (points) =>
+                                        _element = withRing(ring, points),
+                                  ),
+                                ),
+                              PopupMenuButton<_ContourAction>(
+                                key: const ValueKey('studio-contour-actions'),
+                                tooltip: l.architectApartmentEditContour,
+                                icon: const Icon(Icons.more_horiz),
+                                itemBuilder: (_) => [
+                                  if (edge) ...[
+                                    CheckedPopupMenuItem(
+                                      value: _ContourAction.move,
+                                      checked:
+                                          _contourEdgeMode ==
+                                          ArchitectPolygonEdgeMode.move,
+                                      child: Text(l.architectEdgeMove),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: _ContourAction.pull,
+                                      checked:
+                                          _contourEdgeMode ==
                                           ArchitectPolygonEdgeMode.pull,
-                                        _ContourAction.extend =>
+                                      child: Text(l.architectEdgePull),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: _ContourAction.extend,
+                                      checked:
+                                          _contourEdgeMode ==
                                           ArchitectPolygonEdgeMode
                                               .extendCatheti,
-                                        _ => ArchitectPolygonEdgeMode.move,
-                                      },
-                                    );
-                                }
-                              },
-                            ),
+                                      child: Text(l.architectEdgeExtend),
+                                    ),
+                                  ],
+                                  if (!edge &&
+                                      index != null &&
+                                      contour.length > 3)
+                                    PopupMenuItem(
+                                      value: _ContourAction.removePoint,
+                                      child: Text(
+                                        l.architectSheetCropRemovePoint,
+                                      ),
+                                    ),
+                                  if (ring > 0)
+                                    PopupMenuItem(
+                                      value: _ContourAction.deleteOpening,
+                                      child: Text(
+                                        l.architectDecorativeDeleteOpening,
+                                      ),
+                                    ),
+                                ],
+                                onSelected: (action) {
+                                  switch (action) {
+                                    case _ContourAction.removePoint:
+                                      final next =
+                                          BimPolygonGeometry.removeVertex(
+                                            contour,
+                                            index!,
+                                          );
+                                      if (next == null || !fits(ring, next)) {
+                                        _showContourError(
+                                          ring > 0
+                                              ? l.architectCutOpeningInvalid
+                                              : l.architectDecorativeInvalidProfile,
+                                        );
+                                        return;
+                                      }
+                                      setState(() {
+                                        _element = withRing(ring, next);
+                                        select(ring);
+                                      });
+                                    case _ContourAction.deleteOpening:
+                                      setState(() {
+                                        _element = withHoles(
+                                          [...holes]..removeAt(ring - 1),
+                                        );
+                                        _selectedHandle = null;
+                                      });
+                                    case _ContourAction.move:
+                                    case _ContourAction.pull:
+                                    case _ContourAction.extend:
+                                      setState(
+                                        () =>
+                                            _contourEdgeMode = switch (action) {
+                                              _ContourAction.pull =>
+                                                ArchitectPolygonEdgeMode.pull,
+                                              _ContourAction.extend =>
+                                                ArchitectPolygonEdgeMode
+                                                    .extendCatheti,
+                                              _ =>
+                                                ArchitectPolygonEdgeMode.move,
+                                            },
+                                      );
+                                  }
+                                },
+                              ),
+                            ],
                           ]
                         : [
                             Tooltip(
-                              message: opening == _OpeningShape.polygon
+                              message: drawingOutline
+                                  ? (isFront
+                                        ? l.architectDecorativeHintFacade
+                                        : l.architectDecorativeHintSection)
+                                  : opening == _OpeningShape.polygon
                                   ? l.architectCutOpeningHint
                                   : l.architectMaskRectangleHint,
                               child: const Padding(
@@ -1171,13 +1348,13 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                                     }),
                               icon: const AppIcon(AppIconId.undo),
                             ),
-                            if (opening == _OpeningShape.polygon)
+                            if (opening != _OpeningShape.rectangle)
                               IconButton(
                                 key: const ValueKey('studio-opening-finish'),
                                 tooltip: l.architectDimensionFinish,
                                 onPressed: _openingPoints.length < 3
                                     ? null
-                                    : () => addOpening(_openingPoints),
+                                    : () => finishContour(_openingPoints),
                                 icon: const AppIcon(AppIconId.confirm),
                               ),
                             IconButton(
@@ -1225,147 +1402,6 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       ),
     );
   }
-}
-
-class _Decorative2dStudioPainter extends CustomPainter {
-  final ArchitectDecorativeElement element;
-  final bool isFront;
-  final bool invalid;
-  final Offset Function(Offset) toScreen;
-  final ArchitectOffsetGrip? grip;
-  final List<Offset> handles;
-  final List<Offset> draft;
-  final List<(Offset, Offset)> guides;
-
-  const _Decorative2dStudioPainter({
-    required this.element,
-    required this.isFront,
-    required this.invalid,
-    required this.toScreen,
-    required this.grip,
-    required this.handles,
-    required this.draft,
-    required this.guides,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final maxX = isFront ? element.spanLength : element.depth;
-    final maxY = element.height;
-    final boxRect = Rect.fromPoints(
-      toScreen(Offset(0, maxY)),
-      toScreen(Offset(maxX, 0)),
-    );
-
-    // Draw background grid box
-    canvas.drawRect(boxRect, Paint()..color = const Color(0xFFF8FAFC));
-    final gridPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..strokeWidth = 1.0;
-    for (var i = 1; i < 4; i++) {
-      final gx = boxRect.left + boxRect.width * (i / 4);
-      final gy = boxRect.top + boxRect.height * (i / 4);
-      canvas.drawLine(
-        Offset(gx, boxRect.top),
-        Offset(gx, boxRect.bottom),
-        gridPaint,
-      );
-      canvas.drawLine(
-        Offset(boxRect.left, gy),
-        Offset(boxRect.right, gy),
-        gridPaint,
-      );
-    }
-    canvas.drawRect(
-      boxRect,
-      Paint()
-        ..color = const Color(0xFF94A3B8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-
-    final path = isFront
-        ? ArchitectDecorativeGeometry.frontPath(element)
-        : ArchitectDecorativeGeometry.sidePath(element);
-
-    // Transform local (0..maxX, 0..maxY) path to screen
-    final p0 = toScreen(Offset.zero);
-    final px = toScreen(const Offset(1, 0)) - p0;
-    final py = toScreen(const Offset(0, 1)) - p0;
-    final m = Matrix4.identity()
-      ..setEntry(0, 0, px.dx)
-      ..setEntry(1, 0, px.dy)
-      ..setEntry(0, 1, py.dx)
-      ..setEntry(1, 1, py.dy)
-      ..setEntry(0, 3, p0.dx)
-      ..setEntry(1, 3, p0.dy);
-    final screenPath = path.transform(m.storage);
-
-    canvas.drawPath(screenPath, Paint()..color = const Color(0x3300838F));
-    canvas.drawPath(
-      screenPath,
-      Paint()
-        ..color = invalid ? const Color(0xFFD32F2F) : const Color(0xFF006064)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2,
-    );
-
-    // Draw draggable vertices & midpoint add handles
-    for (var i = 0; i < handles.length; i++) {
-      final a = handles[i];
-      final b = handles[(i + 1) % handles.length];
-      final mid = toScreen((a + b) / 2);
-      canvas.drawCircle(mid, 4.5, Paint()..color = Colors.white);
-      canvas.drawCircle(
-        mid,
-        4.5,
-        Paint()
-          ..color = const Color(0xFF00ACC1)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
-    for (final pt in handles) {
-      final s = toScreen(pt);
-      canvas.drawCircle(s, 7.0, Paint()..color = const Color(0xFF00838F));
-      canvas.drawCircle(
-        s,
-        7.0,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
-      );
-    }
-    grip?.paint(canvas);
-
-    final guidePaint = Paint()
-      ..color = const Color(0xB000838F)
-      ..strokeWidth = 1;
-    for (final (a, b) in guides) {
-      canvas.drawLine(toScreen(a), toScreen(b), guidePaint);
-    }
-    if (draft.isNotEmpty) {
-      final points = draft.map(toScreen).toList();
-      final path = Path()..addPolygon(points, points.length > 2);
-      if (points.length > 2) {
-        canvas.drawPath(path, Paint()..color = const Color(0x2200838F));
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xFF00838F)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-      for (final point in points) {
-        canvas.drawCircle(point, 3, Paint()..color = const Color(0xFF00838F));
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _Decorative2dStudioPainter oldDelegate) => true;
 }
 
 class _Decorative3dPreviewPainter extends CustomPainter {

@@ -3,7 +3,7 @@
 // 1. === SECTION: ENUMS & MATERIAL DEFINITIONS ===
 // 2. === SECTION: ARCHITECT DECORATIVE ELEMENT MODEL ===
 // 3. === SECTION: GEOMETRIC TRANSFORMATIONS & STRETCHING ===
-// 4. === SECTION: STANDARD ARCHITECTURAL PRESETS ===
+// 4. === SECTION: LEGACY PROFILE NAMES ===
 // ============================================================================
 
 import 'dart:math' as math;
@@ -310,6 +310,59 @@ class ArchitectDecorativeElement {
 
   // === SECTION: GEOMETRIC TRANSFORMATIONS & STRETCHING ===
 
+  /// Replaces one profile while keeping unedited vertices in world position.
+  /// Both orthogonal profiles share the vertical extent of the solid.
+  ArchitectDecorativeElement withOutline(
+    List<Offset> points, {
+    required bool front,
+  }) {
+    final outline = _normalizeContour(points);
+    final bounds = outline.bounds;
+    final old = front ? frontBounds : sideBounds;
+    final cross = front ? sidePolygon : frontPolygon;
+    final crossHoles = front ? sideHoles : frontHoles;
+    final crossBounds = front ? sideBounds : frontBounds;
+    final crossWidth = front ? depth : spanLength;
+    final bottom = (crossBounds.top - old.top).abs() < 1e-8
+        ? bounds.top
+        : math.min(crossBounds.top, bounds.top);
+    final top = (crossBounds.bottom - old.bottom).abs() < 1e-8
+        ? bounds.bottom
+        : math.max(crossBounds.bottom, bounds.bottom);
+    Offset mapCross(Offset p) => Offset(
+      p.dx,
+      bottom -
+          bounds.top +
+          (p.dy - crossBounds.top) / crossBounds.height * (top - bottom),
+    );
+    final crossOutline = cross.isEmpty || crossBounds.height < 1e-8
+        ? [
+            Offset.zero,
+            Offset(crossWidth, 0),
+            Offset(crossWidth, bounds.height),
+            Offset(0, bounds.height),
+          ]
+        : cross.map(mapCross).toList();
+    final adjustedCrossHoles = cross.isEmpty || crossBounds.height < 1e-8
+        ? const <List<Offset>>[]
+        : [for (final hole in crossHoles) hole.map(mapCross).toList()];
+    final adjustedHoles = [
+      for (final hole in front ? frontHoles : sideHoles)
+        [for (final point in hole) point - bounds.topLeft],
+    ];
+    return copyWith(
+      origin: front ? origin + tangent * bounds.left : origin,
+      normalOffset: front ? normalOffset : normalOffset + bounds.left,
+      baseOffset: baseOffset + bounds.top,
+      spanLength: front ? bounds.width : spanLength,
+      depth: front ? depth : bounds.width,
+      frontPolygon: front ? outline.points : crossOutline,
+      frontHoles: front ? adjustedHoles : adjustedCrossHoles,
+      sidePolygon: front ? crossOutline : outline.points,
+      sideHoles: front ? adjustedCrossHoles : adjustedHoles,
+    );
+  }
+
   /// Stretches or shrinks the element's horizontal span `U` (e.g. on Facade).
   ArchitectDecorativeElement withWidth(
     double nextWidth, {
@@ -417,8 +470,11 @@ class ArchitectDecorativeElement {
       ? const [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
       : [
           for (var i = 0; i < 9; i += 3)
-            Vector3(projectionTransform[i], projectionTransform[i + 1],
-                projectionTransform[i + 2]),
+            Vector3(
+              projectionTransform[i],
+              projectionTransform[i + 1],
+              projectionTransform[i + 2],
+            ),
         ];
 
   /// Composes a rotation or reflection in the section/elevation screen plane.
@@ -427,10 +483,17 @@ class ArchitectDecorativeElement {
     double? radians,
     bool? verticalMirror,
   }) {
-    final t = tangent.distance > 1e-6 ? tangent / tangent.distance : const Offset(1, 0);
-    final n = normal.distance > 1e-6 ? normal / normal.distance : Offset(-t.dy, t.dx);
-    final x = Vector3(t.dx * right.dx + t.dy * right.dy,
-        n.dx * right.dx + n.dy * right.dy, 0).normalized();
+    final t = tangent.distance > 1e-6
+        ? tangent / tangent.distance
+        : const Offset(1, 0);
+    final n = normal.distance > 1e-6
+        ? normal / normal.distance
+        : Offset(-t.dy, t.dx);
+    final x = Vector3(
+      t.dx * right.dx + t.dy * right.dy,
+      n.dx * right.dx + n.dy * right.dy,
+      0,
+    ).normalized();
     if (x.lengthSquared == 0) return this;
     const z = Vector3(0, 0, 1);
     Vector3 transform(Vector3 v) {
@@ -440,13 +503,16 @@ class ArchitectDecorativeElement {
       }
       final h = v.dot(x), height = v.z;
       final c = math.cos(radians), s = math.sin(radians);
-      return v + x * (h * (c - 1) - height * s) +
+      return v +
+          x * (h * (c - 1) - height * s) +
           z * (h * s + height * (c - 1));
     }
 
-    return copyWith(projectionTransform: List.unmodifiable([
-      for (final v in projectionBasis.map(transform)) ...[v.x, v.y, v.z],
-    ]));
+    return copyWith(
+      projectionTransform: List.unmodifiable([
+        for (final v in projectionBasis.map(transform)) ...[v.x, v.y, v.z],
+      ]),
+    );
   }
 
   ArchitectDecorativeElement rotatedOnFront(double angleRad) =>
@@ -455,8 +521,8 @@ class ArchitectDecorativeElement {
   /// Reflects the finished front about its vertical or horizontal centre line.
   ArchitectDecorativeElement mirroredOnFront({required bool verticalAxis}) =>
       copyWith(
-        frontRotation: ((verticalAxis ? 0 : math.pi) - frontRotation) %
-            (2 * math.pi),
+        frontRotation:
+            ((verticalAxis ? 0 : math.pi) - frontRotation) % (2 * math.pi),
         frontMirrored: !frontMirrored,
       );
 
@@ -555,7 +621,8 @@ class ArchitectDecorativeElement {
     if (normalOffset != 0.0) 'normalOffset': normalOffset,
     if (frontRotation != 0) 'frontRotation': frontRotation,
     if (frontMirrored) 'frontMirrored': true,
-    if (projectionTransform.isNotEmpty) 'projectionTransform': projectionTransform,
+    if (projectionTransform.isNotEmpty)
+      'projectionTransform': projectionTransform,
     'frontPolygon': [
       for (final p in frontPolygon) {'x': p.dx, 'y': p.dy},
     ],
@@ -614,17 +681,15 @@ class ArchitectDecorativeElement {
     }
 
     final tangent = readPt(json['tangent'], const Offset(1, 0));
-    final normal = readPt(
-      json['normal'],
-      Offset(-tangent.dy, tangent.dx),
-    );
+    final normal = readPt(json['normal'], Offset(-tangent.dy, tangent.dx));
     final modeName = json['mode'] as String?;
     final matName = json['material'] as String?;
     return ArchitectDecorativeElement(
       id: (json['id'] as String?) ?? 'decor_unknown',
       name: (json['name'] as String?) ?? '',
       presetId: json['presetId'] as String?,
-      mode: ArchitectDecorativeCreationMode.values
+      mode:
+          ArchitectDecorativeCreationMode.values
               .where((m) => m.name == modeName)
               .firstOrNull ??
           ArchitectDecorativeCreationMode.facade,
@@ -637,9 +702,13 @@ class ArchitectDecorativeElement {
       normalOffset: (json['normalOffset'] as num?)?.toDouble() ?? 0.0,
       frontRotation: (json['frontRotation'] as num?)?.toDouble() ?? 0,
       frontMirrored: json['frontMirrored'] == true,
-      projectionTransform: transform is List && transform.length == 9 &&
+      projectionTransform:
+          transform is List &&
+              transform.length == 9 &&
               transform.every((v) => v is num && v.isFinite)
-          ? List<double>.unmodifiable(transform.map((v) => (v as num).toDouble()))
+          ? List<double>.unmodifiable(
+              transform.map((v) => (v as num).toDouble()),
+            )
           : const [],
       frontPolygon: readPoly(json['frontPolygon']),
       frontHoles: readHoles(json['frontHoles']),
@@ -648,7 +717,8 @@ class ArchitectDecorativeElement {
       spanLength: (json['spanLength'] as num?)?.toDouble() ?? 1.0,
       depth: (json['depth'] as num?)?.toDouble() ?? 0.05,
       frameWidth: (json['frameWidth'] as num?)?.toDouble(),
-      material: ArchitectDecorativeMaterial.values
+      material:
+          ArchitectDecorativeMaterial.values
               .where((m) => m.name == matName)
               .firstOrNull ??
           ArchitectDecorativeMaterial.eps,
@@ -660,219 +730,22 @@ class ArchitectDecorativeElement {
     );
   }
 
-  // === SECTION: STANDARD ARCHITECTURAL PRESETS ===
+  // === SECTION: LEGACY PROFILE NAMES ===
 
   static String localizedPresetName(
     AppLocalizations l10n,
     ArchitectDecorativeElement element,
-  ) => switch (element.presetId ?? element.id) {
-    'preset_cornice' => l10n.architectDecorativePresetCornice,
-    'preset_window_frame' => l10n.architectDecorativePresetWindowFrame,
-    'preset_window_sill' => l10n.architectDecorativePresetWindowSill,
-    'preset_bracket' => l10n.architectDecorativePresetBracket,
-    'preset_keystone' => l10n.architectDecorativePresetKeystone,
-    'preset_pilaster' => l10n.architectDecorativePresetPilaster,
-    'preset_perforated_panel' => l10n.architectDecorativePresetPerforatedPanel,
-    _ => element.name.isNotEmpty
-        ? element.name
-        : l10n.architectCategoryDecorative,
-  };
-
-  static List<ArchitectDecorativeElement> standardCatalog() => [
-    // 1. Stepped Eaves Cornice (Подстрешен корниз)
-    const ArchitectDecorativeElement(
-      id: 'preset_cornice',
-      presetId: 'preset_cornice',
-      mode: ArchitectDecorativeCreationMode.section,
-      spanLength: 2.00,
-      depth: 0.18,
-      material: ArchitectDecorativeMaterial.eps,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0, 0),
-        Offset(2.00, 0),
-        Offset(2.00, 0.22),
-        Offset(0, 0.22),
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.05, 0),
-        Offset(0.05, 0.05),
-        Offset(0.11, 0.08),
-        Offset(0.11, 0.14),
-        Offset(0.18, 0.16),
-        Offset(0.18, 0.22),
-        Offset(0, 0.22),
-      ],
-    ),
-    // 2. Window Frame Molding (Прозоречна рамка)
-    const ArchitectDecorativeElement(
-      id: 'preset_window_frame',
-      presetId: 'preset_window_frame',
-      mode: ArchitectDecorativeCreationMode.facade,
-      spanLength: 1.40,
-      depth: 0.05,
-      frameWidth: 0.10,
-      material: ArchitectDecorativeMaterial.eps,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0, 0),
-        Offset(1.40, 0),
-        Offset(1.40, 1.60),
-        Offset(0, 1.60),
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.05, 0),
-        Offset(0.05, 1.60),
-        Offset(0, 1.60),
-      ],
-    ),
-    // 3. Profiled Window Sill (Подпрозоречен перваз)
-    const ArchitectDecorativeElement(
-      id: 'preset_window_sill',
-      presetId: 'preset_window_sill',
-      mode: ArchitectDecorativeCreationMode.studio,
-      spanLength: 1.44,
-      depth: 0.09,
-      material: ArchitectDecorativeMaterial.stone,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0, 0),
-        Offset(1.44, 0),
-        Offset(1.44, 0.12),
-        Offset(0, 0.12),
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.04, 0),
-        Offset(0.06, 0.04),
-        Offset(0.09, 0.05),
-        Offset(0.09, 0.12),
-        Offset(0, 0.12),
-      ],
-    ),
-    // 4. Decorative Eaves Bracket / Corbel (Конзола под стреха)
-    const ArchitectDecorativeElement(
-      id: 'preset_bracket',
-      presetId: 'preset_bracket',
-      mode: ArchitectDecorativeCreationMode.studio,
-      spanLength: 0.14,
-      depth: 0.28,
-      material: ArchitectDecorativeMaterial.timber,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0, 0),
-        Offset(0.14, 0),
-        Offset(0.14, 0.36),
-        Offset(0, 0.36),
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.08, 0),
-        Offset(0.12, 0.12),
-        Offset(0.20, 0.22),
-        Offset(0.28, 0.26),
-        Offset(0.28, 0.36),
-        Offset(0, 0.36),
-      ],
-    ),
-    // 5. Keystone (Ключов камък)
-    const ArchitectDecorativeElement(
-      id: 'preset_keystone',
-      presetId: 'preset_keystone',
-      mode: ArchitectDecorativeCreationMode.studio,
-      spanLength: 0.26,
-      depth: 0.07,
-      material: ArchitectDecorativeMaterial.stone,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0.04, 0),
-        Offset(0.22, 0),
-        Offset(0.26, 0.30),
-        Offset(0, 0.30),
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.05, 0),
-        Offset(0.07, 0.30),
-        Offset(0, 0.30),
-      ],
-    ),
-    // 6. Facade Pilaster (Пиластър)
-    const ArchitectDecorativeElement(
-      id: 'preset_pilaster',
-      presetId: 'preset_pilaster',
-      mode: ArchitectDecorativeCreationMode.studio,
-      spanLength: 0.32,
-      depth: 0.06,
-      material: ArchitectDecorativeMaterial.stone,
-      showOnPlan: true,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0, 0),
-        Offset(0.32, 0),
-        Offset(0.32, 2.60),
-        Offset(0, 2.60),
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.06, 0),
-        Offset(0.06, 0.20),
-        Offset(0.045, 0.22),
-        Offset(0.045, 2.42),
-        Offset(0.06, 2.45),
-        Offset(0.06, 2.60),
-        Offset(0, 2.60),
-      ],
-    ),
-    // 7. Perforated Facade Screen Panel (Перфорирано пано с отвори)
-    const ArchitectDecorativeElement(
-      id: 'preset_perforated_panel',
-      presetId: 'preset_perforated_panel',
-      mode: ArchitectDecorativeCreationMode.facade,
-      spanLength: 1.00,
-      depth: 0.04,
-      material: ArchitectDecorativeMaterial.metal,
-      isPreset: true,
-      frontPolygon: [
-        Offset(0, 0),
-        Offset(1.00, 0),
-        Offset(1.00, 2.00),
-        Offset(0, 2.00),
-      ],
-      frontHoles: [
-        [
-          Offset(0.12, 0.15),
-          Offset(0.44, 0.15),
-          Offset(0.44, 0.90),
-          Offset(0.12, 0.90),
-        ],
-        [
-          Offset(0.56, 0.15),
-          Offset(0.88, 0.15),
-          Offset(0.88, 0.90),
-          Offset(0.56, 0.90),
-        ],
-        [
-          Offset(0.12, 1.10),
-          Offset(0.44, 1.10),
-          Offset(0.44, 1.85),
-          Offset(0.12, 1.85),
-        ],
-        [
-          Offset(0.56, 1.10),
-          Offset(0.88, 1.10),
-          Offset(0.88, 1.85),
-          Offset(0.56, 1.85),
-        ],
-      ],
-      sidePolygon: [
-        Offset(0, 0),
-        Offset(0.04, 0),
-        Offset(0.04, 2.00),
-        Offset(0, 2.00),
-      ],
-    ),
-  ];
+  ) => element.name.isNotEmpty
+      ? element.name
+      : switch (element.presetId ?? element.id) {
+          'preset_cornice' => l10n.architectDecorativePresetCornice,
+          'preset_window_frame' => l10n.architectDecorativePresetWindowFrame,
+          'preset_window_sill' => l10n.architectDecorativePresetWindowSill,
+          'preset_bracket' => l10n.architectDecorativePresetBracket,
+          'preset_keystone' => l10n.architectDecorativePresetKeystone,
+          'preset_pilaster' => l10n.architectDecorativePresetPilaster,
+          'preset_perforated_panel' =>
+            l10n.architectDecorativePresetPerforatedPanel,
+          _ => l10n.architectCategoryDecorative,
+        };
 }

@@ -32,18 +32,34 @@ import 'architect_tool_test_helper.dart' as tools;
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_workspace_views_test.dart' as views;
 
+const sampleProfile = ArchitectDecorativeElement(
+  id: 'example',
+  spanLength: 2,
+  depth: .18,
+  frontPolygon: [Offset.zero, Offset(2, 0), Offset(2, .22), Offset(0, .22)],
+  sidePolygon: [
+    Offset.zero,
+    Offset(.05, 0),
+    Offset(.18, .16),
+    Offset(.18, .22),
+    Offset(0, .22),
+  ],
+);
+
 void main() {
   test('Library overwrite and save as new persist distinct profiles', () async {
     SharedPreferences.setMockInitialValues({});
     final library = ArchitectDecorativeLibraryService.forTesting();
     addTearDown(library.dispose);
-    final source = ArchitectDecorativeElement.standardCatalog().first;
+    final source = sampleProfile;
     final profile = await library.saveTemplate(source.copyWith(name: 'One'));
     final copy = await library.saveTemplate(
       profile.copyWith(name: 'Two'),
       asNew: true,
     );
-    final overwritten = await library.saveTemplate(profile.copyWith(name: 'Edited'));
+    final overwritten = await library.saveTemplate(
+      profile.copyWith(name: 'Edited'),
+    );
     expect(copy.id, isNot(profile.id));
     expect(overwritten.id, profile.id);
     final reopened = ArchitectDecorativeLibraryService.forTesting();
@@ -56,7 +72,7 @@ void main() {
   });
 
   test('Section transforms use its right axis and keep the solid pivot', () {
-    final element = ArchitectDecorativeElement.standardCatalog().first.copyWith(
+    final element = sampleProfile.copyWith(
       tangent: const Offset(1, 0),
       normal: const Offset(0, 1),
     );
@@ -238,7 +254,11 @@ void main() {
       );
       final door = snap.resolve(const Offset(1.46, 1), .1, horizontal: true);
       expect(door.delta.dx, closeTo(1.5, 1e-8));
-      final window = snap.resolve(const Offset(4.2, 2.03), .1, horizontal: true);
+      final window = snap.resolve(
+        const Offset(4.2, 2.03),
+        .1,
+        horizontal: true,
+      );
       expect(window.delta.dy, closeTo(2, 1e-8));
     });
 
@@ -378,18 +398,11 @@ void main() {
         );
         Offset draftScreen(Offset p) =>
             tester.getTopLeft(draft) + overlay.toScreen(p);
-        final initial = draftScreen(const Offset(-1.5, .8));
-        await tester.tapAt(initial);
+        await tester.tapAt(draftScreen(const Offset(-1, .8)));
         await tester.pump();
-        await tester.dragFrom(
-          initial + ArchitectOffsetGrip.diagonal(overlay.handleLength),
-          draftScreen(const Offset(-1, .8)) - initial,
-        );
-        await tester.pump();
-        final placePoint = find.byKey(const ValueKey('decorative-draft-point'));
-        await tester.tap(placePoint);
-        await tester.pump();
-        await tester.tapAt(draftScreen(const Offset(1, .83)));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: draftScreen(const Offset(1, .83)));
+        await mouse.moveTo(draftScreen(const Offset(1, .81)));
         await tester.pump();
         await tester.tap(find.byKey(const ValueKey('decorative-draft-exact')));
         await tester.pumpAndSettle();
@@ -400,6 +413,7 @@ void main() {
           }
         }
 
+        await mouse.removePointer();
         await keypad(model.project.units.toUnit(2).round().toString());
         await tester.tap(
           find.byKey(const ValueKey('bim-numeric-dialog-apply')),
@@ -407,8 +421,6 @@ void main() {
         await tester.pumpAndSettle();
         for (final point in const [Offset(1, 2.2), Offset(-1, 2.2)]) {
           await tester.tapAt(draftScreen(point));
-          await tester.pump();
-          await tester.tap(placePoint);
           await tester.pump();
         }
         await tester.tap(find.byKey(const ValueKey('decorative-draft-finish')));
@@ -480,7 +492,12 @@ void main() {
         );
         await projection.settleProjection(tester);
         expect(
-          model.project.activeStorey.decorativeElements.single.projectionTransform,
+          model
+              .project
+              .activeStorey
+              .decorativeElements
+              .single
+              .projectionTransform,
           hasLength(9),
         );
         await tester.tap(find.byKey(const ValueKey('projection-decor-mirror')));
@@ -489,7 +506,12 @@ void main() {
           find.byKey(const ValueKey('decorative-mirror-vertical')),
         );
         await projection.settleProjection(tester);
-        final basis = model.project.activeStorey.decorativeElements.single.projectionBasis;
+        final basis = model
+            .project
+            .activeStorey
+            .decorativeElements
+            .single
+            .projectionBasis;
         expect(basis[0].cross(basis[1]).dot(basis[2]), closeTo(-1, 1e-8));
         model.undo();
         model.undo();
@@ -519,22 +541,109 @@ void main() {
       },
     );
 
-    test('Preset catalog and JSON round-trip preserve all properties', () {
-      final catalog = ArchitectDecorativeElement.standardCatalog();
-      expect(catalog.length, greaterThanOrEqualTo(7));
-
-      for (final preset in catalog) {
-        final json = preset.toJson();
-        final restored = ArchitectDecorativeElement.fromJson(json);
-        expect(restored.id, preset.id);
-        expect(restored.spanLength, closeTo(preset.spanLength, 1e-6));
-        expect(restored.height, closeTo(preset.height, 1e-6));
-        expect(restored.depth, closeTo(preset.depth, 1e-6));
-        expect(restored.material, preset.material);
-
-        final mesh = ArchitectDecorativeGeometry.buildLocalMesh(restored);
-        expect(mesh, isNotEmpty);
+    testWidgets('section profile can be drawn with ordinary touch taps', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final model = ArchitectCommandController(sampleProject());
+      addTearDown(model.dispose);
+      await workspace.open(tester, model);
+      await views.select(tester, 'section', 'sec_1');
+      await tools.chooseCategory(tester, ArchitectToolCategory.decorative);
+      await tester.tap(
+        find.byKey(const ValueKey('architect-tool-decorativeProfile')),
+      );
+      await projection.settleProjection(tester);
+      final draft = find.byType(ArchitectDecorativeDraftingOverlay);
+      final overlay = tester.widget<ArchitectDecorativeDraftingOverlay>(draft);
+      for (final p in const [
+        Offset(1.05, 1),
+        Offset(1.65, 1),
+        Offset(1.65, 1.6),
+        Offset(1.05, 1.6),
+        Offset(1.05, 1),
+      ]) {
+        await tester.tapAt(tester.getTopLeft(draft) + overlay.toScreen(p));
+        await tester.pump();
       }
+      await projection.settleProjection(tester);
+      final profile = model.project.activeStorey.decorativeElements.single;
+      expect(profile.mode, ArchitectDecorativeCreationMode.section);
+      expect(profile.sidePolygon, hasLength(4));
+      expect(model.undoCount, 1);
+      expect(find.byType(ArchitectProjectionEditor), findsOneWidget);
+    });
+
+    testWidgets('blank studio draws a profile wider than its initial view', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const DecorativeEditorScreen(),
+        ),
+      );
+      final canvas = tester.getRect(
+        find.byKey(const ValueKey('studio-contour-front')),
+      );
+      final save = find.byKey(const ValueKey('decorative-studio-apply'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('studio-draw-outline')));
+      await tester.pump();
+      for (final point in [
+        Offset(canvas.left + 38, canvas.center.dy + 60),
+        Offset(canvas.right - 38, canvas.center.dy + 60),
+        Offset(canvas.right - 38, canvas.center.dy - 60),
+        Offset(canvas.left + 38, canvas.center.dy - 60),
+      ]) {
+        await tester.tapAt(point);
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('studio-opening-finish')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      final library = ArchitectDecorativeLibraryService.instance;
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final profile = library.customTemplates.last;
+      expect(profile.width, greaterThan(1));
+      expect(profile.spanLength, profile.width);
+      expect(ArchitectDecorativeGeometry.buildLocalMesh(profile), isNotEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('New libraries contain only saved custom profiles', () async {
+      SharedPreferences.setMockInitialValues({});
+      final library = ArchitectDecorativeLibraryService.forTesting();
+      addTearDown(library.dispose);
+      await library.init();
+      expect(library.customTemplates, isEmpty);
+      final saved = await library.saveTemplate(sampleProfile, asNew: true);
+      expect(library.customTemplates.single.id, saved.id);
+      final restored = ArchitectDecorativeElement.fromJson(saved.toJson());
+      expect(restored.frontPolygon, saved.frontPolygon);
+      expect(restored.sidePolygon, saved.sidePolygon);
+      expect(ArchitectDecorativeGeometry.buildLocalMesh(restored), isNotEmpty);
+      final expanded = restored.withOutline(const [
+        Offset(-.5, -.2),
+        Offset(2, -.2),
+        Offset(2, .4),
+        Offset(-.5, .4),
+      ], front: true);
+      expect(expanded.origin, const Offset(-.5, 0));
+      expect(expanded.baseOffset, -.2);
+      expect(expanded.width, 2.5);
+      expect(expanded.spanLength, 2.5);
+      expect(expanded.height, closeTo(.6, 1e-8));
+      expect(expanded.sideBounds.bottom, closeTo(.6, 1e-8));
     });
 
     test(
@@ -604,11 +713,10 @@ void main() {
                     result = await Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) =>
-                            DecorativeEditorScreen(
-                              initialElement: initial,
-                              editingPlacedElement: true,
-                            ),
+                        builder: (_) => DecorativeEditorScreen(
+                          initialElement: initial,
+                          editingPlacedElement: true,
+                        ),
                       ),
                     );
                   },
@@ -739,6 +847,28 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('wall-end')));
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byTooltip('Zoom out'));
+        await tester.pumpAndSettle();
+        final zoomCenter = Offset(
+          canvas.center.dx,
+          canvas.top + 44 + availHeight / 2,
+        );
+        final rightEdge =
+            zoomCenter + (screen(const Offset(1.5, .75)) - zoomCenter) / 1.4;
+        await tester.tapAt(rightEdge);
+        await tester.pumpAndSettle();
+        await tester.dragFrom(
+          rightEdge + const Offset(36, 0),
+          Offset(.65 * scale / 1.4, 0),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('bim-number-key-6')));
+        await tester.tap(find.byKey(const ValueKey('bim-number-key-5')));
+        await tester.tap(
+          find.byKey(const ValueKey('bim-numeric-dialog-apply')),
+        );
+        await tester.pumpAndSettle();
+
         await tester.tap(find.byKey(const ValueKey('decorative-studio-apply')));
         await tester.pumpAndSettle();
         final library = ArchitectDecorativeLibraryService.instance;
@@ -749,11 +879,14 @@ void main() {
         expect(library.customTemplates.last.id, isNot(initial.id));
         await tester.tap(find.byKey(const ValueKey('decorative-studio-apply')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('decorative-save-overwrite')));
+        await tester.tap(
+          find.byKey(const ValueKey('decorative-save-overwrite')),
+        );
         await tester.pumpAndSettle();
         expect(result!.id, initial.id);
         expect(result!.frontBounds.left, closeTo(0, 1e-8));
-        expect(result!.frontBounds.right, closeTo(1.5, .01));
+        expect(result!.frontBounds.right, closeTo(2.15, .01));
+        expect(result!.spanLength, closeTo(2.15, .01));
         expect(result!.frontPolygon.length, greaterThan(4));
         expect(result!.frontHoles.single, hasLength(10));
         expect(
@@ -888,9 +1021,7 @@ void main() {
     test(
       '2-Axis 3D Boolean Intersection builds solid from custom front + side profiles',
       () {
-        final bracket = ArchitectDecorativeElement.standardCatalog().firstWhere(
-          (e) => e.id == 'preset_bracket',
-        );
+        final bracket = sampleProfile;
         // Customize front contour into a tapered keystone/arch shape as well
         final dualSculpted = bracket.copyWith(
           frontPolygon: const [
@@ -909,7 +1040,7 @@ void main() {
       var project = sampleProject();
       expect(project.showDecorativeOnPlan, isFalse);
 
-      final preset = ArchitectDecorativeElement.standardCatalog().first;
+      final preset = sampleProfile;
       project = CreateArchitectDecorativeElement(
         storeyId: 'storey_1',
         element: preset.copyWith(id: 'decor_1'),
