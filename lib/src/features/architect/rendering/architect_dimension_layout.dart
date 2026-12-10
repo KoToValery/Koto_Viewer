@@ -6,6 +6,7 @@ import '../models/architect_grid_axis.dart';
 import '../services/architect_dimension_chain.dart';
 
 import '../models/architect_project.dart';
+import 'architect_facade_opening_dimensions.dart';
 import 'architect_vector_scene.dart';
 
 class DimensionTier {
@@ -13,11 +14,14 @@ class DimensionTier {
   final List<Offset> points;
   final List<(Offset, Offset)> segments;
   final (Offset, Offset) line;
+  final List<(Offset, Offset)>? runs;
+  Iterable<(Offset, Offset)> get strokes => runs ?? [line];
   const DimensionTier({
     required this.tierIndex,
     required this.points,
     required this.segments,
     required this.line,
+    this.runs,
   });
 }
 
@@ -201,7 +205,7 @@ class ArchitectDimensionLayout {
       viewKey: viewKey,
     );
 
-    void row(int tier, Iterable<double> positions) {
+    List<double> sortedUnique(Iterable<double> positions) {
       final values = positions.toList()..sort();
       final unique = <double>[];
       for (final value in values) {
@@ -209,21 +213,39 @@ class ArchitectDimensionLayout {
           unique.add(value);
         }
       }
-      if (unique.length < 2) return;
+      return unique;
+    }
+
+    void rowRuns(int tier, Iterable<Iterable<double>> runs) {
+      final values =
+          runs.map(sortedUnique).where((run) => run.length >= 2).toList()
+            ..sort((a, b) => a.first.compareTo(b.first));
+      if (values.isEmpty) return;
       final origin =
           dimension.lineStart + outward * (tiers.length * rowSpacing);
-      final points = [for (final value in unique) origin + u * value];
+      Offset point(double position) => origin + u * position;
+      final points = sortedUnique(
+        values.expand((run) => run),
+      ).map(point).toList();
       tiers.add(
         DimensionTier(
           tierIndex: tier,
           points: points,
           line: (points.first, points.last),
+          runs: values.length == 1
+              ? null
+              : [for (final run in values) (point(run.first), point(run.last))],
           segments: [
-            for (var i = 1; i < points.length; i++) (points[i - 1], points[i]),
+            for (final run in values)
+              for (var i = 1; i < run.length; i++)
+                (point(run[i - 1]), point(run[i])),
           ],
         ),
       );
     }
+
+    void row(int tier, Iterable<double> positions) =>
+        rowRuns(tier, [positions]);
 
     if (dimension.style != ArchitectDimensionStyle.exterior) {
       row(
@@ -250,11 +272,6 @@ class ArchitectDimensionLayout {
     final low = corePositions.first, high = corePositions.last;
     bool inSpan(double t) => t >= low - 1e-6 && t <= high + 1e-6;
     final structural = List<double>.of(corePositions);
-    final openingBoundaries = <double>[low, high];
-    final openings = [
-      for (final a in dimension.anchors)
-        if (a.feature == 'opening') along(a.point),
-    ];
 
     // Look in from the facade side. Moving the paper line through a setback
     // must not change which walls mask the openings behind them.
@@ -302,34 +319,22 @@ class ArchitectDimensionLayout {
           boundary = core;
           distance = gap;
         }
-        openingBoundaries.add(boundary);
         if (!structural.any((p) => (p - boundary).abs() <= 1e-6)) {
           structural.add(boundary);
         }
       }
-      for (final opening in [
-        ...wall.doors.map((d) => (d.id, d.offsetRatio, d.width)),
-        ...wall.windows.map((w) => (w.id, w.offsetRatio, w.width)),
-      ]) {
-        final center = along(
-          wall.centerStart + wall.unitVector * (opening.$2 * wall.length),
-        );
-        final half = opening.$3 / 2;
-        if (!inSpan(center - half) ||
-            !inSpan(center + half) ||
-            !visibleAt(face, center)) {
-          continue;
-        }
-        openings.addAll(
-          ArchitectDimensionChain.openingAnchors(
-            wall,
-            opening.$1,
-          ).map((a) => along(a.point)),
-        );
-      }
     }
 
-    if (openings.isNotEmpty) row(1, [...openingBoundaries, ...openings]);
+    rowRuns(
+      1,
+      ArchitectFacadeOpeningDimensions.runs(
+        dimension: dimension,
+        walls: storey?.walls ?? const [],
+        outward: outward,
+        low: low,
+        high: high,
+      ),
+    );
     row(2, structural);
     if (dimension.showOverall) row(3, [low, high]);
 

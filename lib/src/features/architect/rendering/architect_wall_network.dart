@@ -25,16 +25,27 @@ class ArchitectWallNetwork {
     List<ArchitectWall> walls, {
     Map<String, (double, double)>? faceOffsets,
   }) {
+    final cached = faceOffsets == null ? _cache[walls] : null;
+    if (cached != null) return cached;
+    var result = Path();
+    for (final points in bodyPolygons(walls, faceOffsets: faceOffsets)) {
+      result = Path.combine(PathOperation.union, result, polygon(points));
+    }
+    if (faceOffsets == null) _cache[walls] = result;
+    return result;
+  }
+
+  /// Unjoined wall strips and junction fills in model coordinates.
+  static Iterable<List<Offset>> bodyPolygons(
+    List<ArchitectWall> walls, {
+    Map<String, (double, double)>? faceOffsets,
+  }) sync* {
     if (walls.any((w) => w.hasRailingDesign)) {
       walls = [
         for (final w in walls)
           if (w.solidBodyWall != null) w.solidBodyWall!,
       ];
     }
-    final cached = faceOffsets == null ? _cache[walls] : null;
-    if (cached != null) return cached;
-    final juncs = junctions(walls, faceOffsets: faceOffsets);
-    var result = Path();
     for (final wall in walls) {
       if (wall.length < 1e-6) continue;
       final (low, high) = _faces(wall, faceOffsets);
@@ -84,17 +95,11 @@ class ArchitectWallNetwork {
           }
         }
       }
-      result = Path.combine(
-        PathOperation.union,
-        result,
-        polygon(wall.facePolygon(low, high, from: from, to: to)),
-      );
+      yield wall.facePolygon(low, high, from: from, to: to);
     }
-    for (final junction in juncs) {
-      result = Path.combine(PathOperation.union, result, polygon(junction.$1));
+    for (final (points, _) in junctions(walls, faceOffsets: faceOffsets)) {
+      yield points;
     }
-    if (faceOffsets == null) _cache[walls] = result;
-    return result;
   }
 
   /// Convex face intersection closes mitres and end-to-body junctions.

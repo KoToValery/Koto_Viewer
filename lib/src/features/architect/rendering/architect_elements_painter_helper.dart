@@ -575,7 +575,9 @@ class ArchitectElementsPainterHelper {
 
       for (final tier in tiers) {
         // Dimension line
-        canvas.drawLine(tier.line.$1, tier.line.$2, dimPaint);
+        for (final (start, end) in tier.strokes) {
+          canvas.drawLine(start, end, dimPaint);
+        }
 
         // Architectural 45-degree ticks
         for (final point in tier.points) {

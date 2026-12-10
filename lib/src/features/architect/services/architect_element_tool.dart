@@ -901,8 +901,10 @@ class ArchitectElementTool extends ChangeNotifier {
       );
       bool hit = false;
       for (final tier in tiers) {
-        if (_pointToSegmentDistance(point, tier.line.$1, tier.line.$2) <=
-            tolerance) {
+        if (tier.strokes.any(
+          (stroke) =>
+              _pointToSegmentDistance(point, stroke.$1, stroke.$2) <= tolerance,
+        )) {
           hit = true;
           break;
         }

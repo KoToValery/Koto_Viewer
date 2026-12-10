@@ -46,6 +46,7 @@ command controller, shared by direct selected-object movement and Drag.
 | :--- | :--- | :--- | :--- |
 | `mirrorElementById` | `ArchitectElementTool` | `[TAG:ELEMENT_MIRROR]` | Reflect coordinates and local curve/side data for one element |
 | `mirrorElementsByIds` | `ArchitectElementTool` | `[TAG:ELEMENT_MIRROR_BATCH]` | Reflect a selection; remap dimension hosts and copy groups |
+| `hitTestElements` | `ArchitectElementTool` | `DimensionTier.strokes` | Pick the drawn dimension spans, including separated facade opening runs. |
 | `duplicateElementById`, `duplicateElementsByIds` | `ArchitectElementTool` | `[TAG:ELEMENT_TRANSFORMS]` | Copy geometry and hosted openings |
 | `setWindowParams` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | void setWindowParams( |
 | `setWindowStyle` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | void setWindowStyle(ArchitectFenestrationStyle style) |

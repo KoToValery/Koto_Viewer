@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_grid_axis.dart';
+import 'package:kotoview/src/features/architect/models/architect_material_layer.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_window.dart';
 import 'package:kotoview/src/features/architect/models/architect_door.dart';
@@ -218,7 +219,113 @@ void main() {
       10,
     ]);
     expectValues(spans(tiers[1]), [4, 6]);
+
+    final withReturn = ArchitectDimensionLayout.layoutTiers(
+      dimension: dimension().copyWith(
+        anchors: [
+          dimension().anchors.first,
+          const ArchitectDimensionAnchor(point: Offset(4.125, 0)),
+          dimension().anchors.last,
+        ],
+      ),
+      scale: 100,
+      storey: scene().copyWith(
+        walls: [
+          first,
+          second,
+          back,
+          const ArchitectWall(
+            id: 'return',
+            startPoint: Offset(4, 0),
+            endPoint: Offset(4, 1),
+          ),
+        ],
+      ),
+    );
+    // Both facade runs meet the outside face of the return at x=3.875.
+    expectValues(withReturn.first.points.map((p) => p.dx), [
+      0,
+      1.5,
+      2.5,
+      3.875,
+      6,
+      8,
+      10,
+    ]);
+    expectValues(spans(withReturn.first), [1.5, 1, 1.375, 2.125, 2, 2]);
   });
+
+  test('Coplanar seams and inner wall junctions add no opening ticks', () {
+    final first = facade.copyWith(
+      endPoint: const Offset(4, 0),
+      doors: [],
+      windows: [facade.windows.single.copyWith(offsetRatio: .5)],
+    );
+    final second = facade.copyWith(
+      id: 'extension',
+      startPoint: const Offset(4, 0),
+      windows: [],
+      doors: [facade.doors.single.copyWith(offsetRatio: .5)],
+    );
+    const partition = ArchitectWall(
+      id: 'partition',
+      startPoint: Offset(4, 0),
+      endPoint: Offset(4, -4),
+    );
+    final rows = ArchitectDimensionLayout.layoutTiers(
+      dimension: dimension(),
+      scale: 100,
+      storey: scene().copyWith(walls: [first, second, partition, back]),
+    );
+    expectValues(rows.first.points.map((p) => p.dx), [
+      0,
+      1.4,
+      2.6,
+      6.5,
+      7.5,
+      10,
+    ]);
+  });
+
+  test(
+    'Separated facade runs leave a gap in both drawing and selection',
+    () {
+      final first = facade.copyWith(endPoint: const Offset(4, 0), doors: []);
+      final second = facade.copyWith(
+        id: 'extension',
+        startPoint: const Offset(6, 0),
+        windows: [],
+      );
+      final partition = back.copyWith(
+        startPoint: const Offset(4, -2),
+        endPoint: const Offset(6, -2),
+        location: ArchitectWallLocation.interior,
+        windows: [back.windows.single.copyWith(width: 1)],
+      );
+      final storey = scene().copyWith(walls: [first, second, partition]);
+      final rows = ArchitectDimensionLayout.layoutTiers(
+        dimension: dimension(),
+        scale: 100,
+        storey: storey,
+      );
+      final openings = rows.first;
+      expect(openings.strokes.toList(), [
+        (const Offset(0, 2), const Offset(4, 2)),
+        (const Offset(6, 2), const Offset(10, 2)),
+      ]);
+      expect(openings.segments, hasLength(6));
+      final tool = ArchitectElementTool();
+      addTearDown(tool.dispose);
+      expect(
+        tool.hitTestElements(storey, const Offset(2, 2), 100),
+        contains('dim'),
+      );
+      expect(
+        tool.hitTestElements(storey, const Offset(5, 2), 100),
+        isNot(contains('dim')),
+      );
+    },
+  );
 
   test(
     'Moving a legacy exterior row preserves its facade through save and undo',
