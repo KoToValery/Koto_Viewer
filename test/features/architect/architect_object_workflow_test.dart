@@ -11,8 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/components/definitions/furniture_components.dart';
 import 'package:kotoview/src/features/architect/components/definitions/service_components.dart';
+import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
+import 'package:kotoview/src/features/architect/models/architect_zone.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_component_opening_painter.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
@@ -110,6 +112,14 @@ class OpeningCanvas implements Canvas {
 }
 
 void main() {
+  const room = ArchitectZone(
+    id: 'room',
+    name: 'Room',
+    category: ArchitectZoneCategory.living,
+    polygon: [Offset(-2, -2), Offset(2, -2), Offset(2, 2), Offset(-2, 2)],
+  );
+  final vent = ServiceComponentDefinition(ServiceComponentKind.ventSingle);
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await ComponentLibraryService.instance.init();
@@ -442,6 +452,218 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Ventilation tap offers the shared cancel and apply on a room plan',
+    (tester) async {
+      final commands = editing.seeded(
+        const ArchitectStorey(id: 's', name: '', zones: [room]),
+      );
+      addTearDown(commands.dispose);
+      await open(tester, commands);
+      await choose(tester, ArchitectTool.services);
+      ComponentLibraryService.instance.setActiveDefinition(vent);
+      await tester.pumpAndSettle();
+      await workspace.wallTap(tester, Offset.zero);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('architect-placement-command-overlay')),
+        findsOneWidget,
+      );
+      expect(commands.project.activeStorey.components, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('architect-command-cancel')));
+      await tester.pumpAndSettle();
+      expect(commands.undoCount, 0);
+      expect(workspace.overlay(tester).componentPreview, isNull);
+
+      await choose(tester, ArchitectTool.services);
+      await workspace.wallTap(tester, Offset.zero);
+      await tester.pumpAndSettle();
+      expect(commands.project.activeStorey.components, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
+      await tester.pumpAndSettle();
+      final placed = commands.project.activeStorey.components.single;
+      expect(placed.definitionId, vent.id);
+      expect(workspace.overlay(tester).componentPreview, isNull);
+      expect(commands.undoCount, 1);
+      await workspace.wallTap(tester, placed.position + const Offset(0, .1));
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, placed.id);
+      expect(
+        find.byKey(const ValueKey('architect-placement-command-overlay')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'Ventilation takes priority over a selected room at its stamp',
+    (tester) async {
+      final service = ArchitectComponentInstance(
+        id: 'ventilation',
+        definitionId: vent.id,
+        position: const Offset(0, -.125),
+        parameters: vent.defaultParameters,
+      );
+      final commands = editing.seeded(
+        ArchitectStorey(id: 's', name: '', zones: [room], components: [service]),
+      );
+      addTearDown(commands.dispose);
+      await open(tester, commands);
+      const roomOnly = Offset(.9, .8);
+      await workspace.wallTap(tester, roomOnly);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, room.id);
+      await workspace.wallTap(tester, room.centroid);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, service.id);
+
+      await workspace.wallTap(tester, roomOnly);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, room.id);
+      final secondary = await tester.startGesture(
+        workspace.screen(tester, room.centroid),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await secondary.up();
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, service.id);
+      final radial = tester.widget<ArchitectRadialMenu>(
+        find.byType(ArchitectRadialMenu),
+      );
+      expect(
+        radial.items.map((item) => item.action),
+        contains(ArchitectRadialAction.replace),
+      );
+      radial.onDismiss();
+      await tester.pumpAndSettle();
+      await choose(tester, ArchitectTool.zone);
+      await workspace.wallTap(tester, roomOnly);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, room.id);
+      await workspace.wallTap(tester, room.centroid);
+      await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementId, service.id);
+      expect(commands.undoCount, 0);
+    },
+  );
+
+  testWidgets(
+    'A projected ventilation body is picked near its edge and replaced on its owner',
+    (tester) async {
+      final definition = ServiceComponentDefinition(
+        ServiceComponentKind.ventSingle,
+      );
+      final service = ArchitectComponentInstance(
+        id: 'ventilation',
+        definitionId: definition.id,
+        position: const Offset(-.2, -.2),
+      );
+      final base = model();
+      final project = base.project.copyWith(
+        storeys: [
+          ArchitectStorey(id: 's', name: 'Lower', components: [service]),
+          const ArchitectStorey(id: 'upper', name: 'Upper', elevation: 3),
+        ],
+        activeStoreyId: 'upper',
+      );
+      base.dispose();
+      final commands = ArchitectCommandController(project);
+      addTearDown(commands.dispose);
+      await open(tester, commands);
+      final point =
+          workspace.screen(tester, service.position) - const Offset(0, 5);
+      await tester.tapAt(point);
+      await tester.pumpAndSettle();
+      final secondary = await tester.startGesture(
+        workspace.screen(tester, service.position + const Offset(0, .1)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await secondary.up();
+      await tester.pumpAndSettle();
+      final radial = tester.widget<ArchitectRadialMenu>(
+        find.byType(ArchitectRadialMenu),
+      );
+      expect(
+        radial.items.map((item) => item.action),
+        contains(ArchitectRadialAction.replace),
+      );
+      radial.onDismiss();
+      await tester.pumpAndSettle();
+      await tools.selectionAction(tester, 'architect-component-replace');
+      final dialog = tester.widget<ArchitectComponentLibraryDialog>(
+        find.byType(ArchitectComponentLibraryDialog),
+      );
+      expect(dialog.initialCategory, ArchitectComponentCategory.services);
+      expect(dialog.selectedDefinitionId, definition.id);
+      await tester.tap(
+        find
+            .byKey(const ValueKey('component-library-item-service_ventDouble'))
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(commands.project.activeStoreyId, 'upper');
+      expect(commands.project.activeStorey.components, isEmpty);
+      final replacement = commands.project.storeys.first.components.single;
+      expect(replacement.id, service.id);
+      expect(replacement.position, service.position);
+      expect(replacement.definitionId, 'service_ventDouble');
+      expect(commands.undoCount, 1);
+      commands.undo();
+      await tester.pumpAndSettle();
+      expect(
+        commands.project.storeys.first.components.single.definitionId,
+        definition.id,
+      );
+    },
+  );
+
+  for (final type in [OpeningType.shaft, OpeningType.circular]) {
+    testWidgets('Edit a placed ${type.name} with exact modal dimensions', (
+      tester,
+    ) async {
+      final tool = ArchitectElementTool()..setOpeningType(type);
+      addTearDown(tool.dispose);
+      final (storey, opening) = tool.placeOpening(
+        storey: const ArchitectStorey(id: 's', name: ''),
+        p1: const Offset(-.5, -.5),
+        p2: const Offset(.5, .5),
+      )!;
+      final commands = editing.seeded(storey);
+      addTearDown(commands.dispose);
+      await open(tester, commands);
+      await workspace.wallTap(tester, opening.centroid);
+      await tester.pumpAndSettle();
+      await tools.selectionAction(tester, 'architect-selection-properties');
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('shape-input-1')),
+        type == OpeningType.circular ? findsNothing : findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.tap(find.byKey(const ValueKey('shape-save')));
+      await tester.pumpAndSettle();
+      final resized = commands.project.activeStorey.openings.single;
+      expect(resized.id, opening.id);
+      expect(resized.type, type);
+      expect(resized.centroid.distance, lessThan(1e-8));
+      final bounds = (Path()..addPolygon(resized.boundary, true)).getBounds();
+      expect(bounds.width, closeTo(2, 1e-8));
+      expect(
+        bounds.height,
+        closeTo(type == OpeningType.circular ? 2 : 1, 1e-8),
+      );
+      expect(commands.undoCount, 1);
+      commands.undo();
+      await tester.pumpAndSettle();
+      expect(
+        commands.project.activeStorey.openings.single.boundary,
+        opening.boundary,
+      );
+    });
+  }
 
   testWidgets(
     'Catalog cancel and stale replacement leave the current document intact',

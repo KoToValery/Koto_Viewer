@@ -9,6 +9,7 @@ import '../rendering/architect_2d_painter.dart' show ArchitectTool;
 import '../rendering/architect_scene_geometry.dart';
 import 'architect_element_tool.dart';
 import 'architect_selection.dart';
+import 'architect_service_geometry.dart';
 
 /// A transient snapshot: changing the picked tool must not reorder its hits.
 class ArchitectSelectionCandidates {
@@ -26,6 +27,45 @@ class ArchitectSelectionCandidates {
       ArchitectSelectionCandidates(ids, point, index: next % ids.length);
 
   static const touchPixels = 22.0;
+  static const servicePickPixels = 10.0;
+  static final _visibleServices = Expando<List<ArchitectComponentInstance>>();
+
+  /// Follow the plan symbol, including services drawn from another storey.
+  static List<String> serviceHits(
+    ArchitectProject project,
+    Offset point,
+    double tolerance, {
+    bool Function(String)? allowed,
+  }) {
+    final direct = <String>[];
+    final nearby = <(String, double)>[];
+    final level = project.activeStorey;
+    final visible = _visibleServices[project] ??=
+        ArchitectServiceGeometry.componentsOnLevel(project, level).toList();
+    for (final service in visible.reversed) {
+      if (allowed?.call(service.id) == false ||
+          !service.worldBoundingRect.inflate(tolerance).contains(point)) {
+        continue;
+      }
+      final corners = service.worldPolygonCorners;
+      if ((Path()..addPolygon(corners, true)).contains(point)) {
+        direct.add(service.id);
+        continue;
+      }
+      var distance = double.infinity;
+      for (var i = 0; i < corners.length; i++) {
+        final closest = BimLineGeometry.closest(
+          point,
+          corners[i],
+          corners[(i + 1) % corners.length],
+        );
+        distance = math.min(distance, (point - closest).distance);
+      }
+      if (distance <= tolerance) nearby.add((service.id, distance));
+    }
+    nearby.sort((a, b) => a.$2.compareTo(b.$2));
+    return [...direct, for (final hit in nearby) hit.$1];
+  }
 
   static Map<String, ArchitectTool> tools(ArchitectProject project) {
     final s = project.activeStorey;
@@ -92,6 +132,7 @@ class ArchitectSelectionCandidates {
     required bool Function(String) allowed,
     bool includeComponents = true,
     String? drawingViewKey,
+    bool includeServices = true,
   }) {
     final tolerance = touchPixels / scale;
     // Cull before constructing detailed outlines, especially roof junctions.
@@ -151,6 +192,7 @@ class ArchitectSelectionCandidates {
     for (final id in {...nativeHits, ...kinds.keys}) {
       final kind = kinds[id];
       if (kind == null ||
+          kind == ArchitectTool.services ||
           !allowed(id) ||
           (kind == ArchitectTool.mask &&
               !project.isElementVisible(id, ArchitectLayer.cadLayerId)) ||
@@ -214,6 +256,13 @@ class ArchitectSelectionCandidates {
     };
     return [
       ...masks,
+      if (includeServices)
+        ...serviceHits(
+          project,
+          point,
+          servicePickPixels / scale,
+          allowed: allowed,
+        ),
       ...exact.where((id) => !masks.contains(id)),
       ...near,
       ...padInterior,

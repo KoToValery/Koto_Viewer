@@ -867,14 +867,17 @@ class ArchitectElementTool extends ChangeNotifier {
 
     // Check Openings
     for (final op in storey.openings) {
-      if (op.boundary.length >= 2) {
-        final r = Rect.fromPoints(
-          op.boundary.first,
-          op.boundary[2 % op.boundary.length],
-        ).inflate(tolerance);
-        if (r.contains(point)) {
-          yield op.id;
-        }
+      final boundary = op.boundary;
+      if (boundary.length < 3) continue;
+      final outline = Path()..addPolygon(boundary, true);
+      if (!outline.getBounds().inflate(tolerance).contains(point)) continue;
+      if (outline.contains(point) ||
+          Iterable<int>.generate(boundary.length).any((i) =>
+              _pointToSegmentDistance(
+                point, boundary[i], boundary[(i + 1) % boundary.length],
+              ) <= tolerance,
+          )) {
+        yield op.id;
       }
     }
 

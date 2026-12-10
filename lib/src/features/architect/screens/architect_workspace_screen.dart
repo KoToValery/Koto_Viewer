@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import '../services/architect_underlay_service.dart';
 import '../rendering/architect_annotation_layout.dart';
 import '../rendering/architect_elements_painter_helper.dart';
@@ -293,6 +293,7 @@ import '../rendering/architect_wall_geometry.dart';
 import '../rendering/architect_underlay_painter.dart';
 
 import '../rendering/architect_scene_geometry.dart';
+import '../services/architect_service_geometry.dart';
 
 import '../services/architect_command_controller.dart';
 
@@ -444,10 +445,12 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-07-SPLIT]   [TAG:WALL_SPLIT] Wall Splitting, Cut Sessions & Clearances
 //   ↳ [SUB]        [TAG:ROOF_EDGE_EXACT_INPUT] Exact roof and ceiling contour input and single confirmation
 // [SEC-08-FENEST]  [TAG:FENEST_RADIAL] Door/Window Placement & Radial Context Menus
+//   ↳ [SUB]        [TAG:SERVICE_SELECTION] Pick service symbols on their visible plan
 //   ↳ [SUB]        [TAG:NORTH_SYMBOL_EDIT] North marker context, drag and move
 //   ↳ [SUB]        [TAG:ROOF_DIRECTION_ACTIONS] Selected roof direction actions
 //   ↳ [SUB]        [TAG:STAIR_FREEFORM] Free stair session, preview and atomic commit
 //   ↳ [SUB]        [TAG:OBJECT_REPLACEMENT] Atomic catalog replacement retaining identity
+//   ↳ [SUB]        [TAG:OPENING_EXACT_SIZE] Modal dimensions for placed openings
 //   ↳ [SUB]        [TAG:FLOATING_HUD] Contextual Floating Command Overlays & Interactive Edge Curving
 //   ↳ [SUB]        [TAG:CURVING_EXACT_INPUT] Existing element: exact h, side preview, final Apply/Cancel
 //   ↳ [SUB]        [TAG:CURVING_FEEDBACK] Compact neutral rise/snap feedback outside edited geometry
@@ -2309,9 +2312,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       ArchitectTool.stair => storey.stairs.any((s) => s.id == id),
 
-      ArchitectTool.component || ArchitectTool.services => storey.components.any(
-        (c) => c.id == id && c.isServiceComponent == (tool == ArchitectTool.services),
+      ArchitectTool.component => storey.components.any(
+        (c) => c.id == id && !c.isServiceComponent,
       ),
+      ArchitectTool.services =>
+        _componentOwner(_project, id)?.components.any(
+          (c) => c.id == id && c.isServiceComponent,
+        ) ?? false,
 
       ArchitectTool.dimension => storey.dimensions.any((d) => d.id == id),
 
@@ -2452,7 +2459,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _elementTool,
       point,
       _currentScale,
-      includeComponents: _showFurnitureLayer || _activeTool == ArchitectTool.services || _commands.isCeilingPlan,
+      includeComponents: _showFurnitureLayer && !_commands.isCeilingPlan,
+      includeServices: _commands.isPlan,
       drawingViewKey: _workspaceViewKey,
       allowed: (id) =>
           (_editingGroup == null || _editingGroup!.elementIds.contains(id)) &&
@@ -2554,11 +2562,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         ?first,
 
-        if (_showFurnitureLayer)
-
-          for (final component in _project.activeStorey.components.reversed)
-
-            if (component.isVisible && component.containsPoint(point)) component.id,
+        ..._serviceSelectionHits(point),
+        ..._furnitureSelectionHits(point),
 
         ..._elementTool.hitTestElements(
 
@@ -2669,6 +2674,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       ?first,
 
+      if (_activeTool == ArchitectTool.services) ..._serviceSelectionHits(point),
       ...toolElements,
 
     }.where((id) => _isElementAllowedForTool(id, _activeTool)).toList();
@@ -3839,7 +3845,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_manualSelection) return;
     _activeTool = id == null
         ? ArchitectTool.pan
-        : ArchitectDraftingSeed.toolFor(_project, id) ?? ArchitectTool.pan;
+        : ArchitectDraftingSeed.toolFor(_project, id) ??
+              (_componentOwner(_project, id) == null
+                  ? ArchitectTool.pan
+                  : ArchitectTool.services);
     if (id != null || _selectionIds.isNotEmpty) {
       _selectionContextActive = true;
     }
@@ -18829,6 +18838,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       HapticFeedback.lightImpact();
       return;
     }
+    if (_canPickServiceInZoneTool) {
+      final service = _serviceOverSelectedZone(rawModel);
+      if (service != null && _applySelectionId(service, rawModel, direct: true)) {
+        return;
+      }
+    }
     if (_canPickZoneSchedule &&
         !_hasActiveCanvasEditSession &&
         _selectZoneAnnotation(_hitZoneStamp(rawModel), rawModel)) {
@@ -19646,9 +19661,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
-    // A tap selects at the finger/cursor. Only an intentional hold places a
+    if (_placingComponent) {
+      if (!_placingWithHold) {
+        if (_selectAt(rawModel)) return;
+        if (_touchInput && _activeTool != ArchitectTool.services) {
+          _clearSelection();
+          return;
+        }
+      }
+      _updateComponentPlacement(rawModel);
+      setState(() {
+        _placementStaged = _componentPlacementPoint != null;
+      });
+      _repaintPreview();
+      return;
+    }
 
-    // column, and an existing column always takes priority over placement.
+    // An existing element takes priority over a draft. Column placement
+    // still uses the precision hold on touch.
 
     if ((_activeTool == ArchitectTool.column || _activeTool.usesComponent) &&
         ((!_placingWithHold && _touchInput) ||
@@ -20487,26 +20517,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     // 7. In Column tool
 
-    if (_placingComponent) {
-      if (!_placingWithHold) {
-        if (_touchInput) {
-          if (!_selectAt(rawModel)) _clearSelection();
-          return;
-        }
-        if (_selectAt(rawModel)) return;
-        if (_effectiveSelection.isNotEmpty) {
-          _clearSelection();
-          return;
-        }
-      }
-      _updateComponentPlacement(rawModel);
-      setState(() {
-        _placementStaged = _componentPlacementPoint != null;
-      });
-      _repaintPreview();
-      return;
-    }
-
     if (_activeTool == ArchitectTool.column) {
       final hitExistingColumn = _project.activeStorey.columns.any(
         (column) => column.containsPoint(rawModel, tolerance: 10 / _currentScale),
@@ -20886,6 +20896,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_activeTool == ArchitectTool.opening) {
 
       if (_draftStart == null) {
+        if (_selectDraftingElement(rawModel)) return;
 
         setState(() {
 
@@ -21430,7 +21441,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   ).run(() => ArchitectZonePainterHelper.roomStampBounds(zone));
 
   String? _hitZoneStamp(Offset point) {
-    if (_activeTool == ArchitectTool.zoneTable) return null;
+    if (_activeTool == ArchitectTool.zoneTable ||
+        _serviceSelectionHits(point).isNotEmpty) {
+      return null;
+    }
     final selected = _selectedZone;
     for (final zone in [
       if (selected != null) selected,
@@ -21485,7 +21499,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final touch = event.kind == PointerDeviceKind.touch;
     final raw = _screenToModel(event.localPosition);
     if (bounds.isEmpty ||
-        !bounds.inflate((touch ? 8 : 4) / _currentScale).contains(raw)) {
+        !bounds.inflate((touch ? 8 : 4) / _currentScale).contains(raw) ||
+        _serviceSelectionHits(raw).isNotEmpty) {
       return false;
     }
     _zoneStampDrag = (
@@ -26078,6 +26093,43 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return null;
   }
 
+  // --- SUBSECTION: [TAG:SERVICE_SELECTION] Pick service symbols on their visible plan ---
+  bool get _canPickServiceInZoneTool =>
+      _activeTool.isZoneTool &&
+      _selectedZoneId != null &&
+      !_zoneTool.isDrafting &&
+      _polygonEditId == null &&
+      _commandPreview == null &&
+      !_hasActiveCanvasEditSession;
+
+  List<String> _serviceSelectionHits(Offset point) => _commands.isPlan &&
+      (_acceptsAnySelection ||
+          _activeTool == ArchitectTool.services ||
+          _canPickServiceInZoneTool)
+      ? ArchitectSelectionCandidates.serviceHits(
+          _project,
+          point,
+          ArchitectSelectionCandidates.servicePickPixels / _currentScale,
+          allowed: _editingGroup?.elementIds.contains,
+        )
+      : const [];
+
+  String? _serviceOverSelectedZone(Offset point) =>
+      _selectedZoneId == null || _drawingMaskAt(point) != null
+      ? null
+      : _serviceSelectionHits(point).firstOrNull;
+
+  Iterable<String> _furnitureSelectionHits(Offset point) sync* {
+    if (!_showFurnitureLayer || _commands.isCeilingPlan) return;
+    for (final component in _project.activeStorey.components.reversed) {
+      if (!component.isServiceComponent &&
+          component.isVisible &&
+          component.containsPoint(point)) {
+        yield component.id;
+      }
+    }
+  }
+
   String? _hitSelection(Offset point) {
     if (_activeTool == ArchitectTool.section) return _hitSection(point);
     if (_activeTool == ArchitectTool.elevation) return _hitElevation(point);
@@ -26091,16 +26143,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final elvHit = _hitElevation(point);
       if (elvHit != null) return elvHit;
 
-      {
-
-        for (final component in _project.activeStorey.components.reversed) {
-
-          if (!component.isVisible || !_showFurnitureLayer && !component.isServiceComponent) continue;
-          if (!_acceptsAnySelection && component.isServiceComponent != (_activeTool == ArchitectTool.services)) continue;
-          if (component.containsPoint(point)) return component.id;
-
-        }
-
+      final service = _serviceSelectionHits(point).firstOrNull;
+      if (service != null) return service;
+      if (_acceptsAnySelection || _activeTool == ArchitectTool.component) {
+        final furniture = _furnitureSelectionHits(point).firstOrNull;
+        if (furniture != null) return furniture;
       }
 
       if (_activeTool.usesComponent && !_acceptsAnySelection) return null;
@@ -26149,6 +26196,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     }
 
+    final service = _canPickServiceInZoneTool
+        ? _serviceOverSelectedZone(point)
+        : null;
+    if (service != null) return service;
     if (_activeTool == ArchitectTool.zone) return _findZoneAt(point)?.id;
 
     final storey = _project.activeStorey;
@@ -26226,6 +26277,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_dimensionAnchors.isNotEmpty) return false;
 
     final raw = _screenToModel(screenPoint);
+    if (_serviceOverSelectedZone(raw) case final service?) {
+      return _applySelectionId(
+        service, raw, invalidateGesture: false, direct: true,
+      );
+    }
     if (_canPickZoneSchedule && _hitZoneStamp(raw) != null) return true;
 
     if (_effectiveSelection.isNotEmpty) {
@@ -26719,8 +26775,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
 
 
-    String? selectedHitId;
-    if (_effectiveSelection.isNotEmpty) {
+    String? selectedHitId = _serviceOverSelectedZone(raw);
+    if (selectedHitId != null &&
+        !_applySelectionId(
+          selectedHitId, raw, invalidateGesture: false, direct: true,
+        )) {
+      return false;
+    }
+    if (selectedHitId == null && _effectiveSelection.isNotEmpty) {
       for (final selId in _effectiveSelection) {
         final wall = _project.activeStorey.walls.where((w) => w.id == selId).firstOrNull;
         if (wall != null) {
@@ -27492,6 +27554,20 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     final storey = _project.activeStorey;
 
+    final componentOwner = _componentOwner(_project, elementId);
+    if (componentOwner != null && componentOwner.id != storey.id) {
+      final service = componentOwner.components.firstWhere(
+        (c) => c.id == elementId,
+      );
+      if (service.isLocked) return items;
+      return [
+        for (final action in [
+          ArchitectRadialAction.replace,
+          ArchitectRadialAction.properties,
+        ])
+          _radialItem(action: action, color: const Color(0xFF80CBC4)),
+      ];
+    }
     final isBeam = storey.beams.any((b) => b.id == elementId);
 
     final isCol = storey.columns.any((c) => c.id == elementId);
@@ -27800,6 +27876,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       );
 
+    } else if (storey.openings.any((o) => o.id == elementId)) {
+      items.add(
+        ArchitectRadialMenuItem(
+          action: ArchitectRadialAction.properties,
+          icon: BimEditActions.contextIcon(ArchitectRadialAction.properties),
+          label: context.l10n.architectFenestrationDimensions,
+          color: const Color(0xFFB388FF),
+        ),
+      );
+      items.add(
+        _radialItem(
+          action: ArchitectRadialAction.move,
+          color: const Color(0xFFFFB300),
+        ),
+      );
     } else if (isDoor || isWindow) {
 
       items.add(
@@ -30139,7 +30230,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return true;
     }
 
-    if (!_acceptsAnySelection && !fromZoneAnnotation &&
+    final serviceFromZoneTool = _canPickServiceInZoneTool &&
+        _isElementAllowedForTool(id, ArchitectTool.services);
+    if (!_acceptsAnySelection &&
+        !fromZoneAnnotation &&
+        !serviceFromZoneTool &&
 
         !_isElementAllowedForTool(id, _activeTool)) {
 
@@ -30194,6 +30289,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final shouldMulti = _multiSelect;
 
     final adoptTool = _canAdoptPickedTool ||
+        serviceFromZoneTool ||
         (fromZoneAnnotation && _activeTool.isZoneTool);
 
     setState(() {
@@ -31429,17 +31525,36 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   // --- SUBSECTION: [TAG:OBJECT_REPLACEMENT] Atomic catalog replacement retaining identity ---
+  ArchitectStorey? _componentOwner(ArchitectProject project, String id) {
+    final active = project.activeStorey;
+    if (active.components.any((c) => c.id == id)) return active;
+    if (!_commands.isPlan) return null;
+    return project.storeys
+        .where(
+          (storey) => storey.components.any(
+            (c) => c.id == id && c.isServiceComponent && c.isVisible,
+          ),
+        )
+        .firstOrNull;
+  }
+
   Future<void> _replaceComponentFromLibrary(String id) async {
     _discardGeometryCommand();
     _cancelActiveDrags();
     final source = _commands.documentProject;
     final document = _modelCommands.project;
-    final component = source.activeStorey.components.where((c) => c.id == id).firstOrNull;
+    final owner = _componentOwner(source, id);
+    if (owner == null) return;
+    final component = owner.components.where((c) => c.id == id).firstOrNull;
     if (component == null || component.isLocked) return;
     await ArchitectComponentLibraryDialog.show(
       context,
       replaceSelection: true,
-      initialCategory: ComponentLibraryService.instance.findDefinition(component.definitionId)?.category,
+      initialCategory: component.isServiceComponent
+          ? ArchitectComponentCategory.services
+          : ComponentLibraryService.instance
+                .findDefinition(component.definitionId)
+                ?.category,
       selectedDefinitionId: component.definitionId,
       onSelectComponent: (definition) {
         if (!mounted || !identical(document, _modelCommands.project)) return;
@@ -31448,23 +31563,120 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           definitionId: definition.id,
           parameters: Map.of(definition.defaultParameters),
         );
-        _commands.commit(source.updateActiveStorey(source.activeStorey.copyWith(
-          components: [for (final c in source.activeStorey.components)
-            c.id == id ? replacement : c],
-        )));
+        _commands.commit(
+          source.updateActiveStorey(
+            owner.copyWith(
+              components: [
+                for (final c in owner.components) c.id == id ? replacement : c,
+              ],
+            ),
+          ),
+        );
+        if (owner.id != source.activeStoreyId &&
+            !ArchitectServiceGeometry.componentsOnLevel(
+              _project, _project.activeStorey,
+            ).any((c) => c.id == id)) {
+          _clearSelection();
+        }
         setState(() {
           _componentPlacementPoint = null;
           _cursorModel = null;
-          _restorePickedTool(id);
+          if (_effectiveSelection.contains(id)) _restorePickedTool(id);
         });
         _saveBiMProjectIfAttached();
       },
     );
   }
 
+  // --- SUBSECTION: [TAG:OPENING_EXACT_SIZE] Modal dimensions for placed openings ---
+  Future<void> _showOpeningDimensions(ArchitectOpening opening) async {
+    final points = opening.boundary;
+    if (points.length < 3) return;
+    _cancelActiveDrags();
+    final source = _commands.documentProject;
+    final document = _modelCommands.project;
+    final epoch = _interactionEpoch;
+    final circular = opening.type == OpeningType.circular;
+    final centre = opening.centroid;
+    var axis = const Offset(1, 0);
+    if (!circular && points.length == 4) {
+      final edge = points[1] - points[0];
+      final side = points.last - points[0];
+      if (edge.distanceSquared > 0 &&
+          side.distanceSquared > 0 &&
+          (points[2] - points[0] - edge - side).distance < 1e-6 &&
+          (edge.dx * side.dx + edge.dy * side.dy).abs() <
+              1e-6 * edge.distance * side.distance) {
+        axis = edge / edge.distance;
+      }
+    }
+    final normal = Offset(-axis.dy, axis.dx);
+    final local = [
+      for (final p in points)
+        Offset(
+          (p - centre).dx * axis.dx + (p - centre).dy * axis.dy,
+          (p - centre).dx * normal.dx + (p - centre).dy * normal.dy,
+        ),
+    ];
+    final bounds = ArchitectSceneGeometry.boundsOf(local);
+    final dimensions = circular
+        ? [2.0 * local.map((p) => p.distance).reduce(math.max)]
+        : [bounds.width, bounds.height];
+    if (dimensions.any((v) => !v.isFinite || v <= 0)) return;
+    final next = List<double>.of(dimensions);
+    final unit = source.units;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => architectAlertDialog(
+        title: Text(context.l10n.architectChangeDimensions),
+        content: ArchitectShapeDimensionPanel(
+          values: dimensions.map(unit.toUnit).toList(),
+          labels: circular
+              ? [context.l10n.propertiesDiameter]
+              : [
+                  context.l10n.architectShapeWidth,
+                  context.l10n.architectShapeHeight,
+                ],
+          unit: unit.symbol,
+          decimals: source.distanceDecimals,
+          minimum: unit.toUnit(circular ? .02 : .15),
+          onChanged: (index, value) => next[index] = unit.fromUnit(value),
+          onSave: () => Navigator.pop(context, true),
+          onCancel: () => Navigator.pop(context),
+        ),
+      ),
+    );
+    if (!mounted ||
+        accepted != true ||
+        epoch != _interactionEpoch ||
+        !identical(document, _modelCommands.project) ||
+        listEquals(next, dimensions)) {
+      return;
+    }
+    final sx = next.first / dimensions.first;
+    final sy = next.last / dimensions.last;
+    final boundary = [
+      for (final p in local)
+        centre + axis * (p.dx * sx) + normal * (p.dy * sy),
+    ];
+    if (!ArchitectPolygonGeometry.valid(boundary)) {
+      _operationError();
+      return;
+    }
+    _commands.execute(
+      UpdateArchitectPolygon(
+        storeyId: source.activeStoreyId,
+        elementId: opening.id,
+        polygon: boundary,
+      ),
+    );
+    _saveBiMProjectIfAttached();
+  }
+
   Future<void> _showComponentDimensions(
     ArchitectComponentInstance component, {
     ArchitectProject? modelProject,
+    ArchitectStorey? owner,
   }) async {
     final definition = ComponentLibraryService.instance.findDefinition(
       component.definitionId,
@@ -31472,11 +31684,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (definition == null || component.isLocked) return;
     final original = modelProject ?? _commands.documentProject,
         document = _modelCommands.project;
+    final storey = owner ?? original.activeStorey;
     ArchitectProject candidate(Map<String, dynamic> values) =>
         original.updateActiveStorey(
-          original.activeStorey.copyWith(
+          storey.copyWith(
             components: [
-              for (final item in original.activeStorey.components)
+              for (final item in storey.components)
                 item.id == component.id
                     ? item.copyWith(parameters: values)
                     : item,
@@ -31691,16 +31904,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _showSectionElevationProperties(elv.id);
         return;
       }
-      final component = source.activeStorey.components
+      final owner = _componentOwner(source, ids.single);
+      final component = owner?.components
           .where((c) => ids.contains(c.id))
           .firstOrNull;
 
       if (component != null && (modelProject == null || !component.isLocked)) {
-        _showComponentDimensions(component, modelProject: modelProject);
+        _showComponentDimensions(
+          component,
+          modelProject: modelProject,
+          owner: owner,
+        );
 
         return;
       }
 
+      final opening = source.activeStorey.openings
+          .where((o) => o.id == ids.single)
+          .firstOrNull;
+      if (modelProject == null && opening != null) {
+        _showOpeningDimensions(opening);
+        return;
+      }
       final stairs = source.activeStorey.stairs.where(
         (s) => ids.contains(s.id),
       );
@@ -36326,6 +36551,49 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       commandId: commandId,
     );
 
+    ArchitectSelectionAction replaceComponent(String id) => action(
+      'architect-component-replace',
+      l.architectComponentReplace,
+      Icons.swap_horiz,
+      () => _replaceComponentFromLibrary(id),
+      primary: true,
+      color: accent,
+      tooltip: l.architectComponentReplaceHelp,
+      commandId: 'replace',
+    );
+    if (ids.length == 1) {
+      final id = ids.single;
+      final owner = _componentOwner(_project, id);
+      if (owner != null && owner.id != storey.id) {
+        final service = owner.components.firstWhere((c) => c.id == id);
+        return ArchitectSelectionActionBar(
+          actions: [
+            if (!service.isLocked) ...[
+              replaceComponent(id),
+              action(
+                'architect-selection-properties',
+                l.architectProperties,
+                Icons.tune,
+                _showProperties,
+                primary: true,
+              ),
+            ],
+            action(
+              'architect-clear-selection',
+              l.architectSelectionClear,
+              Icons.close,
+              _clearSelection,
+              primary: true,
+            ),
+          ],
+          count: 1,
+          menuOnly: menuOnly,
+          showClear: true,
+          showCount: false,
+          onAction: _dismissTouchCandidates,
+        );
+      }
+    }
     if (ids.isEmpty && (_isCadUnderlaySelected || _selectedRasterId != null)) {
       final isCad = _isCadUnderlaySelected;
       if (_activeTool == (isCad ? ArchitectTool.cadUnderlay : ArchitectTool.rasterUnderlay)) {
@@ -36972,7 +37240,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     actions.add(
       action(
         'architect-selection-properties',
-        l.architectProperties,
+        ids.length == 1 && storey.openings.any((o) => o.id == ids.single)
+            ? l.architectFenestrationDimensions
+            : l.architectProperties,
         Icons.tune,
         () {
           setState(() => _radialMenuScreenPosition = null);
@@ -37326,12 +37596,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         'architect-component-duplicate', l.dragDuplicateAction,
         Icons.copy, () => _beginDuplicateMove(component.id), commandId: 'duplicate',
       ));
-      actions.add(action(
-        'architect-component-replace', l.architectComponentReplace,
-        Icons.swap_horiz, () => _replaceComponentFromLibrary(component.id),
-        primary: true, color: accent, tooltip: l.architectComponentReplaceHelp,
-        commandId: 'replace',
-      ));
+      actions.add(replaceComponent(component.id));
     }
     if (ids.isNotEmpty &&
         ids.every(

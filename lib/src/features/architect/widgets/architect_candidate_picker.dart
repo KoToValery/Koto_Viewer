@@ -4,6 +4,8 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart' show ArchitectTool;
 import '../services/architect_selection_candidates.dart';
+import '../services/component_library_service.dart';
+import 'architect_component_labels.dart';
 
 class ArchitectCandidateLabel {
   final String id, label;
@@ -49,6 +51,26 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
   };
   final labels = <String, ArchitectCandidateLabel>{};
   final wanted = ids.toSet();
+  for (final storey in project.storeys) {
+    for (final component in storey.components) {
+      if (!component.isServiceComponent || !wanted.contains(component.id)) {
+        continue;
+      }
+      final definition = ComponentLibraryService.instance.findDefinition(
+        component.definitionId,
+      );
+      final label = component.label.trim().isNotEmpty
+          ? component.label
+          : definition == null
+          ? l.architectServiceBodies
+          : componentLabel(l, definition);
+      labels[component.id] = ArchitectCandidateLabel(
+        component.id,
+        label,
+        includeStorey ? storey.name : null,
+      );
+    }
+  }
   for (final storey
       in includeStorey ? project.storeys : [project.activeStorey]) {
     final kinds = ArchitectSelectionCandidates.tools(

@@ -107,8 +107,10 @@ title. The plan-marker painter uses the same marker beside both arrows.
 | [TAG:TOUCH_DOWN] | Pointer-down dispatch and tool start |
 | [TAG:TOUCH_MOVE] | Pointer movement, preview, and snapping |
 | [TAG:TOUCH_UP] | Pointer-up dispatch and commits |
-| [TAG:OBJECT_PLACEMENT] | Exclusive furniture/service placement preview and shared Apply/Cancel |
-| [TAG:OBJECT_REPLACEMENT] | Catalog replacement retaining object identity and placement |
+| [TAG:OBJECT_PLACEMENT] | Furniture precision hold and service tap/hold preview with the shared Apply/Cancel overlay |
+| [TAG:OBJECT_REPLACEMENT] | Catalog replacement retaining object identity and placement on the owning storey |
+| [TAG:SERVICE_SELECTION] | Plan and ceiling plan picking for native and projected services, with priority over overlapping room fills and stamps |
+| [TAG:OPENING_EXACT_SIZE] | Modal width/height or diameter for placed openings via `UpdateArchitectPolygon` |
 | [TAG:ZONE_LOGIC] | Zone mutations, area updates, and schedules |
 | [TAG:WALL_DRAFT] | Wall drafting and chained wall placement |
 | [TAG:WALL_ENDPOINT_ANGLE] | Straight-wall endpoint angle constraint and compact unlock control |
