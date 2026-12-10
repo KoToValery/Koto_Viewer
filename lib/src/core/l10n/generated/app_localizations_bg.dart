@@ -12434,6 +12434,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDecorativeDeleteOpening => 'Изтрий отвора';
 
   @override
+  String get architectDecorativeOverwrite => 'Презапиши';
+
+  @override
+  String get architectDecorativeSaveNewProfile => 'Запази като нов профил';
+
+  @override
   String get architectDecorativeSaveLibrary => 'Запази в библиотека';
 
   @override

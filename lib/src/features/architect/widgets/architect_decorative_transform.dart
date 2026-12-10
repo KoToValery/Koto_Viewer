@@ -8,13 +8,15 @@ import '../services/architect_projection_editing.dart';
 import 'architect_dialog.dart';
 import 'architect_numeric_keypad.dart';
 
-/// Edits the finished solid in its own facade plane.
+/// Edits the finished solid in the supplied drawing plane.
 Future<void> transformArchitectDecorative(
   BuildContext context,
   ArchitectCommandController controller,
   String id, {
   required bool rotate,
+  Offset? viewRight,
 }) async {
+  final document = controller.project;
   final l = context.l10n;
   final double? degrees;
   final bool? verticalAxis;
@@ -61,16 +63,18 @@ Future<void> transformArchitectDecorative(
     );
     if (verticalAxis == null) return;
   }
-  if (!context.mounted) return;
+  if (!context.mounted || !identical(document, controller.project)) return;
   final ref = ArchitectProjectionEditing.find(controller.project, id);
   if (ref == null || !ref.isDecorative) return;
   final element = ref.storey.decorativeElements.firstWhere((e) => e.id == id);
   controller.execute(
     UpdateArchitectDecorativeElement(
       storeyId: ref.storey.id,
-      element: degrees != null
-          ? element.rotatedOnFront(degrees * math.pi / 180)
-          : element.mirroredOnFront(verticalAxis: verticalAxis!),
+      element: element.transformedInView(
+        viewRight ?? element.tangent,
+        radians: degrees == null ? null : degrees * math.pi / 180,
+        verticalMirror: verticalAxis,
+      ),
     ),
   );
 }

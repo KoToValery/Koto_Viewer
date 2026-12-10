@@ -1,5 +1,6 @@
 // === SECTION: 3D DECORATIVE DETAIL STUDIO SCREEN ===
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -16,6 +17,7 @@ import '../services/architect_polygon_displacement.dart';
 import '../services/architect_chamfer_fillet.dart';
 import '../widgets/architect_chamfer_fillet_dialog.dart';
 import '../widgets/architect_decorative_bar.dart';
+import '../widgets/architect_dialog.dart';
 import '../widgets/architect_numeric_keypad.dart';
 import '../widgets/architect_transform_point_input.dart';
 import '../widgets/architect_wall_drafting_panel.dart';
@@ -26,8 +28,6 @@ enum _ContourAction {
   move,
   pull,
   extend,
-  chamfer,
-  fillet,
   removePoint,
   deleteOpening,
 }
@@ -37,6 +37,7 @@ class DecorativeEditorScreen extends StatefulWidget {
   final ArchitectUnit unit;
   final int decimals;
   final bool startsInSection;
+  final bool editingPlacedElement;
   final double handleLength;
 
   const DecorativeEditorScreen({
@@ -45,6 +46,7 @@ class DecorativeEditorScreen extends StatefulWidget {
     this.unit = ArchitectUnit.centimeters,
     this.decimals = 1,
     this.startsInSection = false,
+    this.editingPlacedElement = false,
     this.handleLength = ArchitectOffsetGrip.defaultLength,
   });
 
@@ -62,7 +64,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   Offset? _openingAim;
   bool _openingInvalid = false;
   final _contourEditor = ArchitectPolygonEditor();
-  ArchitectPolygonEdgeMode _contourEdgeMode = ArchitectPolygonEdgeMode.move;
+  ArchitectPolygonEdgeMode _contourEdgeMode = ArchitectPolygonEdgeMode.pull;
   ({bool front, int ring, int? index, bool edge})? _selectedHandle;
   ({bool front, int ring, List<Offset> points})? _edgePreview;
   bool? _dragFront;
@@ -135,25 +137,85 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     }
   }
 
-  Future<void> _saveToLibrary() async {
-    final l = context.l10n;
-    final updated = _element.copyWith(
-      id: _element.id.startsWith('preset_')
-          ? 'custom_${DateTime.now().millisecondsSinceEpoch}'
-          : _element.id,
-      name: _nameController.text.trim(),
-    );
-    await ArchitectDecorativeLibraryService.instance.saveTemplate(updated);
-    if (!mounted) return;
-    setState(() => _element = updated);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(l.architectDecorativeSavedMsg)));
+  Future<bool?> _chooseSave({required bool canOverwrite}) => showDialog<bool>(
+    context: context,
+    builder: (ctx) => architectAlertDialog(
+      title: Text(ctx.l10n.save),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canOverwrite)
+            ListTile(
+              key: const ValueKey('decorative-save-overwrite'),
+              title: Text(ctx.l10n.architectDecorativeOverwrite),
+              onTap: () => Navigator.pop(ctx, false),
+            ),
+          ListTile(
+            key: const ValueKey('decorative-save-new'),
+            title: Text(ctx.l10n.architectDecorativeSaveNewProfile),
+            onTap: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
+      ],
+    ),
+  );
+
+  String? _savedTemplateId;
+  bool _saving = false;
+
+  Future<ArchitectDecorativeElement?> _saveToLibrary({bool? asNew}) async {
+    if (_saving) return null;
+    _saving = true;
+    try {
+      final library = ArchitectDecorativeLibraryService.instance;
+      await library.init();
+      if (!mounted) return null;
+      final template = library.customTemplates.where((item) =>
+        item.id == (_savedTemplateId ?? _element.id) ||
+        (_savedTemplateId == null && item.id == _element.presetId),
+      ).firstOrNull;
+      final create = asNew ?? await _chooseSave(canOverwrite: template != null);
+      if (!mounted || create == null || (!create && template == null)) {
+        return null;
+      }
+      final saved = await library.saveTemplate(
+        _element.copyWith(
+          id: template?.id ?? _element.id,
+          name: _nameController.text.trim(),
+          isPreset: false,
+        ),
+        asNew: create,
+      );
+      if (!mounted) return null;
+      setState(() => _savedTemplateId = saved.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.architectDecorativeSavedMsg)),
+      );
+      return saved;
+    } finally {
+      _saving = false;
+    }
   }
 
-  void _applyAndClose() {
-    final updated = _element.copyWith(name: _nameController.text.trim());
-    Navigator.pop(context, updated);
+  Future<void> _applyAndClose() async {
+    if (_saving) return;
+    final asNew = await _chooseSave(canOverwrite: true);
+    if (!mounted || asNew == null) return;
+    if (asNew) {
+      await _saveToLibrary(asNew: true);
+      return;
+    }
+    final saved = widget.editingPlacedElement
+        ? null
+        : await _saveToLibrary(asNew: false);
+    if (!mounted) return;
+    Navigator.pop(
+      context,
+      saved ?? _element.copyWith(name: _nameController.text.trim()),
+    );
   }
 
   void _cancelOpening() {
@@ -182,11 +244,11 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       context,
       title: l.architectPolygonExactOffset,
       unitLabel: unit.symbol,
-      initialText: unit.toUnit(drag.distance).toStringAsFixed(widget.decimals),
+      initialText: unit.toUnit(drag.distance.abs()).toStringAsFixed(widget.decimals),
       decimals: widget.decimals,
-      allowNegative: true,
+      min: 0,
       validate: (value) {
-        final points = drag.atDistance(unit.fromUnit(value));
+        final points = drag.atDistance(unit.fromUnit(value) * drag.distance.sign);
         return points != null && fits(points)
             ? null
             : ring == 0
@@ -199,7 +261,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     setState(() {
       _edgePreview = null;
       if (value == null) return;
-      final next = drag.atDistance(unit.fromUnit(value));
+      final next = drag.atDistance(unit.fromUnit(value) * drag.distance.sign);
       if (next == null || !fits(next)) return;
       apply(next);
       if (next.length != drag.polygon.length) {
@@ -224,6 +286,12 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
         (points[i] - points[(i + 1) % points.length]).distance,
     ].reduce(math.min);
     final unit = widget.unit;
+    List<Offset> candidate(double value, bool all) {
+      final index = all ? null : vertex;
+      return fillet
+          ? ArchitectChamferFillet.polygonFillet(points, vertexIndex: index, radius: value)
+          : ArchitectChamferFillet.polygonChamfer(points, vertexIndex: index, distance: value);
+    }
     final options = await showArchitectChamferFilletDialog(
       context,
       unitToMeters: unit.scaleToMeters,
@@ -232,21 +300,14 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       initialValue: shortest * .12,
       decimals: math.max(widget.decimals, architectNumericDecimals(unit)),
       canApplyToAll: vertex != null,
+      accepts: (value, all) {
+        final next = candidate(value, all);
+        return !listEquals(next, points) && valid(next);
+      },
     );
     if (!mounted || options == null) return;
-    final index = options.applyToAll ? null : vertex;
-    final next = fillet
-        ? ArchitectChamferFillet.polygonFillet(
-            points,
-            vertexIndex: index,
-            radius: options.value,
-          )
-        : ArchitectChamferFillet.polygonChamfer(
-            points,
-            vertexIndex: index,
-            distance: options.value,
-          );
-    if (identical(next, points) || !valid(next)) {
+    final next = candidate(options.value, options.applyToAll);
+    if (listEquals(next, points) || !valid(next)) {
       _showContourError(context.l10n.architectChamferFilletInvalid);
       return;
     }
@@ -340,14 +401,16 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: ChoiceChip(
-                            selected: _element.id == preset.id,
+                            selected: (_savedTemplateId ?? _element.id) == preset.id,
                             label: Text(preset.localizedPresetName(l)),
                             onSelected: (_) {
                               setState(() {
+                                _savedTemplateId = preset.id;
                                 _element = _element.copyWith(
                                   presetId: preset.presetId,
                                   frontRotation: preset.frontRotation,
                                   frontMirrored: preset.frontMirrored,
+                                  projectionTransform: preset.projectionTransform,
                                   clearPresetId: preset.presetId == null,
                                   frontPolygon: preset.frontPolygon,
                                   frontHoles: preset.frontHoles,
@@ -919,8 +982,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
               bottom: 8,
               child: Center(
                 child: Card(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: opening == null
                         ? [
                             PopupMenuButton<_OpeningShape>(
@@ -981,25 +1045,27 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                                   });
                                 },
                               ),
+                            for (final (fillet, icon, label) in [
+                              (false, AppIconId.chamfer, l.architectChamfer),
+                              (true, AppIconId.fillet, l.architectFillet),
+                            ])
+                              IconButton(
+                                key: ValueKey(fillet ? 'studio-fillet' : 'studio-chamfer'),
+                                tooltip: label,
+                                icon: AppIcon(icon),
+                                onPressed: () => _finishCorners(
+                                  points: contour,
+                                  vertex: edge ? null : index,
+                                  fillet: fillet,
+                                  valid: (points) => fits(ring, points),
+                                  apply: (points) => _element = withRing(ring, points),
+                                ),
+                              ),
                             PopupMenuButton<_ContourAction>(
                               key: const ValueKey('studio-contour-actions'),
                               tooltip: l.architectApartmentEditContour,
                               icon: const Icon(Icons.more_horiz),
                               itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: _ContourAction.chamfer,
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.chamfer,
-                                    child: Text(l.architectChamfer),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: _ContourAction.fillet,
-                                  child: AppMenuLabel(
-                                    icon: AppIconId.fillet,
-                                    child: Text(l.architectFillet),
-                                  ),
-                                ),
                                 if (edge) ...[
                                   CheckedPopupMenuItem(
                                     value: _ContourAction.move,
@@ -1042,16 +1108,6 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                               ],
                               onSelected: (action) {
                                 switch (action) {
-                                  case _ContourAction.chamfer:
-                                  case _ContourAction.fillet:
-                                    _finishCorners(
-                                      points: contour,
-                                      vertex: edge ? null : index,
-                                      fillet: action == _ContourAction.fillet,
-                                      valid: (points) => fits(ring, points),
-                                      apply: (points) =>
-                                          _element = withRing(ring, points),
-                                    );
                                   case _ContourAction.removePoint:
                                     final next =
                                         BimPolygonGeometry.removeVertex(

@@ -22596,6 +22596,18 @@ abstract class AppLocalizations {
   /// **'Delete opening'**
   String get architectDecorativeDeleteOpening;
 
+  /// No description provided for @architectDecorativeOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite'**
+  String get architectDecorativeOverwrite;
+
+  /// No description provided for @architectDecorativeSaveNewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as new profile'**
+  String get architectDecorativeSaveNewProfile;
+
   /// No description provided for @architectDecorativeSaveLibrary.
   ///
   /// In en, this message translates to:

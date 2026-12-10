@@ -6626,6 +6626,8 @@
   "architectDecorativeAddHole": "Cut opening",
   "architectDecorativeClearHoles": "Clear openings",
   "architectDecorativeDeleteOpening": "Delete opening",
+  "architectDecorativeOverwrite": "Overwrite",
+  "architectDecorativeSaveNewProfile": "Save as new profile",
   "architectDecorativeSaveLibrary": "Save to library",
   "architectDecorativeSavedMsg": "3D decorative element saved to library.",
   "architectDecorativeTemplates": "Presets",

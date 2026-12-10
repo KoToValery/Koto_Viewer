@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/architect_decorative_element.dart';
+import 'architect_element_id.dart';
 
 // === SECTION: SERVICE INITIALIZATION & PERSISTENCE ===
 
@@ -78,12 +79,13 @@ class ArchitectDecorativeLibraryService extends ChangeNotifier {
       List.unmodifiable(_customElements);
 
   Future<ArchitectDecorativeElement> saveTemplate(
-    ArchitectDecorativeElement element,
-  ) async {
+    ArchitectDecorativeElement element, {
+    bool asNew = false,
+  }) async {
     await init();
     final saved = element.copyWith(
-      id: element.isPreset || element.id.startsWith('preset_')
-          ? 'custom_decor_${DateTime.now().microsecondsSinceEpoch}'
+      id: asNew || element.isPreset || element.id.startsWith('preset_')
+          ? ArchitectElementId.next('custom_decor')
           : element.id,
       isPreset: false,
     );

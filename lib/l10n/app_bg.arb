@@ -4261,6 +4261,8 @@
   "architectDecorativeAddHole": "Изрежи отвор",
   "architectDecorativeClearHoles": "Изчисти отвори",
   "architectDecorativeDeleteOpening": "Изтрий отвора",
+  "architectDecorativeOverwrite": "Презапиши",
+  "architectDecorativeSaveNewProfile": "Запази като нов профил",
   "architectDecorativeSaveLibrary": "Запази в библиотека",
   "architectDecorativeSavedMsg": "3D декоративният елемент е запазен в библиотеката.",
   "architectDecorativeTemplates": "Шаблони",

@@ -15,9 +15,10 @@ The workspace passes `hitDrawingOverlay` and `onPickDrawingOverlay` so
 2D levels and masks receive taps, holds and secondary clicks before BIM picking.
 The workspace owns selection, handles and menu commands for these annotations.
 
-The decorative quick bar and context menu use `transformArchitectDecorative`,
-also available from the 3D viewport. The command transforms the finished mesh
-in its local front plane and updates the model through the shared edit history.
+The decorative quick bar and context menu pass the section or elevation's right
+axis to `transformArchitectDecorative`. The command composes a mesh transform
+around the solid's centre through the shared edit history. The 3D viewport
+uses the local front plane when it calls the same command without a view axis.
 
 ---
 

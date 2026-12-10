@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
@@ -15,6 +16,7 @@ import 'package:kotoview/src/features/architect/services/architect_building_elev
 import 'package:kotoview/src/features/architect/services/architect_building_section.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_decorative_geometry.dart';
+import 'package:kotoview/src/features/architect/services/architect_decorative_library_service.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_projection_editing.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
@@ -28,6 +30,56 @@ import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_workspace_views_test.dart' as views;
 
 void main() {
+  test('Library overwrite and save as new persist distinct profiles', () async {
+    SharedPreferences.setMockInitialValues({});
+    final library = ArchitectDecorativeLibraryService.forTesting();
+    addTearDown(library.dispose);
+    final source = ArchitectDecorativeElement.standardCatalog().first;
+    final profile = await library.saveTemplate(source.copyWith(name: 'One'));
+    final copy = await library.saveTemplate(
+      profile.copyWith(name: 'Two'),
+      asNew: true,
+    );
+    final overwritten = await library.saveTemplate(profile.copyWith(name: 'Edited'));
+    expect(copy.id, isNot(profile.id));
+    expect(overwritten.id, profile.id);
+    final reopened = ArchitectDecorativeLibraryService.forTesting();
+    addTearDown(reopened.dispose);
+    await reopened.init();
+    expect(
+      {for (final item in reopened.customTemplates) item.id: item.name},
+      {profile.id: 'Edited', copy.id: 'Two'},
+    );
+  });
+
+  test('Section transforms use its right axis and keep the solid pivot', () {
+    final element = ArchitectDecorativeElement.standardCatalog().first.copyWith(
+      tangent: const Offset(1, 0),
+      normal: const Offset(0, 1),
+    );
+    final source = ArchitectDecorativeGeometry.buildLocalMesh(element);
+    final all = source.expand((t) => [t.v0, t.v1, t.v2]).toList();
+    final ys = all.map((v) => v.y);
+    final zs = all.map((v) => v.z);
+    final cy = (ys.reduce(math.min) + ys.reduce(math.max)) / 2;
+    final cz = (zs.reduce(math.min) + zs.reduce(math.max)) / 2;
+    const right = Offset(0, 1);
+    final rotated = element.transformedInView(right, radians: math.pi / 2);
+    final restored = ArchitectDecorativeElement.fromJson(rotated.toJson());
+    final rotatedMesh = ArchitectDecorativeGeometry.buildLocalMesh(restored);
+    final mirrored = element.transformedInView(right, verticalMirror: true);
+    final mirrorMesh = ArchitectDecorativeGeometry.buildLocalMesh(mirrored);
+    for (var i = 0; i < source.length; i++) {
+      final p = source[i].v0, r = rotatedMesh[i].v0, m = mirrorMesh[i].v0;
+      expect(r.x, closeTo(p.x, 1e-8));
+      expect(r.y, closeTo(cy - (p.z - cz), 1e-8));
+      expect(r.z, closeTo(cz + (p.y - cy), 1e-8));
+      expect(m.x, closeTo(p.x, 1e-8));
+      expect(m.y, closeTo(2 * cy - p.y, 1e-8));
+      expect(m.z, closeTo(p.z, 1e-8));
+    }
+  });
+
   ArchitectProject sampleProject() {
     final wall = ArchitectWall(
       id: 'wall_1',
@@ -298,8 +350,8 @@ void main() {
         );
         await projection.settleProjection(tester);
         expect(
-          model.project.activeStorey.decorativeElements.single.frontRotation,
-          closeTo(math.pi / 2, 1e-8),
+          model.project.activeStorey.decorativeElements.single.projectionTransform,
+          hasLength(9),
         );
         await tester.tap(find.byKey(const ValueKey('projection-decor-mirror')));
         await tester.pumpAndSettle();
@@ -307,10 +359,8 @@ void main() {
           find.byKey(const ValueKey('decorative-mirror-vertical')),
         );
         await projection.settleProjection(tester);
-        expect(
-          model.project.activeStorey.decorativeElements.single.frontMirrored,
-          isTrue,
-        );
+        final basis = model.project.activeStorey.decorativeElements.single.projectionBasis;
+        expect(basis[0].cross(basis[1]).dot(basis[2]), closeTo(-1, 1e-8));
         model.undo();
         model.undo();
         await projection.settleProjection(tester);
@@ -425,7 +475,10 @@ void main() {
                       context,
                       MaterialPageRoute(
                         builder: (_) =>
-                            DecorativeEditorScreen(initialElement: initial),
+                            DecorativeEditorScreen(
+                              initialElement: initial,
+                              editingPlacedElement: true,
+                            ),
                       ),
                     );
                   },
@@ -455,6 +508,9 @@ void main() {
           Offset(-.5 * scale, 0),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('bim-number-key-5')));
+        await tester.tap(find.byKey(const ValueKey('bim-number-key-0')));
+        await tester.pump();
         await tester.tap(
           find.byKey(const ValueKey('bim-numeric-dialog-apply')),
         );
@@ -483,9 +539,19 @@ void main() {
         }
         await tester.tap(find.byKey(const ValueKey('studio-opening-finish')));
         await tester.pumpAndSettle();
-        await tester.tap(actions);
+        await tester.tap(find.byKey(const ValueKey('studio-chamfer')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Chamfer'));
+        final applyCorner = find.byKey(const ValueKey('wall-end'));
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(find.byKey(const ValueKey('wall-key-9')));
+          await tester.pump();
+        }
+        await tester.tap(applyCorner);
+        await tester.pumpAndSettle();
+        expect(applyCorner, findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('studio-chamfer')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('wall-end')));
         await tester.pumpAndSettle();
@@ -538,19 +604,28 @@ void main() {
 
         await tester.tapAt(screen(Offset.zero));
         await tester.pumpAndSettle();
-        await tester.tap(actions);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Fillet'));
+        await tester.tap(find.byKey(const ValueKey('studio-fillet')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('wall-end')));
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('decorative-studio-apply')));
         await tester.pumpAndSettle();
+        final library = ArchitectDecorativeLibraryService.instance;
+        final before = library.customTemplates.length;
+        await tester.tap(find.byKey(const ValueKey('decorative-save-new')));
+        await tester.pumpAndSettle();
+        expect(library.customTemplates, hasLength(before + 1));
+        expect(library.customTemplates.last.id, isNot(initial.id));
+        await tester.tap(find.byKey(const ValueKey('decorative-studio-apply')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('decorative-save-overwrite')));
+        await tester.pumpAndSettle();
+        expect(result!.id, initial.id);
         expect(result!.frontBounds.left, closeTo(0, 1e-8));
         expect(result!.frontBounds.right, closeTo(1.5, .01));
         expect(result!.frontPolygon.length, greaterThan(4));
-        expect(result!.frontHoles.single, hasLength(8));
+        expect(result!.frontHoles.single, hasLength(10));
         expect(
           result!.frontHoles.single.map((p) => p.dy).reduce(math.min),
           greaterThan(.35),

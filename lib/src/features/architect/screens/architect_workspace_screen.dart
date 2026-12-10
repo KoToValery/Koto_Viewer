@@ -25932,6 +25932,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           startsInSection: storeyId != null &&
               !_is3DView &&
               _commands.view == ArchitectWorkspaceView.section,
+          editingPlacedElement: storeyId != null,
           handleLength: _handleOffsetLength,
         ),
       ),

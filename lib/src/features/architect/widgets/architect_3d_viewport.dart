@@ -1091,10 +1091,9 @@ class _Architect3dViewportState extends State<Architect3dViewport> {
                           icon: BimEditActions.contextIcon(
                             BimEditAction.properties,
                           ),
-                          label: BimEditActions.contextLabel(
-                            BimEditAction.properties,
-                            l10n,
-                          ),
+                          label: canDeleteDecorative
+                              ? l10n.commandIconEdit
+                              : BimEditActions.contextLabel(BimEditAction.properties, l10n),
                           color: const Color(0xFFB388FF),
                         ),
                       if (_isTerrainSelected && _hasSpotZActions)

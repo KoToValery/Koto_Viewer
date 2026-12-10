@@ -9,6 +9,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../cad_3d/models/mesh_3d.dart';
 import 'architect_slab_assembly.dart';
 
 // === SECTION: ENUMS & MATERIAL DEFINITIONS ===
@@ -86,6 +87,9 @@ class ArchitectDecorativeElement {
   final double frontRotation;
   final bool frontMirrored;
 
+  /// Consecutive local basis vectors for rotations and mirrors in a drawing.
+  final List<double> projectionTransform;
+
   /// Front silhouette in `(u, z)` coordinates (metres, `u >= 0, z >= 0`).
   final List<Offset> frontPolygon;
   final List<List<Offset>> frontHoles;
@@ -123,6 +127,7 @@ class ArchitectDecorativeElement {
     this.normalOffset = 0.0,
     this.frontRotation = 0,
     this.frontMirrored = false,
+    this.projectionTransform = const [],
     required this.frontPolygon,
     this.frontHoles = const [],
     required this.sidePolygon,
@@ -405,7 +410,44 @@ class ArchitectDecorativeElement {
   }
 
   /// Rotates the completed solid around its local depth axis.
-  bool get hasFrontTransform => frontRotation != 0 || frontMirrored;
+  bool get hasFrontTransform =>
+      frontRotation != 0 || frontMirrored || projectionTransform.isNotEmpty;
+
+  List<Vector3> get projectionBasis => projectionTransform.isEmpty
+      ? const [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
+      : [
+          for (var i = 0; i < 9; i += 3)
+            Vector3(projectionTransform[i], projectionTransform[i + 1],
+                projectionTransform[i + 2]),
+        ];
+
+  /// Composes a rotation or reflection in the section/elevation screen plane.
+  ArchitectDecorativeElement transformedInView(
+    Offset right, {
+    double? radians,
+    bool? verticalMirror,
+  }) {
+    final t = tangent.distance > 1e-6 ? tangent / tangent.distance : const Offset(1, 0);
+    final n = normal.distance > 1e-6 ? normal / normal.distance : Offset(-t.dy, t.dx);
+    final x = Vector3(t.dx * right.dx + t.dy * right.dy,
+        n.dx * right.dx + n.dy * right.dy, 0).normalized();
+    if (x.lengthSquared == 0) return this;
+    const z = Vector3(0, 0, 1);
+    Vector3 transform(Vector3 v) {
+      if (radians == null) {
+        final axis = verticalMirror == true ? x : z;
+        return v - axis * (2 * v.dot(axis));
+      }
+      final h = v.dot(x), height = v.z;
+      final c = math.cos(radians), s = math.sin(radians);
+      return v + x * (h * (c - 1) - height * s) +
+          z * (h * s + height * (c - 1));
+    }
+
+    return copyWith(projectionTransform: List.unmodifiable([
+      for (final v in projectionBasis.map(transform)) ...[v.x, v.y, v.z],
+    ]));
+  }
 
   ArchitectDecorativeElement rotatedOnFront(double angleRad) =>
       copyWith(frontRotation: (frontRotation + angleRad) % (2 * math.pi));
@@ -457,6 +499,7 @@ class ArchitectDecorativeElement {
     double? normalOffset,
     double? frontRotation,
     bool? frontMirrored,
+    List<double>? projectionTransform,
     List<Offset>? frontPolygon,
     List<List<Offset>>? frontHoles,
     List<Offset>? sidePolygon,
@@ -484,6 +527,7 @@ class ArchitectDecorativeElement {
     normalOffset: normalOffset ?? this.normalOffset,
     frontRotation: frontRotation ?? this.frontRotation,
     frontMirrored: frontMirrored ?? this.frontMirrored,
+    projectionTransform: projectionTransform ?? this.projectionTransform,
     frontPolygon: frontPolygon ?? this.frontPolygon,
     frontHoles: frontHoles ?? this.frontHoles,
     sidePolygon: sidePolygon ?? this.sidePolygon,
@@ -511,6 +555,7 @@ class ArchitectDecorativeElement {
     if (normalOffset != 0.0) 'normalOffset': normalOffset,
     if (frontRotation != 0) 'frontRotation': frontRotation,
     if (frontMirrored) 'frontMirrored': true,
+    if (projectionTransform.isNotEmpty) 'projectionTransform': projectionTransform,
     'frontPolygon': [
       for (final p in frontPolygon) {'x': p.dx, 'y': p.dy},
     ],
@@ -541,6 +586,7 @@ class ArchitectDecorativeElement {
   };
 
   factory ArchitectDecorativeElement.fromJson(Map<String, dynamic> json) {
+    final transform = json['projectionTransform'];
     Offset readPt(Object? raw, [Offset fallback = Offset.zero]) {
       if (raw is Map) {
         return Offset(
@@ -591,6 +637,10 @@ class ArchitectDecorativeElement {
       normalOffset: (json['normalOffset'] as num?)?.toDouble() ?? 0.0,
       frontRotation: (json['frontRotation'] as num?)?.toDouble() ?? 0,
       frontMirrored: json['frontMirrored'] == true,
+      projectionTransform: transform is List && transform.length == 9 &&
+              transform.every((v) => v is num && v.isFinite)
+          ? List<double>.unmodifiable(transform.map((v) => (v as num).toDouble()))
+          : const [],
       frontPolygon: readPoly(json['frontPolygon']),
       frontHoles: readHoles(json['frontHoles']),
       sidePolygon: readPoly(json['sidePolygon']),

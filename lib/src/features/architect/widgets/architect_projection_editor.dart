@@ -378,6 +378,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 unit: document.units,
                 decimals: document.distanceDecimals,
                 startsInSection: !widget.elevation,
+                editingPlacedElement: true,
                 handleLength: widget.handleLength,
               ),
             ),
@@ -745,7 +746,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
           value: 'properties',
           child: AppMenuLabel(
             icon: AppIconId.properties,
-            child: Text(l.architectProperties),
+            child: Text(ref?.isDecorative == true ? l.commandIconEdit : l.architectProperties),
           ),
         ),
         PopupMenuItem(
@@ -811,6 +812,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
       case 'mirror':
         await transformArchitectDecorative(
           context, widget.controller, hit, rotate: action == 'rotate',
+          viewRight: widget.right,
         );
       case 'duplicate':
         if (ref != null) await _duplicateDecorative(ref);
@@ -1165,7 +1167,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                             key: const ValueKey('projection-properties'),
                             onPressed: properties,
                             icon: const AppIcon(AppIconId.properties, size: 18),
-                            label: Text(l.architectProperties),
+                            label: Text(ref.isDecorative ? l.commandIconEdit : l.architectProperties),
                           ),
                           IconButton(
                             key: const ValueKey('projection-move-z'),
@@ -1245,6 +1247,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                               tooltip: l.architectRadialRotate,
                               onPressed: () => transformArchitectDecorative(
                                 context, widget.controller, ref.id, rotate: true,
+                                viewRight: widget.right,
                               ),
                               icon: const AppIcon(AppIconId.rotate),
                             ),
@@ -1253,6 +1256,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                               tooltip: l.architectMirrorMove,
                               onPressed: () => transformArchitectDecorative(
                                 context, widget.controller, ref.id, rotate: false,
+                                viewRight: widget.right,
                               ),
                               icon: const AppIcon(AppIconId.mirrorMove),
                             ),

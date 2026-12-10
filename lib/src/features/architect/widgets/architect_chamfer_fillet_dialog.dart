@@ -22,6 +22,7 @@ Future<ArchitectChamferFilletOptions?> showArchitectChamferFilletDialog(
   int decimals = 2,
   bool canApplyToAll = false,
   bool wallAxes = false,
+  bool Function(double value, bool applyToAll)? accepts,
 }) async {
   var value = initialValue;
   var all = false;
@@ -30,6 +31,7 @@ Future<ArchitectChamferFilletOptions?> showArchitectChamferFilletDialog(
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, update) {
         final l = context.l10n;
+        final canApply = accepts?.call(value, all) ?? true;
         return Dialog(
           insetPadding: const EdgeInsets.all(16),
           child: ConstrainedBox(
@@ -54,15 +56,30 @@ Future<ArchitectChamferFilletOptions?> showArchitectChamferFilletDialog(
                 showContinue: false,
                 showDirection: false,
                 endLabel: l.applyAction,
-                extraControls: canApplyToAll
-                    ? CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l.architectApplyToAllCorners),
-                        value: all,
-                        onChanged: (v) => update(() => all = v ?? false),
+                extraControls: canApplyToAll || !canApply
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (canApplyToAll)
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(l.architectApplyToAllCorners),
+                              value: all,
+                              onChanged: (v) => update(() => all = v ?? false),
+                            ),
+                          if (!canApply)
+                            Text(
+                              l.architectChamferFilletInvalid,
+                              style: TextStyle(color: Theme.of(context).colorScheme.error),
+                            ),
+                        ],
                       )
                     : null,
-                onLength: (v) => value = v * unitToMeters,
+                canEnd: canApply,
+                onLength: (v) {
+                  value = v * unitToMeters;
+                  if (accepts != null) update(() {});
+                },
                 onEnd: () => Navigator.pop(
                   dialogContext,
                   ArchitectChamferFilletOptions(

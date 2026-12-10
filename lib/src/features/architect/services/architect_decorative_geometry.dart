@@ -286,34 +286,41 @@ class ArchitectDecorativeGeometry {
     }
 
     final center = _meshFrontBounds(result).center;
+    final depthCenter = _meshFrontBounds(result, plan: true).center.dy;
+    final pivot = Vector3(center.dx, depthCenter, center.dy);
+    final basis = element.projectionBasis;
+    final reflect = (basis[0].cross(basis[1]).dot(basis[2]) < 0) !=
+        element.frontMirrored;
     final c = math.cos(element.frontRotation);
     final s = math.sin(element.frontRotation);
     Vector3 map(Vector3 p) {
       final u = (p.x - center.dx) * (element.frontMirrored ? -1 : 1);
       final z = p.z - center.dy;
-      return Vector3(center.dx + u * c - z * s, p.y, center.dy + u * s + z * c);
+      return pivot + basis[0] * (u * c - z * s) +
+          basis[1] * (p.y - depthCenter) + basis[2] * (u * s + z * c);
     }
 
     return _localMeshCache[element] = List.unmodifiable([
       for (final triangle in result)
         Triangle3D(
           v0: map(triangle.v0),
-          v1: map(element.frontMirrored ? triangle.v2 : triangle.v1),
-          v2: map(element.frontMirrored ? triangle.v1 : triangle.v2),
+          v1: map(reflect ? triangle.v2 : triangle.v1),
+          v2: map(reflect ? triangle.v1 : triangle.v2),
           color: triangle.color,
         ),
     ]);
   }
 
-  static Rect _meshFrontBounds(List<Triangle3D> mesh) {
+  static Rect _meshFrontBounds(List<Triangle3D> mesh, {bool plan = false}) {
     var left = double.infinity, bottom = double.infinity;
     var right = double.negativeInfinity, top = double.negativeInfinity;
     for (final triangle in mesh) {
       for (final p in [triangle.v0, triangle.v1, triangle.v2]) {
         left = math.min(left, p.x);
         right = math.max(right, p.x);
-        bottom = math.min(bottom, p.z);
-        top = math.max(top, p.z);
+        final v = plan ? p.y : p.z;
+        bottom = math.min(bottom, v);
+        top = math.max(top, v);
       }
     }
     return Rect.fromLTRB(left, bottom, right, top);
@@ -680,7 +687,12 @@ class ArchitectDecorativeGeometry {
     final t = tLen > 1e-6 ? element.tangent / tLen : const Offset(1, 0);
     final n = nLen > 1e-6 ? element.normal / nLen : Offset(-t.dy, t.dx);
     final fb = _placedFrontBounds(element);
-    final sb = element.sideBounds;
+    final transformed = element.projectionTransform.isEmpty
+        ? const <Triangle3D>[]
+        : buildLocalMesh(element);
+    final sb = transformed.isEmpty
+        ? element.sideBounds
+        : _meshFrontBounds(transformed, plan: true);
     final u0 = fb.left, u1 = fb.right;
     final v0 = element.normalOffset + sb.left;
     final v1 = element.normalOffset + sb.right;

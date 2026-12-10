@@ -325,6 +325,7 @@ class _ArchitectDecorativeDraftingOverlayState
         presetId: preset.presetId,
         frontRotation: preset.frontRotation,
         frontMirrored: preset.frontMirrored,
+        projectionTransform: preset.projectionTransform,
         showOnPlan: preset.showOnPlan,
       ),
     );

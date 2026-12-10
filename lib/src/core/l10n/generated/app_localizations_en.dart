@@ -12393,6 +12393,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDecorativeDeleteOpening => 'Delete opening';
 
   @override
+  String get architectDecorativeOverwrite => 'Overwrite';
+
+  @override
+  String get architectDecorativeSaveNewProfile => 'Save as new profile';
+
+  @override
   String get architectDecorativeSaveLibrary => 'Save to library';
 
   @override
