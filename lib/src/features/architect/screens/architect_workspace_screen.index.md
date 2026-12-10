@@ -110,7 +110,7 @@ title. The plan-marker painter uses the same marker beside both arrows.
 | [TAG:OBJECT_PLACEMENT] | Furniture precision hold and service tap/hold preview with the shared Apply/Cancel overlay |
 | [TAG:OBJECT_REPLACEMENT] | Catalog replacement retaining object identity and placement on the owning storey |
 | [TAG:SERVICE_SELECTION] | Plan and ceiling plan picking for native and projected services, with priority over overlapping room fills and stamps |
-| [TAG:OPENING_EXACT_SIZE] | Modal width/height or diameter for placed openings via `UpdateArchitectPolygon` |
+| [TAG:OPENING_EXACT_SIZE] | Shared modal width/height or diameter for placement and editing. Selected free openings use the wall clearance overlay for editable, nonzero gaps. |
 | [TAG:ZONE_LOGIC] | Zone mutations, area updates, and schedules |
 | [TAG:WALL_DRAFT] | Wall drafting and chained wall placement |
 | [TAG:WALL_ENDPOINT_ANGLE] | Straight-wall endpoint angle constraint and compact unlock control |
@@ -145,7 +145,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Interaction archetype | Reference examples to inspect | What to trace |
 | --- | --- | --- |
 | Drafting and placement with live preview | Wall chain: [TAG:TOUCH_DOWN], [TAG:TOUCH_MOVE], [TAG:TOUCH_UP], [TAG:WALL_DRAFT], [TAG:CANVAS_2D]; _onPointerDown, _onPointerMove, _onPointerUp, _placeDraftSegment, _finishChainedWall | Tool activation/configuration, viewport input, snapping, preview, finish/cancel behavior, commit and undo/persistence |
-| Opening placement and editing | [TAG:FENEST_RADIAL], [TAG:FENESTRATION_SELECTION_UPDATES], [TAG:TOUCH_DOWN], [TAG:TOUCH_UP]; _tryPlaceDoorAt, _commitOpeningPlacement | Candidate selection, host detection, placement preview, selection actions and property UI. `_updateOpeningSettings` uses the same model command, undo and autosave for plan and 3D edits. |
+| Opening placement and editing | [TAG:OPENING_EXACT_SIZE], [TAG:FENEST_RADIAL], [TAG:FENESTRATION_SELECTION_UPDATES]; _placeOpeningWithDimensions, _showOpeningDimensions, _editFreeOpeningClearance | Free openings use exact modal placement and editing. Clearance edits move them through `MoveArchitectElement`. Hosted doors and windows use their own placement preview and `_updateOpeningSettings`. |
 | Selected-element context actions | [TAG:SELECTION_BAR], [TAG:FENEST_RADIAL], [TAG:GRID_AXIS]; _handleSelectionTap, _buildSelectionBar | Selection hit path, contextual actions, property controls, cancellation/closing, state updates |
 | Decorative profiles | _nativeProjectionEditor, _openDecorativeStudio, [TAG:VIEW_3D_SELECTION] | `ArchitectDecorativeDraftingOverlay` uses numeric point input and first/last point direction guides, then hands off the element ID to `ArchitectProjectionEditor`. Projection, plan and 3D properties open the same studio and update the element on its owning storey. |
 | Drawing masks in projected views | _drawingMaskAt, _nativeProjectionEditor, _commitMaskDraft | Give visible drawing masks priority over projected solids, then pass selection, contour handles and menu actions to the regular CAD editor. The view drawing owns the mask and its undo history. |

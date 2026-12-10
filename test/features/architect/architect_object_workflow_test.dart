@@ -620,6 +620,82 @@ void main() {
     },
   );
 
+  testWidgets('Opening placement prompts once and its wall gap moves it', (
+    tester,
+  ) async {
+    const wall = ArchitectWall(
+      id: 'right',
+      startPoint: Offset(2, -2),
+      endPoint: Offset(2, 2),
+      thickness: .2,
+    );
+    final commands = editing.seeded(
+      ArchitectStorey(
+        id: 's',
+        name: '',
+        walls: [
+          wall,
+          wall.copyWith(
+            id: 'left',
+            startPoint: const Offset(-3, -2),
+            endPoint: const Offset(-3, 2),
+          ),
+          wall.copyWith(
+            id: 'far-right',
+            startPoint: const Offset(3, -2),
+            endPoint: const Offset(3, 2),
+          ),
+        ],
+      ),
+    );
+    addTearDown(commands.dispose);
+    await open(tester, commands);
+    await choose(tester, ArchitectTool.opening);
+    await workspace.wallTap(tester, Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(commands.project.activeStorey.openings, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(commands.undoCount, 0);
+
+    await workspace.wallTap(tester, Offset.zero);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.tap(find.byKey(const ValueKey('shape-save')));
+    await tester.pumpAndSettle();
+    final opening = commands.project.activeStorey.openings.single;
+    expect(commands.undoCount, 1);
+    await workspace.wallTap(tester, opening.centroid);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    final badge = find.byKey(
+      ValueKey('wall-clearance-free-opening:${opening.id}:right'),
+    );
+    expect(badge, findsOneWidget);
+    await tester.tap(badge);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bim-number-key-0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bim-numeric-dialog-apply')), findsNothing);
+    final moved = commands.project.activeStorey.openings.single;
+    expect(moved.id, opening.id);
+    final bounds = (Path()..addPolygon(moved.boundary, true)).getBounds();
+    expect(bounds.width, closeTo(1, 1e-6));
+    expect(bounds.right, closeTo(1.9, 1e-6));
+    expect(badge, findsNothing);
+    expect(
+      find.byKey(ValueKey('wall-clearance-free-opening:${opening.id}:far-right')),
+      findsNothing,
+    );
+    expect(commands.undoCount, 2);
+    commands.undo();
+    await tester.pumpAndSettle();
+    expect(commands.project.activeStorey.openings.single.boundary, opening.boundary);
+  });
+
   for (final type in [OpeningType.shaft, OpeningType.circular]) {
     testWidgets('Edit a placed ${type.name} with exact modal dimensions', (
       tester,

@@ -473,7 +473,9 @@ class ArchitectElementTool extends ChangeNotifier {
     final rect = Rect.fromPoints(p1, p2);
     final circular = openingType == OpeningType.circular;
     final minimum = circular ? .02 : .15;
-    if (rect.width < minimum || rect.height < minimum) return null;
+    if (rect.width + 1e-9 < minimum || rect.height + 1e-9 < minimum) {
+      return null;
+    }
     final now = ArchitectElementId.next('element');
     final diameter = math.min(rect.width, rect.height);
     final boundary = circular

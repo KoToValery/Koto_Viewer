@@ -27,6 +27,7 @@ import '../widgets/architect_dialog.dart';
 import '../widgets/architect_numeric_keypad.dart';
 import '../widgets/architect_north_symbol_dialog.dart';
 import '../services/architect_column_clearance.dart';
+import '../services/architect_free_opening_clearance.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import '../services/architect_selection_candidates.dart';
 import '../widgets/architect_candidate_picker.dart';
@@ -17211,7 +17212,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         (_activeTool == ArchitectTool.beam ||
 
-            _activeTool == ArchitectTool.opening ||
 
             _activeTool == ArchitectTool.stair ||
 
@@ -20891,87 +20891,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
-    // 10. In Opening tool
-
     if (_activeTool == ArchitectTool.opening) {
-
-      if (_draftStart == null) {
-        if (_selectDraftingElement(rawModel)) return;
-
-        setState(() {
-
-          final point = _snapElement(rawModel).point;
-
-          _draftStart = point;
-
-          _draftEnd = point;
-
-        });
-
-      } else {
-
-        final res = _elementTool.placeOpening(
-
-          storey: _project.activeStorey,
-
-          p1: _draftStart!,
-
-          p2: _draftEnd ?? rawModel,
-
-        );
-
-        if (res != null) {
-
-          setState(() {
-
-            _commands.commit(_project.updateActiveStorey(res.$1), applyDraftingDefaults: true,
-            );
-
-            _draftStart = null;
-
-            _wallArcEnd = null;
-
-            _draftEnd = null;
-
-          });
-
-          _saveBiMProjectIfAttached();
-
-          HapticFeedback.mediumImpact();
-
-          ScaffoldMessenger.of(context).showSnackBar(
-
-            SnackBar(
-
-              content: Text(context.l10n.architectOpeningPlaced),
-
-              duration: const Duration(seconds: 1),
-
-            ),
-
-          );
-
-        } else {
-
-          setState(() {
-
-            _draftStart = null;
-
-            _wallArcEnd = null;
-
-            _draftEnd = null;
-
-          });
-
-        }
-
+      if (!_selectDraftingElement(rawModel)) {
+        unawaited(_placeOpeningWithDimensions(_snapElement(rawModel).point));
       }
-
       return;
-
     }
-
-
 
     // 11. In Stair tool
 
@@ -23762,8 +23687,33 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         if (_newPointTargetId != null) return const SizedBox.shrink();
         final columnGaps = _commands.isPlan && _effectiveSelection.length == 1
             ? ArchitectColumnClearance.forColumn(_elementMovePreview ?? _project, _effectiveSelection.single) : const <ArchitectColumnClearance>[];
+        final clearanceProject = _elementMovePreview ?? _project;
+        final selectedOpening = _commands.isPlan &&
+                _effectiveSelection.length == 1
+            ? clearanceProject.activeStorey.openings
+                  .where((opening) => opening.id == _effectiveSelection.single)
+                  .firstOrNull
+            : null;
+        final freeOpeningGaps = {
+          if (selectedOpening != null)
+            for (final gap in ArchitectFreeOpeningClearance.forOpening(
+              clearanceProject,
+              selectedOpening,
+            ))
+              gap.key: gap,
+        };
         final clearances = [..._wallClearances, for(final gap in columnGaps)
           ArchitectWallClearance(wallId:gap.columnId,neighborId:gap.key,side:1,distance:gap.distance,start:gap.start,end:gap.end)];
+        for (final gap in freeOpeningGaps.values) {
+          clearances.add(ArchitectWallClearance(
+            wallId: gap.openingId,
+            neighborId: gap.key,
+            side: 1,
+            distance: gap.distance,
+            start: gap.start,
+            end: gap.end,
+          ));
+        }
         final openings = _draggingElementId == null
             ? _selectedOpeningClearances : const <ArchitectOpeningClearance>[];
         if ((clearances.isEmpty && openings.isEmpty) ||
@@ -23836,7 +23786,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             Positioned.fromRect(
               rect: dimensions[gap.key]!.label,
               child: IgnorePointer(ignoring: ignore, child: Tooltip(
-                message: gap.key.startsWith('column:') ? context.l10n.architectColumnClearance : gap.atStart == null ? context.l10n.architectWallClearance
+                message: freeOpeningGaps.containsKey(gap.neighborId)
+                    ? context.l10n.bimExactDistanceInputHelp
+                    : gap.key.startsWith('column:') ? context.l10n.architectColumnClearance : gap.atStart == null ? context.l10n.architectWallClearance
                     : context.l10n.architectWallEndpointClearance,
                 child: Material(
                   color: Colors.white,
@@ -23852,7 +23804,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                     onTapCancel: () => setState(() => _activeWallClearanceKey = null),
                     onTap: () {
                       setState(() => _radialMenuScreenPosition = null);
-                      _editWallClearance(gap);
+                      final openingGap = freeOpeningGaps[gap.neighborId];
+                      if (openingGap == null) {
+                        _editWallClearance(gap);
+                      } else {
+                        _editFreeOpeningClearance(openingGap);
+                      }
                     },
                     child: Center(child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -25206,6 +25163,55 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     input.dispose();
   }
 
+  Future<void> _editFreeOpeningClearance(ArchitectFreeOpeningClearance gap) async {
+    final project = _commands.documentProject;
+    final document = _modelCommands.project;
+    final storey = project.activeStorey;
+    final opening = storey.openings
+        .where((o) => o.id == gap.openingId)
+        .firstOrNull;
+    final wall = storey.walls.where((w) => w.id == gap.wallId).firstOrNull;
+    if (opening == null || wall == null) return;
+    final unit = project.units;
+    final direction = (gap.end - gap.start) / gap.distance;
+    Offset translation(double value) =>
+        direction * (gap.distance - unit.fromUnit(value));
+    try {
+      final result = await BimNumericKeypad.showInputDialog(
+        context,
+        title: context.l10n.architectEdgeDistance,
+        initialText: unit.toUnit(gap.distance)
+            .toStringAsFixed(project.distanceDecimals),
+        unitLabel: unit.symbol,
+        decimals: project.distanceDecimals,
+        min: 0,
+        validate: (value) {
+          final delta = translation(value);
+          final (a, b) = ArchitectFreeOpeningClearance.closestPoints(
+            [for (final p in opening.boundary) p + delta],
+            wall.polygonCorners,
+          );
+          return ((b - a).distance - unit.fromUnit(value)).abs() <= 1e-6
+              ? null
+              : context.l10n.architectOperationRejected;
+        },
+      );
+      if (!mounted ||
+          result == null ||
+          !identical(document, _modelCommands.project)) {
+        return;
+      }
+      final delta = translation(result);
+      if (delta.distance <= 1e-6) return;
+      _commands.execute(
+        MoveArchitectElement(storeyId: storey.id, elementId: opening.id, delta: delta),
+      );
+      _saveBiMProjectIfAttached();
+    } finally {
+      if (mounted) setState(() => _activeWallClearanceKey = null);
+    }
+  }
+
   Future<void> _editColumnClearance(ArchitectWallClearance gap) async {
     var distance = gap.distance;
     final project = _project;
@@ -26370,7 +26376,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           _polylineDraftId != null;
     }
     if (_activeTool == ArchitectTool.beam ||
-        _activeTool == ArchitectTool.opening ||
         _activeTool == ArchitectTool.stair ||
         _activeTool == ArchitectTool.cadRect ||
         _activeTool == ArchitectTool.cadCircle ||
@@ -31623,31 +31628,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ? [2.0 * local.map((p) => p.distance).reduce(math.max)]
         : [bounds.width, bounds.height];
     if (dimensions.any((v) => !v.isFinite || v <= 0)) return;
-    final next = List<double>.of(dimensions);
-    final unit = source.units;
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (context) => architectAlertDialog(
-        title: Text(context.l10n.architectChangeDimensions),
-        content: ArchitectShapeDimensionPanel(
-          values: dimensions.map(unit.toUnit).toList(),
-          labels: circular
-              ? [context.l10n.propertiesDiameter]
-              : [
-                  context.l10n.architectShapeWidth,
-                  context.l10n.architectShapeHeight,
-                ],
-          unit: unit.symbol,
-          decimals: source.distanceDecimals,
-          minimum: unit.toUnit(circular ? .02 : .15),
-          onChanged: (index, value) => next[index] = unit.fromUnit(value),
-          onSave: () => Navigator.pop(context, true),
-          onCancel: () => Navigator.pop(context),
-        ),
-      ),
+    final next = await _promptOpeningDimensions(
+      source,
+      opening.type,
+      dimensions,
+      title: context.l10n.architectChangeDimensions,
     );
     if (!mounted ||
-        accepted != true ||
+        next == null ||
         epoch != _interactionEpoch ||
         !identical(document, _modelCommands.project) ||
         listEquals(next, dimensions)) {
@@ -31671,6 +31659,39 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       ),
     );
     _saveBiMProjectIfAttached();
+  }
+
+  Future<List<double>?> _promptOpeningDimensions(
+    ArchitectProject project,
+    OpeningType type,
+    List<double> dimensions, {
+    required String title,
+  }) async {
+    final next = List<double>.of(dimensions);
+    final unit = project.units;
+    final circular = type == OpeningType.circular;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => architectAlertDialog(
+        title: Text(title),
+        content: ArchitectShapeDimensionPanel(
+          values: dimensions.map(unit.toUnit).toList(),
+          labels: circular
+              ? [context.l10n.propertiesDiameter]
+              : [
+                  context.l10n.architectShapeWidth,
+                  context.l10n.architectShapeHeight,
+                ],
+          unit: unit.symbol,
+          decimals: project.distanceDecimals,
+          minimum: unit.toUnit(circular ? .02 : .15),
+          onChanged: (index, value) => next[index] = unit.fromUnit(value),
+          onSave: () => Navigator.pop(context, true),
+          onCancel: () => Navigator.pop(context),
+        ),
+      ),
+    );
+    return accepted == true ? next : null;
   }
 
   Future<void> _showComponentDimensions(
@@ -40531,9 +40552,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   Offset? get _draftCancelAnchor {
 
-    if (_activeTool == ArchitectTool.opening && _draftStart != null && _draftEnd != null) {
-      return _draftEnd!;
-    }
 
     if (_activeTool == ArchitectTool.door ||
 
@@ -40643,8 +40661,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _activeTool.isLandscapeTool && _landscapeTool.canCommit(_activeTool.name);
 
   bool get _canConfirmDraft => _canConfirmDimension || _canConfirmRoofDraft || _canConfirmLandscapeDraft ||
-      _canConfirmContour || _canConfirmSpline || _canConfirmPolyline || _canConfirmZone ||
-      (_activeTool == ArchitectTool.opening && _draftStart != null && _draftEnd != null);
+      _canConfirmContour || _canConfirmSpline || _canConfirmPolyline || _canConfirmZone;
 
   void _commitColumnPlacement() {
     final pt = _columnPreviewPoint ?? _cursorModel;
@@ -40720,32 +40737,50 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     HapticFeedback.lightImpact();
   }
 
-  void _commitOpeningPlacement() {
-    if (_draftStart == null || _draftEnd == null) return;
-    final res = _elementTool.placeOpening(
-      storey: _project.activeStorey,
-      p1: _draftStart!,
-      p2: _draftEnd!,
+  Future<void> _placeOpeningWithDimensions(Offset anchor) async {
+    final source = _commands.documentProject;
+    final document = _modelCommands.project;
+    final epoch = _interactionEpoch;
+    final type = _elementTool.openingType;
+    final dimensions = await _promptOpeningDimensions(
+      source,
+      type,
+      switch (type) {
+        OpeningType.circular => [.20],
+        OpeningType.elevator => [1.50, 1.50],
+        _ => [.60, .60],
+      },
+      title: context.l10n.architectToolOpening,
     );
-    if (res != null) {
-      setState(() {
-        _commands.commit(
-          _project.updateActiveStorey(res.$1),
-          applyDraftingDefaults: true,
-        );
-        _draftStart = null;
-        _draftEnd = null;
-        _wallArcEnd = null;
-      });
-      _saveBiMProjectIfAttached();
-      HapticFeedback.mediumImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.architectOpeningPlaced),
-          duration: const Duration(seconds: 1),
-        ),
-      );
+    if (!mounted ||
+        dimensions == null ||
+        epoch != _interactionEpoch ||
+        _activeTool != ArchitectTool.opening ||
+        type != _elementTool.openingType ||
+        !identical(document, _modelCommands.project)) {
+      return;
     }
+    final result = _elementTool.placeOpening(
+      storey: source.activeStorey,
+      p1: anchor,
+      p2: anchor + Offset(dimensions.first, dimensions.last),
+    );
+    if (result == null) {
+      _operationError();
+      return;
+    }
+    _commands.commit(
+      source.updateActiveStorey(result.$1),
+      applyDraftingDefaults: true,
+    );
+    _saveBiMProjectIfAttached();
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.l10n.architectOpeningPlaced),
+        duration: const Duration(seconds: 1),
+      ),
+    );
   }
 
   void _commitLandscapeDraft() {
@@ -43511,10 +43546,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
-    if (_activeTool == ArchitectTool.opening && _draftStart != null && _draftEnd != null) {
-      _commitOpeningPlacement();
-      return;
-    }
 
     if (_canConfirmContour) {
 
@@ -44825,7 +44856,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _buildShapeDimensionOverlay(),
 
-      _buildOpeningDimensionOverlay(),
 
       if (_activeTool == ArchitectTool.dimension &&
 
@@ -47103,55 +47133,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       },
     ),
   );
-
-  Widget _buildOpeningDimensionOverlay() => Positioned.fill(
-    child: ValueListenableBuilder<int>(
-      valueListenable: _previewRevision,
-      builder: (_, revision, child) {
-        if (_activeTool != ArchitectTool.opening || _draftStart == null || _draftEnd == null) {
-          return const SizedBox.shrink();
-        }
-        final delta = _draftEnd! - _draftStart!;
-        final circular = _elementTool.openingType == OpeningType.circular;
-        final values = circular ? [math.max(delta.dx.abs(), delta.dy.abs())]
-            : [delta.dx.abs(), delta.dy.abs()];
-        return ArchitectExactInputOverlay(
-          anchor: _viewport.toScreen(_draftEnd!),
-          child: ArchitectShapeDimensionPanel(
-            key: ValueKey((_draftStart, _elementTool.openingType)),
-            values: [for (final v in values) _project.units.toUnit(v)],
-            labels: circular ? [context.l10n.propertiesDiameter]
-                : [context.l10n.architectShapeWidth, context.l10n.architectShapeHeight],
-            unit: _project.units.symbol,
-            decimals: _project.distanceDecimals,
-            minimum: _project.units.toUnit(circular ? 0.02 : 0.15),
-            onChanged: (index, value) {
-              final meters = _project.units.fromUnit(value);
-              final current = _draftEnd! - _draftStart!;
-              if (circular) {
-                _draftEnd = _draftStart! + Offset(
-                  (current.dx < 0 ? -meters : meters),
-                  (current.dy < 0 ? -meters : meters),
-                );
-              } else {
-                _draftEnd = _draftStart! + Offset(
-                  index == 0 ? (current.dx < 0 ? -meters : meters) : current.dx,
-                  index == 1 ? (current.dy < 0 ? -meters : meters) : current.dy,
-                );
-              }
-              _activeMagneticGuides = [];
-              _activeSnapLabel = null;
-              _repaintPreview();
-            },
-            onSave: _commitOpeningPlacement,
-            onCancel: _cancelDrafting,
-          ),
-        );
-      },
-    ),
-  );
-
-
 
   String? _localizedSnapLabel(String? label) {
     if (label == null) return null;
