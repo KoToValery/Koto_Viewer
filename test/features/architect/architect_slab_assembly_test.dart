@@ -118,6 +118,7 @@ void main() {
         onlyThis: false,
         thickness: .2,
         coreTopOffset: -.1,
+        finishedFloorOffset: .8,
       );
       expect(p.slabAssemblies, hasLength(1));
       expect(
@@ -128,6 +129,7 @@ void main() {
         .04,
       );
       expect(p.activeStorey.slabs.last.thickness, .25);
+      expect(p.activeStorey.slabs.last.finishedFloorOffset, a.upperThickness);
       p = ArchitectSlabAssemblies.assign(
         p,
         's',
@@ -148,6 +150,14 @@ void main() {
           p.activeStorey.slabs.last,
         )!.above.first.thickness,
         .04,
+      );
+      final restored = ArchitectProject.fromJson(p.toJson());
+      final floor = restored.activeStorey;
+      final surfaces = ArchitectSlabGeometry.surfaces(restored, floor, floor.slabs.first);
+      expect(surfaces.first.topAt(const Offset(2, 2)), closeTo(.8, 1e-10));
+      expect(
+        surfaces[a.above.length].topAt(const Offset(2, 2)),
+        closeTo(.8 - a.upperThickness, 1e-10),
       );
     },
   );

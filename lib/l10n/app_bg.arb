@@ -1975,7 +1975,7 @@
   "slabBelow": "Под бетона",
   "slabCore": "Бетон",
   "slabOffsetTab": "Отместване",
-  "slabCoreOffset": "Отместване от котата на етажа",
+  "slabFinishedFloorOffset": "Отместване на готовия под",
   "slabFinishedLevel": "Готов под",
   "slabBottomLevel": "Долна кота",
   "slabPreset": "Зареди състав",

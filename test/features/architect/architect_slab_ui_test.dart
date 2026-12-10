@@ -14,6 +14,7 @@ import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.d
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
 import 'package:kotoview/src/features/architect/services/architect_building_section.dart';
 import 'package:kotoview/src/features/architect/services/architect_polygon_editor.dart';
+import 'package:kotoview/src/features/architect/services/architect_slab_geometry.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_building_sections_screen.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_slab_layers_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
@@ -70,9 +71,23 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
-    'workspace opens the offset tab and moves the slab in one history entry',
+    'workspace sets finished floor to +0.80 over a 17 cm build-up and can undo',
     (tester) async {
-      final controller = ArchitectCommandController(fixture.slabProject());
+      final controller = ArchitectCommandController(fixture.slabProject(
+        plate: fixture.slab.copyWith(coreTopOffset: .8),
+        assembly: const ArchitectSlabAssembly(
+          id: 'finish',
+          usage: SlabUsage.intermediate,
+          above: [
+            ArchitectSlabLayer(
+              id: 'finish-layer',
+              material: SlabMaterial.screed,
+              role: SlabLayerRole.finish,
+              thickness: .17,
+            ),
+          ],
+        ),
+      ));
       addTearDown(controller.dispose);
       await workspace.open(tester, controller);
       await tools.choose(tester, Icons.near_me_outlined);
@@ -85,21 +100,23 @@ void main() {
       await projection.settleProjection(tester);
 
       expect(find.byType(ArchitectSlabLayersDialog), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('slab-core-offset')),
-        '-.22',
-      );
+      final offset = find.byKey(const ValueKey('slab-core-offset'));
+      expect(tester.widget<TextField>(offset).controller!.text, '0.97');
+      await tester.enterText(offset, '.8');
       await tester.tap(find.byKey(const ValueKey('slab-layers-save')));
       await projection.settleProjection(tester);
-      expect(
-        controller.project.activeStorey.slabs.single.assemblyId,
-        isNull,
-      );
-      expect(controller.project.activeStorey.slabs.single.thickness, .2);
-      expect(controller.project.activeStorey.slabs.single.coreTopOffset, -.22);
+      final floor = controller.project.activeStorey;
+      final slab = floor.slabs.single;
+      expect(slab.assemblyId, 'finish');
+      expect(slab.thickness, .2);
+      expect(slab.finishedFloorOffset, .8);
+      final surfaces = ArchitectSlabGeometry.surfaces(controller.project, floor, slab);
+      expect(surfaces.first.topAt(const Offset(2, 2)), closeTo(.8, 1e-10));
+      expect(surfaces.last.topAt(const Offset(2, 2)), closeTo(.63, 1e-10));
       controller.undo();
       await projection.settleProjection(tester);
-      expect(controller.project.activeStorey.slabs.single.coreTopOffset, 0);
+      expect(controller.project.activeStorey.slabs.single.finishedFloorOffset, isNull);
+      expect(controller.project.activeStorey.slabs.single.coreTopOffset, .8);
       await tester.tap(find.byKey(const ValueKey('architect-view-section')));
       await projection.settleProjection(tester);
       await tester.tap(

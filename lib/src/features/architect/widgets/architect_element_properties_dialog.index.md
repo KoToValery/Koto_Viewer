@@ -3,6 +3,8 @@
 The level-symbol field uses the same labelled previews as
 `ArchitectLevelSymbolBar`. The two symbols with a vertical stem are offered in
 projected drawings and remain editable when already present on a selected level.
+In floor plans the elevation field reads the current finished-floor height from
+`ArchitectPlanLevel.elevationAt` and is read-only.
 
 > **Path**: `lib/src/features/architect/widgets/architect_element_properties_dialog.dart`  
 > **Primary class**: `_ArchitectElementPropertiesDialogState` (+1 more)  

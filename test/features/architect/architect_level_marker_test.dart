@@ -18,6 +18,7 @@ import 'package:kotoview/src/features/architect/services/architect_selection.dar
 import 'package:kotoview/src/features/architect/services/architect_selection_candidates.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_level_symbol_bar.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_property_number_field.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_tool_test_helper.dart' as tool_ui;
@@ -54,7 +55,7 @@ void main() {
               slabs: [
                 ArchitectSlab(
                   id: 'slab',
-                  coreTopOffset: -.4,
+                  finishedFloorOffset: .8,
                   assemblyId: 'finish',
                   slopeDirection: 0,
                   polygon: [
@@ -89,16 +90,16 @@ void main() {
           );
       expect(
         ArchitectPlanLevel.elevationAt(project, const Offset(2, 2)),
-        closeTo(2.82, 1e-8),
+        closeTo(3.92, 1e-8),
       );
       expect(
         ArchitectPlanLevel.elevationAt(project, const Offset(7, 2)),
-        closeTo(2.72, 1e-8),
+        closeTo(3.82, 1e-8),
       );
       expect(ArchitectPlanLevel.elevationAt(project, const Offset(4, 4)), 3);
       expect(
         ArchitectPlanLevel.elevationAt(project, const Offset(4, 1)),
-        closeTo(3.3 + beam.elevationRise / 2 + beam.verticalDepth, 1e-8),
+        closeTo(3.88, 1e-8),
       );
     },
   );
@@ -114,6 +115,13 @@ void main() {
       const storey = ArchitectStorey(
         id: 's',
         name: 'Floor',
+        slabs: [
+          ArchitectSlab(
+            id: 'slab',
+            polygon: [Offset(-2, -2), Offset(.1, -2), Offset(.1, 2), Offset(-2, 2)],
+            finishedFloorOffset: -.25,
+          ),
+        ],
         elevationMarkers: [marker],
       );
       final base = _projectWith(storey);
@@ -141,6 +149,11 @@ void main() {
       );
       expect(labels(base, 'plan:s').map((t) => t.text), ['−0.25']);
       expect(labels(project, 'section:s').map((t) => t.text), ['−0.25']);
+      final movedFloor = project.updateActiveStorey(storey.copyWith(
+        slabs: [storey.slabs.single.copyWith(finishedFloorOffset: .8)],
+      ));
+      expect(labels(movedFloor, 'plan:s').map((t) => t.text), ['+0.80', '543.30']);
+      expect(labels(movedFloor, 'section:s').map((t) => t.text), ['−0.25']);
       const absoluteLabelPoint = Offset(.25, .10);
       bool hit(ArchitectProject project) =>
           ArchitectElementsPainterHelper.hitTestElevationMarker(
@@ -646,6 +659,11 @@ void main() {
           find.byKey(const ValueKey('architect-selection-properties')),
         );
         await tester.pumpAndSettle();
+        final levelField = tester.widget<ArchitectPropertyNumberField>(
+          find.byKey(const ValueKey('architect-property-elevation')),
+        );
+        expect(levelField.value, -.25);
+        expect(levelField.readOnly, isTrue);
         await tester.tap(find.text('Target quadrants').first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Filled triangle').last);

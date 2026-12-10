@@ -84,6 +84,7 @@ class ArchitectDraftingSeed {
       'thickness',
       'assemblyId',
       'coreTopOffset',
+      'finishedFloorOffset',
       'slopeDirection',
     },
     ArchitectTool.ceiling: {

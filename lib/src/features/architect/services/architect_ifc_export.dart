@@ -24,6 +24,7 @@ import 'architect_ifc_step_writer.dart';
 import 'architect_roof_junctions.dart';
 import 'architect_section_junctions.dart';
 import 'architect_service_geometry.dart';
+import 'architect_slab_assemblies.dart';
 import 'architect_slab_geometry.dart';
 import 'architect_stair_floor_contact.dart';
 import 'architect_stair_geometry.dart';
@@ -776,7 +777,7 @@ class _IfcPreparation {
       ],
       'properties': {
         'CoreThickness': slab.thickness,
-        'CoreTopOffset': slab.coreTopOffset,
+        'CoreTopOffset': ArchitectSlabAssemblies.concreteTopOffset(slab, assembly),
         'GrossArea': _area(slab.polygon),
       },
     });

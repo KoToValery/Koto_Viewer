@@ -5,6 +5,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart';
 import '../services/architect_selection.dart';
+import '../services/architect_slab_assemblies.dart';
 import 'architect_tool_catalog.dart';
 
 /// Dockable right desktop inspector showing active tool/storey state,
@@ -503,8 +504,9 @@ class ArchitectDesktopInspectorPanel extends StatelessWidget {
           (l.architectZoneAreaLabel, project.units.formatArea(slab.area)),
           (l.architectPropertyThickness, project.formatLength(slab.thickness)),
           (
-            l.architectToolLevel,
-            project.formatLevel(storey.elevation + slab.coreTopOffset),
+            l.slabFinishedLevel,
+            project.formatLevel(storey.elevation +
+                ArchitectSlabAssemblies.finishedFloorOffset(project, slab)),
           ),
         ],
       );

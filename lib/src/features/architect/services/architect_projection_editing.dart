@@ -426,7 +426,12 @@ class ArchitectProjectionEditing {
             if (e.id == id)
               e.copyWith(
                 polygon: [for (final pt in e.polygon) pt + horizontal],
-                coreTopOffset: e.coreTopOffset + dz,
+                coreTopOffset: e.finishedFloorOffset == null
+                    ? e.coreTopOffset + dz
+                    : null,
+                finishedFloorOffset: e.finishedFloorOffset == null
+                    ? null
+                    : e.finishedFloorOffset! + dz,
               )
             else
               e,

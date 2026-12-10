@@ -157,9 +157,8 @@ class ArchitectSectionJunctions {
 
   /// Resolves the effective [ArchitectSlabAssembly] for [slab] on [storey].
   /// If [slab.assemblyId] is explicitly set, returns that project assembly.
-  /// Otherwise, when the project has walls and [slab] sits at the floor datum
-  /// (`coreTopOffset.abs() < 0.35`), automatically supplies the default contextual
-  /// assembly for [storey] so sections render complete constructive junctions out of the box.
+  /// Older bare slabs near the storey datum can display contextual layers in
+  /// sections. Finished-floor anchored slabs use their actual layers in all views.
   static ArchitectSlabAssembly? resolveEffectiveSlabAssembly(
     ArchitectProject project,
     ArchitectStorey storey,
@@ -167,7 +166,7 @@ class ArchitectSectionJunctions {
     bool? hasWallsOverride,
   }) {
     final explicit = ArchitectSlabAssemblies.of(project, slab);
-    if (explicit != null) return explicit;
+    if (explicit != null || slab.finishedFloorOffset != null) return explicit;
     final hasWalls =
         hasWallsOverride ?? project.storeys.any((s) => s.walls.isNotEmpty);
     if (!hasWalls || slab.coreTopOffset.abs() >= 0.35) {
@@ -205,7 +204,9 @@ class ArchitectSectionJunctions {
         }.contains(usage)) {
       return false;
     }
-    if (slab.coreTopOffset.abs() >= 0.35) return false;
+    if ((slab.finishedFloorOffset ?? slab.coreTopOffset).abs() >= 0.35) {
+      return false;
+    }
     final hasLowerStorey = project.storeys.any(
       (s) =>
           s.id != storey.id &&

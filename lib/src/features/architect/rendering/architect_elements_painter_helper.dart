@@ -24,6 +24,7 @@ import '../models/architect_project.dart';
 import '../models/architect_grid_axis.dart';
 import '../services/component_geometry_cache.dart';
 import '../services/component_library_service.dart';
+import '../services/architect_plan_level.dart';
 import '../services/architect_slab_geometry.dart';
 import '../services/architect_service_geometry.dart';
 import 'architect_2d_painter.dart';
@@ -802,13 +803,28 @@ class ArchitectElementsPainterHelper {
     final s = paper.paperToModel(compact ? .85 : 1.5);
     final symbol = _resolvedLevelSymbol(marker, storey, scope);
     final viewRot = scope?.viewRotationRad ?? 0.0;
+    final view = scope?.view;
+    final isPlanStorey = !storey.isSite && !storey.id.startsWith('view:');
+    final isFloorPlan = ArchitectPlanLevel.isFloorPlan(storey, view);
+    // Render and measure against the model even when the drawing only paints
+    // selected elements or the slab layer is hidden.
+    final floor = isFloorPlan && marker.leaderAnchor == null
+        ? project?.storeys.where((s) => s.id == storey.id).firstOrNull
+        : null;
+    final elevation = floor == null
+        ? marker.elevation
+        : ArchitectPlanLevel.elevationAt(project!, marker.position, floor: floor);
     final formatted =
         scope?.level(
-          marker.elevation,
+          elevation,
           units: marker.units,
           decimals: marker.decimals,
         ) ??
-        marker.formattedElevation;
+        formatArchitectLevel(
+          elevation,
+          units: marker.units ?? project?.levelUnits ?? ArchitectUnit.meters,
+          decimals: marker.decimals ?? project?.levelDecimals ?? 2,
+        );
     final suffix = marker.label?.trim();
     final displayText = suffix != null && suffix.isNotEmpty
         ? '$formatted ($suffix)'
@@ -830,17 +846,15 @@ class ArchitectElementsPainterHelper {
           textDirection: TextDirection.ltr,
         )..layout();
     final tp = label(displayText, compact ? FontWeight.normal : FontWeight.bold);
-    final view = scope?.view;
-    final isPlan = !storey.isSite &&
-        !storey.id.startsWith('view:') &&
-        (view == null || view.startsWith('plan:') || view.startsWith('ceiling:'));
+    final isPlan = isFloorPlan ||
+        (isPlanStorey && view?.startsWith('ceiling:') == true);
     final datum = isPlan ? project?.absoluteLevelDatum : null;
     ArchitectTextPainter? absolutePainter;
     if (project != null && datum != null) {
       final units = marker.units ?? scope?.levelUnits ?? project.levelUnits;
       final decimals = marker.decimals ?? scope?.levelDecimals ?? project.levelDecimals;
       absolutePainter = label(
-        units.toUnit(datum + marker.elevation).toStringAsFixed(decimals.clamp(0, 4)),
+        units.toUnit(datum + elevation).toStringAsFixed(decimals.clamp(0, 4)),
         FontWeight.normal,
       );
     }

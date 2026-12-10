@@ -12,6 +12,23 @@ class ArchitectSlabAssemblies {
     ArchitectSlab slab,
   ) => project.slabAssemblies.where((a) => a.id == slab.assemblyId).firstOrNull;
 
+  static double finishedFloorOffset(
+    ArchitectProject project,
+    ArchitectSlab slab,
+  ) =>
+      slab.finishedFloorOffset ??
+      slab.coreTopOffset + (of(project, slab)?.upperThickness ?? 0);
+
+  static double concreteTopOffset(
+    ArchitectSlab slab,
+    ArchitectSlabAssembly? assembly,
+  ) {
+    final finished = slab.finishedFloorOffset;
+    return finished == null
+        ? slab.coreTopOffset
+        : finished - (assembly?.upperThickness ?? 0);
+  }
+
   /// Called at transaction boundaries: reserve durable, content-based numbers.
   static ArchitectProject resolve(ArchitectProject project) {
     final numbers = Map<String, int>.of(project.slabCompositionNumbers);
@@ -52,6 +69,7 @@ class ArchitectSlabAssemblies {
         if (!slab.thickness.isFinite ||
             slab.thickness <= 0 ||
             !slab.coreTopOffset.isFinite ||
+            slab.finishedFloorOffset?.isFinite == false ||
             (slab.slopeDirection != null && !slab.slopeDirection!.isFinite)) {
           throw ArgumentError('Invalid slab dimensions');
         }
@@ -91,6 +109,7 @@ class ArchitectSlabAssemblies {
     required bool onlyThis,
     required double thickness,
     required double coreTopOffset,
+    double? finishedFloorOffset,
     double? direction,
   }) {
     assembly.validate();
@@ -115,12 +134,23 @@ class ArchitectSlabAssemblies {
                   assemblyId: targetId,
                   thickness: thickness,
                   coreTopOffset: coreTopOffset,
+                  finishedFloorOffset: finishedFloorOffset,
                   slopeDirection: direction,
                 )
               else if (slab.assemblyId == targetId &&
-                  changed.hasSlope &&
-                  slab.slopeDirection == null)
-                slab.copyWith(slopeDirection: direction)
+                  (finishedFloorOffset != null ||
+                      (changed.hasSlope && slab.slopeDirection == null)))
+                slab.copyWith(
+                  finishedFloorOffset: finishedFloorOffset == null
+                      ? null
+                      : ArchitectSlabAssemblies.finishedFloorOffset(
+                          project, slab,
+                        ),
+                  slopeDirection:
+                      changed.hasSlope && slab.slopeDirection == null
+                          ? direction
+                          : null,
+                )
               else
                 slab,
           ],

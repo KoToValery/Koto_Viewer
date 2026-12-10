@@ -42,6 +42,7 @@ enum _SlabTab { offset, composition, details, textures }
 class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   late ArchitectSlabAssembly draft;
   late final TextEditingController thickness, offset, name;
+  late final double _originalFinishedFloorOffset;
   List<ArchitectSlabAssembly> library = [];
   late bool onlyThis;
   double? direction;
@@ -86,8 +87,12 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
     thickness = TextEditingController(
       text: architectCompositionNumber(widget.slab.thickness, unit),
     );
+    _originalFinishedFloorOffset = ArchitectSlabAssemblies.finishedFloorOffset(
+      widget.project,
+      widget.slab,
+    );
     offset = TextEditingController(
-      text: architectCompositionNumber(widget.slab.coreTopOffset, unit),
+      text: architectCompositionNumber(_originalFinishedFloorOffset, unit),
     );
     name = TextEditingController(text: draft.customName);
     _baseline = _fingerprint;
@@ -234,6 +239,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
         onlyThis: onlyThis,
         thickness: distance(thickness, widget.slab.thickness),
         coreTopOffset: widget.slab.coreTopOffset,
+        finishedFloorOffset: distance(offset, _originalFinishedFloorOffset),
         direction: direction,
       );
     }
@@ -243,9 +249,9 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
       for (final slab in current.slabs)
         slab.id == widget.slab.id
             ? slab.copyWith(
-                coreTopOffset: _offsetChanged
-                    ? distance(offset, widget.slab.coreTopOffset)
-                    : slab.coreTopOffset,
+                finishedFloorOffset: _offsetChanged
+                    ? distance(offset, _originalFinishedFloorOffset)
+                    : null,
                 surfaceTexture: _texture,
               )
             : slab,
@@ -367,24 +373,19 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final finishedFloorOffset = distance(offset, _originalFinishedFloorOffset);
     final previewSlab = widget.slab.copyWith(
-      assemblyId: draft.id,
       thickness: distance(thickness, widget.slab.thickness),
-      coreTopOffset: distance(offset, widget.slab.coreTopOffset),
+      finishedFloorOffset: finishedFloorOffset,
       slopeDirection: direction,
     );
-    final previewProject = widget.project.copyWith(
-      slabAssemblies: [
-        ...widget.project.slabAssemblies.where((a) => a.id != draft.id),
-        draft,
-      ],
-    );
     final surfaces = ArchitectSlabGeometry.surfaces(
-      _tab == _SlabTab.offset && _fingerprint == _baseline
-          ? widget.project
-          : previewProject,
+      widget.project,
       storey,
       previewSlab,
+      assemblyOverride: _tab == _SlabTab.offset && _fingerprint == _baseline
+          ? null
+          : draft,
     );
     final p = previewSlab.centroid;
     final sharedCount = widget.project.storeys
@@ -617,20 +618,20 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
                 onTap: () => openArchitectNumericKeypad(
                   context: context,
                   controller: offset,
-                  title: l.slabCoreOffset,
+                  title: l.slabFinishedFloorOffset,
                   unitLabel: unit.symbol,
                   decimals: architectNumericDecimals(unit),
                   allowNegative: true,
                   onApplied: (_) => setState(() {}),
                 ),
                 decoration: InputDecoration(
-                  labelText: l.slabCoreOffset,
+                  labelText: l.slabFinishedFloorOffset,
                   suffixText: unit.symbol,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
               Text(
-                '${l.slabFinishedLevel}: ${widget.project.formatLevel(surfaces.first.topAt(p))} · '
+                '${l.slabFinishedLevel}: ${widget.project.formatLevel(storey.elevation + finishedFloorOffset)} · '
                 '${l.slabBottomLevel}: ${widget.project.formatLevel(surfaces.last.bottomAt(p))}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -724,7 +725,7 @@ class _SlabLayersState extends State<ArchitectSlabLayersDialog> {
                 ),
               ),
               Text(
-                '${l.slabAbove}: ${widget.project.formatLength(surfaces.first.topAt(p) - storey.elevation - previewSlab.coreTopOffset)} · '
+                '${l.slabAbove}: ${widget.project.formatLength(surfaces.first.topAt(p) - surfaces[draft.above.length].topAt(p))} · '
                 '${l.slabBelow}: ${widget.project.formatLength(draft.lowerThickness)}',
               ),
               if (draft.hasSlope)

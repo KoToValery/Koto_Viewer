@@ -234,7 +234,7 @@ void main() {
           closeTo(.225, 1e-12),
         );
         expect(
-          result!.activeStorey.slabs.single.coreTopOffset,
+          result!.activeStorey.slabs.single.finishedFloorOffset,
           closeTo(.015, 1e-12),
         );
         expect(p.activeStorey.slabs.single.thickness, .2);

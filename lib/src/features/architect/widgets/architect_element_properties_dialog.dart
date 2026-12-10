@@ -22,6 +22,7 @@ import 'architect_wall_material_label.dart';
 import '../models/architect_fenestration_style.dart';
 import '../services/fenestration_library_service.dart';
 import '../models/architect_door.dart';
+import '../services/architect_plan_level.dart';
 import '../services/architect_selection.dart';
 import '../models/architect_zone.dart';
 import 'dart:async';
@@ -143,6 +144,7 @@ class _ArchitectElementPropertiesDialogState
     ),
   );
   late final Map<String, double?> fields;
+  late final bool _calculatedPlanLevel;
   late final List<Map<String, dynamic>> records;
   String reference(Map<String, dynamic> record) =>
       switch (record['referenceLine']) {
@@ -273,6 +275,18 @@ class _ArchitectElementPropertiesDialogState
       }
     }
     if (_isText) fields.remove('fontSize');
+    final storey = widget.project.activeStorey;
+    _calculatedPlanLevel = _isLevel &&
+        ArchitectPlanLevel.isFloorPlan(storey, widget.viewKey) &&
+        records.every((record) => record['leaderAnchor'] == null);
+    if (_calculatedPlanLevel) {
+      final elevations = {
+        for (final marker in storey.elevationMarkers)
+          if (widget.elementIds.contains(marker.id))
+            ArchitectPlanLevel.elevationAt(widget.project, marker.position),
+      };
+      fields['elevation'] = elevations.length == 1 ? elevations.single : null;
+    }
     if (_isLevel) {
       for (final key in ['levelUnits', 'levelDecimals']) {
         if (records.every((e) => e[key] == null)) texts[key] = 'inherit';
@@ -674,7 +688,8 @@ class _ArchitectElementPropertiesDialogState
             })
           : null,
       readOnly:
-          walls && (key == 'thickness' || (key == 'height' && followsHeight)),
+          (key == 'elevation' && _calculatedPlanLevel) ||
+          (walls && (key == 'thickness' || (key == 'height' && followsHeight))),
       showReadOnlyIcon: !walls || key != 'height',
       helper: walls && key == 'thickness'
           ? context.l10n.propertiesCalculated

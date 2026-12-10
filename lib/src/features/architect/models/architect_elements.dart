@@ -15,10 +15,25 @@ import 'package:flutter/material.dart';
 import 'architect_stair_design.dart';
 export 'architect_stair_design.dart';
 
+// ============================================================================
+// MASTER ARCHITECT ELEMENTS LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'architect_elements.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-MODELS]  [TAG:ARCH_ELEMENT_ARCHITEC] Declarations: `ArchitectVisualState`, `FenestrationElevationDetail`,
+// [SEC-02-MODELS]  [TAG:ARCH_ELEMENT_ARCHITEC_2] Declarations: `ArchitectStair`, `ArchitectDimensionAnchor`, `Archite
+// [SEC-03-MODELS]  [TAG:ARCH_ELEMENT_ARCHITEC_3] Declarations: `ArchitectElevationMarker`, `ArchitectLineEndCap`, `Ro
+// [SEC-04-ARCHITEC] [TAG:ARCH_ELEMENT_ARCHITEC_4] Declarations: `ArchitectCadPrimitive`
+// ============================================================================
+
+
 // ===========================================================================
 // 0. CUT DISPLAY MODE (PLAN CUT PLANE / СРЯЗВАЩА РАВНИНА)
 // ===========================================================================
 
+// === SECTION: [SEC-01-MODELS] CLASSES & HELPERS (ArchitectVisualState) ===
+// --- SUBSECTION: [TAG:ARCH_ELEMENT_ARCHITEC] Declarations: `ArchitectVisualState`, `FenestrationElevationDetail`, `ArchitectCutDisplayMode`, `ArchitectBeam` (+3 more) ---
 /// Three canonical representation states for every visual architectural element.
 enum ArchitectVisualState {
   /// 2D Floor Plan representation (orthographic top-down symbolic CAD view).
@@ -234,7 +249,10 @@ class ArchitectSlab {
   final double thickness; // in meters (default 0.20 m = 20 cm)
   final String label;
   final String? assemblyId;
+  /// Concrete reference used by slabs saved before finished-floor anchoring.
   final double coreTopOffset;
+  /// Finished-floor offset from the storey datum at the low edge of a slope.
+  final double? finishedFloorOffset;
   final double? slopeDirection; // radians; arrow points downhill
   final ArchitectSurfaceTexture surfaceTexture;
 
@@ -247,6 +265,7 @@ class ArchitectSlab {
     this.label = 'Slab d=20cm',
     this.assemblyId,
     this.coreTopOffset = 0,
+    this.finishedFloorOffset,
     this.slopeDirection,
     this.surfaceTexture = ArchitectSurfaceTexture.standard,
   });
@@ -286,6 +305,7 @@ class ArchitectSlab {
     String? assemblyId,
     bool clearAssembly = false,
     double? coreTopOffset,
+    double? finishedFloorOffset,
     double? slopeDirection,
     ArchitectSurfaceTexture? surfaceTexture,
   }) => ArchitectSlab(
@@ -297,6 +317,7 @@ class ArchitectSlab {
     label: label ?? this.label,
     assemblyId: clearAssembly ? null : assemblyId ?? this.assemblyId,
     coreTopOffset: coreTopOffset ?? this.coreTopOffset,
+    finishedFloorOffset: finishedFloorOffset ?? this.finishedFloorOffset,
     slopeDirection: slopeDirection ?? this.slopeDirection,
     surfaceTexture: surfaceTexture ?? this.surfaceTexture,
   );
@@ -310,6 +331,7 @@ class ArchitectSlab {
     'label': label,
     'assemblyId': assemblyId,
     'coreTopOffset': coreTopOffset,
+    if (finishedFloorOffset != null) 'finishedFloorOffset': finishedFloorOffset,
     'slopeDirection': slopeDirection,
     if (surfaceTexture != ArchitectSurfaceTexture.standard)
       'surfaceTexture': surfaceTexture.name,
@@ -335,6 +357,7 @@ class ArchitectSlab {
     label: json['label'] as String? ?? 'Slab d=20cm',
     assemblyId: json['assemblyId'] as String?,
     coreTopOffset: (json['coreTopOffset'] as num?)?.toDouble() ?? 0,
+    finishedFloorOffset: (json['finishedFloorOffset'] as num?)?.toDouble(),
     slopeDirection: (json['slopeDirection'] as num?)?.toDouble(),
     surfaceTexture: ArchitectSurfaceTexture.read(json['surfaceTexture']),
   );
@@ -419,6 +442,8 @@ class ArchitectOpening {
 // 4. ARCHITECTURAL STAIR
 // ===========================================================================
 
+// === SECTION: [SEC-02-MODELS] CLASSES & HELPERS (ArchitectStair) ===
+// --- SUBSECTION: [TAG:ARCH_ELEMENT_ARCHITEC_2] Declarations: `ArchitectStair`, `ArchitectDimensionAnchor`, `ArchitectDimensionStyle`, `ArchitectDimension` ---
 class ArchitectStair {
   final String id;
   final Offset startPoint;
@@ -840,6 +865,8 @@ class ArchitectDimension {
 // 6. ARCHITECTURAL ELEVATION MARKER (НИВОВА КОТА ±0.00)
 // ===========================================================================
 
+// === SECTION: [SEC-03-MODELS] CLASSES & HELPERS (ArchitectElevationMarker) ===
+// --- SUBSECTION: [TAG:ARCH_ELEMENT_ARCHITEC_3] Declarations: `ArchitectElevationMarker`, `ArchitectLineEndCap`, `RoofSlopeFormat`, `RoofSlopeDirection` (+3 more) ---
 class ArchitectElevationMarker {
   final String id;
   final Offset _position;
@@ -1200,6 +1227,8 @@ enum CadPrimitiveType {
   ellipse,
 }
 
+// === SECTION: [SEC-04-ARCHITEC] CLASS ArchitectCadPrimitive ===
+// --- SUBSECTION: [TAG:ARCH_ELEMENT_ARCHITEC_4] Declarations: `ArchitectCadPrimitive` ---
 class ArchitectCadPrimitive {
   // Publication renders eight legacy stroke units per paper millimetre.
   static const strokeUnitsPerPaperMm = 8.0;

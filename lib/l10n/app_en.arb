@@ -4168,7 +4168,7 @@
   "slabBelow": "Below concrete",
   "slabCore": "Concrete",
   "slabOffsetTab": "Offset",
-  "slabCoreOffset": "Offset from storey level",
+  "slabFinishedFloorOffset": "Finished floor offset",
   "slabFinishedLevel": "Finished level",
   "slabBottomLevel": "Bottom level",
   "slabPreset": "Load assembly",

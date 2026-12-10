@@ -27,14 +27,19 @@ class ArchitectSlabGeometry {
   }) {
     final assembly =
         assemblyOverride ?? ArchitectSlabAssemblies.of(project, slab);
-    final coreTop = storey.elevation + slab.coreTopOffset;
+    final coreTop =
+        storey.elevation +
+        ArchitectSlabAssemblies.concreteTopOffset(slab, assembly);
     final down = Offset(
       math.cos(slab.slopeDirection ?? 0),
       math.sin(slab.slopeDirection ?? 0),
     );
-    final low = slab.polygon.isEmpty
+    final polygon = assembly?.hasSlope == true
+        ? slab.tessellatedPolygon
+        : const <Offset>[];
+    final low = polygon.isEmpty
         ? 0.0
-        : slab.polygon.map((p) => slabDot(p, down)).reduce(math.max);
+        : polygon.map((p) => slabDot(p, down)).reduce(math.max);
     double thickness(ArchitectSlabLayer layer, Offset p) =>
         layer.thickness +
         layer.slopePercent / 100 * math.max(0, low - slabDot(p, down));
@@ -72,14 +77,28 @@ class ArchitectSlabGeometry {
   static bool inside(List<Offset> polygon, Offset p) =>
       polygon.length >= 3 && (Path()..addPolygon(polygon, true)).contains(p);
 
-  static List<List<Offset>> holes(ArchitectStorey storey, ArchitectSlab slab,
-      {ArchitectProject? project}) => [
-    ...slab.holes,
-    ...storey.openings.map((o) => o.boundary),
-    ...ArchitectServiceGeometry.slabHoles(storey, project: project,
-      bottom: storey.elevation + slab.coreTopOffset - slab.thickness,
-      top: storey.elevation + slab.coreTopOffset),
-  ];
+  static List<List<Offset>> holes(
+    ArchitectStorey storey,
+    ArchitectSlab slab, {
+    ArchitectProject? project,
+  }) {
+    final assembly = project == null
+        ? null
+        : ArchitectSlabAssemblies.of(project, slab);
+    final top =
+        storey.elevation +
+        ArchitectSlabAssemblies.concreteTopOffset(slab, assembly);
+    return [
+      ...slab.holes,
+      ...storey.openings.map((o) => o.boundary),
+      ...ArchitectServiceGeometry.slabHoles(
+        storey,
+        project: project,
+        bottom: top - slab.thickness,
+        top: top,
+      ),
+    ];
+  }
 
   static bool contains(ArchitectStorey storey, ArchitectSlab slab, Offset p,
       {ArchitectProject? project}) =>
