@@ -5,6 +5,8 @@ The level-symbol field uses the same labelled previews as
 projected drawings and remain editable when already present on a selected level.
 In floor plans the elevation field reads the current finished-floor height from
 `ArchitectPlanLevel.elevationAt` and is read-only.
+Facade level properties can override the automatic absolute-height line. The
+marker stores the preference and the painter reads the live project datum.
 
 > **Path**: `lib/src/features/architect/widgets/architect_element_properties_dialog.dart`  
 > **Primary class**: `_ArchitectElementPropertiesDialogState` (+1 more)  

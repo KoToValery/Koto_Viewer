@@ -1271,6 +1271,21 @@ class _ArchitectElementPropertiesDialogState
         symbol: ArchitectLevelSymbol.values.byName(name),
       ),
     ),
+    if (_viewKey.startsWith('elevation:'))
+      SwitchListTile(
+        key: const ValueKey('architect-property-level-absolute'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l.architectTerrainAbsoluteElevation),
+        value: bool.tryParse(texts['showAbsoluteElevation'] ?? '') ??
+            widget.project.activeStorey.elevationMarkers
+                .where((marker) => widget.elementIds.contains(marker.id))
+                .every((marker) => marker
+                    .copyWith(elevation: fields['elevation'])
+                    .showsAbsoluteOnFacade),
+        onChanged: (enabled) => setState(
+          () => texts['showAbsoluteElevation'] = enabled.toString(),
+        ),
+      ),
     _choice('levelUnits', l.architectLevelFormat, {
       'inherit': l.architectInheritProject,
       for (final u in ArchitectUnit.values) u.name: u.symbol,

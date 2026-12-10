@@ -2850,27 +2850,30 @@ class Architect2dPainter extends CustomPainter {
         activeDraftStart != null &&
         activeDraftEnd != null) {
       final p1 = activeDraftStart!;
-      final p2 = activeDraftEnd!;
-      if ((p2 - p1).distance >= 1e-4) {
-        final annot = ArchitectAnnotation(
-          id: 'leader-preview',
-          position: p2,
-          text: '',
-          bordered: true,
-          hasLeader: true,
-          leaderArrowPoint: p1,
-          leaderLandingPoint: p2,
-          leaderArrowStyle: activeLeaderArrowStyle,
-          leaderArrowSize: activeLeaderArrowSize,
-          leaderLandingLength: 0.30,
-        );
-        ArchitectElementsPainterHelper.drawAnnotations(
-          palette: palette,
-          canvas: canvas,
-          storey: ArchitectStorey(id: 'preview', name: '', annotations: [annot]),
-          zoomScale: zoomScale,
-        );
-      }
+      final target = activeDraftEnd!;
+      // Give touch users a visible cue before they aim the second point.
+      final p2 = (target - p1).distance * zoomScale < 3
+          ? p1 + const Offset(36, -20) / zoomScale
+          : target;
+      final annot = ArchitectAnnotation(
+        id: 'leader-preview',
+        position: p2,
+        text: '',
+        colorValue: 0x6600838F,
+        bordered: false,
+        hasLeader: true,
+        leaderArrowPoint: p1,
+        leaderLandingPoint: p2,
+        leaderArrowStyle: activeLeaderArrowStyle,
+        leaderArrowSize: activeLeaderArrowSize,
+        leaderLandingLength: 0.30,
+      );
+      ArchitectElementsPainterHelper.drawAnnotations(
+        palette: palette,
+        canvas: canvas,
+        storey: ArchitectStorey(id: 'preview', name: '', annotations: [annot]),
+        zoomScale: zoomScale,
+      );
     }
 
     if (activeTool == ArchitectTool.roofSlope && cursorPosition != null) {

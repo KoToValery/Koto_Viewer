@@ -40,7 +40,7 @@
 | `ArchitectDimensionAnchor` | class | 10 | `class ArchitectDimensionAnchor` |
 | `ArchitectDimensionStyle` | enum | 0 | `enum ArchitectDimensionStyle` |
 | `ArchitectDimension` | class | 31 | `class ArchitectDimension` |
-| `ArchitectElevationMarker` | class | 15 | `class ArchitectElevationMarker` |
+| `ArchitectElevationMarker` | class | | Level position, symbol, formatting, and optional facade absolute-height preference |
 | `ArchitectLineEndCap` | enum | 0 | `enum ArchitectLineEndCap` |
 | `RoofSlopeFormat` | enum | 0 | `enum RoofSlopeFormat` |
 | `RoofSlopeDirection` | enum | 0 | `enum RoofSlopeDirection` |

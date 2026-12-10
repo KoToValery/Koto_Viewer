@@ -21214,8 +21214,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         final snap = _snapElement(rawModel, anchor: _draftStart);
         final p1 = _draftStart!;
         final p2 = snap.point;
+        _draftEnd = p2;
         _promptAddLeaderAnnotation(p1, p2);
       }
+      _repaintPreview();
       return;
     }
 
@@ -46775,11 +46777,13 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
       ),
     );
+    if (!mounted) return;
     if (text == null || text.isEmpty) {
       setState(() {
         _draftStart = null;
         _draftEnd = null;
       });
+      _repaintPreview();
       return;
     }
     final id = ArchitectElementId.next('leader');
@@ -46815,6 +46819,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _draftStart = null;
       _draftEnd = null;
     });
+    _repaintPreview();
     _saveBiMProjectIfAttached();
     HapticFeedback.lightImpact();
   }

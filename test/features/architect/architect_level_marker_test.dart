@@ -17,6 +17,7 @@ import 'package:kotoview/src/features/architect/services/architect_element_tool.
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection_candidates.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_element_properties_dialog.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_candidate_picker.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_level_symbol_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_property_number_field.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
@@ -207,6 +208,46 @@ void main() {
   );
 
   group('Level marker symbols, closer label, and hit-testing', () {
+    test('Facade absolute text follows the datum and respects the zero default', () {
+      const zero = ArchitectElevationMarker(
+        id: 'zero', position: Offset.zero, elevation: 0,
+        symbol: ArchitectLevelSymbol.elevationVertical,
+      );
+      final upper = zero.copyWith(id: 'upper', elevation: 2);
+      final project = _projectWith(const ArchitectStorey(id: 'view:facade', name: ''))
+          .copyWith(existingTerrain: const ArchitectTerrainSurface(datumElevation: 542.5));
+      List<ArchitectVectorText> labels(ArchitectProject project, ArchitectElevationMarker marker,
+          {String view = 'elevation:facade'}) {
+        final canvas = ArchitectVectorCanvas();
+        ArchitectTextScope(project.document, view, 100, 40).run(() {
+          ArchitectElementsPainterHelper.drawElevationMarkers(
+            canvas: canvas,
+            storey: project.activeStorey.copyWith(elevationMarkers: [marker]),
+            zoomScale: 40,
+            project: project,
+          );
+        });
+        return canvas.operations.whereType<ArchitectVectorText>().toList();
+      }
+
+      final zeroLabels = labels(project, zero);
+      expect(zeroLabels, hasLength(2));
+      expect(zeroLabels.last.text, '542.50');
+      expect(zeroLabels.last.position.dy, greaterThan(zeroLabels.first.position.dy));
+      expect(labels(project, zero, view: 'section:cut'), hasLength(1));
+      expect(labels(project, upper), hasLength(1));
+      final enabled = upper.copyWith(showAbsoluteElevation: true);
+      expect(labels(project, enabled).last.text, '544.50');
+      final nextDatum = project.copyWith(
+        existingTerrain: const ArchitectTerrainSurface(datumElevation: 600),
+      );
+      expect(labels(nextDatum, enabled).last.text, '602.00');
+      final disabled = ArchitectElevationMarker.fromJson(
+        zero.copyWith(showAbsoluteElevation: false).toJson(),
+      );
+      expect(labels(project, disabled), hasLength(1));
+    });
+
     test('Supports all predefined symbols in placement and JSON round-trip', () {
       final tool = ArchitectElementTool();
       var storey = const ArchitectStorey(id: 's', name: 'Ground');
@@ -520,7 +561,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('facade properties show previews and save the vertical symbol', (
+    testWidgets('facade properties save the symbol and absolute elevation preference', (
       tester,
     ) async {
       final project = _projectWith(
@@ -541,6 +582,7 @@ void main() {
           home: Scaffold(
             body: ArchitectElementPropertiesDialog(
               project: project,
+              viewKey: 'elevation:facade',
               elementIds: const {'level'},
               onApply: (_, texts) {
                 patch = texts;
@@ -562,9 +604,21 @@ void main() {
       ]));
       await tester.tap(find.text('Вертикална линия, плътен').last);
       await tester.pumpAndSettle();
+      final absolute = find.byKey(const ValueKey('architect-property-level-absolute'));
+      expect(tester.widget<SwitchListTile>(absolute).value, isTrue);
+      await tester.ensureVisible(absolute);
+      await tester.tap(absolute);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
       await tester.pump();
       expect(patch['symbol'], ArchitectLevelSymbol.elevationVerticalFilled.name);
+      expect(patch['showAbsoluteElevation'], 'false');
+      final next = SetArchitectElementProperties(
+        storeyId: project.activeStoreyId,
+        elementIds: const {'level'},
+        textValues: patch,
+      ).apply(project);
+      expect(next.activeStorey.elevationMarkers.single.showAbsoluteElevation, isFalse);
       expect(tester.takeException(), isNull);
     });
 
@@ -631,23 +685,32 @@ void main() {
         // Switch to Select mode and tap on the text label area of the placed marker
         await editing.ensureSelectionTool(tester);
         final scale = workspace.camera(tester).scale;
-        final bounds = ArchitectElementsPainterHelper.elevationMarkerBounds(
-          placed,
+        final levelCanvas = ArchitectVectorCanvas();
+        ArchitectElementsPainterHelper.drawElevationMarkers(
+          canvas: levelCanvas,
           storey: model.project.activeStorey,
           project: model.project,
           zoomScale: scale,
         );
-        final textTapPoint = Offset(
-          bounds.right - 0.08,
-          bounds.top + bounds.height * 0.45,
-        );
+        final textTapPoint = levelCanvas.operations
+            .whereType<ArchitectVectorText>().first.bounds.center;
         await workspace.wallTap(tester, textTapPoint);
         await tester.pumpAndSettle();
+        final chooser = find.byType(ArchitectCandidatePicker);
+        if (chooser.evaluate().isNotEmpty) {
+          final picker = tester.widget<ArchitectCandidatePicker>(chooser);
+          final index = picker.labels.indexWhere((label) => label.id == placed.id);
+          expect(index, isNonNegative);
+          picker.onIndex(index);
+          await tester.pump();
+          await tester.tap(find.byKey(const ValueKey('architect-candidate-list')));
+          await tester.pumpAndSettle();
+        }
 
         expect(
           workspace.overlay(tester).selectedElementId,
           placed.id,
-          reason: 'bounds=$bounds textTapPoint=$textTapPoint',
+          reason: 'textTapPoint=$textTapPoint',
         );
         expect(
           find.byKey(const ValueKey('architect-selection-properties')),

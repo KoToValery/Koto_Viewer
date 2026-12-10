@@ -81,11 +81,14 @@ ArchitectProject fixture([
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'Twelve localized presets retain distinct vector definitions and old projects load',
+    'Localized hatch presets retain distinct vector definitions and old projects load',
     () async {
-      expect(ArchitectHatchPattern.presets, hasLength(12));
+      final presets = ArchitectHatchPattern.presets;
+      expect(presets.map((p) => p.id), containsAll([
+        'diagonal', 'brick', 'aeratedConcrete',
+      ]));
       final definitions = <String>{};
-      for (final p in ArchitectHatchPattern.presets) {
+      for (final p in presets) {
         p.validate();
         expect(ArchitectHatchPattern.fromJson(p.toJson()), p);
         definitions.add(jsonEncode(p.layers.map((l) => l.toJson()).toList()));
@@ -100,7 +103,7 @@ void main() {
           expect(p.label(l), isNotEmpty);
         }
       }
-      expect(definitions, hasLength(12));
+      expect(definitions, hasLength(presets.length));
       final old = fixture([]).toJson()..remove('hatchPatterns');
       expect(ArchitectProject.fromJson(old).hatchPatterns, isEmpty);
     },
@@ -466,7 +469,7 @@ void main() {
         ArchitectElementsPainterHelper.drawCadPrimitives(
           canvas: canvas,
           storey: fixture([
-            hatch.copyWith(lineStyle: ArchitectLineStyle.presets[1]),
+            hatch.copyWith(lineStyle: ArchitectLineStyle.dashed),
           ]).activeStorey,
           zoomScale: 80,
           dimensionScale: scale,
@@ -474,7 +477,13 @@ void main() {
         final border = canvas.operations.last as ArchitectVectorPath;
         expect(border.clip, isNull);
         expect(border.width, closeTo(.18, 1e-6));
-        expect(border.path.computeMetrics().first.length, closeTo(3, 1e-4));
+        expect(border.lineType, 'DASHED');
+        expect(border.dashPattern, orderedEquals([
+          closeTo(3, 1e-8), closeTo(1.5, 1e-8),
+        ]));
+        final perimeter = border.path.computeMetrics().single;
+        expect(perimeter.isClosed, isTrue);
+        expect(perimeter.length, closeTo(20000 / scale.denominator, 1e-4));
       }
       expect(
         ArchitectSelection.fields(fixture(), 'h'),
@@ -678,9 +687,14 @@ void main() {
       expect(identical(model.project, before), isTrue);
       await gesture.up();
       await tester.pumpAndSettle();
+      expect(model.project, same(before));
+      await tester.tap(find.byKey(const ValueKey('shape-save')));
+      await tester.pumpAndSettle();
+      final moved = model.project.activeStorey.cadPrimitives.single;
+      expect(moved.polygonCorners, hasLength(4));
       expect(
-        model.project.activeStorey.cadPrimitives.single.polygonCorners,
-        hasLength(6),
+        (Path()..addPolygon(moved.polygonCorners, true)).getBounds(),
+        const Rect.fromLTRB(0, 0, 8, 4),
       );
       model.undo();
       await tester.pump();

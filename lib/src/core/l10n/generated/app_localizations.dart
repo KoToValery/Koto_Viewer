@@ -22725,13 +22725,13 @@ abstract class AppLocalizations {
   /// No description provided for @architectDecorativeHintSection.
   ///
   /// In en, this message translates to:
-  /// **'Draw the profile in section. Drag the offset grip for precise placement. Select the first point or Finish to close.'**
+  /// **'Tap or click to place points in the section. Select the first point or Finish to close.'**
   String get architectDecorativeHintSection;
 
   /// No description provided for @architectDecorativeHintFacade.
   ///
   /// In en, this message translates to:
-  /// **'Draw the outline on the facade. Drag the offset grip for precise placement. Select the first point or Finish to close.'**
+  /// **'Tap or click to place points on the facade. Select the first point or Finish to close.'**
   String get architectDecorativeHintFacade;
 
   /// No description provided for @architectDecorativePlacePoint.

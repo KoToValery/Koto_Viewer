@@ -61,7 +61,7 @@ clearance dimensions while retaining parcel and setback lines.
 | `_drawZoneSchedule`, `_drawZoneDrafting`, `_drawZoneExtrudePreview` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Zone schedule table and zone drafting previews |
 | `_drawDraftingGrid`, `_drawGridAxes` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Background drafting grid and axis lines/bubbles |
 | `_drawWalls`, `_drawWallLayers` | `[TAG:ARCH_PAINTER_DRAW_WALLS]` | `ArchitectWallLayers.forProject` subtracts door and window openings from wall contours and material hatches before the fenestration painters add the symbols. The workspace and publisher share these cut layers. |
-| `_drawActiveDrafting`, `_drawDraftMarker`, `_drawDashedLine` | `[TAG:ARCH_PAINTER_DRAW_ACTIVE]` | Active tool rubber-bands, snap markers, and previews |
+| `_drawActiveDrafting`, `_drawDraftMarker`, `_drawDashedLine` | `[TAG:ARCH_PAINTER_DRAW_ACTIVE]` | Active tool rubber-bands, snap markers, and the pale multileader cue before the second pick |
 | `shouldRepaint` | `[TAG:ARCH_PAINTER_SHOULD_REPAINT]` | Repaint diffing across all painter inputs |
 
 `_drawZones` passes `selectedZoneStampPreviewCenter` to the shared stamp

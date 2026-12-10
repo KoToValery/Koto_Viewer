@@ -20,6 +20,7 @@ import 'package:kotoview/src/features/architect/services/architect_command_contr
 import 'package:kotoview/src/features/architect/services/architect_workspace_view_controller.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_projection_editor.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_radial_menu.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
 import 'architect_elevation_test.dart' as fixture;
 import 'architect_elevation_ui_test.dart' as qa;
 import 'architect_tool_test_helper.dart' as tools;
@@ -54,6 +55,36 @@ void main() {
     }
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('facade multileader previews immediately after the first tap', (
+    tester,
+  ) async {
+    final model = ArchitectCommandController(project());
+    addTearDown(model.dispose);
+    await workspace.open(tester, model);
+    await select(tester, 'elevation', fixture.facade.id);
+    await tools.chooseCategory(tester, ArchitectToolCategory.annotations);
+    await tester.tap(find.byKey(const ValueKey('architect-tool-leader')));
+    await tester.pumpAndSettle();
+    await workspace.wallTap(tester, const Offset(-1, -1.5));
+
+    final painter = workspace.overlay(tester);
+    expect(painter.activeDraftStart, isNotNull);
+    final canvas = ArchitectVectorCanvas();
+    painter.paint(canvas, workspace.camera(tester).size);
+    final strokes = canvas.operations.whereType<ArchitectVectorPath>()
+        .where((path) => path.sources.contains('leader-preview')).toList();
+    expect(strokes, isNotEmpty);
+    expect(strokes.every((path) => path.color.a < 1), isTrue);
+    expect(model.project.elevations.single.drawing.annotations, isEmpty);
+
+    await workspace.wallTap(tester, const Offset(.5, -2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(workspace.overlay(tester).activeDraftStart, isNull);
+    expect(model.undoCount, 0);
+  });
 
   testWidgets('a facade mask takes priority and exposes standard commands', (
     tester,

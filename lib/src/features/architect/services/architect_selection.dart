@@ -839,11 +839,21 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
           continue;
         }
         if (isLevel &&
-            {'symbol', 'levelUnits', 'levelDecimals', 'label'}.contains(
-              value.key,
-            )) {
+            {
+              'symbol',
+              'levelUnits',
+              'levelDecimals',
+              'label',
+              'showAbsoluteElevation',
+            }.contains(value.key)) {
           if (value.key == 'label') {
             e['label'] = value.value.trim().isEmpty ? null : value.value;
+          } else if (value.key == 'showAbsoluteElevation') {
+            final enabled = bool.tryParse(value.value);
+            if (enabled == null) {
+              throw ArgumentError('Invalid absolute elevation visibility');
+            }
+            e['showAbsoluteElevation'] = enabled;
           } else if (value.key == 'symbol') {
             if (!ArchitectLevelSymbol.values.any((s) => s.name == value.value))
               throw ArgumentError('Invalid level symbol');
