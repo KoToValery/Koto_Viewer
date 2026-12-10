@@ -1873,7 +1873,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
           <String, Path>{};
 
-      if (_interactionMode == ArchitectInteractionMode.drawing &&
+      if (_decorativeToolsEnabled &&
+          _interactionMode == ArchitectInteractionMode.drawing &&
           _activeTool.isDecorativeTool &&
           _activeTool != ArchitectTool.decorativeLibrary) {
         return ArchitectDecorativeDraftingOverlay(
@@ -1932,6 +1933,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         paths: paths,
 
         roofProfiles: _sectionGeometry?.roofProfiles ?? const {},
+        wallLayers:
+            _sectionGeometry?.regions.map((r) => (r.sourceId, r.path)) ??
+                const [],
 
         elevation: _commands.view == ArchitectWorkspaceView.elevation,
 
@@ -7578,6 +7582,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
 
+  bool get _decorativeToolsEnabled =>
+      !_commands.isPlan && !_is3DView && !_printPreview;
+
   // --- SUBSECTION: [TAG:ROOF_TOOL_VIEW] Roof tool and Roof Lines navigation ---
   void _selectPaletteTool(ArchitectTool tool) {
     if (tool == ArchitectTool.roof &&
@@ -7591,6 +7598,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   void _changeTool(ArchitectTool tool, {bool toggle = true}) {
+    if (tool.isDecorativeTool && !_decorativeToolsEnabled) return;
     if (_commands.isCeilingPlan && architectToolEditsWalls(tool)) return;
     // Move is a transient selection operation; preserve the drawing tool and
     // selection instead of clearing them during a tool switch.
@@ -38896,6 +38904,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       zonePresets: _zonePresets,
 
       drawingOnly: !_commands.isPlan,
+      decorativeToolsEnabled: _decorativeToolsEnabled,
       drawingSnap: !_commands.isPlan && !_is3DView && !_printPreview
           ? (enabled: _magnetEnabled, onToggle: _toggleSnapShortcut)
           : null,

@@ -38,10 +38,10 @@ import 'architect_wall_drafting_panel.dart';
 // [SEC-02-STATE]   [TAG:ARCH_EDITOR_STATE] `_ProjectionEditorState` state fields (28 fields: `_candidates`, `_c
 // [SEC-03-CORE]    [TAG:ARCH_EDITOR_CORE_LOGIC] Core Operations & Helpers: `label`, `apply`, `didUpdateWidget`, `upd
 // [SEC-04-CORE]    [TAG:ARCH_EDITOR_PROPERTIES] Core Operations & Helpers: `properties`, `moveNumber` (2 methods)
-// [SEC-05-CORE]    [TAG:ARCH_EDITOR_CONTEXT_MENU] Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_
+// [SEC-05-CORE]    [TAG:ARCH_EDITOR_CONTEXT_MENU] Profile grips and context actions
 // [SEC-06-HITS]    [TAG:ARCH_EDITOR_HIT_TESTING] Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods)
 // [SEC-07-BUILD]   [TAG:ARCH_EDITOR_BUILD_LAYOUT] Widget Build & HUD Layout: `build` (1 methods)
-// [SEC-08-WIDGET]  [TAG:ARCH_EDITOR_WIDGET_2] Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainte
+// [SEC-08-WIDGET]  [TAG:ARCH_EDITOR_WIDGET_2] Profile grip geometry, selection painter and numeric dialog
 // ============================================================================
 
 
@@ -69,6 +69,7 @@ class ArchitectProjectionEditor extends StatefulWidget {
   final ArchitectCommandController controller;
   final Map<String, Path> paths;
   final Map<String, Path> roofProfiles;
+  final Iterable<(String, Path)> wallLayers;
   final Offset origin, right;
   final bool elevation;
   final Offset Function(Offset) toView, toScreen;
@@ -92,6 +93,7 @@ class ArchitectProjectionEditor extends StatefulWidget {
     required this.controller,
     required this.paths,
     this.roofProfiles = const {},
+    this.wallLayers = const [],
     required this.origin,
     required this.right,
     required this.elevation,
@@ -158,7 +160,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   bool roofSnapEnabled = true;
   bool pitchEditing = false;
   ArchitectProjectionSnap? pitchSnap;
-  ArchitectProjectionSnap? roofSnap;
+  ArchitectProjectionSnap? dragSnap;
   Offset? snapContact;
   Path? dragPath;
   final _pointers = <int>{};
@@ -180,8 +182,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     }
     final allowHorizontal = widget.elevation || selected?.isDecorative == true;
     delta = Offset(allowHorizontal ? raw.dx : 0, raw.dy);
-    final snap = roofSnapEnabled
-        ? roofSnap?.resolve(
+    final snap = roofSnapEnabled || selected?.isDecorative == true
+        ? dragSnap?.resolve(
             delta,
             10 / widget.scale,
             horizontal: allowHorizontal,
@@ -585,7 +587,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 
 // === SECTION: [SEC-05-CORE] CORE OPERATIONS & HELPERS ===
-// --- SUBSECTION: [TAG:ARCH_EDITOR_CONTEXT_MENU] Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_editDecorativeNumber`, `_hitDecorativeStretchHandle` (7 methods) ---
+// --- SUBSECTION: [TAG:ARCH_EDITOR_CONTEXT_MENU] Profile grips and context actions ---
   void align(String side) {
     final target = id;
     if (target == null) return;
@@ -602,6 +604,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 
   bool? _hitDecorativeStretchHandle(Offset localPosition) {
+    if (!widget.elevation) return null;
     final ref = selected;
     if (ref == null || !ref.isDecorative) return null;
     final path = widget.paths[ref.id];
@@ -616,6 +619,22 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     final left = leftDistance <= rightDistance;
     if ((left ? grips.first : grips.last).hit(localPosition)) return left;
     return null;
+  }
+
+  bool _hitDecorativeMoveHandle(Offset localPosition) {
+    final ref = selected;
+    if (ref == null || !ref.isDecorative) return false;
+    final path = widget.paths[ref.id];
+    if (path == null) return false;
+    final grip = _decorativeMoveGrip(
+      path.getBounds(),
+      widget.toScreen,
+      widget.handleLength,
+    );
+    return grip.hit(localPosition) ||
+        Rect.fromPoints(grip.anchor, grip.point)
+            .inflate(6)
+            .contains(localPosition);
   }
 
   void _deleteDecorative(ArchitectProjectedElement ref) {
@@ -667,34 +686,6 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
     }
   }
 
-  Future<void> _editDecorativeNumber(
-    String title,
-    double currentMetres,
-    ArchitectDecorativeElement Function(
-      ArchitectDecorativeElement d,
-      double metres,
-    )
-    updater, {
-    bool signed = false,
-  }) async {
-    final ref = selected;
-    if (ref == null || !ref.isDecorative) return;
-    final val = await number(title, currentMetres, signed: signed);
-    if (val == null || !mounted) return;
-    final freshRef = selected;
-    if (freshRef == null || freshRef.id != ref.id) return;
-    final decor = freshRef.storey.decorativeElements.firstWhere(
-      (d) => d.id == freshRef.id,
-    );
-    final metres = project.units.fromUnit(val);
-    apply(
-      () => UpdateArchitectDecorativeElement(
-        storeyId: freshRef.storey.id,
-        element: updater(decor, metres),
-      ).apply(project),
-    );
-  }
-
   void startPitch() {
     if (_candidates != null) setState(() => _candidates = null);
     final ref = selected;
@@ -713,7 +704,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   }
 
   Future<void> contextMenu(Offset local, Offset global) async {
-    if (_pickDrawingOverlay(local, contextMenu: true)) return;
+    final moveHit = _hitDecorativeMoveHandle(local);
+    if (!moveHit && _pickDrawingOverlay(local, contextMenu: true)) return;
     if (_candidates != null) setState(() => _candidates = null);
     final hits = ArchitectProjectionEditing.pickAll(
       project,
@@ -721,7 +713,8 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
       widget.toView(local),
       14 / widget.scale,
     );
-    final hit = _hitDecorativeStretchHandle(local) != null ||
+    final hit = moveHit ||
+            _hitDecorativeStretchHandle(local) != null ||
             (selected?.isDecorative == true && hits.contains(id))
         ? id
         : hits.firstOrNull;
@@ -882,11 +875,14 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 });
               }
               _pointerDownView = widget.toView(event.localPosition);
-              final drawingHit = widget.hitDrawingOverlay?.call(event.localPosition);
-              final stretchHit = drawingHit == null
+              final moveHit = _hitDecorativeMoveHandle(event.localPosition);
+              final drawingHit = moveHit
+                  ? null
+                  : widget.hitDrawingOverlay?.call(event.localPosition);
+              final stretchHit = !moveHit && drawingHit == null
                   ? _hitDecorativeStretchHandle(event.localPosition)
                   : null;
-              if (stretchHit != null) {
+              if (moveHit || stretchHit != null) {
                 _stretchingIsLeft = stretchHit;
                 _pointerDownHit = id;
               } else {
@@ -918,7 +914,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             _stretchingIsLeft = null;
             delta = Offset.zero;
             snapContact = null;
-            roofSnap = null;
+            dragSnap = null;
             dragPath = null;
           }),
           onPointerSignal: widget.onNavigate == null
@@ -937,6 +933,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             onSecondaryTapUp: (d) =>
                 contextMenu(d.localPosition, d.globalPosition),
             onTapUp: (details) {
+              if (_hitDecorativeMoveHandle(details.localPosition)) return;
               if (_pickDrawingOverlay(details.localPosition, contextMenu: false)) return;
               for (final entry in measureRects.entries) {
                 if (entry.value.inflate(6).contains(details.localPosition)) {
@@ -985,19 +982,27 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                         : null;
                     delta = Offset.zero;
                     snapContact = null;
-                    roofSnap =
-                        dragStart != null &&
-                            ref?.kind == ArchitectProjectionKind.roof
-                        ? ArchitectProjectionSnap(
-                            project,
-                            widget.paths,
-                            id!,
-                            roofProfiles: widget.roofProfiles,
-                          )
-                        : null;
+                    dragSnap = null;
+                    if (dragStart != null && ref != null) {
+                      if (ref.kind == ArchitectProjectionKind.roof) {
+                        dragSnap = ArchitectProjectionSnap(
+                          project,
+                          widget.paths,
+                          ref.id,
+                          roofProfiles: widget.roofProfiles,
+                        );
+                      } else if (ref.isDecorative && _stretchingIsLeft == null) {
+                        dragSnap = ArchitectProjectionSnap.decorative(
+                          project,
+                          widget.paths,
+                          ref.id,
+                          wallLayers: widget.wallLayers,
+                        );
+                      }
+                    }
                     dragPath = widget.paths[id];
-                    if (roofSnap != null) {
-                      for (final member in roofSnap!.movingIds.where(
+                    if (dragSnap != null) {
+                      for (final member in dragSnap!.movingIds.where(
                         (member) => member != id,
                       )) {
                         final path = widget.paths[member];
@@ -1072,7 +1077,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                       _stretchingIsLeft = null;
                       delta = Offset.zero;
                       snapContact = null;
-                      roofSnap = null;
+                      dragSnap = null;
                       dragPath = null;
                     });
                   },
@@ -1091,7 +1096,9 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 Theme.of(context).textTheme.bodyMedium?.fontFamily,
                 (ref?.hasFacadeClearances == true) && widget.elevation,
                 snapContact: snapContact,
-                showStretchHandles: ref?.isDecorative == true,
+                showMoveHandle: ref?.isDecorative == true,
+                showStretchHandles:
+                    widget.elevation && ref?.isDecorative == true,
                 stretchingIsLeft: _stretchingIsLeft,
                 handleLength: widget.handleLength,
               ),
@@ -1284,54 +1291,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                           ),
                         ],
                       ),
-                      if (ref.isDecorative)
-                        Builder(
-                          builder: (context) {
-                            final decor = ref.storey.decorativeElements
-                                .firstWhere((d) => d.id == ref.id);
-                            return Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 4,
-                              children: [
-                                TextButton(
-                                  key: const ValueKey('projection-decor-span'),
-                                  onPressed: () => _editDecorativeNumber(
-                                    l.architectDecorativeLength,
-                                    decor.spanLength,
-                                    (d, m) => d.withWidth(m),
-                                  ),
-                                  child: Text(
-                                    '${l.architectDecorativeLength} ${project.formatLength(decor.spanLength)}',
-                                  ),
-                                ),
-                                TextButton(
-                                  key: const ValueKey('projection-decor-depth'),
-                                  onPressed: () => _editDecorativeNumber(
-                                    l.architectDecorativeDepth,
-                                    decor.depth,
-                                    (d, m) => d.withDepth(m),
-                                  ),
-                                  child: Text(
-                                    '${l.architectDecorativeDepth} ${project.formatLength(decor.depth)}',
-                                  ),
-                                ),
-                                TextButton(
-                                  key: const ValueKey('projection-decor-offset'),
-                                  onPressed: () => _editDecorativeNumber(
-                                    l.architectDecorativeNormalOffset,
-                                    decor.normalOffset,
-                                    (d, m) => d.copyWith(normalOffset: m),
-                                    signed: true,
-                                  ),
-                                  child: Text(
-                                    '${l.architectDecorativeNormalOffset} ${project.formatLength(decor.normalOffset)}',
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      if (ref.hasFacadeClearances)
+                      if (ref.hasFacadeClearances && !ref.isDecorative)
                         Wrap(
                           alignment: WrapAlignment.center,
                           spacing: 4,
@@ -1374,7 +1334,16 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
 }
 
 // === SECTION: [SEC-08-WIDGET] WIDGET DECLARATIONS & PUBLIC API ===
-// --- SUBSECTION: [TAG:ARCH_EDITOR_WIDGET_2] Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainter`, `_ProjectionNumberDialog`, `_ProjectionNumberDialogState` ---
+// --- SUBSECTION: [TAG:ARCH_EDITOR_WIDGET_2] Profile grip geometry, selection painter and numeric dialog ---
+ArchitectOffsetGrip _decorativeMoveGrip(
+  Rect bounds,
+  Offset Function(Offset) screen,
+  double length,
+) => ArchitectOffsetGrip(
+  screen(bounds.bottomCenter),
+  Offset(0, -(length > 0 ? length : ArchitectOffsetGrip.defaultLength)),
+);
+
 List<ArchitectOffsetGrip> _decorativeStretchGrips(
   Rect bounds,
   Offset Function(Offset) screen,
@@ -1405,6 +1374,7 @@ class _ProjectionSelectionPainter extends CustomPainter {
   final String? fontFamily;
   final bool horizontal;
   final Offset? snapContact;
+  final bool showMoveHandle;
   final bool showStretchHandles;
   final bool? stretchingIsLeft;
   final double handleLength;
@@ -1418,6 +1388,7 @@ class _ProjectionSelectionPainter extends CustomPainter {
     this.fontFamily,
     this.horizontal, {
     this.snapContact,
+    this.showMoveHandle = false,
     this.showStretchHandles = false,
     this.stretchingIsLeft,
     required this.handleLength,
@@ -1483,6 +1454,13 @@ class _ProjectionSelectionPainter extends CustomPainter {
       for (final grip in grips) {
         grip.paint(canvas);
       }
+    }
+    if (showMoveHandle) {
+      _decorativeMoveGrip(
+        path!.getBounds().shift(effectiveDelta),
+        screen,
+        handleLength,
+      ).paint(canvas, color: const Color(0xFFB45309));
     }
     if (snapContact != null) {
       final at = screen(snapContact!);

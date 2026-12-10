@@ -22,6 +22,39 @@ class ArchitectProjectionSnap {
   final _pitchRoofEdges = <(Offset, Offset)>{};
   final Set<String> movingIds;
 
+  ArchitectProjectionSnap.decorative(
+    ArchitectProject project,
+    Map<String, Path> paths,
+    String id, {
+    Iterable<(String, Path)> wallLayers = const [],
+  }) : movingIds = {id} {
+    final path = paths[id];
+    if (path == null) return;
+    _addEdges(path, _moving);
+    final walls = <String>{};
+    for (final entry in paths.entries) {
+      final ref = ArchitectProjectionEditing.find(project, entry.key);
+      if (ref?.kind == ArchitectProjectionKind.wall) {
+        walls.add(entry.key);
+        _addEdges(entry.value, _targets);
+      } else if (ref?.isOpening == true) {
+        _addEdges(entry.value, _targets);
+      }
+    }
+    // The combined wall path loses the boundaries between cut layers.
+    for (final (sourceId, layer) in wallLayers) {
+      if (walls.contains(sourceId)) _addEdges(layer, _targets);
+    }
+  }
+
+  static void _addEdges(Path path, List<(Offset, Offset)> edges) {
+    for (final loop in ArchitectPathSolid.contours(path, tolerance: .001)) {
+      for (var i = 0; i < loop.length; i++) {
+        edges.add((loop[i], loop[(i + 1) % loop.length]));
+      }
+    }
+  }
+
   ArchitectProjectionSnap(
     ArchitectProject project,
     Map<String, Path> paths,
@@ -39,14 +72,6 @@ class ArchitectProjectionSnap {
             .map((r) => r.id),
       );
     }
-    void addEdges(Path path, List<(Offset, Offset)> edges) {
-      for (final loop in ArchitectPathSolid.contours(path, tolerance: .001)) {
-        for (var i = 0; i < loop.length; i++) {
-          edges.add((loop[i], loop[(i + 1) % loop.length]));
-        }
-      }
-    }
-
     // Pitch edits affect one plane, so sibling slopes are valid references even
     // when translating the whole roof group would exclude them from snapping.
     for (final entry in paths.entries) {
@@ -56,7 +81,7 @@ class ArchitectProjectionSnap {
       }
       final roof = ref!.storey.roofs.firstWhere((r) => r.id == entry.key);
       final edges = <(Offset, Offset)>[];
-      addEdges(roofProfiles[entry.key] ?? entry.value, edges);
+      _addEdges(roofProfiles[entry.key] ?? entry.value, edges);
       _pitchRoofTargets.add((
         edges: edges,
         topAt: sectionOrigin == null || sectionRight == null
@@ -70,7 +95,7 @@ class ArchitectProjectionSnap {
 
     for (final entry in roofProfiles.entries) {
       if (!paths.containsKey(entry.key)) continue;
-      addEdges(
+      _addEdges(
         entry.value,
         movingIds.contains(entry.key) ? _roofMoving : _roofTargets,
       );
@@ -81,10 +106,10 @@ class ArchitectProjectionSnap {
       // Tile profiles, battens and flashing must not attract a ridge away
       // from the matching main roof surfaces.
       if (movingIds.contains(entry.key)) {
-        addEdges(roofProfiles[entry.key] ?? entry.value, edges);
+        _addEdges(roofProfiles[entry.key] ?? entry.value, edges);
       } else if (!roofProfiles.containsKey(entry.key) &&
           ref?.kind != ArchitectProjectionKind.wall) {
-        addEdges(entry.value, edges);
+        _addEdges(entry.value, edges);
       }
       // A supporting wall can already extend to the selected roof. Retain its
       // nominal cap as a stable reference when manually lowering that roof.

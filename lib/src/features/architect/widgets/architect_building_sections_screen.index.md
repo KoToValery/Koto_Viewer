@@ -31,6 +31,9 @@ callout text and its bounds.
 `planTap` assigns a marker to each new section and saves the localized full
 title. The plan painter uses the marker at both arrows.
 
+The standalone section viewer passes its cut wall-layer paths to
+`ArchitectProjectionEditor` for profile movement snaps.
+
 ---
 
 ## 3. Classes, Enums & Top-Level Declarations

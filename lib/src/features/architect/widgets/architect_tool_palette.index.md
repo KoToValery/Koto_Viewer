@@ -87,6 +87,7 @@ tool-reset path.
 | `createState` | `ArchitectToolPalette` | `[TAG:ARCH_PALETTE_WIDGET]` | State<ArchitectToolPalette> createState() |
 | `initState` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | void initState() |
 | `_browseTools` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | Future<void> _browseTools() async |
+| `_ensureAvailableCategory` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | void _ensureAvailableCategory() |
 | `didUpdateWidget` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | void didUpdateWidget(ArchitectToolPalette oldWidget) |
 | `build` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_BUILD_LAYOUT]` | Widget build(BuildContext context) |
 | `_buildToolButton` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_BUILD_LAYOUT]` | Widget _buildToolButton( |
@@ -141,6 +142,7 @@ tool-reset path.
 - `selectedDoor` (`ArchitectDoor?`)
 - `selectedWindow` (`ArchitectWindow?`)
 - `activeDecorativePreset` (`ArchitectDecorativeElement?`)
+- `decorativeToolsEnabled` (`bool`), supplied by the workspace to the rail, browser, and tool buttons.
 - `category` (`ArchitectToolCategory`)
 - `activeTool` (`ArchitectTool`)
 - `mode` (`ArchitectInteractionMode`)

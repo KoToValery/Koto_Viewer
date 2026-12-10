@@ -79,6 +79,7 @@ class ArchitectToolPalette extends StatefulWidget {
   final bool openingSettingsOnly;
   final ArchitectTool activeTool;
   final bool drawingOnly;
+  final bool decorativeToolsEnabled;
   final bool wallsReadOnly;
   final bool sitePlan;
   final bool selectedSiteUnderlay;
@@ -237,6 +238,7 @@ class ArchitectToolPalette extends StatefulWidget {
     this.zonePresets = const ArchitectZonePresets(),
     required this.activeTool,
     this.drawingOnly = false,
+    this.decorativeToolsEnabled = false,
     this.wallsReadOnly = false,
     this.sitePlan = false,
     this.selectedSiteUnderlay = false,
@@ -382,9 +384,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
   void initState() {
     super.initState();
     category = ArchitectToolCategory.of(widget.activeTool);
-    if (widget.drawingOnly && !category.availableInDrawing) {
-      category = ArchitectToolCategory.drawing;
-    }
+    _ensureAvailableCategory();
   }
 
   Future<void> _browseTools() async {
@@ -400,10 +400,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           activeTool: activeTool,
           drawingOnly: widget.drawingOnly,
           wallsReadOnly: widget.wallsReadOnly,
+          decorativeToolsEnabled: widget.decorativeToolsEnabled,
         ),
       ),
     );
     if (result == null || !mounted) return;
+    if (result.category == ArchitectToolCategory.decorative &&
+        !widget.decorativeToolsEnabled) {
+      return;
+    }
     final tool = result.tool;
     if (tool == null) {
       _selectCategory(result.category);
@@ -421,6 +426,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
   void _selectCategory(ArchitectToolCategory next) {
     if (category == next) return;
+    if (next == ArchitectToolCategory.decorative &&
+        !widget.decorativeToolsEnabled) {
+      return;
+    }
     setState(() => category = next);
     if (ArchitectToolCategory.of(activeTool) != next &&
         mode == ArchitectInteractionMode.drawing) {
@@ -457,7 +466,13 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             widget.activeTool == ArchitectTool.select)) {
       category = ArchitectToolCategory.of(widget.activeTool);
     }
-    if (widget.drawingOnly && !category.availableInDrawing) {
+    _ensureAvailableCategory();
+  }
+
+  void _ensureAvailableCategory() {
+    if ((widget.drawingOnly && !category.availableInDrawing) ||
+        (category == ArchitectToolCategory.decorative &&
+            !widget.decorativeToolsEnabled)) {
       category = ArchitectToolCategory.drawing;
     }
   }
@@ -677,6 +692,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         key: const ValueKey('architect-category-rail'),
         category: category,
         drawingOnly: widget.drawingOnly,
+        decorativeToolsEnabled: widget.decorativeToolsEnabled,
         onSelected: _selectCategory,
       ),
       tools,
@@ -750,7 +766,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                   _buildComponentSubBar(context)
                 else if (activeTool == ArchitectTool.opening)
                   _buildOpeningSubBar(context)
-                else if (activeTool.isDecorativeTool)
+                else if (activeTool.isDecorativeTool &&
+                    widget.decorativeToolsEnabled)
                   _buildDecorativeSubBar(context)
                 else if (activeTool.isLandscapeTool &&
                     widget.landscapeBar != null)
@@ -988,7 +1005,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     bool iconOnly = false,
     String? tooltip,
   }) {
-    final isSelected = selected ?? activeTool == tool;
+    final enabled = !tool.isDecorativeTool || widget.decorativeToolsEnabled;
+    final isSelected = enabled && (selected ?? activeTool == tool);
     final compact = MediaQuery.sizeOf(context).width < 600;
 
     return Padding(
@@ -1002,8 +1020,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             key: ValueKey(buttonKey ?? 'architect-tool-${tool.name}'),
-            onTap:
-                onPressed ??
+            onTap: !enabled
+                ? null
+                : onPressed ??
                 () {
                   if (isSelected &&
                       (tool.usesComponent ||
@@ -1044,7 +1063,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                   AppIcon(
                     icon,
                     size: 18,
-                    color: isSelected
+                    color: !enabled
+                        ? colors.onSurface.withValues(alpha: .38)
+                        : isSelected
                         ? colors.primary
                         : colors.onSurfaceVariant,
                   ),
@@ -1053,7 +1074,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                     Text(
                       label,
                       style: TextStyle(
-                        color: isSelected
+                        color: !enabled
+                            ? colors.onSurface.withValues(alpha: .38)
+                            : isSelected
                             ? colors.onSurface
                             : colors.onSurfaceVariant,
                         fontWeight: isSelected

@@ -20,6 +20,11 @@ axis to `transformArchitectDecorative`. The command composes a mesh transform
 around the solid's centre through the shared edit history. The 3D viewport
 uses the local front plane when it calls the same command without a view axis.
 
+The profile move grip uses the same pointer-down and drag commit path as roof
+translation. `ArchitectProjectionSnap.decorative` matches profile contours to
+visible walls, wall layers in section, and opening edges. Stretch grips are
+available in elevations. Profile dimensions are edited in the studio.
+
 ---
 
 ## 2. Source section registry
@@ -31,10 +36,10 @@ uses the local front plane when it calls the same command without a view axis.
 | `[SEC-02-STATE]` | `[TAG:ARCH_EDITOR_STATE]` | `_ProjectionEditorState` state fields (28 fields: `_candidates`, `_candidateProject`, `_candidateScreenOrigin`, `_touchInput`, `_pendingSelection`) |
 | `[SEC-03-CORE]` | `[TAG:ARCH_EDITOR_CORE_LOGIC]` | Core Operations & Helpers: `label`, `apply`, `didUpdateWidget`, `updateDrag` (10 methods) |
 | `[SEC-04-CORE]` | `[TAG:ARCH_EDITOR_PROPERTIES]` | Core Operations & Helpers: `properties`, `moveNumber` (2 methods) |
-| `[SEC-05-CORE]` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Core Operations & Helpers: `contextMenu`, `_duplicateDecorative`, `_editDecorativeNumber`, `_hitDecorativeStretchHandle` (7 methods) |
+| `[SEC-05-CORE]` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | `contextMenu`, `_duplicateDecorative`, `_hitDecorativeMoveHandle`, `_hitDecorativeStretchHandle` |
 | `[SEC-06-HITS]` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | Hit Testing & Candidate Picking: `_pickDrawingOverlay` (1 methods) |
 | `[SEC-07-BUILD]` | `[TAG:ARCH_EDITOR_BUILD_LAYOUT]` | Widget Build & HUD Layout: `build` (1 methods) |
-| `[SEC-08-WIDGET]` | `[TAG:ARCH_EDITOR_WIDGET_2]` | Declarations: `_decorativeStretchGrips`, `_ProjectionSelectionPainter`, `_ProjectionNumberDialog`, `_ProjectionNumberDialogState` |
+| `[SEC-08-WIDGET]` | `[TAG:ARCH_EDITOR_WIDGET_2]` | `_decorativeMoveGrip`, `_decorativeStretchGrips`, `_ProjectionSelectionPainter`, `_ProjectionNumberDialog` |
 
 ---
 
@@ -80,11 +85,12 @@ uses the local front plane when it calls the same command without a view axis.
 | `_hitDecorativeStretchHandle` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | bool? _hitDecorativeStretchHandle(Offset localPosition) |
 | `_deleteDecorative` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | void _deleteDecorative(ArchitectProjectedElement ref) |
 | `_duplicateDecorative` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Future<void> _duplicateDecorative(ArchitectProjectedElement ref) async |
-| `_editDecorativeNumber` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Future<void> _editDecorativeNumber( String title, double currentMetres, Arc |
+| `_hitDecorativeMoveHandle` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | bool _hitDecorativeMoveHandle(Offset localPosition) |
 | `startPitch` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | void startPitch() |
 | `contextMenu` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Future<void> contextMenu(Offset local, Offset global) async |
 | `_pickDrawingOverlay` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_HIT_TESTING]` | bool _pickDrawingOverlay(Offset local, |
 | `build` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_BUILD_LAYOUT]` | Widget build(BuildContext context) |
+| `_decorativeMoveGrip` | `(top-level)` | `[TAG:ARCH_EDITOR_WIDGET_2]` | ArchitectOffsetGrip _decorativeMoveGrip( |
 | `_decorativeStretchGrips` | `(top-level)` | `[TAG:ARCH_EDITOR_WIDGET_2]` | List<ArchitectOffsetGrip> _decorativeStretchGrips( |
 | `Function` | `_ProjectionSelectionPainter` | `[TAG:ARCH_EDITOR_WIDGET_2]` | final Offset Function(Offset) screen |
 | `_ProjectionSelectionPainter` | `_ProjectionSelectionPainter` | `[TAG:ARCH_EDITOR_WIDGET_2]` | _ProjectionSelectionPainter( this.path, this.delta, this.screen, this.measu |
@@ -121,7 +127,7 @@ uses the local front plane when it calls the same command without a view axis.
 - `roofSnapEnabled` (`bool`)
 - `pitchEditing` (`bool`)
 - `pitchSnap` (`ArchitectProjectionSnap?`)
-- `roofSnap` (`ArchitectProjectionSnap?`)
+- `dragSnap` (`ArchitectProjectionSnap?`)
 - `snapContact` (`Offset?`)
 - `dragPath` (`Path?`)
 - `_pointers` (`var`)

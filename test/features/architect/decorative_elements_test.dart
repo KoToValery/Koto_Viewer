@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_elevation.dart';
+import 'package:kotoview/src/features/architect/models/architect_door.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
+import 'package:kotoview/src/features/architect/models/architect_window.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_offset_grip.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
 import 'package:kotoview/src/features/architect/screens/decorative_editor_screen.dart';
@@ -19,6 +21,7 @@ import 'package:kotoview/src/features/architect/services/architect_decorative_ge
 import 'package:kotoview/src/features/architect/services/architect_decorative_library_service.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
 import 'package:kotoview/src/features/architect/services/architect_projection_editing.dart';
+import 'package:kotoview/src/features/architect/services/architect_projection_snap.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_decorative_drafting_overlay.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_numeric_keypad.dart';
@@ -122,6 +125,123 @@ void main() {
   }
 
   group('3D Decorative Elements Model & Geometry', () {
+    testWidgets('section moves the profile grip to an insulation edge', (
+      tester,
+    ) async {
+      final project = sampleProject();
+      const profile = ArchitectDecorativeElement(
+        id: 'profile',
+        frontPolygon: [],
+        sidePolygon: [],
+      );
+      final controller = ArchitectCommandController(
+        project.updateActiveStorey(
+          project.activeStorey.copyWith(decorativeElements: [profile]),
+        ),
+      );
+      addTearDown(controller.dispose);
+      const bounds = Rect.fromLTRB(1, 1, 1.5, 1.5);
+      Offset toScreen(Offset p) => Offset(100 + p.dx * 100, 480 - p.dy * 100);
+      final moveGrip = toScreen(bounds.bottomCenter) - const Offset(0, 50);
+      var navigationUpdates = 0;
+      var overlayPicks = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ArchitectProjectionEditor(
+              controller: controller,
+              initialSelection: profile.id,
+              paths: {
+                profile.id: Path()..addRect(bounds),
+                'wall_1': Path()..addRect(const Rect.fromLTRB(1.8, 0, 3, 3)),
+              },
+              wallLayers: [
+                ('wall_1', Path()..addRect(const Rect.fromLTRB(1.8, 0, 2, 3))),
+              ],
+              origin: Offset.zero,
+              right: const Offset(1, 0),
+              elevation: false,
+              toView: (p) => Offset((p.dx - 100) / 100, (480 - p.dy) / 100),
+              toScreen: toScreen,
+              scale: 100,
+              onNavigate: (_, _, _) => navigationUpdates++,
+              hitDrawingOverlay: (p) =>
+                  (p - moveGrip).distance < 30 ? 'underlay' : null,
+              onPickDrawingOverlay: (_, _, {required contextMenu}) =>
+                  overlayPicks++,
+            ),
+          ),
+        ),
+      );
+      final oldStretchGrip =
+          toScreen(Offset(bounds.right, bounds.center.dy)) +
+          ArchitectOffsetGrip.diagonal(50);
+      await tester.dragFrom(oldStretchGrip, const Offset(60, 0));
+      expect(navigationUpdates, greaterThan(0));
+      expect(controller.undoCount, 0);
+
+      navigationUpdates = 0;
+      await tester.tapAt(moveGrip);
+      await tester.pump(kDoubleTapTimeout);
+      await tester.dragFrom(moveGrip, const Offset(47, -28));
+      await tester.pump(kDoubleTapTimeout);
+      expect(navigationUpdates, 0);
+      expect(overlayPicks, 0);
+      expect(controller.undoCount, 1);
+      final moved = controller.project.activeStorey.decorativeElements.single;
+      expect(moved.origin.dx, closeTo(.5, 1e-8));
+      expect(moved.baseOffset, closeTo(.28, 1e-8));
+      expect(moved.spanLength, profile.spanLength);
+      controller.undo();
+      expect(
+        controller.project.activeStorey.decorativeElements.single.origin,
+        profile.origin,
+      );
+      controller.redo();
+      expect(
+        controller.project.activeStorey.decorativeElements.single.origin,
+        moved.origin,
+      );
+    });
+
+    test('profile movement snaps to door and window edges', () {
+      final project = sampleProject();
+      final storey = project.activeStorey;
+      final wall = storey.walls.single.copyWith(
+        doors: const [
+          ArchitectDoor(
+            id: 'door',
+            wallId: 'wall_1',
+            offsetRatio: .25,
+            uuid: 'd',
+          ),
+        ],
+        windows: const [
+          ArchitectWindow(
+            id: 'window',
+            wallId: 'wall_1',
+            offsetRatio: .75,
+            uuid: 'w',
+          ),
+        ],
+      );
+      final snap = ArchitectProjectionSnap.decorative(
+        project.updateActiveStorey(storey.copyWith(walls: [wall])),
+        {
+          'profile': Path()..addRect(const Rect.fromLTRB(0, 0, .5, .5)),
+          'door': Path()..addRect(const Rect.fromLTRB(2, 0, 3, 2)),
+          'window': Path()..addRect(const Rect.fromLTRB(4, 1, 5, 2)),
+        },
+        'profile',
+      );
+      final door = snap.resolve(const Offset(1.46, 1), .1, horizontal: true);
+      expect(door.delta.dx, closeTo(1.5, 1e-8));
+      final window = snap.resolve(const Offset(4.2, 2.03), .1, horizontal: true);
+      expect(window.delta.dy, closeTo(2, 1e-8));
+    });
+
     testWidgets(
       'facade drafts use direction guides and exact frame dimensions',
       (tester) async {
@@ -238,7 +358,14 @@ void main() {
         final model = ArchitectCommandController(sampleProject());
         addTearDown(model.dispose);
         await workspace.open(tester, model);
+        final category = find.byKey(
+          const ValueKey('architect-category-rail-decorative'),
+        );
+        expect(tester.widget<IconButton>(category).onPressed, isNull);
+        await views.select(tester, 'section', 'sec_1');
+        expect(tester.widget<IconButton>(category).onPressed, isNotNull);
         await views.select(tester, 'elevation', 'elev_1');
+        expect(tester.widget<IconButton>(category).onPressed, isNotNull);
         await tools.chooseCategory(tester, ArchitectToolCategory.decorative);
         await tester.tap(
           find.byKey(const ValueKey('architect-tool-decorativeProfile')),
@@ -313,6 +440,9 @@ void main() {
         );
         final properties = find.byKey(const ValueKey('projection-properties'));
         expect(properties, findsOneWidget);
+        for (final name in ['span', 'depth', 'offset']) {
+          expect(find.byKey(ValueKey('projection-decor-$name')), findsNothing);
+        }
         expect(decor.spanLength, closeTo(2, .02));
         expect(
           decor.frontPolygon[1].dy,
