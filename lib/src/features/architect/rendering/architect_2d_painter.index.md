@@ -55,7 +55,7 @@ clearance dimensions while retaining parcel and setback lines.
 | --- | --- | --- |
 | `paint`, `_paint` | `[TAG:ARCH_PAINTER_PAINT_RENDER]` | Main canvas rendering pipeline and layer dispatch |
 | `_filterElements` | `[TAG:ARCH_PAINTER_CORE_LOGIC]` | Storey element filtering by visibility/layer |
-| `_drawSelectedElement`, `_drawDecorativeElements` | `[TAG:ARCH_PAINTER_DRAW_SELECTED]` | Selection highlights and decorative CAD elements |
+| `_drawSelectedElement`, `_drawDecorativeElements` | `[TAG:ARCH_PAINTER_DRAW_SELECTED]` | Selection highlights and decorative CAD elements. Selected and preview plan levels use the same datum-aware painter as persisted level markers. |
 | `_drawSelectedWallHandles`, `_drawTouchGrip`, `_drawWallEndpointLeaderLine` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Selected wall grips and leader lines |
 | `_drawNewPointPreview`, `_drawPolygonEditing`, `_drawZones` | `[TAG:ARCH_PAINTER_WALL_OPS]` | Polygon edit handles and zone fills. Selected stair grips use the visible pathway network. |
 | `_drawZoneSchedule`, `_drawZoneDrafting`, `_drawZoneExtrudePreview` | `[TAG:ARCH_PAINTER_GRID_AXES]` | Zone schedule table and zone drafting previews |

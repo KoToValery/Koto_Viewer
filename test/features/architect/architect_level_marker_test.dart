@@ -5,6 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/models/architect_slab_assembly.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_2d_painter.dart';
+import 'package:kotoview/src/features/architect/services/architect_landscape_tool.dart';
+import 'package:kotoview/src/features/architect/services/architect_marquee_tool.dart';
+import 'package:kotoview/src/features/architect/services/architect_plan_level.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_elements_painter_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -29,6 +34,164 @@ ArchitectProject _projectWith(ArchitectStorey storey) => ArchitectProject(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test(
+    'Plan elevation follows the local finished surface and skips openings',
+    () {
+      const beam = ArchitectBeam(
+        id: 'beam',
+        startPoint: Offset(0, 1),
+        endPoint: Offset(8, 1),
+        baseOffset: .3,
+        slopeDegrees: 5,
+      );
+      final project =
+          _projectWith(
+            const ArchitectStorey(
+              id: 's',
+              name: 'Floor',
+              elevation: 3,
+              slabs: [
+                ArchitectSlab(
+                  id: 'slab',
+                  coreTopOffset: -.4,
+                  assemblyId: 'finish',
+                  slopeDirection: 0,
+                  polygon: [
+                    Offset(0, 0),
+                    Offset(8, 0),
+                    Offset(8, 6),
+                    Offset(0, 6),
+                  ],
+                  holes: [
+                    [Offset(3, 3), Offset(5, 3), Offset(5, 5), Offset(3, 5)],
+                  ],
+                ),
+              ],
+              beams: [beam],
+            ),
+          ).copyWith(
+            slabAssemblies: const [
+              ArchitectSlabAssembly(
+                id: 'finish',
+                usage: SlabUsage.intermediate,
+                above: [
+                  ArchitectSlabLayer(
+                    id: 'fall',
+                    material: SlabMaterial.screed,
+                    role: SlabLayerRole.finish,
+                    thickness: .10,
+                    slopePercent: 2,
+                  ),
+                ],
+              ),
+            ],
+          );
+      expect(
+        ArchitectPlanLevel.elevationAt(project, const Offset(2, 2)),
+        closeTo(2.82, 1e-8),
+      );
+      expect(
+        ArchitectPlanLevel.elevationAt(project, const Offset(7, 2)),
+        closeTo(2.72, 1e-8),
+      );
+      expect(ArchitectPlanLevel.elevationAt(project, const Offset(4, 4)), 3);
+      expect(
+        ArchitectPlanLevel.elevationAt(project, const Offset(4, 1)),
+        closeTo(3.3 + beam.elevationRise / 2 + beam.verticalDepth, 1e-8),
+      );
+    },
+  );
+
+  test(
+    'Plan marker draws the absolute level underneath and includes it in hits',
+    () {
+      const marker = ArchitectElevationMarker(
+        id: 'level',
+        position: Offset.zero,
+        elevation: -.25,
+      );
+      const storey = ArchitectStorey(
+        id: 's',
+        name: 'Floor',
+        elevationMarkers: [marker],
+      );
+      final base = _projectWith(storey);
+      final project = base.copyWith(
+        existingTerrain: const ArchitectTerrainSurface(datumElevation: 542.5),
+      );
+      List<ArchitectVectorText> labels(ArchitectProject project, String view) {
+        final canvas = ArchitectVectorCanvas();
+        ArchitectTextScope(project.document, view, 100, 40).run(() {
+          ArchitectElementsPainterHelper.drawElevationMarkers(
+            canvas: canvas,
+            storey: storey,
+            zoomScale: 40,
+            project: project,
+          );
+        });
+        return canvas.operations.whereType<ArchitectVectorText>().toList();
+      }
+
+      final planLabels = labels(project, 'plan:s');
+      expect(planLabels.map((t) => t.text), ['−0.25', '542.25']);
+      expect(
+        planLabels.last.position.dy,
+        greaterThan(planLabels.first.position.dy),
+      );
+      expect(labels(base, 'plan:s').map((t) => t.text), ['−0.25']);
+      expect(labels(project, 'section:s').map((t) => t.text), ['−0.25']);
+      const absoluteLabelPoint = Offset(.25, .10);
+      bool hit(ArchitectProject project) =>
+          ArchitectElementsPainterHelper.hitTestElevationMarker(
+            marker,
+            absoluteLabelPoint,
+            storey: storey,
+            project: project,
+            renderScale: 40,
+          );
+      expect(hit(project), isTrue);
+      expect(hit(base), isFalse);
+
+      Set<String> marquee(ArchitectProject project) =>
+          ArchitectMarqueeTool.evaluateSelection(
+            project: project,
+            storey: storey,
+            polygon: const [
+              Offset(.22, .08), Offset(.28, .08),
+              Offset(.28, .13), Offset(.22, .13),
+            ],
+          );
+      expect(marquee(project), {marker.id});
+      expect(marquee(base), isEmpty);
+
+      final selectedCanvas = ArchitectVectorCanvas();
+      Architect2dPainter(
+        project: project,
+        activeTool: ArchitectTool.select,
+        layer: ArchitectPaintLayer.interaction,
+        selectedElementId: marker.id,
+        zoomScale: 40,
+      ).paint(selectedCanvas, const Size(400, 400));
+      expect(
+        selectedCanvas.operations.whereType<ArchitectVectorText>().map(
+          (t) => t.text,
+        ),
+        containsAll(['−0.25', '542.25']),
+      );
+
+      final atSeaLevel = ArchitectLandscapeTool.updateSurfaceDatum(
+        base,
+        state: ArchitectTerrainState.existing,
+        newDatum: 0,
+      );
+      expect(base.absoluteLevelDatum, isNull);
+      expect(
+        ArchitectProject.fromJson(atSeaLevel.toJson()).absoluteLevelDatum,
+        0,
+      );
+    },
+  );
 
   group('Level marker symbols, closer label, and hit-testing', () {
     test('Supports all predefined symbols in placement and JSON round-trip', () {
@@ -402,6 +565,7 @@ void main() {
             slabs: [
               ArchitectSlab(
                 id: 'slab-1',
+                coreTopOffset: -.25,
                 polygon: [
                   Offset(0, 0),
                   Offset(8, 0),
@@ -429,12 +593,27 @@ void main() {
         await tester.tap(targetSymBtn);
         await tester.pumpAndSettle();
 
+        final mouse = await tester.createGesture(
+          kind: ui.PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer(
+          location: workspace.screen(tester, const Offset(2, 2)),
+        );
+        await mouse.moveTo(workspace.screen(tester, const Offset(3, 3)));
+        await tester.pump();
+        expect(
+          workspace.overlay(tester).levelPreview?.elevation,
+          model.project.activeStorey.elevation - .25,
+        );
+        await mouse.removePointer();
+
         // Place level marker inside the slab
         await workspace.wallTap(tester, const Offset(3.0, 3.0));
         await tester.pumpAndSettle();
         expect(model.project.activeStorey.elevationMarkers, hasLength(1));
         final placed = model.project.activeStorey.elevationMarkers.single;
         expect(placed.symbol, ArchitectLevelSymbol.quadrantTarget);
+        expect(placed.elevation, model.project.activeStorey.elevation - .25);
 
         // Switch to Select mode and tap on the text label area of the placed marker
         await editing.ensureSelectionTool(tester);

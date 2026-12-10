@@ -75,6 +75,7 @@ the reference when it removes the linked CAD. See
 | `formatLength` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | String formatLength(double meters) |
 | `elevationMarkers3d` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | Project-level annotations stored as model X/Y and project elevation |
 | `formatLevel` | `ArchitectProject` | `[TAG:ARCH_PROJECT_PARSER_IO]` | String formatLevel(double metres) |
+| `absoluteLevelDatum` | `ArchitectProject` | `formatLevel` | Absolute height of project zero from the terrain datum or geodetic survey |
 | `ensureSiteStorey` | `ArchitectProject` | `[TAG:ARCH_PROJECT_CORE_LOGIC]` | Ensures the dedicated system-managed site/terrain plan storey exists. |
 | `ensureRoofStorey` | `ArchitectProject` | `[TAG:ARCH_PROJECT_CORE_LOGIC]` | Ensures a dedicated roof plan storey exists on top of all storeys. |
 | `syncRoofElevation` | `ArchitectProject` | `[TAG:ARCH_PROJECT_CORE_LOGIC]` | Synchronizes the elevation of the roof storey so it always floats above the |

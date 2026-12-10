@@ -712,16 +712,14 @@ class ArchitectLandscapeTool extends ChangeNotifier {
         (survey.contours.isEmpty && survey.spotElevations.isEmpty)) {
       return project;
     }
-    final userDatum = project.existingTerrain.datumElevation.abs() > 1e-4
-        ? project.existingTerrain.datumElevation
-        : (project.proposedTerrain.datumElevation.abs() > 1e-4
-            ? project.proposedTerrain.datumElevation
-            : terrainDatumElevation);
+    final userDatum = project.existingTerrain.absoluteDatum ??
+        project.proposedTerrain.absoluteDatum ??
+        (terrainDatumElevation.abs() > 1e-4 ? terrainDatumElevation : null);
     var syncedExisting = ArchitectTerrainSurface.fromGeodeticSurvey(
       survey,
       state: ArchitectTerrainState.existing,
     );
-    if (userDatum.abs() > 1e-4) {
+    if (userDatum != null) {
       syncedExisting = syncedExisting.withDatumElevation(userDatum);
     }
     var nextProposed = project.proposedTerrain.isEmpty
@@ -730,7 +728,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
             state: ArchitectTerrainState.proposed,
           )
         : project.proposedTerrain;
-    if (userDatum.abs() > 1e-4 && project.proposedTerrain.isEmpty) {
+    if (userDatum != null && project.proposedTerrain.isEmpty) {
       nextProposed = nextProposed.withDatumElevation(userDatum);
     }
     return project.copyWith(
@@ -742,12 +740,10 @@ class ArchitectLandscapeTool extends ChangeNotifier {
 
   double _resolvedDatum(ArchitectProject project) {
     final target = _targetSurface(project);
-    if (target.datumElevation.abs() > 1e-4) return target.datumElevation;
     final other = terrainState == ArchitectTerrainState.existing
         ? project.proposedTerrain
         : project.existingTerrain;
-    if (other.datumElevation.abs() > 1e-4) return other.datumElevation;
-    return terrainDatumElevation;
+    return target.absoluteDatum ?? other.absoluteDatum ?? terrainDatumElevation;
   }
 
   ArchitectTerrainSurface _targetSurface(ArchitectProject project) =>
@@ -990,9 +986,7 @@ class ArchitectLandscapeTool extends ChangeNotifier {
     final (surface, other) = state == ArchitectTerrainState.proposed
         ? (project.proposedTerrain, project.existingTerrain)
         : (project.existingTerrain, project.proposedTerrain);
-    return surface.datumElevation.abs() > 1e-4
-        ? surface.datumElevation
-        : other.datumElevation;
+    return surface.absoluteDatum ?? other.datumElevation;
   }
 
   static ArchitectProject setFlatPadElevation(

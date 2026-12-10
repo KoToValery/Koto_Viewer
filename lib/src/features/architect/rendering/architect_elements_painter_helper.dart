@@ -777,6 +777,8 @@ class ArchitectElementsPainterHelper {
       key,
       project.document.annotationScaleFor(key, project.dimensionScale.denominator),
       renderScale <= 0 ? 1.0 : renderScale,
+      levelUnits: project.levelUnits,
+      levelDecimals: project.levelDecimals,
     ).run(body);
   }
 
@@ -803,6 +805,7 @@ class ArchitectElementsPainterHelper {
     double viewRot,
     Offset textOffset,
     ArchitectTextPainter textPainter,
+    ({ArchitectTextPainter painter, Offset offset})? absoluteText,
     double textModelW,
     double textModelH,
     Rect symbolLocalRect,
@@ -812,6 +815,7 @@ class ArchitectElementsPainterHelper {
     required ArchitectElevationMarker marker,
     required ArchitectStorey storey,
     required double zoomScale,
+    ArchitectProject? project,
     Color color = const Color(0xFF212121),
   }) {
     final safeZoom = zoomScale <= 0 ? 1.0 : zoomScale;
@@ -832,21 +836,37 @@ class ArchitectElementsPainterHelper {
     final displayText = suffix != null && suffix.isNotEmpty
         ? '$formatted ($suffix)'
         : formatted;
-    final tp = ArchitectTextPainter(
-      elementId: marker.id,
-      role: ArchitectAnnotationRole.projectLevel,
-      modelScale: 1 / safeZoom,
-      text: TextSpan(
-        text: displayText,
-        style: TextStyle(
-          color: color,
-          fontFamily: 'ArchitectNoto',
-          fontSize: 12.0,
-          fontWeight: compact ? FontWeight.normal : FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    ArchitectTextPainter label(String text, FontWeight weight) =>
+        ArchitectTextPainter(
+          elementId: marker.id,
+          role: ArchitectAnnotationRole.projectLevel,
+          modelScale: 1 / safeZoom,
+          text: TextSpan(
+            text: text,
+            style: TextStyle(
+              color: color,
+              fontFamily: 'ArchitectNoto',
+              fontSize: 12.0,
+              fontWeight: weight,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    final tp = label(displayText, compact ? FontWeight.normal : FontWeight.bold);
+    final view = scope?.view;
+    final isPlan = !storey.isSite &&
+        !storey.id.startsWith('view:') &&
+        (view == null || view.startsWith('plan:') || view.startsWith('ceiling:'));
+    final datum = isPlan ? project?.absoluteLevelDatum : null;
+    ArchitectTextPainter? absolutePainter;
+    if (project != null && datum != null) {
+      final units = marker.units ?? scope?.levelUnits ?? project.levelUnits;
+      final decimals = marker.decimals ?? scope?.levelDecimals ?? project.levelDecimals;
+      absolutePainter = label(
+        units.toUnit(datum + marker.elevation).toStringAsFixed(decimals.clamp(0, 4)),
+        FontWeight.normal,
+      );
+    }
     final textModelW = tp.width / safeZoom;
     final textModelH = tp.height / safeZoom;
     final isPointSymbol = ArchitectLevelSymbolGeometry.isPoint(symbol);
@@ -856,16 +876,25 @@ class ArchitectElementsPainterHelper {
         : symbol.hasVerticalLine
         ? Offset(s * .55, -s * 1.45)
         : Offset(s * 1.05, -s * 0.20);
-    final textLocalRect = Rect.fromLTWH(
+    var textLocalRect = Rect.fromLTWH(
       textOffset.dx,
       textOffset.dy - textModelH,
       textModelW,
       textModelH,
     );
+    final absoluteOffset = Offset(textOffset.dx, paper.paperToModel(.35));
+    if (absolutePainter != null) {
+      textLocalRect = textLocalRect.expandToInclude(Rect.fromLTWH(
+        absoluteOffset.dx,
+        absoluteOffset.dy,
+        absolutePainter.width / safeZoom,
+        absolutePainter.height / safeZoom,
+      ));
+    }
     final symbolLocalRect = ArchitectLevelSymbolGeometry.bounds(
       symbol,
       s,
-      math.max(s * 3.6, textOffset.dx + textModelW + s * 0.25),
+      math.max(s * 3.6, textLocalRect.right + s * 0.25),
     );
     final symbolHitRects = symbol.hasVerticalLine
         ? [
@@ -884,6 +913,9 @@ class ArchitectElementsPainterHelper {
       viewRot: viewRot,
       textOffset: textOffset,
       textPainter: tp,
+      absoluteText: absolutePainter == null
+          ? null
+          : (painter: absolutePainter, offset: absoluteOffset),
       textModelW: textModelW,
       textModelH: textModelH,
       symbolLocalRect: symbolLocalRect,
@@ -918,6 +950,7 @@ class ArchitectElementsPainterHelper {
       marker: marker,
       storey: storey,
       zoomScale: zoomScale,
+      project: project,
     );
     final local = layout.symbolLocalRect.expandToInclude(layout.textLocalRect);
     final pts = [
@@ -947,11 +980,10 @@ class ArchitectElementsPainterHelper {
       marker: marker,
       storey: storey,
       zoomScale: renderScale,
+      project: project,
     );
     final outline = Path();
-    final regions = layout.symbol.hasVerticalLine
-        ? [...layout.symbolHitRects, layout.textLocalRect]
-        : [layout.symbolLocalRect.expandToInclude(layout.textLocalRect)];
+    final regions = [...layout.symbolHitRects, layout.textLocalRect];
     for (final region in regions) {
       final local = region.inflate(.015);
       outline.addPolygon([
@@ -977,6 +1009,7 @@ class ArchitectElementsPainterHelper {
       marker: marker,
       storey: storey,
       zoomScale: renderScale,
+      project: project,
     );
     final local = _levelWorldToLocal(marker.position, point, layout.viewRot);
     return layout.symbolHitRects.any((rect) => rect.inflate(tolerance).contains(local)) ||
@@ -988,6 +1021,7 @@ class ArchitectElementsPainterHelper {
     required Canvas canvas,
     required ArchitectStorey storey,
     required double zoomScale,
+    ArchitectProject? project,
     String? selectedElementId,
   }) {
     final safeZoom = zoomScale <= 0 ? 1.0 : zoomScale;
@@ -1021,6 +1055,7 @@ class ArchitectElementsPainterHelper {
         marker: marker,
         storey: storey,
         zoomScale: safeZoom,
+        project: project,
         color: color,
       );
       final s = layout.s;
@@ -1041,6 +1076,13 @@ class ArchitectElementsPainterHelper {
       canvas.scale(1.0 / safeZoom);
       layout.textPainter.paint(canvas, Offset(0, -layout.textPainter.height));
       canvas.restore();
+      if (layout.absoluteText case final absolute?) {
+        canvas.save();
+        canvas.translate(absolute.offset.dx, absolute.offset.dy);
+        canvas.scale(1.0 / safeZoom);
+        absolute.painter.paint(canvas, Offset.zero);
+        canvas.restore();
+      }
       canvas.restore();
     }
   }

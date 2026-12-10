@@ -1,5 +1,6 @@
 import 'architect_ellipse_geometry.dart';
 import '../rendering/architect_annotation_layout.dart';
+import '../rendering/architect_elements_painter_helper.dart';
 import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
@@ -28,8 +29,8 @@ enum ArchitectSelectionRelation { crossing, contained }
 class ArchitectMarqueeTool {
   // Text layout does not change while a frame moves. Keep it with the immutable
   // project/storey snapshot; weak project keys release old editing revisions.
-  static final _annotationBounds =
-      Expando<Map<(ArchitectStorey, String), Map<String, Rect>>>();
+  static final _levelOutlines =
+      Expando<Map<(ArchitectStorey, String), Map<String, Path>>>();
 
   ArchitectSelectMode mode = ArchitectSelectMode.rectangle;
 
@@ -348,7 +349,7 @@ class ArchitectMarqueeTool {
     // Picking a text anchor alone would make "Inside" select clipped labels.
     if (storey.annotations.isNotEmpty || storey.elevationMarkers.isNotEmpty) {
       final viewKey = drawingViewKey ?? 'plan:${storey.id}';
-      final measured = (_annotationBounds[project] ??= {}).putIfAbsent((
+      final measured = (_levelOutlines[project] ??= {}).putIfAbsent((
         storey,
         viewKey,
       ), () => {});
@@ -365,36 +366,6 @@ class ArchitectMarqueeTool {
         levelUnits: project.levelUnits,
         levelDecimals: project.levelDecimals,
       );
-      Rect textBounds(
-        String id,
-        String text,
-        Offset origin, {
-        required FontWeight weight,
-        bool above = false,
-      }) => measured.putIfAbsent(
-        id,
-        () => scope.run(() {
-          final painter = ArchitectTextPainter(
-            elementId: id,
-            modelScale: 1,
-            text: TextSpan(
-              text: text,
-              style: TextStyle(
-                fontFamily: 'ArchitectNoto',
-                fontSize: 12,
-                fontWeight: weight,
-              ),
-            ),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          return Rect.fromLTWH(
-            origin.dx,
-            origin.dy - (above ? painter.height : 0),
-            painter.width,
-            painter.height,
-          );
-        }),
-      );
       for (final annotation in storey.annotations) {
         if (region(
           scope.run(() => ArchitectAnnotationLayout.outline(annotation)),
@@ -402,30 +373,21 @@ class ArchitectMarqueeTool {
           selected.add(annotation.id);
       }
       for (final marker in storey.elevationMarkers) {
-        final p = marker.position;
-        final label = scope.level(
-          marker.elevation,
-          units: marker.units,
-          decimals: marker.decimals,
-        );
-        final path = Path()
-          ..moveTo(p.dx, p.dy)
-          ..lineTo(p.dx - .2, p.dy + .3)
-          ..lineTo(p.dx + .2, p.dy + .3)
-          ..close()
-          ..addRect(
-            textBounds(
-              marker.id,
-              marker.label != null ? '$label (${marker.label})' : label,
-              p + const Offset(.08, -.02),
-              weight: FontWeight.bold,
-              above: true,
+        final path = measured.putIfAbsent(
+          marker.id,
+          () => scope.run(
+            () => ArchitectElementsPainterHelper.elevationMarkerOutline(
+              marker,
+              storey: storey,
+              project: project,
             ),
-          );
+          ),
+        );
         final shapeHit = region(path);
-        final leaderHit = segment(p, p + const Offset(.6, 0));
+        final anchor = marker.leaderAnchor;
+        final leaderHit = anchor != null && segment(marker.position, anchor);
         if (relation == ArchitectSelectionRelation.contained
-            ? shapeHit && leaderHit
+            ? shapeHit && (anchor == null || leaderHit)
             : shapeHit || leaderHit) {
           selected.add(marker.id);
         }

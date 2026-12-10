@@ -60,6 +60,7 @@ import '../services/architect_decorative_library_service.dart';
 import '../widgets/architect_decorative_drafting_overlay.dart';
 import '../widgets/architect_decorative_transform.dart';
 import '../services/architect_projection_editing.dart';
+import '../services/architect_plan_level.dart';
 import 'decorative_editor_screen.dart';
 
 import '../services/architect_floor_drain_commands.dart';
@@ -7707,10 +7708,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       final otherSurf = _landscapeTool.terrainState == ArchitectTerrainState.existing
           ? _project.proposedTerrain
           : _project.existingTerrain;
-      final savedDatum = activeSurf.datumElevation.abs() > 1e-4
-          ? activeSurf.datumElevation
-          : otherSurf.datumElevation;
-      if (savedDatum.abs() > 1e-4) {
+      final savedDatum = activeSurf.absoluteDatum ?? otherSurf.absoluteDatum;
+      if (savedDatum != null) {
         _landscapeTool.terrainDatumElevation = savedDatum;
       }
       final savedInterval = activeSurf.contourInterval > 1e-4
@@ -10317,6 +10316,29 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       : _activeLevelSymbol;
   Offset? _projectionLevelAnchor;
   bool _projectionLevelMoveDialog = false;
+
+  // [TAG:PLAN_LEVEL] Preview and commit use the same plan surface elevation.
+  double _planLevelElevation(Offset point) =>
+      _commands.planMode == ArchitectPlanMode.floor
+      ? ArchitectPlanLevel.elevationAt(_project, point)
+      : _project.activeStorey.elevation;
+
+  ArchitectElevationMarker? get _planLevelPreview {
+    final point = _cursorModel;
+    if (!_commands.isPlan ||
+        _activeTool != ArchitectTool.level ||
+        _effectiveSelection.isNotEmpty ||
+        point == null ||
+        (_touchInput && !_placingWithHold)) {
+      return null;
+    }
+    return ArchitectElevationMarker(
+      id: 'plan-level-preview',
+      position: point,
+      elevation: _planLevelElevation(point),
+      symbol: _levelDraftSymbol,
+    );
+  }
 
   // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Level placement and vertical movement ---
   ArchitectElevationMarker? _projectionLevelFor(ArchitectProject project, String? id) {
@@ -21182,7 +21204,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         elevation: _commands.isPlan
 
-            ? _project.activeStorey.elevation
+            ? _planLevelElevation(point)
 
             : -(anchor ?? point).dy,
 
@@ -21194,6 +21216,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       setState(() {
 
         _projectionLevelAnchor = null;
+        _cursorModel = null;
         _commands.commit(_project.updateActiveStorey(updatedStorey), applyDraftingDefaults: true,
         );
 
@@ -40560,12 +40583,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     final surface = state == ArchitectTerrainState.existing
         ? _project.existingTerrain
         : _project.proposedTerrain;
-    if (surface.datumElevation.abs() > 1e-4) return surface.datumElevation;
     final other = state == ArchitectTerrainState.existing
         ? _project.proposedTerrain
         : _project.existingTerrain;
-    if (other.datumElevation.abs() > 1e-4) return other.datumElevation;
-    return _landscapeTool.terrainDatumElevation;
+    return surface.absoluteDatum ??
+        other.absoluteDatum ??
+        _landscapeTool.terrainDatumElevation;
   }
 
   double _resolvedContourIntervalMetersFor(ArchitectTerrainState state) {
@@ -47123,6 +47146,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     viewport: _viewport,
 
     layer: layer,
+    levelPreview: layer == ArchitectPaintLayer.interaction
+        ? _planLevelPreview
+        : null,
 
     midpointHints: _showMidpointReferences ? _midpointTracking.hints : const [],
 

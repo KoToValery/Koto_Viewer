@@ -317,6 +317,7 @@ class Architect2dPainter extends CustomPainter {
   final bool showFurniture;
   final ArchitectPlanMode planMode;
   final ArchitectComponentInstance? componentPreview;
+  final ArchitectElevationMarker? levelPreview;
   final List<Offset> marqueePoints;
   final List<Offset> marqueePolygon;
 
@@ -344,6 +345,7 @@ class Architect2dPainter extends CustomPainter {
     this.dragController,
     this.localizeSnap,
     this.componentPreview,
+    this.levelPreview,
     this.marqueePoints = const [],
     this.marqueePolygon = const [],
     required this.activeTool,
@@ -819,6 +821,16 @@ class Architect2dPainter extends CustomPainter {
         dimensionScale: _project.dimensionScale,
       );
     }
+    if (levelPreview case final preview? when layer != ArchitectPaintLayer.model) {
+      ArchitectElementsPainterHelper.drawElevationMarkers(
+        canvas: canvas,
+        storey: _project.activeStorey.copyWith(elevationMarkers: [preview]),
+        project: _project,
+        zoomScale: zoomScale,
+        palette: palette,
+        selectedElementId: preview.id,
+      );
+    }
     if (layer != ArchitectPaintLayer.interaction) {
       ArchitectElementsPainterHelper.drawDimensions(
         dimensionStorey: _project.activeStorey,
@@ -839,6 +851,7 @@ class Architect2dPainter extends CustomPainter {
         palette: palette,
         canvas: canvas,
         storey: _elementLayerStorey,
+        project: _project,
         zoomScale: zoomScale,
         selectedElementId: selectedElementId,
       );
@@ -1071,6 +1084,17 @@ class Architect2dPainter extends CustomPainter {
       return;
     }
     final selected = _filterElements(project.activeStorey, selectedOnly: true);
+    if (selected.elevationMarkers.isNotEmpty) {
+      ArchitectElementsPainterHelper.drawElevationMarkers(
+        canvas: canvas,
+        storey: selected,
+        project: _project,
+        zoomScale: zoomScale,
+        palette: palette,
+        selectedElementId: selectedElementId,
+      );
+      return;
+    }
     if (selected.beams.isNotEmpty) {
       ArchitectElementsPainterHelper.drawBeams(
         palette: palette,

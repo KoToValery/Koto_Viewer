@@ -479,6 +479,7 @@ class ArchitectTerrainSurface {
   final String id;
   final ArchitectTerrainState state;
   final double datumElevation;
+  final bool _datumElevationExplicit;
   final double contourInterval;
   final bool contourIntervalManual;
   final List<ArchitectTerrainBoundary> boundaries;
@@ -489,13 +490,18 @@ class ArchitectTerrainSurface {
     this.id = 'terrain_surface',
     this.state = ArchitectTerrainState.existing,
     this.datumElevation = 0.0,
+    bool datumElevationExplicit = false,
     this.contourInterval = 0.0,
     this.contourIntervalManual = false,
     this.boundaries = const [],
     this.contours = const [],
     this.spots = const [],
-  });
+  }) : _datumElevationExplicit = datumElevationExplicit;
 
+  double? get absoluteDatum =>
+      _datumElevationExplicit || datumElevation.abs() > 1e-4
+      ? datumElevation
+      : null;
   double toRelativeElevation(double absZ) => absZ - datumElevation;
   double toAbsoluteElevation(double relZ) => relZ + datumElevation;
 
@@ -688,6 +694,7 @@ class ArchitectTerrainSurface {
   ArchitectTerrainSurface withDatumElevation(double newDatum) {
     return copyWith(
       datumElevation: newDatum,
+      datumElevationExplicit: true,
       contours: [
         for (final c in contours)
           () {
@@ -723,6 +730,7 @@ class ArchitectTerrainSurface {
       id: 'terrain_proposed',
       state: ArchitectTerrainState.proposed,
       datumElevation: datumElevation,
+      datumElevationExplicit: _datumElevationExplicit,
       contourInterval: contourInterval,
       contourIntervalManual: contourIntervalManual,
       boundaries: [
@@ -910,6 +918,7 @@ class ArchitectTerrainSurface {
           : 'terrain_proposed',
       state: state,
       datumElevation: datumZ,
+      datumElevationExplicit: survey.buildingZeroElevation != null,
       contours: [
         for (final c in survey.contours)
           if (c.points.length >= 2)
@@ -1216,6 +1225,7 @@ class ArchitectTerrainSurface {
     String? id,
     ArchitectTerrainState? state,
     double? datumElevation,
+    bool? datumElevationExplicit,
     double? contourInterval,
     bool? contourIntervalManual,
     List<ArchitectTerrainBoundary>? boundaries,
@@ -1225,6 +1235,7 @@ class ArchitectTerrainSurface {
     id: id ?? this.id,
     state: state ?? this.state,
     datumElevation: datumElevation ?? this.datumElevation,
+    datumElevationExplicit: datumElevationExplicit ?? _datumElevationExplicit,
     contourInterval: contourInterval ?? this.contourInterval,
     contourIntervalManual:
         contourIntervalManual ?? this.contourIntervalManual,
@@ -1236,7 +1247,7 @@ class ArchitectTerrainSurface {
   Map<String, dynamic> toJson() => {
     'id': id,
     'state': state.name,
-    if (datumElevation.abs() > 1e-4) 'datumElevation': datumElevation,
+    if (absoluteDatum != null) 'datumElevation': datumElevation,
     if (contourInterval > 1e-4) 'contourInterval': contourInterval,
     if (contourIntervalManual) 'contourIntervalManual': true,
     if (boundaries.isNotEmpty)
@@ -1254,6 +1265,7 @@ class ArchitectTerrainSurface {
           orElse: () => ArchitectTerrainState.existing,
         ),
         datumElevation: (json['datumElevation'] as num?)?.toDouble() ?? 0.0,
+        datumElevationExplicit: json['datumElevation'] is num,
         contourInterval:
             (json['contourInterval'] as num?)?.toDouble() ?? 0.0,
         contourIntervalManual: json['contourIntervalManual'] == true,

@@ -815,6 +815,12 @@ class ArchitectProject {
   String formatLevel(double metres) =>
       formatArchitectLevel(metres, units: levelUnits, decimals: levelDecimals);
 
+  /// Absolute survey height of the building's project zero, when available.
+  double? get absoluteLevelDatum =>
+      existingTerrain.absoluteDatum ??
+      proposedTerrain.absoluteDatum ??
+      geodeticSurvey?.buildingZeroElevation;
+
   ArchitectStorey get activeStorey => storeys.firstWhere(
     (s) => s.id == activeStoreyId,
     orElse: () => storeys.isNotEmpty ? storeys.first : _emptyStorey,
@@ -1191,12 +1197,12 @@ class ArchitectProject {
     if (landscapeUnderlay case final underlay?)
       'landscapeUnderlay': {'id': underlay.id, 'isCad': underlay.isCad},
     if (existingTerrain.isNotEmpty ||
-        existingTerrain.datumElevation.abs() > 1e-4 ||
+        existingTerrain.absoluteDatum != null ||
         existingTerrain.contourInterval > 1e-4 ||
         existingTerrain.contourIntervalManual)
       'existingTerrain': existingTerrain.toJson(),
     if (proposedTerrain.isNotEmpty ||
-        proposedTerrain.datumElevation.abs() > 1e-4 ||
+        proposedTerrain.absoluteDatum != null ||
         proposedTerrain.contourInterval > 1e-4 ||
         proposedTerrain.contourIntervalManual)
       'proposedTerrain': proposedTerrain.toJson(),

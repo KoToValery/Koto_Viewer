@@ -91,6 +91,7 @@ overrides on surviving and split edges. Resolved transitions are derived by
 | `adoptingUnlinkedMembersFor` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Links unowned contours, spots, pads, and holes enclosed by a newly added |
 | `translatedMembers` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Translates every boundary, contour, and spot matching [ids] by [delta]. |
 | `withDatumElevation` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Updates the building ±0.00 datum (in absolute survey meters) and |
+| `absoluteDatum` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Optional absolute building datum, including an explicitly entered sea-level zero |
 | `cloneAsProposed` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Clones this surface as a Proposed terrain with independent element IDs, |
 | `withHoleVertexSpots` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Creates editable spot elevations ([ArchitectTerrainSpot]) at each vertex |
 | `syncHoleVertexSpots` | `ArchitectTerrainSurface` | `[TAG:ARCH_LANDSCA_ARCHITEC]` | Moves existing vertex spots along with their edited opening polygon corners |
