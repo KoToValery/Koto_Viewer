@@ -137,7 +137,14 @@ void _expectCompactInBounds(WidgetTester tester) {
   );
   expect(canvas.contains(rect.topLeft), isTrue);
   expect(canvas.contains(rect.bottomRight), isTrue);
-  expect(find.byType(ArchitectToolPalette), findsNothing);
+  expect(
+    find.byKey(const ValueKey('architect-bottom-tools')).hitTestable(),
+    findsNothing,
+  );
+  expect(
+    find.byKey(const ValueKey('architect-tool-category')).hitTestable(),
+    findsNothing,
+  );
   expect(find.byKey(const ValueKey('architect-selection-bar')), findsNothing);
   expect(find.byKey(const ValueKey('architect-wall-split')), findsNothing);
   expect(find.byKey(const ValueKey('architect-wall-cut')), findsNothing);
@@ -158,6 +165,22 @@ Future<void> _radialMove(WidgetTester tester, Offset point) async {
     find.byType(ArchitectRadialMenu),
   );
   menu.onActionSelected(ArchitectRadialAction.move);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _startUnderlayDrag(WidgetTester tester, Offset point) async {
+  final hold = await tester.startGesture(workspace.screen(tester, point));
+  await tester.pump(const Duration(milliseconds: 750));
+  await hold.up();
+  await tester.pumpAndSettle();
+  expect(find.byWidgetPredicate(
+    (widget) => widget is PopupMenuItem<String> && widget.value == 'position',
+  ), findsOneWidget);
+  await tester.tapAt(const Offset(4, 4));
+  await tester.pumpAndSettle();
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   await tester.pumpAndSettle();
 }
 
@@ -507,6 +530,8 @@ void main() {
 
       // A separate gesture places that reference at the destination.
       const target = Offset(0, 1);
+      expect(tester.getRect(find.byKey(_dragSurface))
+          .contains(workspace.screen(tester, target)), isFalse);
       await tester.tapAt(workspace.screen(tester, target));
       await tester.pumpAndSettle();
       expect((drag.deltaModel! - (target - base)).distance, lessThan(1e-6));
@@ -618,7 +643,7 @@ void main() {
       addTearDown(model.dispose);
       model.restore(model.project.copyWith(cadUnderlays: {'s': config}));
       await _openPhone(tester, model, underlays: {'s': document});
-      await _radialMove(tester, const Offset(2, 1));
+      await _startUnderlayDrag(tester, const Offset(2, 1));
       final drag = workspace.overlay(tester).dragController!;
       expect(drag.isCadUnderlay, isTrue);
       await _panAndZoomDrag(tester);
@@ -706,7 +731,7 @@ void main() {
           .camera(tester)
           .fit(const Rect.fromLTRB(-4, -3, 4, 4), padding: 32);
       await tester.pumpAndSettle();
-      await _radialMove(tester, Offset.zero);
+      await _startUnderlayDrag(tester, Offset.zero);
       _expectCompactInBounds(tester);
       await _panAndZoomDrag(tester);
       await tester.tapAt(workspace.screen(tester, const Offset(-1, 0)));

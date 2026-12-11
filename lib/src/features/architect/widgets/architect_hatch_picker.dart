@@ -25,6 +25,7 @@ extension ArchitectHatchLabel on ArchitectHatchPattern {
     'diagonalCross' => l.architectHatchDiagonalCross,
     'brick' => l.architectHatchBrick,
     'concrete' => l.architectHatchConcrete,
+    'aeratedConcrete' => l.hatchPatternAeratedConcrete,
     'dots' => l.architectHatchDots,
     'earth' => l.architectHatchEarth,
     _ => name,

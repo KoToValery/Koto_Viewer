@@ -16,9 +16,9 @@ class ArchitectOffsetGrip {
 
   bool hit(Offset position) => (position - point).distance <= 22;
 
-  void paint(Canvas canvas) {
+  void paint(Canvas canvas, {Color color = const Color(0xFF006064)}) {
     final outline = Paint()
-      ..color = const Color(0xFF006064)
+      ..color = color
       ..strokeWidth = 2;
     canvas.drawLine(anchor, point, outline);
     canvas.drawCircle(anchor, 3, outline);

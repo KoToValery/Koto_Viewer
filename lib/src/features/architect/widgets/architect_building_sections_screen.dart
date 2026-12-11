@@ -1106,6 +1106,9 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
                                             controller: widget.controller,
                                             paths: data.elementPaths,
                                             roofProfiles: data.roofProfiles,
+                                            wallLayers: data.regions.map(
+                                              (r) => (r.sourceId, r.path),
+                                            ),
                                             origin: value.drawingOrigin,
                                             right: value.drawingRight,
                                             elevation: false,

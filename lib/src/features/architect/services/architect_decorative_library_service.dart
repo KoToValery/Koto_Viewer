@@ -12,7 +12,7 @@ import 'architect_element_id.dart';
 
 // === SECTION: SERVICE INITIALIZATION & PERSISTENCE ===
 
-/// Central repository and library manager for standard and custom 3D decorative elements.
+/// Library of user-created 3D decorative profiles.
 class ArchitectDecorativeLibraryService extends ChangeNotifier {
   static final ArchitectDecorativeLibraryService instance =
       ArchitectDecorativeLibraryService._internal();
@@ -26,16 +26,6 @@ class ArchitectDecorativeLibraryService extends ChangeNotifier {
   final List<ArchitectDecorativeElement> _customElements = [];
   bool _isLoaded = false;
   Future<void>? _loading;
-
-  late ArchitectDecorativeElement _activeTemplate =
-      ArchitectDecorativeElement.standardCatalog().first;
-
-  ArchitectDecorativeElement get activeTemplate => _activeTemplate;
-
-  set activeTemplate(ArchitectDecorativeElement value) {
-    _activeTemplate = value;
-    notifyListeners();
-  }
 
   Future<void> init() =>
       _isLoaded ? SynchronousFuture<void>(null) : (_loading ??= _load());
@@ -70,11 +60,6 @@ class ArchitectDecorativeLibraryService extends ChangeNotifier {
 
   // === SECTION: CATALOG QUERIES & MUTATIONS ===
 
-  List<ArchitectDecorativeElement> getAllTemplates() => [
-    ...ArchitectDecorativeElement.standardCatalog(),
-    ..._customElements,
-  ];
-
   List<ArchitectDecorativeElement> get customTemplates =>
       List.unmodifiable(_customElements);
 
@@ -95,7 +80,6 @@ class ArchitectDecorativeLibraryService extends ChangeNotifier {
     } else {
       _customElements.add(saved);
     }
-    _activeTemplate = saved;
     await _persist();
     notifyListeners();
     return saved;
@@ -103,16 +87,9 @@ class ArchitectDecorativeLibraryService extends ChangeNotifier {
 
   Future<bool> deleteTemplate(String id) async {
     await init();
-    if (id.startsWith('preset_') ||
-        ArchitectDecorativeElement.standardCatalog().any((e) => e.id == id)) {
-      return false;
-    }
     final before = _customElements.length;
     _customElements.removeWhere((e) => e.id == id);
     if (_customElements.length == before) return false;
-    if (_activeTemplate.id == id) {
-      _activeTemplate = ArchitectDecorativeElement.standardCatalog().first;
-    }
     await _persist();
     notifyListeners();
     return true;

@@ -8,11 +8,13 @@ class ArchitectToolCategoryRail extends StatelessWidget {
     super.key,
     required this.category,
     required this.drawingOnly,
+    required this.decorativeToolsEnabled,
     required this.onSelected,
   });
 
   final ArchitectToolCategory category;
   final bool drawingOnly;
+  final bool decorativeToolsEnabled;
   final ValueChanged<ArchitectToolCategory> onSelected;
 
   @override
@@ -55,7 +57,10 @@ class ArchitectToolCategoryRail extends StatelessWidget {
                           : null,
                     ),
                     icon: item.toolbarSymbol(l10n, size: 22),
-                    onPressed: () => onSelected(item),
+                    onPressed: item == ArchitectToolCategory.decorative &&
+                            !decorativeToolsEnabled
+                        ? null
+                        : () => onSelected(item),
                   ),
               ],
             ),

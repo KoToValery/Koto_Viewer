@@ -251,7 +251,7 @@ void main() {
 
   for (final language in ['en', 'bg']) {
     testWidgets(
-      'phone $language cycles and lists candidates without model edits',
+      'phone $language previews candidates and confirms one without model edits',
       (tester) async {
         final model = editing.seeded(scene);
         addTearDown(model.dispose);
@@ -266,13 +266,19 @@ void main() {
           find.byType(ArchitectCandidatePicker),
         );
         expect(picker.labels.map((e) => e.id), ['column', 'wall']);
-        expect(workspace.overlay(tester).selectedElementIds, {'column'});
+        expect(workspace.overlay(tester).selectedElementIds, isEmpty);
         await tapKey(tester, 'architect-candidate-next');
-        expect(workspace.overlay(tester).selectedElementIds, {'wall'});
+        expect(workspace.overlay(tester).selectedElementIds, isEmpty);
+        expect(
+          tester
+              .widget<ArchitectCandidatePicker>(
+                find.byType(ArchitectCandidatePicker),
+              )
+              .index,
+          1,
+        );
         await tapKey(tester, 'architect-candidate-next');
-        expect(workspace.overlay(tester).selectedElementIds, {'column'});
         await tapKey(tester, 'architect-candidate-previous');
-        expect(workspace.overlay(tester).selectedElementIds, {'wall'});
         await capture(tester, language);
         for (final key in [
           'architect-candidate-next',
@@ -284,13 +290,9 @@ void main() {
           expect(rect.bottom, lessThanOrEqualTo(800));
         }
         await tapKey(tester, 'architect-candidate-list');
-        await capture(tester, 'list-$language');
-        await tapKey(tester, 'architect-candidate-row-column');
-        expect(workspace.overlay(tester).selectedElementIds, {'column'});
-        expect(
-          find.byKey(const ValueKey('architect-candidate-row-wall')),
-          findsNothing,
-        );
+        expect(workspace.overlay(tester).selectedElementIds, {'wall'});
+        expect(find.byType(ArchitectCandidatePicker), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
         expect(jsonEncode(model.project.toJson()), original);
         expect(model.undoCount, 0);
         expect(notifications, 0);
@@ -338,13 +340,9 @@ void main() {
         'column',
       });
       await tapKey(tester, 'architect-candidate-list');
-      await capture(tester, 'multi-list');
-      await tapKey(tester, 'architect-candidate-row-column');
       expect(workspace.overlay(tester).selectedElementIds, {'other'});
-      expect(
-        find.byKey(const ValueKey('architect-candidate-row-wall')),
-        findsOneWidget,
-      );
+      expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
       await tester.tapAt(const Offset(180, 80));
       await tester.pumpAndSettle();
       expect(model.undoCount, 0);
@@ -352,7 +350,7 @@ void main() {
     },
   );
 
-  testWidgets('large phone text keeps chooser and sheet inside the screen', (
+  testWidgets('large phone text keeps single confirmation inside the screen', (
     tester,
   ) async {
     final model = editing.seeded(scene);
@@ -363,9 +361,8 @@ void main() {
     expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
     await capture(tester, 'large-text');
     await tapKey(tester, 'architect-candidate-list');
-    await capture(tester, 'large-text-list');
-    await tapKey(tester, 'architect-candidate-close');
-    await tester.pumpAndSettle();
+    expect(find.byType(ArchitectCandidatePicker), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -416,7 +413,6 @@ void main() {
     await workspace.wallTap(tester, Offset.zero);
     await tester.pumpAndSettle();
     await tapKey(tester, 'architect-candidate-list');
-    await tapKey(tester, 'architect-candidate-row-column');
 
     const gapKey = 'column:column:wall:wall:start';
     double clearance() => ArchitectColumnClearance.forColumn(
@@ -445,7 +441,7 @@ void main() {
   });
 
   testWidgets(
-    'many identical hits scroll and external revisions close the sheet',
+    'many multi-select hits cycle and external revisions clear the candidates',
     (tester) async {
       final model = editing.seeded(
         ArchitectStorey(
@@ -459,6 +455,7 @@ void main() {
       );
       addTearDown(model.dispose);
       await phone(tester, model);
+      await tapKey(tester, 'architect-multi-select');
       await workspace.wallTap(tester, Offset.zero);
       await tester.pumpAndSettle();
       expect(
@@ -470,22 +467,16 @@ void main() {
             .length,
         16,
       );
+      final last = tester
+          .widget<ArchitectCandidatePicker>(
+            find.byType(ArchitectCandidatePicker),
+          )
+          .labels
+          .last
+          .id;
+      await tapKey(tester, 'architect-candidate-previous');
       await tapKey(tester, 'architect-candidate-list');
-      final row = find.byKey(const ValueKey('architect-candidate-row-c15'));
-      await tester.scrollUntilVisible(
-        row,
-        150,
-        scrollable: find
-            .descendant(
-              of: find.byType(BottomSheet),
-              matching: find.byType(Scrollable),
-            )
-            .last,
-      );
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      expect(workspace.overlay(tester).selectedElementIds, {'c15'});
-      await tapKey(tester, 'architect-candidate-list');
+      expect(workspace.overlay(tester).selectedElementIds, {last});
       model.commit(
         model.project.updateActiveStorey(
           model.project.activeStorey.copyWith(columns: []),
@@ -557,6 +548,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
     await tapKey(tester, 'architect-candidate-next');
+    expect(workspace.overlay(tester).selectedElementIds, isEmpty);
+    await tapKey(tester, 'architect-candidate-list');
     expect(workspace.overlay(tester).selectedElementIds, {'b'});
     expect(model.undoCount, 0);
     expect(tester.takeException(), isNull);
@@ -564,7 +557,7 @@ void main() {
 
   for (final elevation in [false, true]) {
     testWidgets(
-      '${elevation ? 'facade' : 'section'} shares chooser and lists storeys',
+      '${elevation ? 'facade' : 'section'} previews an overlap before showing the standard action bar',
       (tester) async {
         final model = editing.seeded(scene);
         addTearDown(model.dispose);
@@ -608,20 +601,16 @@ void main() {
               .index,
           1,
         );
-        await tapKey(tester, 'architect-candidate-list');
-        expect(find.text('Ground'), findsNWidgets(2));
-        await tapKey(tester, 'architect-candidate-row-column');
+        final bar = find.byKey(const ValueKey('architect-selection-bar'));
+        expect(bar, findsNothing);
         expect(
-          tester
-              .widget<ArchitectCandidatePicker>(
-                find.byType(ArchitectCandidatePicker),
-              )
-              .index,
-          0,
+          find.byKey(const ValueKey('architect-candidate-preview')),
+          findsOneWidget,
         );
-        await tester.dragFrom(const Offset(30, 150), const Offset(30, 10));
-        await tester.pumpAndSettle();
+        await tapKey(tester, 'architect-candidate-list');
         expect(find.byType(ArchitectCandidatePicker), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(bar, findsOneWidget);
         expect(jsonEncode(model.project.toJson()), original);
         expect(model.undoCount, 0);
         expect(tester.takeException(), isNull);
@@ -630,7 +619,7 @@ void main() {
   }
 
   testWidgets(
-    'phone overlap keeps compact candidate switcher and visible deselect, delete, properties actions',
+    'phone overlap keeps actions hidden until a candidate is confirmed',
     (tester) async {
       final model = editing.seeded(scene);
       addTearDown(model.dispose);
@@ -641,25 +630,16 @@ void main() {
       final pickerFinder = find.byType(ArchitectCandidatePicker);
       final barFinder = find.byKey(const ValueKey('architect-selection-bar'));
       expect(pickerFinder, findsOneWidget);
-      expect(barFinder, findsOneWidget);
+      expect(barFinder, findsNothing);
 
       final pickerRect = tester.getRect(pickerFinder);
-      final barRect = tester.getRect(barFinder);
-      // Compact pill instead of a full-width bulky bar, positioned above the quick bar.
       expect(pickerRect.width, lessThan(320));
       expect(pickerRect.height, lessThanOrEqualTo(46));
-      expect(pickerRect.bottom, lessThanOrEqualTo(barRect.top));
 
-      for (final key in [
-        'architect-selection-properties',
-        'architect-selection-delete',
-        'architect-clear-selection',
-      ]) {
-        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
-      }
-
-      // Cycle to wall underneath and confirm quick buttons stay visible and work.
       await tapKey(tester, 'architect-candidate-next');
+      expect(workspace.overlay(tester).selectedElementIds, isEmpty);
+      expect(barFinder, findsNothing);
+      await tapKey(tester, 'architect-candidate-list');
       expect(workspace.overlay(tester).selectedElementIds, {'wall'});
       expect(barFinder, findsOneWidget);
       expect(
@@ -683,6 +663,8 @@ void main() {
       // Re-open on overlap and delete the top candidate ('column') via quick button.
       await workspace.wallTap(tester, Offset.zero);
       await tester.pumpAndSettle();
+      expect(workspace.overlay(tester).selectedElementIds, isEmpty);
+      await tapKey(tester, 'architect-candidate-list');
       expect(workspace.overlay(tester).selectedElementIds, {'column'});
       await tapKey(tester, 'architect-selection-delete');
       expect(

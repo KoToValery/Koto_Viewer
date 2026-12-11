@@ -12713,12 +12713,6 @@ abstract class AppLocalizations {
   /// **'Align heads'**
   String get architectProjectionAlignHead;
 
-  /// No description provided for @architectProjectionNoSlab.
-  ///
-  /// In en, this message translates to:
-  /// **'No upper slab'**
-  String get architectProjectionNoSlab;
-
   /// No description provided for @architectProjectionAlignLeft.
   ///
   /// In en, this message translates to:
@@ -21342,6 +21336,12 @@ abstract class AppLocalizations {
   /// **'Level units'**
   String get architectLevelFormat;
 
+  /// No description provided for @architectProjectLevelSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Project level defaults'**
+  String get architectProjectLevelSettings;
+
   /// No description provided for @architectProjectionLevelPoint.
   ///
   /// In en, this message translates to:
@@ -22563,13 +22563,13 @@ abstract class AppLocalizations {
   /// No description provided for @architectDecorativeTabFront.
   ///
   /// In en, this message translates to:
-  /// **'Front (Facade)'**
+  /// **'Facade'**
   String get architectDecorativeTabFront;
 
   /// No description provided for @architectDecorativeTabProfile.
   ///
   /// In en, this message translates to:
-  /// **'Profile (Section)'**
+  /// **'Section'**
   String get architectDecorativeTabProfile;
 
   /// No description provided for @architectDecorativeTab3D.
@@ -22722,17 +22722,23 @@ abstract class AppLocalizations {
   /// **'3D Editor'**
   String get architectDecorativeEditStudio;
 
-  /// No description provided for @architectDecorativeHintSection.
+  /// No description provided for @architectDecorativeHintProfile.
   ///
   /// In en, this message translates to:
-  /// **'Draw the profile in section. Drag the offset grip for precise placement. Select the first point or Finish to close.'**
-  String get architectDecorativeHintSection;
+  /// **'Tap or click to place a point. Drag to aim with the offset grip. Select the first point or Finish to close.'**
+  String get architectDecorativeHintProfile;
 
-  /// No description provided for @architectDecorativeHintFacade.
+  /// No description provided for @architectDecorativeDeleteModel.
   ///
   /// In en, this message translates to:
-  /// **'Draw the outline on the facade. Drag the offset grip for precise placement. Select the first point or Finish to close.'**
-  String get architectDecorativeHintFacade;
+  /// **'Delete model'**
+  String get architectDecorativeDeleteModel;
+
+  /// No description provided for @architectDecorativeDeleteModelConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String architectDecorativeDeleteModelConfirm(String name);
 
   /// No description provided for @architectDecorativePlacePoint.
   ///

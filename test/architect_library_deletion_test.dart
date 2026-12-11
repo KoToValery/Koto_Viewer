@@ -188,7 +188,7 @@ void main() {
       await decorService.init();
       expect(
         await decorService.deleteTemplate(
-          ArchitectDecorativeElement.standardCatalog().first.id,
+          'preset_cornice',
         ),
         isFalse,
       );

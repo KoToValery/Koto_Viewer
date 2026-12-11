@@ -25,6 +25,9 @@ and ends incompatible drawing via Pan. Individual tool buttons invoke the
 workspace's existing tool callbacks. Phone tool buttons use localized tooltips.
 When `wallsReadOnly` is active, the quick bar and catalog omit wall, door and
 window editing tools.
+The rail, catalog, and quick bar honor `decorativeToolsEnabled`. The Drawing
+category uses its localized label as the rail symbol, and Mask keeps its
+localized text visible in icon-only layouts.
 
 Site Plan opens in Select. `_buildSiteQuickBar` shows alignment, parcel,
 setback, CAD visibility when available, and terrain commands for a selected
@@ -32,7 +35,7 @@ underlay. The Landscape category also exposes parcel and setback tools.
 The workspace owns selection, command activation, and the floating add button.
 
 Opening dimensions: `_buildDoorSubBar` and `_buildWindowSubBar` under
-`[TAG:ARCH_PALETTE_FENEST_OPENINGS]` share `_buildOpeningDimensionsRow` to show
+`[TAG:ARCH_PALETTE_FENEST_OPENINGS]` share `ArchitectOpeningDimensions` to show
 one direct numeric-keypad chip each for width, height, and sill in both
 placement and selected-opening editing modes. The existing parameter callbacks
 update drafting defaults or the selected opening through the workspace's normal
@@ -40,6 +43,8 @@ editing/history path.
 In 3D, `openingSettingsOnly` displays the same opening sub-bars without the
 category rail or drawing tools. `drawingSnap` exposes the workspace snap
 setting in the Drawing and Annotations categories in facades and sections.
+On phones, plan multi-selection uses the selection controls instead of the
+single-element parameter row, keeping the canvas height stable.
 
 Object controls: `_buildComponentSubBar` under `[TAG:ARCH_PALETTE_COMPONENT_SUB]`
 keeps the Object toggle distinct from the library opener. Its compact row is
@@ -87,6 +92,7 @@ tool-reset path.
 | `createState` | `ArchitectToolPalette` | `[TAG:ARCH_PALETTE_WIDGET]` | State<ArchitectToolPalette> createState() |
 | `initState` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | void initState() |
 | `_browseTools` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | Future<void> _browseTools() async |
+| `_ensureAvailableCategory` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | void _ensureAvailableCategory() |
 | `didUpdateWidget` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_STATE]` | void didUpdateWidget(ArchitectToolPalette oldWidget) |
 | `build` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_BUILD_LAYOUT]` | Widget build(BuildContext context) |
 | `_buildToolButton` | `_ArchitectToolPaletteState` | `[TAG:ARCH_PALETTE_BUILD_LAYOUT]` | Widget _buildToolButton( |
@@ -141,6 +147,7 @@ tool-reset path.
 - `selectedDoor` (`ArchitectDoor?`)
 - `selectedWindow` (`ArchitectWindow?`)
 - `activeDecorativePreset` (`ArchitectDecorativeElement?`)
+- `decorativeToolsEnabled` (`bool`), supplied by the workspace to the rail, browser, and tool buttons.
 - `category` (`ArchitectToolCategory`)
 - `activeTool` (`ArchitectTool`)
 - `mode` (`ArchitectInteractionMode`)

@@ -159,6 +159,16 @@ class ArchitectPropertiesShellState extends State<ArchitectPropertiesShell> {
           borderSide: BorderSide(color: scheme.outline),
         ),
         floatingLabelBehavior: FloatingLabelBehavior.always,
+        helperMaxLines: 3,
+        errorMaxLines: 3,
+      ),
+      dividerTheme: original.dividerTheme.copyWith(
+        color: scheme.outlineVariant,
+      ),
+      expansionTileTheme: original.expansionTileTheme.copyWith(
+        shape: const RoundedRectangleBorder(),
+        collapsedShape: const RoundedRectangleBorder(),
+        childrenPadding: const EdgeInsets.symmetric(vertical: 10),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -203,6 +213,9 @@ class ArchitectPropertiesShellState extends State<ArchitectPropertiesShell> {
               final height = full || wide
                   ? constraints.maxHeight
                   : constraints.maxHeight * .60;
+              final compactChrome =
+                  height < 420 &&
+                  MediaQuery.textScalerOf(context).scale(14) > 20;
               final dock = wide && !expanded ? 400.0 : 0.0;
               final insets = EdgeInsets.only(
                 right: dock,
@@ -228,6 +241,12 @@ class ArchitectPropertiesShellState extends State<ArchitectPropertiesShell> {
                   if (mounted) report?.call(dock);
                 });
               }
+              final actions = OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                overflowSpacing: 4,
+                children: widget.actions,
+              );
               final panel = Align(
                 alignment: wide
                     ? Alignment.centerRight
@@ -272,13 +291,16 @@ class ArchitectPropertiesShellState extends State<ArchitectPropertiesShell> {
                                     children: [
                                       Text(
                                         widget.title,
+                                        maxLines: compactChrome ? 1 : 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.titleMedium
                                             ?.copyWith(
                                               fontSize: 18,
                                               fontWeight: FontWeight.w600,
                                             ),
                                       ),
-                                      if (widget.subtitle != null)
+                                      if (widget.subtitle != null &&
+                                          !compactChrome)
                                         Text(
                                           widget.subtitle!,
                                           maxLines: 2,
@@ -310,33 +332,56 @@ class ArchitectPropertiesShellState extends State<ArchitectPropertiesShell> {
                                   tooltip: context.l10n.close,
                                   onPressed: requestClose,
                                   icon: const AppIcon(
-                                    AppIconId.close, size: 20,
+                                    AppIconId.close,
+                                    size: 20,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        if (widget.navigation != null) widget.navigation!,
+                        if (widget.navigation case final navigation?)
+                          if (compactChrome)
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: height * .24,
+                              ),
+                              child: SingleChildScrollView(
+                                primary: false,
+                                child: navigation,
+                              ),
+                            )
+                          else
+                            navigation,
                         const Divider(height: 1),
                         Expanded(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 760),
-                              child: widget.content,
+                          child: ClipRect(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 760,
+                                ),
+                                child: widget.content,
+                              ),
                             ),
                           ),
                         ),
                         const Divider(height: 1),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
-                          child: OverflowBar(
-                            alignment: MainAxisAlignment.end,
-                            spacing: 8,
-                            overflowSpacing: 4,
-                            children: widget.actions,
-                          ),
+                          child: compactChrome
+                              ? ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxHeight: height * .38,
+                                  ),
+                                  child: SingleChildScrollView(
+                                    primary: false,
+                                    reverse: true,
+                                    child: actions,
+                                  ),
+                                )
+                              : actions,
                         ),
                       ],
                     ),

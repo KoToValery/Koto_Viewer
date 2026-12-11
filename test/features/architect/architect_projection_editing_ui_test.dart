@@ -1,7 +1,9 @@
 import 'architect_projection_test_helper.dart' as projection;
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kotoview/src/core/l10n/l10n_extensions.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -221,6 +223,7 @@ void main() {
     await canceled.moveTo(start + Offset(0, .3 * scale));
     await tester.pump();
     await canceled.cancel();
+    await tester.pump(kDoubleTapTimeout);
     await projection.settleProjection(tester);
     expect(source.canUndo, isFalse);
     expect(source.project.activeStorey.roofs.last.baseElevationOffset, 3.25);
@@ -271,17 +274,30 @@ void main() {
       await views.select(tester, 'elevation', fixture.facade.id);
       await workspace.wallTap(tester, const Offset(-2.4, -1.6));
       await projection.settleProjection(tester);
+      final actionBar = find.byKey(const ValueKey('architect-selection-bar'));
+      expect(actionBar, findsOneWidget);
+      for (final field in ['width', 'height', 'sill']) {
+        final chip = find.byKey(ValueKey('window-$field-input'));
+        expect(chip, findsOneWidget);
+        expect(
+          tester.getRect(chip).top,
+          greaterThan(tester.getRect(actionBar).bottom),
+        );
+      }
       expect(
         find.byKey(const ValueKey('projection-properties')),
         findsOneWidget,
       );
+      final l = tester.element(find.byType(ArchitectProjectionEditor)).l10n;
       for (final key in ['left', 'right', 'sill', 'head']) {
-        expect(
-          find.byKey(ValueKey('projection-distance-$key')),
-          findsOneWidget,
-        );
+        expect(find.byKey(ValueKey('projection-distance-$key')), findsNothing);
       }
-      await tester.tap(find.byKey(const ValueKey('projection-distance-head')));
+      final head = projection.projectionMeasureBadge(
+        tester,
+        l.architectProjectionHead,
+      );
+      await tester.tapAt(head.center);
+      await tester.pump(kDoubleTapTimeout);
       await enterNumber(tester, '0.25');
       expect(
         source.project.storeys.first.walls.first.windows.first.sillHeight,
@@ -515,19 +531,39 @@ void main() {
           rect.topLeft + editor.toScreen(const Offset(-2.4, 1.6)),
         );
         await projection.settleProjection(tester);
+        final l = tester.element(find.byType(ArchitectProjectionEditor)).l10n;
+        final sill = projection.projectionMeasureBadge(
+          tester,
+          l.architectPropertySill,
+        );
         expect(
           find.byKey(const ValueKey('projection-distance-sill')),
-          findsOneWidget,
+          findsNothing,
         );
         await qa.capturePhone(tester, capture, 'editable-facade-$locale');
-        await tester.tap(
-          find.byKey(const ValueKey('projection-distance-sill')),
-        );
+        await tester.tapAt(sill.center);
+        await tester.pump(kDoubleTapTimeout);
         await enterNumber(tester, '1.0');
         expect(
           source.project.storeys.first.walls.first.windows.first.sillHeight,
           closeTo(1, 1e-6),
         );
+        final width = find.byKey(const ValueKey('window-width-input'));
+        await tester.tap(width);
+        await tester.pumpAndSettle();
+        for (final digit in ['1', '1', '0']) {
+          await tester.tap(find.byKey(ValueKey('bim-number-key-$digit')));
+          await tester.pump();
+        }
+        await tester.tap(
+          find.byKey(const ValueKey('bim-numeric-dialog-apply')),
+        );
+        await projection.settleProjection(tester);
+        expect(
+          source.project.storeys.first.walls.first.windows.first.width,
+          1.1,
+        );
+        expect(source.undoCount, 2);
         expect(tester.takeException(), isNull);
       },
     );
@@ -563,6 +599,16 @@ void main() {
         await tester.tapAt(
           rect.topLeft + editor.toScreen(const Offset(7.4, 1.6)),
         );
+        await projection.settleProjection(tester);
+        final candidate = find.byKey(
+          const ValueKey('architect-candidate-list'),
+        );
+        expect(candidate, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('architect-selection-bar')),
+          findsNothing,
+        );
+        await tester.tap(candidate);
         await projection.settleProjection(tester);
         expect(
           find.byKey(const ValueKey('projection-properties')),

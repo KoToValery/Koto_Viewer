@@ -7148,9 +7148,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectProjectionAlignHead => 'Align heads';
 
   @override
-  String get architectProjectionNoSlab => 'No upper slab';
-
-  @override
   String get architectProjectionAlignLeft => 'Align left edges';
 
   @override
@@ -11728,6 +11725,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectLevelFormat => 'Level units';
 
   @override
+  String get architectProjectLevelSettings => 'Project level defaults';
+
+  @override
   String get architectProjectionLevelPoint => 'Pick level point';
 
   @override
@@ -12375,10 +12375,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDecorativeStudioTitle => '3D Decorative Detail Studio';
 
   @override
-  String get architectDecorativeTabFront => 'Front (Facade)';
+  String get architectDecorativeTabFront => 'Facade';
 
   @override
-  String get architectDecorativeTabProfile => 'Profile (Section)';
+  String get architectDecorativeTabProfile => 'Section';
 
   @override
   String get architectDecorativeTab3D => '3D View';
@@ -12457,12 +12457,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectDecorativeEditStudio => '3D Editor';
 
   @override
-  String get architectDecorativeHintSection =>
-      'Draw the profile in section. Drag the offset grip for precise placement. Select the first point or Finish to close.';
+  String get architectDecorativeHintProfile =>
+      'Tap or click to place a point. Drag to aim with the offset grip. Select the first point or Finish to close.';
 
   @override
-  String get architectDecorativeHintFacade =>
-      'Draw the outline on the facade. Drag the offset grip for precise placement. Select the first point or Finish to close.';
+  String get architectDecorativeDeleteModel => 'Delete model';
+
+  @override
+  String architectDecorativeDeleteModelConfirm(String name) {
+    return 'Delete “$name”?';
+  }
 
   @override
   String get architectDecorativePlacePoint => 'Place point';

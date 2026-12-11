@@ -208,6 +208,7 @@ void main() {
       await tools.chooseMulti(tester);
       expect(workspace.camera(tester).size, viewportSize);
       await workspace.wallTap(tester, const Offset(2, 2));
+      expect(workspace.camera(tester).size, viewportSize);
       expect(
         find.byKey(const ValueKey('architect-clear-selection')),
         findsNothing,
@@ -255,6 +256,8 @@ void main() {
       )!;
       expect(find.text(l.architectMirrorMove), findsOneWidget);
       expect(find.text(l.bimNewPoint), findsOneWidget);
+      expect(find.byKey(const ValueKey('wall-attach')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wall-detach')), findsOneWidget);
       expect(find.byKey(const ValueKey('wall-cut')), findsOneWidget);
       await capture(tester, 'actions-bg');
       await tools.selectionAction(tester, 'architect-selection-mirror-move');
@@ -308,14 +311,22 @@ void main() {
         await phone(tester, model);
         final original = model.project;
         await workspace.wallTap(tester, Offset.zero);
-        expect(workspace.overlay(tester).selectedElementIds, {kind});
+        expect(workspace.overlay(tester).selectedElementIds, isEmpty);
         expect(find.byType(ArchitectCandidatePicker), findsOneWidget);
-        await tools.selectionAction(
-          tester,
-          kind == 'door'
-              ? 'architect-door-flip-swing'
-              : 'architect-window-flip-side',
-        );
+        await touch.tapKey(tester, 'architect-candidate-list');
+        expect(workspace.overlay(tester).selectedElementIds, {kind});
+        final action = kind == 'door'
+            ? 'architect-door-flip-swing'
+            : 'architect-window-flip-side';
+        await tools.selectionAction(tester, action);
+        expect(model.project, same(original));
+        expect(model.undoCount, 0);
+        await touch.tapKey(tester, 'architect-command-cancel');
+        expect(workspace.overlay(tester).selectedElementIds, {kind});
+        expect(model.project, same(original));
+        expect(model.undoCount, 0);
+
+        await tools.selectionAction(tester, action);
         expect(model.project, same(original));
         expect(model.undoCount, 0);
         await editing.acceptGeometryCommand(tester);
@@ -359,8 +370,10 @@ void main() {
               find.byType(ArchitectCandidatePicker),
             );
             expect(picker.labels.map((e) => e.id), ['column', 'wall']);
-            expect(workspace.overlay(tester).selectedElementIds, {'column'});
+            expect(workspace.overlay(tester).selectedElementIds, isEmpty);
             await touch.tapKey(tester, 'architect-candidate-next');
+            expect(workspace.overlay(tester).selectedElementIds, isEmpty);
+            await touch.tapKey(tester, 'architect-candidate-list');
             expect(workspace.overlay(tester).selectedElementIds, {'wall'});
             expect(
               tester
@@ -370,6 +383,7 @@ void main() {
                   .activeTool,
               ArchitectTool.wall,
             );
+            await tools.chooseCategory(tester, ArchitectToolCategory.selection);
             expect(
               find.byKey(const ValueKey('architect-draw-selection')),
               findsOneWidget,

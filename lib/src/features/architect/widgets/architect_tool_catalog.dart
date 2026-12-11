@@ -234,12 +234,14 @@ class ArchitectToolBrowser extends StatefulWidget {
   final ArchitectTool activeTool;
   final bool drawingOnly;
   final bool wallsReadOnly;
+  final bool decorativeToolsEnabled;
   const ArchitectToolBrowser({
     super.key,
     required this.category,
     required this.activeTool,
     this.drawingOnly = false,
     this.wallsReadOnly = false,
+    this.decorativeToolsEnabled = false,
   });
 
   @override
@@ -255,7 +257,11 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
     final categories = ArchitectToolCategory.forView(
       drawingOnly: widget.drawingOnly,
     );
-    final current = categories.contains(widget.category)
+    bool categoryEnabled(ArchitectToolCategory category) =>
+        category != ArchitectToolCategory.decorative ||
+        widget.decorativeToolsEnabled;
+    final current = categories.contains(widget.category) &&
+            categoryEnabled(widget.category)
         ? widget.category
         : ArchitectToolCategory.drawing;
     Iterable<ArchitectTool> toolsFor(ArchitectToolCategory category) =>
@@ -336,10 +342,12 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                                         'architect-category-${c.name}',
                                       ),
                                       borderRadius: BorderRadius.circular(12),
-                                      onTap: () => Navigator.pop(context, (
-                                        category: c,
-                                        tool: null,
-                                      )),
+                                      onTap: categoryEnabled(c)
+                                          ? () => Navigator.pop(context, (
+                                              category: c,
+                                              tool: null,
+                                            ))
+                                          : null,
                                       child: Padding(
                                         padding: const EdgeInsets.all(10),
                                         child: Column(
@@ -348,8 +356,16 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                                           children: [
                                             Row(
                                               children: [
-                                                if (c != ArchitectToolCategory.drawing) ...[
-                                                  c.toolbarSymbol(l, size: 20, color: colors.primary),
+                                                if (c !=
+                                                    ArchitectToolCategory.drawing) ...[
+                                                  c.toolbarSymbol(
+                                                    l,
+                                                    size: 20,
+                                                    color: categoryEnabled(c)
+                                                        ? colors.primary
+                                                        : colors.onSurface
+                                                            .withValues(alpha: .38),
+                                                  ),
                                                   const SizedBox(width: 6),
                                                 ],
                                                 Expanded(
@@ -419,10 +435,12 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                                 ? null
                                 : AppIcon(t.presentation(l).$1, size: 20),
                             label: Text(t.presentation(l).$2),
-                            onPressed: () => Navigator.pop(context, (
-                              category: ArchitectToolCategory.of(t),
-                              tool: t,
-                            )),
+                            onPressed: categoryEnabled(ArchitectToolCategory.of(t))
+                                ? () => Navigator.pop(context, (
+                                    category: ArchitectToolCategory.of(t),
+                                    tool: t,
+                                  ))
+                                : null,
                           ),
                       ],
                     ),

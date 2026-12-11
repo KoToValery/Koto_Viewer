@@ -130,9 +130,21 @@ class BimPolygonGeometry {
   static List<Offset>? moveVertex(
     List<Offset> polygon,
     int index,
-    Offset point,
-  ) {
+    Offset point, {
+    bool mergeNonAdjacent = false,
+  }) {
     if (index < 0 || index >= polygon.length) return null;
+    if (mergeNonAdjacent) {
+      for (final (i, vertex) in polygon.indexed) {
+        if (i == index || (point - vertex).distance >= epsilon) continue;
+        // Keep the vertex that was snapped to, even at the ring seam.
+        final shortened = clean([...polygon]..removeAt(index));
+        return valid(shortened) &&
+                signedArea(shortened) * signedArea(polygon) > 0
+            ? shortened
+            : null;
+      }
+    }
     final next = clean([...polygon]..[index] = point);
     return valid(next) ? next : null;
   }
@@ -167,11 +179,43 @@ class BimPolygonGeometry {
     int edge,
     double distance, {
     BimPolygonEdgeMode mode = BimPolygonEdgeMode.pull,
-  }) => switch (mode) {
-    BimPolygonEdgeMode.move => moveEdge(polygon, edge, distance),
-    BimPolygonEdgeMode.extendCatheti => offsetEdgePreservingAngles(polygon, edge, distance),
-    BimPolygonEdgeMode.pull => pullEdge(polygon, edge, distance),
-  };
+    bool pruneCollinear = false,
+  }) {
+    final moved = switch (mode) {
+      BimPolygonEdgeMode.move => moveEdge(polygon, edge, distance),
+      BimPolygonEdgeMode.extendCatheti => offsetEdgePreservingAngles(
+        polygon,
+        edge,
+        distance,
+      ),
+      BimPolygonEdgeMode.pull => pullEdge(polygon, edge, distance),
+    };
+    if (moved == null || !pruneCollinear) return moved;
+
+    // Keep deliberately inserted points on portions the edit did not change.
+    final neighbours = <Offset, (Offset, Offset)>{
+      for (var i = 0; i < polygon.length; i++)
+        polygon[i]: (
+          polygon[(i - 1 + polygon.length) % polygon.length],
+          polygon[(i + 1) % polygon.length],
+        ),
+    };
+    for (var i = 0; i < moved.length && moved.length > 3;) {
+      final current = moved[i];
+      final before = moved[(i - 1 + moved.length) % moved.length];
+      final after = moved[(i + 1) % moved.length];
+      final a = current - before, b = after - current;
+      if (neighbours[current] != (before, after) &&
+          dot(a, b) > 0 &&
+          cross(a, b).abs() <= epsilon * (a.distance + b.distance)) {
+        moved.removeAt(i);
+        i = 0;
+      } else {
+        i++;
+      }
+    }
+    return valid(moved) ? moved : null;
+  }
 
   /// Translate both endpoints by the same normal displacement. Neighboring
   /// edges follow those endpoints without retaining the old endpoint positions.

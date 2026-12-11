@@ -8,20 +8,6 @@ import '../rendering/architect_2d_painter.dart';
 import '../services/architect_decorative_library_service.dart';
 import 'architect_wall_drafting_panel.dart';
 
-extension ArchitectDecorativeMaterialL10n on ArchitectDecorativeMaterial {
-  String localizedLabel(AppLocalizations l10n) => switch (this) {
-    ArchitectDecorativeMaterial.eps => l10n.architectDecorativeMaterialEps,
-    ArchitectDecorativeMaterial.plaster =>
-      l10n.architectDecorativeMaterialPlaster,
-    ArchitectDecorativeMaterial.stone => l10n.architectDecorativeMaterialStone,
-    ArchitectDecorativeMaterial.timber =>
-      l10n.architectDecorativeMaterialTimber,
-    ArchitectDecorativeMaterial.concrete =>
-      l10n.architectDecorativeMaterialConcrete,
-    ArchitectDecorativeMaterial.metal => l10n.architectDecorativeMaterialMetal,
-  };
-}
-
 extension ArchitectDecorativePresetL10n on ArchitectDecorativeElement {
   String localizedPresetName(AppLocalizations l10n) =>
       ArchitectDecorativeElement.localizedPresetName(l10n, this);
@@ -35,14 +21,12 @@ class ArchitectDecorativeBar extends StatelessWidget {
   final double spanLength;
   final double frameWidth;
   final double normalOffset;
-  final ArchitectDecorativeMaterial material;
   final ArchitectDecorativeElement? activePreset;
   final bool showOnPlan;
   final ValueChanged<double>? onDepthChanged;
   final ValueChanged<double>? onSpanLengthChanged;
   final ValueChanged<double>? onFrameWidthChanged;
   final ValueChanged<double>? onNormalOffsetChanged;
-  final ValueChanged<ArchitectDecorativeMaterial>? onMaterialChanged;
   final ValueChanged<ArchitectDecorativeElement?>? onPresetChanged;
   final ValueChanged<bool>? onShowOnPlanChanged;
   final VoidCallback? onOpenStudio;
@@ -56,14 +40,12 @@ class ArchitectDecorativeBar extends StatelessWidget {
     required this.spanLength,
     required this.frameWidth,
     required this.normalOffset,
-    required this.material,
     this.activePreset,
     this.showOnPlan = false,
     this.onDepthChanged,
     this.onSpanLengthChanged,
     this.onFrameWidthChanged,
     this.onNormalOffsetChanged,
-    this.onMaterialChanged,
     this.onPresetChanged,
     this.onShowOnPlanChanged,
     this.onOpenStudio,
@@ -118,7 +100,7 @@ class ArchitectDecorativeBar extends StatelessWidget {
         builder: (ctx, setSheetState) {
           final colors = Theme.of(ctx).colorScheme;
           final presets =
-              ArchitectDecorativeLibraryService.instance.getAllTemplates();
+              ArchitectDecorativeLibraryService.instance.customTemplates;
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -161,94 +143,71 @@ class ArchitectDecorativeBar extends StatelessWidget {
                             },
                           ),
                           for (final preset in presets)
-                            if (preset.isPreset ||
-                                preset.id.startsWith('preset_'))
-                              ChoiceChip(
-                                selected: activePreset?.id == preset.id,
-                                avatar: Icon(
-                                  preset.mode ==
-                                          ArchitectDecorativeCreationMode
-                                              .section
-                                      ? Icons.architecture
-                                      : Icons.crop_square,
-                                  size: 16,
-                                  color: colors.primary,
-                                ),
-                                label: Text(preset.localizedPresetName(l)),
-                                onSelected: (_) {
-                                  onPresetChanged?.call(preset);
-                                  Navigator.pop(ctx);
-                                },
-                              )
-                            else
-                              InputChip(
-                                key: ValueKey(
-                                  'decorative-custom-${preset.id}',
-                                ),
-                                selected: activePreset?.id == preset.id,
-                                avatar: Icon(
-                                  preset.mode ==
-                                          ArchitectDecorativeCreationMode
-                                              .section
-                                      ? Icons.architecture
-                                      : Icons.crop_square,
-                                  size: 16,
-                                  color: colors.primary,
-                                ),
-                                label: Text(preset.localizedPresetName(l)),
-                                deleteIcon: const AppIcon(
-                                  AppIconId.delete,
-                                  size: 16,
-                                  color: Colors.redAccent,
-                                ),
-                                deleteButtonTooltipMessage: l.delete,
-                                onDeleted: () async {
-                                  final confirm = await showDialog<bool>(
-                                    context: ctx,
-                                    builder: (dialogCtx) => architectAlertDialog(
-                                      title: Text(l.delete),
-                                      content: Text(
-                                        l.architectDecorativeDeleteConfirm(
-                                          preset.localizedPresetName(l),
-                                        ),
+                            InputChip(
+                              key: ValueKey('decorative-custom-${preset.id}'),
+                              selected: activePreset?.id == preset.id,
+                              avatar: Icon(
+                                preset.mode ==
+                                        ArchitectDecorativeCreationMode.section
+                                    ? Icons.architecture
+                                    : Icons.crop_square,
+                                size: 16,
+                                color: colors.primary,
+                              ),
+                              label: Text(preset.localizedPresetName(l)),
+                              deleteIcon: const AppIcon(
+                                AppIconId.delete,
+                                size: 16,
+                                color: Colors.redAccent,
+                              ),
+                              deleteButtonTooltipMessage: l.delete,
+                              onDeleted: () async {
+                                final confirm = await showDialog<bool>(
+                                  context: ctx,
+                                  builder: (dialogCtx) => architectAlertDialog(
+                                    title: Text(l.delete),
+                                    content: Text(
+                                      l.architectDecorativeDeleteConfirm(
+                                        preset.localizedPresetName(l),
                                       ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialogCtx, false),
-                                          child: Text(l.cancel),
-                                        ),
-                                        FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialogCtx, true),
-                                          child: Text(l.delete),
-                                        ),
-                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(dialogCtx, false),
+                                        child: Text(l.cancel),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.pop(dialogCtx, true),
+                                        child: Text(l.delete),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirm == true) {
+                                  await ArchitectDecorativeLibraryService
+                                      .instance
+                                      .deleteTemplate(preset.id);
+                                  if (activePreset?.id == preset.id) {
+                                    onPresetChanged?.call(null);
+                                  }
+                                  setSheetState(() {});
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l.architectDecorativeDeleted,
+                                      ),
                                     ),
                                   );
-                                  if (confirm == true) {
-                                    await ArchitectDecorativeLibraryService
-                                        .instance
-                                        .deleteTemplate(preset.id);
-                                    if (activePreset?.id == preset.id) {
-                                      onPresetChanged?.call(null);
-                                    }
-                                    setSheetState(() {});
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          l.architectDecorativeDeleted,
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                                onSelected: (_) {
-                                  onPresetChanged?.call(preset);
-                                  Navigator.pop(ctx);
-                                },
-                              ),
+                                }
+                              },
+                              onSelected: (_) {
+                                onPresetChanged?.call(preset);
+                                Navigator.pop(ctx);
+                              },
+                            ),
                         ],
                       ),
                     ),
@@ -278,11 +237,7 @@ class ArchitectDecorativeBar extends StatelessWidget {
               padding: const EdgeInsets.only(right: 6),
               child: ActionChip(
                 key: const ValueKey('architect-decorative-open-studio'),
-                avatar: Icon(
-                  Icons.view_in_ar,
-                  size: 16,
-                  color: colors.primary,
-                ),
+                avatar: Icon(Icons.view_in_ar, size: 16, color: colors.primary),
                 label: Text(l.architectDecorativeEditStudio),
                 onPressed: onOpenStudio,
               ),
@@ -382,28 +337,7 @@ class ArchitectDecorativeBar extends StatelessWidget {
             ),
           ),
 
-          // 7. Material selector
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: PopupMenuButton<ArchitectDecorativeMaterial>(
-              tooltip: l.architectDecorativeMaterial,
-              onSelected: onMaterialChanged,
-              itemBuilder: (_) => [
-                for (final m in ArchitectDecorativeMaterial.values)
-                  PopupMenuItem(
-                    value: m,
-                    child: Text(m.localizedLabel(l)),
-                  ),
-              ],
-              child: Chip(
-                label: Text(
-                  '${l.architectDecorativeMaterial}: ${material.localizedLabel(l)}',
-                ),
-              ),
-            ),
-          ),
-
-          // 8. Show on Floor Plan toggle
+          // Show on Floor Plan toggle
           if (onShowOnPlanChanged != null)
             FilterChip(
               key: const ValueKey('architect-decorative-show-on-plan'),

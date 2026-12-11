@@ -100,7 +100,16 @@ class BimPolygonEditor<TSnap> {
     final midpoint =
         (polygon[selectedEdge] + polygon[(selectedEdge + 1) % polygon.length]) /
         2;
-    if (!start(id, polygon, midpoint, scale, mode: mode, offsetLengthPx: offsetLengthPx)) return false;
+    if (!start(
+      id,
+      polygon,
+      midpoint,
+      scale,
+      mode: mode,
+      offsetLengthPx: offsetLengthPx,
+    )) {
+      return false;
+    }
     index = selectedEdge;
     edge = true;
     isOffsetHandle = false;
@@ -205,7 +214,13 @@ class BimPolygonEditor<TSnap> {
     return true;
   }
 
-  void update(Offset raw, TSnap Function(Offset) snap, double mergeRadius) {
+  void update(
+    Offset raw,
+    TSnap Function(Offset) snap,
+    double mergeRadius, {
+    bool mergeNonAdjacent = false,
+    bool pruneEdgeVertices = false,
+  }) {
     if (!active) return;
     final polygon = original!, i = index!;
     final target = raw + grabOffset - _handleDisplacement;
@@ -253,20 +268,32 @@ class BimPolygonEditor<TSnap> {
         i,
         distance + correctionDistance,
         mode: edgeMode,
+        pruneCollinear: pruneEdgeVertices,
       );
       movingPoint = midpoint + n * (distance + correctionDistance);
     } else {
       activeSnap = snap(target);
       var point = pointOf(activeSnap as TSnap);
-      for (final neighbor in [
-        (i - 1 + polygon.length) % polygon.length,
-        (i + 1) % polygon.length,
-      ]) {
-        if ((target - polygon[neighbor]).distance <= mergeRadius) {
-          point = polygon[neighbor];
+      var nearest = mergeRadius;
+      final previous = (i - 1 + polygon.length) % polygon.length;
+      final following = (i + 1) % polygon.length;
+      final mergeTargets = mergeNonAdjacent
+          ? Iterable<int>.generate(polygon.length).where((other) => other != i)
+          : [previous, following];
+      for (final other in mergeTargets) {
+        final vertex = polygon[other];
+        final gap = (target - vertex).distance;
+        if (gap <= nearest) {
+          if (mergeNonAdjacent) nearest = gap;
+          point = vertex;
         }
       }
-      next = BimPolygonGeometry.moveVertex(polygon, i, point);
+      next = BimPolygonGeometry.moveVertex(
+        polygon,
+        i,
+        point,
+        mergeNonAdjacent: mergeNonAdjacent,
+      );
       movingPoint = point;
     }
     invalid = next == null;

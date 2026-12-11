@@ -12,6 +12,7 @@ class ArchitectSelectionAction {
   final Widget? button;
   final List<ArchitectSelectionAction> children;
   final bool primary;
+  final bool? isSelected;
   final double desktopWidth;
 
   const ArchitectSelectionAction({
@@ -24,6 +25,7 @@ class ArchitectSelectionAction {
     this.button,
     this.children = const [],
     this.primary = false,
+    this.isSelected,
     this.desktopWidth = 26,
   });
 }
@@ -129,6 +131,7 @@ class ArchitectSelectionActionBar extends StatelessWidget {
         ),
         padding: EdgeInsets.zero,
         onPressed: action.onPressed,
+        isSelected: action.isSelected,
         icon: action.icon,
       );
     }

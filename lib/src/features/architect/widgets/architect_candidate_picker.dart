@@ -250,153 +250,33 @@ List<ArchitectCandidateLabel> architectCandidateLabels(
   ];
 }
 
-/// Shared by the plan and native projection editors. Its sheet owns no model
-/// state: every check reads the host selection and every edit goes through it.
-class ArchitectCandidatePicker extends StatefulWidget {
+/// The arrows preview candidates. The central label applies the current one.
+class ArchitectCandidatePicker extends StatelessWidget {
   final List<ArchitectCandidateLabel> labels;
   final int index;
   final ValueChanged<int> onIndex;
+  final VoidCallback onConfirm;
   final VoidCallback? onApply;
-  final bool Function(String) isSelected;
-  final bool Function(String) willRemove;
+  final bool Function(String)? willRemove;
   final Widget? trailing;
+
   const ArchitectCandidatePicker({
     super.key,
     required this.labels,
     required this.index,
     required this.onIndex,
+    required this.onConfirm,
     this.onApply,
-    required this.isSelected,
-    required this.willRemove,
+    this.willRemove,
     this.trailing,
   });
 
   @override
-  State<ArchitectCandidatePicker> createState() =>
-      _ArchitectCandidatePickerState();
-}
-
-class _ArchitectCandidatePickerState extends State<ArchitectCandidatePicker> {
-  ModalRoute<dynamic>? _sheetRoute;
-  void _closeSheet() {
-    final route = _sheetRoute;
-    _sheetRoute = null;
-    if (route != null && route.isActive) {
-      // Invalidation may happen while the host is rebuilding.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (route.isActive) route.navigator?.removeRoute(route);
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant ArchitectCandidatePicker oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.labels.map((e) => e.id).join('\u0000') !=
-        widget.labels.map((e) => e.id).join('\u0000')) {
-      _closeSheet();
-    }
-  }
-
-  @override
-  void dispose() {
-    _closeSheet();
-    super.dispose();
-  }
-
-  Future<void> _showList() async {
-    final l = context.l10n;
-    var index = widget.index;
-    final labels = widget.labels;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        _sheetRoute = ModalRoute.of(sheetContext);
-        return SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * .45,
-            ),
-            child: StatefulBuilder(
-              builder: (context, refresh) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l.architectPickTitle,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        IconButton(
-                          key: const ValueKey('architect-candidate-close'),
-                          tooltip: l.close,
-                          onPressed: () => Navigator.pop(context),
-                          icon: const AppIcon(AppIconId.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: labels.length,
-                      itemBuilder: (context, i) {
-                        final item = labels[i];
-                        void choose() {
-                          if (!mounted) return;
-                          widget.onIndex(i);
-                          if (widget.onApply == null) {
-                            Navigator.pop(context);
-                          } else {
-                            widget.onApply!();
-                            refresh(() => index = i);
-                          }
-                        }
-
-                        return ListTile(
-                          key: ValueKey('architect-candidate-row-${item.id}'),
-                          selected: i == index,
-                          title: Text(l.architectPickItem(item.label, i + 1)),
-                          subtitle: item.storey == null
-                              ? null
-                              : Text(item.storey!),
-                          trailing: widget.onApply == null
-                              ? (i == index ? const AppIcon(AppIconId.confirm) : null)
-                              : Checkbox(
-                                  semanticLabel: l.architectPickItem(
-                                    item.label,
-                                    i + 1,
-                                  ),
-                                  value: widget.isSelected(item.id),
-                                  onChanged: (_) => choose(),
-                                ),
-                          onTap: choose,
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-    _sheetRoute = null;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final item = widget.labels[widget.index];
-    final remove = widget.willRemove(item.id);
+    final item = labels[index];
+    final storey = item.storey;
+    final remove = willRemove?.call(item.id) ?? false;
     return Material(
       key: const ValueKey('architect-candidate-picker'),
       color: Theme.of(context).colorScheme.surface,
@@ -415,8 +295,7 @@ class _ArchitectCandidatePickerState extends State<ArchitectCandidatePicker> {
               padding: EdgeInsets.zero,
             ),
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onPressed: () =>
-                widget.onIndex((widget.index - 1) % widget.labels.length),
+            onPressed: () => onIndex((index - 1) % labels.length),
             icon: const AppIcon(AppIconId.chevronLeft),
           ),
           Flexible(
@@ -427,12 +306,14 @@ class _ArchitectCandidatePickerState extends State<ArchitectCandidatePicker> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
-              onPressed: _showList,
+              onPressed: onConfirm,
               child: Semantics(
                 label: l.architectPickPosition(
-                  item.label,
-                  widget.index + 1,
-                  widget.labels.length,
+                  storey == null || storey.trim().isEmpty
+                      ? item.label
+                      : l.architectPickNamed(item.label, storey),
+                  index + 1,
+                  labels.length,
                 ),
                 excludeSemantics: true,
                 child: Row(
@@ -447,7 +328,7 @@ class _ArchitectCandidatePickerState extends State<ArchitectCandidatePicker> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '${widget.index + 1}/${widget.labels.length}',
+                      '${index + 1}/${labels.length}',
                       key: const ValueKey('architect-candidate-position'),
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
@@ -464,11 +345,10 @@ class _ArchitectCandidatePickerState extends State<ArchitectCandidatePicker> {
               padding: EdgeInsets.zero,
             ),
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onPressed: () =>
-                widget.onIndex((widget.index + 1) % widget.labels.length),
+            onPressed: () => onIndex((index + 1) % labels.length),
             icon: const AppIcon(AppIconId.chevronRight),
           ),
-          if (widget.onApply != null)
+          if (onApply != null)
             IconButton(
               key: const ValueKey('architect-candidate-apply'),
               tooltip: remove ? l.architectPickRemove : l.architectPickAdd,
@@ -477,10 +357,10 @@ class _ArchitectCandidatePickerState extends State<ArchitectCandidatePicker> {
                 padding: EdgeInsets.zero,
               ),
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              onPressed: widget.onApply,
+              onPressed: onApply,
               icon: AppIcon.fromMaterial(remove ? Icons.remove : Icons.add),
             ),
-          if (widget.trailing != null) widget.trailing!,
+          ?trailing,
         ],
       ),
     );

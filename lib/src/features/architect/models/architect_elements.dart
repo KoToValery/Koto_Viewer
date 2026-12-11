@@ -884,6 +884,9 @@ class ArchitectElevationMarker {
   final BimDistanceUnit? units;
   final int? decimals;
 
+  /// Unset facade markers show the absolute level only at project zero.
+  final bool? showAbsoluteElevation;
+
   const ArchitectElevationMarker({
     required this.id,
     required Offset position,
@@ -893,7 +896,11 @@ class ArchitectElevationMarker {
     this.symbol = ArchitectLevelSymbol.automatic,
     this.units,
     this.decimals,
+    this.showAbsoluteElevation,
   }) : _position = position;
+
+  bool get showsAbsoluteOnFacade =>
+      showAbsoluteElevation ?? (elevation.abs() < 1e-8);
 
   /// A projected label sits at the height of its witness point, including
   /// drawings saved when the label could be placed off-level.
@@ -910,13 +917,13 @@ class ArchitectElevationMarker {
     decimals: decimals ?? 2,
   );
 
-  ArchitectElevationMarker moveInProjection(double dy) => copyWith(
-    position: position + Offset(0, dy),
-    elevation: elevation - dy,
-    leaderAnchor: leaderAnchor == null
-        ? null
-        : leaderAnchor! + Offset(0, dy),
-  );
+  ArchitectElevationMarker moveInProjection(double dy, {double dx = 0}) =>
+      copyWith(
+        position: position + Offset(dx, dy),
+        elevation: elevation - dy,
+        leaderAnchor: (leaderAnchor ?? (dx.abs() > 1e-7 ? position : null))
+            ?.translate(0, dy),
+      );
 
   ArchitectElevationMarker copyWith({
     String? id,
@@ -927,6 +934,7 @@ class ArchitectElevationMarker {
     ArchitectLevelSymbol? symbol,
     BimDistanceUnit? units,
     int? decimals,
+    bool? showAbsoluteElevation,
     bool inheritUnits = false,
     bool inheritDecimals = false,
   }) => ArchitectElevationMarker(
@@ -938,6 +946,7 @@ class ArchitectElevationMarker {
     symbol: symbol ?? this.symbol,
     units: inheritUnits ? null : units ?? this.units,
     decimals: inheritDecimals ? null : decimals ?? this.decimals,
+    showAbsoluteElevation: showAbsoluteElevation ?? this.showAbsoluteElevation,
   );
 
   Map<String, dynamic> toJson() => {
@@ -950,6 +959,8 @@ class ArchitectElevationMarker {
     'symbol': symbol.name,
     if (units != null) 'levelUnits': units!.name,
     if (decimals != null) 'levelDecimals': decimals,
+    if (showAbsoluteElevation != null)
+      'showAbsoluteElevation': showAbsoluteElevation,
   };
 
   factory ArchitectElevationMarker.fromJson(Map<String, dynamic> json) =>
@@ -975,6 +986,7 @@ class ArchitectElevationMarker {
             .where((u) => u.name == json['levelUnits'])
             .firstOrNull,
         decimals: (json['levelDecimals'] as num?)?.toInt().clamp(0, 4),
+        showAbsoluteElevation: json['showAbsoluteElevation'] as bool?,
       );
 }
 

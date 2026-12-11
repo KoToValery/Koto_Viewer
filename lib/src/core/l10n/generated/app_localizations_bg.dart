@@ -7173,9 +7173,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectProjectionAlignHead => 'Подравни горе';
 
   @override
-  String get architectProjectionNoSlab => 'Няма горна плоча';
-
-  @override
   String get architectProjectionAlignLeft => 'Подравни вляво';
 
   @override
@@ -11767,6 +11764,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectLevelFormat => 'Единици за коти';
 
   @override
+  String get architectProjectLevelSettings => 'Коти в проекта';
+
+  @override
   String get architectProjectionLevelPoint => 'Посочи точката';
 
   @override
@@ -12416,10 +12416,10 @@ class AppLocalizationsBg extends AppLocalizations {
       '3D Студио за декоративни елементи';
 
   @override
-  String get architectDecorativeTabFront => 'Отпред (Фасада)';
+  String get architectDecorativeTabFront => 'Фасада';
 
   @override
-  String get architectDecorativeTabProfile => 'Профил (Разрез)';
+  String get architectDecorativeTabProfile => 'Разрез';
 
   @override
   String get architectDecorativeTab3D => '3D Изглед';
@@ -12498,12 +12498,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectDecorativeEditStudio => '3D Редактор';
 
   @override
-  String get architectDecorativeHintSection =>
-      'Начертайте профила в разрез. Плъзнете изнесената точка за точно позициониране. Изберете началната точка или „Завърши“, за да затворите контура.';
+  String get architectDecorativeHintProfile =>
+      'Докоснете или щракнете, за да поставите точка. Плъзнете, за да насочите изнесения маркер. Изберете първата точка или „Завърши“, за да затворите контура.';
 
   @override
-  String get architectDecorativeHintFacade =>
-      'Начертайте контура по фасадата. Плъзнете изнесената точка за точно позициониране. Изберете началната точка или „Завърши“, за да затворите контура.';
+  String get architectDecorativeDeleteModel => 'Изтрий модел';
+
+  @override
+  String architectDecorativeDeleteModelConfirm(String name) {
+    return 'Да се изтрие ли „$name“?';
+  }
 
   @override
   String get architectDecorativePlacePoint => 'Постави точка';

@@ -871,7 +871,10 @@ class ArchitectElementsPainterHelper {
     final tp = label(displayText, compact ? FontWeight.normal : FontWeight.bold);
     final isPlan = isFloorPlan ||
         (isPlanStorey && view?.startsWith('ceiling:') == true);
-    final datum = isPlan ? project?.absoluteLevelDatum : null;
+    final isFacade = view?.startsWith('elevation:') == true;
+    final datum = isPlan || (isFacade && marker.showsAbsoluteOnFacade)
+        ? project?.absoluteLevelDatum
+        : null;
     ArchitectTextPainter? absolutePainter;
     if (project != null && datum != null) {
       final units = marker.units ?? scope?.levelUnits ?? project.levelUnits;
@@ -896,7 +899,12 @@ class ArchitectElementsPainterHelper {
       textModelW,
       textModelH,
     );
-    final absoluteOffset = Offset(textOffset.dx, paper.paperToModel(.35));
+    final absoluteOffset = Offset(
+      textOffset.dx,
+      (isFacade && symbol.hasVerticalLine
+          ? s * ArchitectLevelSymbolGeometry.verticalShelf
+          : 0) + paper.paperToModel(.35),
+    );
     if (absolutePainter != null) {
       textLocalRect = textLocalRect.expandToInclude(Rect.fromLTWH(
         absoluteOffset.dx,

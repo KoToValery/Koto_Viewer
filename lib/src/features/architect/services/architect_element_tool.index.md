@@ -70,7 +70,7 @@ command controller, shared by direct selected-object movement and Drag.
 | `flipElementById` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | ArchitectStorey flipElementById(ArchitectStorey storey, String elementId) |
 | `rotateElementsByIds` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | ArchitectStorey rotateElementsByIds( ArchitectStorey storey, Set<String> el |
 | `flipElementsByIds` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | ArchitectStorey flipElementsByIds( ArchitectStorey storey, Set<String> elem |
-| `deleteElementsByIds` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | ArchitectStorey deleteElementsByIds( ArchitectStorey storey, Set<String> el |
+| `deleteElementsByIds` | `ArchitectElementTool` | `[TAG:ELEMENT_HELPERS]` | Shared storey deletion for the plan and projection editors |
 | `findConnectedWallChain` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | Set<String> findConnectedWallChain( ArchitectStorey storey, String startWal |
 | `_pointToSegmentDistance` | `ArchitectElementTool` | `[TAG:ELEMENT_TOOL]` | static double _pointToSegmentDistance(Offset p, Offset a, Offset b) |
 
@@ -97,7 +97,6 @@ command controller, shared by direct selected-object movement and Drag.
 - `decorativeSpanLength` (`double`)
 - `decorativeFrameWidth` (`double`)
 - `decorativeNormalOffset` (`double`)
-- `decorativeMaterial` (`ArchitectDecorativeMaterial`)
 - `activeDecorativePreset` (`ArchitectDecorativeElement?`)
 - `slabDraftPoints` (`List<Offset>`)
 - `slabCandidatePoint` (`Offset?`)

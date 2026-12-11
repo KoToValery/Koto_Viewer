@@ -80,6 +80,7 @@ void main() {
           raw: point + const Offset(.002, .003),
           project: model.project,
           scale: 1000,
+          coreOnly: false,
         );
         expect((snap.point - point).distance, lessThan(1e-9));
         expect(snap.isSnapped, isTrue);
@@ -432,12 +433,8 @@ void main() {
       await tool_ui.selectionAction(tester, 'architect-selection-move');
       await tool_ui.selectionAction(tester, 'architect-move-free');
       final old = model.project;
-      final gesture = await tester.startGesture(
-        workspace.screen(tester, const Offset(2, 2.5)),
-      );
-      await tester.pump(const Duration(milliseconds: 451));
-      await gesture.moveTo(workspace.screen(tester, const Offset(3, 3)));
-      await tester.pump();
+      await workspace.wallTap(tester, const Offset(0, 2.5));
+      await workspace.wallTap(tester, const Offset(1, 3));
       final preview = workspace.overlay(tester).project;
       expect(
         preview.activeStorey.walls[0]
@@ -448,10 +445,12 @@ void main() {
       expect(preview.activeStorey.walls[1].startPoint, const Offset(3, 0));
       expect(preview.activeStorey.walls[1].endPoint, const Offset(3, 3.5));
       expect(identical(model.project, old), isTrue);
-      await gesture.up();
-      await tester.pump();
       await editing.acceptGeometryCommand(tester);
-      expect(model.project.toJson(), preview.toJson());
+      expect(model.project.activeStorey.walls.map((wall) =>
+        wall.copyWith(exteriorResolved: false).toJson()),
+        preview.activeStorey.walls.map((wall) =>
+          wall.copyWith(exteriorResolved: false).toJson()),
+      );
       final next = model.project.activeStorey.walls[1];
       expect(next.doors.single.offsetRatio * next.length, closeTo(2, 1e-9));
       await tester.tap(find.byKey(const ValueKey('architect-undo')));

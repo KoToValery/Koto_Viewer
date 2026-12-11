@@ -13,7 +13,7 @@ import 'architect_component_labels.dart';
 import '../components/definitions/service_components.dart';
 import 'component_dimensions_dialog.dart';
 import '../../../core/l10n/l10n_extensions.dart';
-import '../../bim_editing/widgets/bim_numeric_keypad.dart';
+import 'architect_opening_dimensions.dart';
 import '../models/architect_column.dart';
 import '../models/architect_decorative_element.dart';
 import '../models/architect_elements.dart';
@@ -79,6 +79,7 @@ class ArchitectToolPalette extends StatefulWidget {
   final bool openingSettingsOnly;
   final ArchitectTool activeTool;
   final bool drawingOnly;
+  final bool decorativeToolsEnabled;
   final bool wallsReadOnly;
   final bool sitePlan;
   final bool selectedSiteUnderlay;
@@ -213,8 +214,6 @@ class ArchitectToolPalette extends StatefulWidget {
   final ValueChanged<double>? onDecorativeFrameWidthChanged;
   final double decorativeNormalOffset;
   final ValueChanged<double>? onDecorativeNormalOffsetChanged;
-  final ArchitectDecorativeMaterial decorativeMaterial;
-  final ValueChanged<ArchitectDecorativeMaterial>? onDecorativeMaterialChanged;
   final ArchitectDecorativeElement? activeDecorativePreset;
   final ValueChanged<ArchitectDecorativeElement?>? onDecorativePresetChanged;
   final bool showDecorativeOnPlan;
@@ -237,6 +236,7 @@ class ArchitectToolPalette extends StatefulWidget {
     this.zonePresets = const ArchitectZonePresets(),
     required this.activeTool,
     this.drawingOnly = false,
+    this.decorativeToolsEnabled = false,
     this.wallsReadOnly = false,
     this.sitePlan = false,
     this.selectedSiteUnderlay = false,
@@ -352,8 +352,6 @@ class ArchitectToolPalette extends StatefulWidget {
     this.onDecorativeFrameWidthChanged,
     this.decorativeNormalOffset = 0.0,
     this.onDecorativeNormalOffsetChanged,
-    this.decorativeMaterial = ArchitectDecorativeMaterial.eps,
-    this.onDecorativeMaterialChanged,
     this.activeDecorativePreset,
     this.onDecorativePresetChanged,
     this.showDecorativeOnPlan = false,
@@ -382,9 +380,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
   void initState() {
     super.initState();
     category = ArchitectToolCategory.of(widget.activeTool);
-    if (widget.drawingOnly && !category.availableInDrawing) {
-      category = ArchitectToolCategory.drawing;
-    }
+    _ensureAvailableCategory();
   }
 
   Future<void> _browseTools() async {
@@ -400,10 +396,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           activeTool: activeTool,
           drawingOnly: widget.drawingOnly,
           wallsReadOnly: widget.wallsReadOnly,
+          decorativeToolsEnabled: widget.decorativeToolsEnabled,
         ),
       ),
     );
     if (result == null || !mounted) return;
+    if (result.category == ArchitectToolCategory.decorative &&
+        !widget.decorativeToolsEnabled) {
+      return;
+    }
     final tool = result.tool;
     if (tool == null) {
       _selectCategory(result.category);
@@ -421,6 +422,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
   void _selectCategory(ArchitectToolCategory next) {
     if (category == next) return;
+    if (next == ArchitectToolCategory.decorative &&
+        !widget.decorativeToolsEnabled) {
+      return;
+    }
     setState(() => category = next);
     if (ArchitectToolCategory.of(activeTool) != next &&
         mode == ArchitectInteractionMode.drawing) {
@@ -457,7 +462,13 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             widget.activeTool == ArchitectTool.select)) {
       category = ArchitectToolCategory.of(widget.activeTool);
     }
-    if (widget.drawingOnly && !category.availableInDrawing) {
+    _ensureAvailableCategory();
+  }
+
+  void _ensureAvailableCategory() {
+    if ((widget.drawingOnly && !category.availableInDrawing) ||
+        (category == ArchitectToolCategory.decorative &&
+            !widget.decorativeToolsEnabled)) {
       category = ArchitectToolCategory.drawing;
     }
   }
@@ -677,6 +688,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         key: const ValueKey('architect-category-rail'),
         category: category,
         drawingOnly: widget.drawingOnly,
+        decorativeToolsEnabled: widget.decorativeToolsEnabled,
         onSelected: _selectCategory,
       ),
       tools,
@@ -686,6 +698,17 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
   Widget _buildBottomTools(BuildContext context, {Widget? openingSettings}) {
     final l10n = context.l10n;
+    final mobilePlanMultiSelect = _iconOnlyTools &&
+        !widget.drawingOnly &&
+        mode == ArchitectInteractionMode.multiSelect;
+    final showContextualOptions = !mobilePlanMultiSelect &&
+        (mode == ArchitectInteractionMode.drawing ||
+            widget.selectedDoor != null ||
+            widget.selectedWindow != null ||
+            widget.selectedColumn != null ||
+            widget.selectedBeam != null ||
+            widget.selectedStair != null ||
+            widget.selectedTerrain);
     final compactComponents =
         activeTool == ArchitectTool.component &&
         mode == ArchitectInteractionMode.drawing &&
@@ -714,13 +737,7 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (mode == ArchitectInteractionMode.drawing ||
-                  widget.selectedDoor != null ||
-                  widget.selectedWindow != null ||
-                  widget.selectedColumn != null ||
-                  widget.selectedBeam != null ||
-                  widget.selectedStair != null ||
-                  widget.selectedTerrain) ...[
+              if (showContextualOptions) ...[
                 // Contextual Sub-bar for Active Tool parameters or Selection
                 if (widget.selectedDoor != null ||
                     activeTool == ArchitectTool.door)
@@ -750,7 +767,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                   _buildComponentSubBar(context)
                 else if (activeTool == ArchitectTool.opening)
                   _buildOpeningSubBar(context)
-                else if (activeTool.isDecorativeTool)
+                else if (activeTool.isDecorativeTool &&
+                    widget.decorativeToolsEnabled)
                   _buildDecorativeSubBar(context)
                 else if (activeTool.isLandscapeTool &&
                     widget.landscapeBar != null)
@@ -988,7 +1006,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     bool iconOnly = false,
     String? tooltip,
   }) {
-    final isSelected = selected ?? activeTool == tool;
+    final enabled = !tool.isDecorativeTool || widget.decorativeToolsEnabled;
+    final isSelected = enabled && (selected ?? activeTool == tool);
     final compact = MediaQuery.sizeOf(context).width < 600;
 
     return Padding(
@@ -1002,8 +1021,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             key: ValueKey(buttonKey ?? 'architect-tool-${tool.name}'),
-            onTap:
-                onPressed ??
+            onTap: !enabled
+                ? null
+                : onPressed ??
                 () {
                   if (isSelected &&
                       (tool.usesComponent ||
@@ -1045,7 +1065,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                     AppIcon(
                       icon,
                       size: 18,
-                      color: isSelected
+                      color: !enabled
+                          ? colors.onSurface.withValues(alpha: .38)
+                          : isSelected
                           ? colors.primary
                           : colors.onSurfaceVariant,
                     ),
@@ -1055,7 +1077,9 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                     Text(
                       label,
                       style: TextStyle(
-                        color: isSelected
+                        color: !enabled
+                            ? colors.onSurface.withValues(alpha: .38)
+                            : isSelected
                             ? colors.onSurface
                             : colors.onSurfaceVariant,
                         fontWeight: isSelected
@@ -1230,78 +1254,6 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
 
   // === SECTION: [SEC-05-OPENINGS] DOORS, WINDOWS & OPENINGS ===
   // --- SUBSECTION: [TAG:ARCH_PALETTE_FENEST_OPENINGS] Doors, Windows & Openings: `_buildWindowSubBar`, `_buildDoorSubBar` (2 methods) ---
-  Widget _buildNumericKeypadChip({
-    Key? key,
-    required String label,
-    required double displayValue,
-    required String unitLabel,
-    String? chipSuffix,
-    int decimals = 1,
-    required double min,
-    required double max,
-    bool allowNegative = false,
-    bool warning = false,
-    String? warningTooltip,
-    required ValueChanged<double>? onChanged,
-  }) {
-    final l10n = context.l10n;
-    final formatted = ArchitectUnit.trimZeros(
-      displayValue.toStringAsFixed(decimals),
-    );
-    final suffix = chipSuffix ?? ' $unitLabel';
-    final chip = ActionChip(
-      key: key,
-      side: warning ? BorderSide(color: colors.error, width: 1.3) : null,
-      backgroundColor: warning
-          ? colors.errorContainer.withValues(alpha: 0.72)
-          : null,
-      label: warning
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 15,
-                  color: colors.error,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '$formatted$suffix',
-                  style: TextStyle(
-                    color: colors.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            )
-          : Text('$formatted$suffix'),
-      onPressed: onChanged == null
-          ? null
-          : () async {
-              final entered = await BimNumericKeypad.showInputDialog(
-                context,
-                title: label,
-                initialText: formatted,
-                unitLabel: unitLabel,
-                decimals: decimals,
-                allowNegative: allowNegative,
-                min: min,
-                max: max,
-                cancelLabel: l10n.cancel,
-                applyLabel: l10n.applyAction,
-              );
-              if (entered != null) {
-                onChanged(entered);
-              }
-            },
-      visualDensity: VisualDensity.compact,
-    );
-    if (warning && warningTooltip != null) {
-      return Tooltip(message: warningTooltip, child: chip);
-    }
-    return chip;
-  }
-
   Widget _buildOpeningDimensionChip({
     Key? key,
     required String label,
@@ -1312,7 +1264,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     bool warning = false,
     String? warningTooltip,
     required ValueChanged<double>? onChangedMeters,
-  }) => _buildNumericKeypadChip(
+  }) => architectNumericKeypadChip(
+    context,
     key: key,
     label: label,
     displayValue: valueMeters * 100,
@@ -1332,39 +1285,6 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
     child: Text(
       text,
       style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-    ),
-  );
-
-  Widget _buildOpeningDimensionsRow(
-    List<
-      ({
-        Key key,
-        String label,
-        double valueMeters,
-        double minCm,
-        double maxCm,
-        ValueChanged<double>? onChangedMeters,
-      })
-    >
-    fields,
-  ) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    physics: const BouncingScrollPhysics(),
-    child: Row(
-      children: [
-        for (var i = 0; i < fields.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          _buildOpeningDimensionLabel(fields[i].label),
-          _buildOpeningDimensionChip(
-            key: fields[i].key,
-            label: fields[i].label,
-            valueMeters: fields[i].valueMeters,
-            minCm: fields[i].minCm,
-            maxCm: fields[i].maxCm,
-            onChangedMeters: fields[i].onChangedMeters,
-          ),
-        ],
-      ],
     ),
   );
 
@@ -1473,32 +1393,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         const SizedBox(height: 4),
 
         // ROW 2: Width, Height, Sill (direct value input)
-        _buildOpeningDimensionsRow([
-          (
-            key: const ValueKey('door-width-input'),
-            label: l10n.architectDoorWidth,
-            valueMeters: effectiveWidth,
-            minCm: 30,
-            maxCm: 600,
-            onChangedMeters: onDoorWidthChanged,
-          ),
-          (
-            key: const ValueKey('door-height-input'),
-            label: l10n.architectDoorHeight,
-            valueMeters: effectiveHeight,
-            minCm: 100,
-            maxCm: 500,
-            onChangedMeters: onDoorHeightChanged,
-          ),
-          (
-            key: const ValueKey('door-sill-input'),
-            label: l10n.architectDoorSill,
-            valueMeters: effectiveSill,
-            minCm: 0,
-            maxCm: 300,
-            onChangedMeters: onDoorSillChanged,
-          ),
-        ]),
+        ArchitectOpeningDimensions(
+          isDoor: true,
+          width: effectiveWidth,
+          height: effectiveHeight,
+          sill: effectiveSill,
+          onWidth: onDoorWidthChanged,
+          onHeight: onDoorHeightChanged,
+          onSill: onDoorSillChanged,
+        ),
       ],
     );
   }
@@ -1605,32 +1508,15 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
         const SizedBox(height: 4),
 
         // ROW 2: Width, Height, Sill (direct value input)
-        _buildOpeningDimensionsRow([
-          (
-            key: const ValueKey('window-width-input'),
-            label: l10n.architectWindowWidth,
-            valueMeters: effectiveWidth,
-            minCm: 20,
-            maxCm: 1000,
-            onChangedMeters: onWindowWidthChanged,
-          ),
-          (
-            key: const ValueKey('window-height-input'),
-            label: l10n.architectWindowHeight,
-            valueMeters: effectiveHeight,
-            minCm: 20,
-            maxCm: 500,
-            onChangedMeters: onWindowHeightChanged,
-          ),
-          (
-            key: const ValueKey('window-sill-input'),
-            label: l10n.architectWindowSill,
-            valueMeters: effectiveSill,
-            minCm: 0,
-            maxCm: 300,
-            onChangedMeters: onWindowSillChanged,
-          ),
-        ]),
+        ArchitectOpeningDimensions(
+          isDoor: false,
+          width: effectiveWidth,
+          height: effectiveHeight,
+          sill: effectiveSill,
+          onWidth: onWindowWidthChanged,
+          onHeight: onWindowHeightChanged,
+          onSill: onWindowSillChanged,
+        ),
       ],
     );
   }
@@ -1770,7 +1656,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
           ),
           const SizedBox(width: 10),
           _buildOpeningDimensionLabel(l10n.propertiesSlope),
-          _buildNumericKeypadChip(
+          architectNumericKeypadChip(
+            context,
             key: const ValueKey('beam-slope-input'),
             label: l10n.propertiesSlope,
             displayValue: effectiveSlopeDegrees,
@@ -2411,14 +2298,12 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       spanLength: widget.decorativeSpanLength,
       frameWidth: widget.decorativeFrameWidth,
       normalOffset: widget.decorativeNormalOffset,
-      material: widget.decorativeMaterial,
       activePreset: widget.activeDecorativePreset,
       showOnPlan: widget.showDecorativeOnPlan,
       onDepthChanged: widget.onDecorativeDepthChanged,
       onSpanLengthChanged: widget.onDecorativeSpanLengthChanged,
       onFrameWidthChanged: widget.onDecorativeFrameWidthChanged,
       onNormalOffsetChanged: widget.onDecorativeNormalOffsetChanged,
-      onMaterialChanged: widget.onDecorativeMaterialChanged,
       onPresetChanged: widget.onDecorativePresetChanged,
       onShowOnPlanChanged: widget.onShowDecorativeOnPlanChanged,
       onOpenStudio: widget.onOpenDecorativeStudio,
