@@ -12360,6 +12360,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectToolDecorativeProfile => 'Profile';
 
   @override
+  String get architectDecorativeFreeform => 'Freeform';
+
+  @override
+  String get architectDecorativeStrip => 'Flat strip';
+
+  @override
+  String get architectDecorativeHintStrip =>
+      'Trace the centreline. Finish for an open strip, or pick the first point to close it.';
+
+  @override
+  String get architectDecorativeInvalidStrip =>
+      'Check the guide and strip width.';
+
+  @override
   String get architectToolDecorativeFrame => 'Frame';
 
   @override

@@ -11,9 +11,12 @@
 2. Search the current Dart source with `rg -n "\[TAG:<NAME>\]|<SymbolName>" lib/src/features/architect/screens/decorative_editor_screen.dart`.
 3. For behavior changes, read the target implementation and its immediate callers/callees; follow the Reference-First protocol in `AGENTS.md` / `GEMINI.md`.
 
-The Facade and Section tabs share `ArchitectTransformPointInput`,
-`ArchitectProfileSnap`, and `showArchitectProfileSegmentInput` with
-`ArchitectDecorativeDraftingOverlay`. `ArchitectProfileReference` builds nearby
+The Facade and Section tabs share `ArchitectTransformPointInput` with the plan
+touch lift, `ArchitectProfileSnap`, the dimension dialogs, and
+`ArchitectProfileDraftGeometry` with `ArchitectDecorativeDraftingOverlay`.
+Within `_build2dViewEditor`, `ArchitectProfileShapeMenu` selects freeform,
+rectangle, circle, or strip for outline drafting. The strip previews and
+commits use the same offset contour and holes. `ArchitectProfileReference` builds nearby
 project outlines when editing a placed profile. Vertex and edge edits go
 through `ArchitectPolygonEditor`. The host route owns project commands for a
 placed profile, and the library service owns custom templates.

@@ -22,6 +22,7 @@ class ArchitectTransformPointInput extends StatefulWidget {
   final bool pickingEnabled;
   final bool singlePointerPan;
   final double? offsetGripLength;
+  final bool planTouchLift;
   final ArchitectSnapResult? draftAim;
   const ArchitectTransformPointInput({
     super.key,
@@ -36,6 +37,7 @@ class ArchitectTransformPointInput extends StatefulWidget {
     this.pickingEnabled = true,
     this.singlePointerPan = false,
     this.offsetGripLength,
+    this.planTouchLift = false,
     this.draftAim,
   });
   @override
@@ -60,10 +62,12 @@ class _PointInputState extends State<ArchitectTransformPointInput> {
     }
   }
 
+  Offset _touchLift(double length) => widget.planTouchLift
+      ? BimPointerInteraction.placementTarget(Offset.zero, isMouse: false)
+      : -ArchitectOffsetGrip.diagonal(length);
+
   Offset? get _gripLeader => switch (widget.offsetGripLength) {
-    final length? when _showGrip && length > 0 => ArchitectOffsetGrip.diagonal(
-      length,
-    ),
+    final length? when _showGrip && length > 0 => -_touchLift(length),
     _ => null,
   };
 
@@ -123,7 +127,9 @@ class _PointInputState extends State<ArchitectTransformPointInput> {
           final grip = _grip;
           _aimOffset = grip != null && grip.hit(e.localPosition)
               ? grip.anchor - e.localPosition
-              : -ArchitectOffsetGrip.diagonal(length);
+              : length > 0
+              ? _touchLift(length)
+              : Offset.zero;
         }
       },
       onPointerSignal: _onPointerSignal,

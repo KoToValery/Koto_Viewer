@@ -17,6 +17,7 @@ import '../adapters/architect_element_adapters.dart';
 import '../models/architect_column.dart';
 import '../models/architect_elements.dart';
 import 'architect_decorative_geometry.dart';
+import 'architect_profile_draft_geometry.dart';
 import '../rendering/architect_dimension_layout.dart';
 import '../models/architect_project.dart';
 import '../models/architect_grid_axis.dart';
@@ -127,6 +128,8 @@ class ArchitectElementTool extends ChangeNotifier {
   double decorativeSpanLength = 2.00;
   double decorativeFrameWidth = 0.12;
   double decorativeNormalOffset = 0.0;
+  ArchitectProfileShape decorativeProfileShape = ArchitectProfileShape.freeform;
+  Offset decorativeStripDimensions = const Offset(.12, .05);
   ArchitectDecorativeElement? activeDecorativePreset;
 
   // Slab drafting state

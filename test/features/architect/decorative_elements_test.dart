@@ -30,6 +30,7 @@ import 'package:kotoview/src/features/architect/widgets/architect_decorative_dra
 import 'package:kotoview/src/features/architect/widgets/architect_numeric_keypad.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_projection_editor.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
+import 'package:kotoview/src/features/bim_editing/interaction/bim_pointer_interaction.dart';
 import 'architect_projection_test_helper.dart' as projection;
 import 'architect_tool_test_helper.dart' as tools;
 import 'architect_workspace_interaction_test.dart' as workspace;
@@ -352,7 +353,7 @@ void main() {
     });
 
     testWidgets(
-      'facade drafts use direction guides and exact frame dimensions',
+      'facade profiles use guides, exact dimensions and closed strip contours',
       (tester) async {
         final model = ArchitectCommandController(
           sampleProject().copyWith(units: ArchitectUnit.meters),
@@ -398,6 +399,17 @@ void main() {
         expect(diagonal.dx, closeTo(diagonal.dy, 1e-8));
         expect(contour[2].dx, closeTo(contour[0].dx, 1e-8));
 
+        Future<void> enterNumber(String number) async {
+          for (final key in number.split('')) {
+            await tester.tap(find.byKey(ValueKey('bim-number-key-$key')));
+            await tester.pump();
+          }
+          await tester.tap(
+            find.byKey(const ValueKey('bim-numeric-dialog-apply')),
+          );
+          await tester.pumpAndSettle();
+        }
+
         await tester.pumpWidget(app(ArchitectTool.decorativeFrame));
         await tester.tapAt(
           const Offset(160, 140),
@@ -411,18 +423,81 @@ void main() {
         for (final (index, digit) in [(0, 2), (1, 1)]) {
           await tester.tap(fields.at(index));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(ValueKey('bim-number-key-$digit')));
-          await tester.pump();
-          await tester.tap(
-            find.byKey(const ValueKey('bim-numeric-dialog-apply')),
-          );
-          await tester.pumpAndSettle();
+          await enterNumber('$digit');
         }
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         final frame = model.project.activeStorey.decorativeElements.last;
         expect(frame.spanLength, closeTo(2, 1e-8));
         expect(frame.height, closeTo(1, 1e-8));
+
+        await tester.pumpWidget(app(ArchitectTool.decorativeProfile));
+        Future<void> mode(String label) async {
+          await tester.tap(
+            find.byKey(const ValueKey('decorative-profile-shape')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> pick(Offset location) async {
+          await tester.tapAt(location);
+          await tester.pump();
+        }
+
+        await mode('Rectangle');
+        await pick(const Offset(160, 140));
+        await pick(const Offset(300, 240));
+        final rectangle = model.project.activeStorey.decorativeElements.last;
+        expect(rectangle.frontPolygon, hasLength(4));
+        expect(rectangle.frontHoles, isEmpty);
+        expect(rectangle.height, closeTo(1, 1e-8));
+
+        await mode('Circle');
+        await pick(const Offset(250, 240));
+        await tester.tap(find.byKey(const ValueKey('decorative-draft-exact')));
+        await tester.pumpAndSettle();
+        await enterNumber('0.5');
+        final circle = model.project.activeStorey.decorativeElements.last;
+        expect(circle.spanLength, closeTo(1, 1e-8));
+        expect(circle.height, closeTo(1, 1e-8));
+
+        await mode('Flat strip');
+        await tester.tap(
+          find.byKey(const ValueKey('decorative-strip-dimensions')),
+        );
+        await tester.pumpAndSettle();
+        expect(fields, findsNWidgets(2));
+        for (final (index, value) in ['0.2', '0.06'].indexed) {
+          await tester.tap(fields.at(index));
+          await tester.pumpAndSettle();
+          await enterNumber(value);
+        }
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+        for (final point in const [
+          Offset(160, 140),
+          Offset(300, 140),
+          Offset(300, 240),
+          Offset(160, 240),
+          Offset(160, 140),
+        ]) {
+          await pick(point);
+        }
+        final strip = model.project.activeStorey.decorativeElements.last;
+        expect(strip.frontHoles, hasLength(1));
+        expect(strip.spanLength, closeTo(1.6, 1e-8));
+        expect(
+          strip.frontHoles.single.map((p) => p.dx).reduce(math.min),
+          closeTo(.2, 1e-8),
+        );
+        expect(strip.depth, closeTo(.06, 1e-8));
+        expect(ArchitectDecorativeGeometry.buildLocalMesh(strip), isNotEmpty);
+        model.undo();
+        expect(model.project.activeStorey.decorativeElements.last.id, circle.id);
+        model.redo();
+        expect(model.project.activeStorey.decorativeElements.last.id, strip.id);
       },
     );
 
@@ -702,7 +777,7 @@ void main() {
       await tester.tapAt(first);
       await tester.pump();
       await tester.dragFrom(
-        first + ArchitectOffsetGrip.diagonal(ArchitectOffsetGrip.defaultLength),
+        first + const Offset(0, BimPointerInteraction.touchClearancePx),
         second - first,
       );
       await tester.pump();

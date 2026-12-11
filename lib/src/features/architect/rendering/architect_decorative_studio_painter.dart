@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/architect_contour.dart';
 import '../models/architect_project.dart';
 import '../services/architect_decorative_geometry.dart';
 import '../services/architect_polygon_geometry.dart';
@@ -19,6 +20,9 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
   final ArchitectOffsetGrip? grip;
   final List<Offset> handles;
   final List<Offset> draft;
+  final List<List<Offset>> draftHoles;
+  final List<Offset> draftGuide;
+  final bool showDraftDimensions;
   final List<(Offset, Offset)> guides;
   final List<Path> referencePaths;
 
@@ -35,6 +39,9 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
     required this.grip,
     required this.handles,
     required this.draft,
+    this.draftHoles = const [],
+    this.draftGuide = const [],
+    this.showDraftDimensions = true,
     required this.guides,
     this.referencePaths = const [],
   });
@@ -118,7 +125,7 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
     for (final (ring, points) in rings.indexed) {
       _dimensions(canvas, ring == previewRing ? preview ?? points : points);
     }
-    _dimensions(canvas, draft, closed: false);
+    if (showDraftDimensions) _dimensions(canvas, draft, closed: false);
     canvas.restore();
 
     // Draw draggable vertices & midpoint add handles
@@ -158,7 +165,11 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
     }
     if (draft.isNotEmpty) {
       final points = draft.map(toScreen).toList();
-      final path = Path()..addPolygon(points, points.length > 2);
+      final path = points.length > 2
+          ? ArchitectContour.path(points, [
+              for (final hole in draftHoles) hole.map(toScreen).toList(),
+            ])
+          : (Path()..addPolygon(points, false));
       if (points.length > 2) {
         canvas.drawPath(path, Paint()..color = const Color(0x2200838F));
       }
@@ -169,9 +180,15 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
-      for (final point in points) {
+      for (final point in showDraftDimensions ? points : const <Offset>[]) {
         canvas.drawCircle(point, 3, Paint()..color = const Color(0xFF00838F));
       }
+    }
+    if (draftGuide.length >= 2) {
+      canvas.drawPath(
+        Path()..addPolygon(draftGuide.map(toScreen).toList(), false),
+        guidePaint..style = PaintingStyle.stroke,
+      );
     }
   }
 

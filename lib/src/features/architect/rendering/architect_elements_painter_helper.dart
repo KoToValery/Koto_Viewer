@@ -365,10 +365,14 @@ class ArchitectElementsPainterHelper {
           final text = ArchitectTextPainter(
             elementId: opening.id,
             role: ArchitectAnnotationRole.opening,
-            modelScale: 1 / zoomScale,
+            modelScale: 1,
             text: TextSpan(
               text: l10n.architectToolOpening,
-              style: TextStyle(color: outline.color, fontSize: 12),
+              style: TextStyle(
+                color: outline.color,
+                fontFamily: 'ArchitectNoto',
+                fontSize: 12 * ArchitectPaperStyle.annotationScale,
+              ),
             ),
             textDirection: TextDirection.ltr,
           )..layout();

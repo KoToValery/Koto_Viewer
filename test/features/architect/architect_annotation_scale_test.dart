@@ -132,6 +132,46 @@ const drawing = ArchitectSavedDrawing(
 );
 
 void main() {
+  test('Ceiling opening label uses drawing text height across zoom levels', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+    const storey = ArchitectStorey(
+      id: 's',
+      name: 'Floor',
+      openings: [
+        ArchitectOpening(
+          id: 'opening',
+          inCeiling: true,
+          boundary: [Offset.zero, Offset(2, 0), Offset(2, 2), Offset(0, 2)],
+        ),
+      ],
+    );
+    for (final zoom in [20.0, 100.0, 400.0]) {
+      final canvas = ArchitectVectorCanvas();
+      final scope = ArchitectTextScope(
+        const ArchitectDocument(),
+        'plan',
+        50,
+        zoom,
+      );
+      scope.run(
+        () => ArchitectElementsPainterHelper.drawOpenings(
+          canvas: canvas,
+          storey: storey,
+          zoomScale: zoom,
+          l10n: l,
+        ),
+      );
+      final label = canvas.operations.whereType<ArchitectVectorText>().single;
+      expect(label.text, l.architectToolOpening);
+      expect(
+        label.size,
+        closeTo(
+          scope.fontSize('opening', ArchitectAnnotationRole.opening),
+          1e-8,
+        ),
+      );
+    }
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   late AppLocalizations l;
   setUp(() => SharedPreferences.setMockInitialValues({}));

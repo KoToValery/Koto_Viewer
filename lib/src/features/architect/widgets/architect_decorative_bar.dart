@@ -6,7 +6,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart';
 import '../services/architect_decorative_library_service.dart';
-import 'architect_wall_drafting_panel.dart';
+import 'architect_profile_segment_input.dart';
 
 extension ArchitectDecorativePresetL10n on ArchitectDecorativeElement {
   String localizedPresetName(AppLocalizations l10n) =>
@@ -59,35 +59,17 @@ class ArchitectDecorativeBar extends StatelessWidget {
     bool signed = false,
   }) async {
     if (onChanged == null) return;
-    double draft = unit.toUnit(currentMetres);
-    final result = await showDialog<double>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: SizedBox(
-          width: 260,
-          child: ArchitectWallDraftingPanel(
-            length: draft,
-            unit: unit.symbol,
-            decimals: decimals,
-            title: title,
-            endLabel: ctx.l10n.save,
-            keypadInitiallyOpen: true,
-            showContinue: false,
-            showDirection: false,
-            minimumLength: signed ? -double.infinity : 0.0,
-            onLength: (v) => draft = v,
-            onEnd: () => Navigator.pop(ctx, draft),
-            onContinue: () {},
-            onUnlock: () {},
-            onCancel: () => Navigator.pop(ctx, null),
-          ),
-        ),
-      ),
+    final result = await showArchitectProfileLength(
+      context,
+      title: title,
+      metres: currentMetres,
+      unit: unit,
+      decimals: decimals,
+      signed: signed,
+      minimum: signed ? null : 0,
     );
-    if (result != null) {
-      onChanged(unit.fromUnit(result));
+    if (context.mounted && result != null) {
+      onChanged(result);
     }
   }
 

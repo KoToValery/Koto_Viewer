@@ -1,11 +1,11 @@
 // === SECTION: ARCHITECT DECORATIVE DRAFTING OVERLAY ===
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'architect_draft_action_button.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
+import '../models/architect_contour.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_2d_painter.dart';
 import '../rendering/architect_offset_grip.dart';
@@ -14,11 +14,11 @@ import '../services/architect_command_controller.dart';
 import '../services/architect_decorative_geometry.dart';
 import '../services/architect_element_tool.dart';
 import '../services/architect_polygon_geometry.dart';
+import '../services/architect_profile_draft_geometry.dart';
 import '../services/architect_profile_snap.dart';
 import '../services/architect_projection_editing.dart';
-import 'architect_dialog.dart';
-import 'architect_numeric_keypad.dart';
 import 'architect_profile_segment_input.dart';
+import 'architect_profile_shape_menu.dart';
 import 'architect_transform_point_input.dart';
 
 class ArchitectDecorativeDraftingOverlay extends StatefulWidget {
@@ -73,16 +73,23 @@ class _ArchitectDecorativeDraftingOverlayState
   Offset? get _cursorView => _aim?.point;
   bool _isSemiArch = false;
   bool _invalidProfile = false;
+  String? _presetId;
 
   ArchitectProject get _project => widget.controller.project;
+  ArchitectProfileShape get _shape => widget.elementTool.decorativeProfileShape;
+  bool get _customProfile =>
+      widget.activeTool == ArchitectTool.decorativeProfile &&
+      widget.elementTool.activeDecorativePreset == null;
+  bool get _strip => _customProfile && _shape == ArchitectProfileShape.strip;
+  bool get _tracing =>
+      _customProfile && (_shape == ArchitectProfileShape.freeform || _strip);
+  bool get _canFinish => _tracing && _points.length >= (_strip ? 2 : 3);
 
   void _attachKeyboardActions() {
     widget.keyboardActions?.attach(
       this,
       onConfirm: () {
-        if (widget.activeTool == ArchitectTool.decorativeProfile &&
-            widget.elementTool.activeDecorativePreset == null &&
-            _points.length >= 3) {
+        if (_canFinish) {
           _commitProfile();
           return true;
         }
@@ -101,6 +108,7 @@ class _ArchitectDecorativeDraftingOverlayState
   @override
   void initState() {
     super.initState();
+    _presetId = widget.elementTool.activeDecorativePreset?.id;
     _attachKeyboardActions();
   }
 
@@ -111,10 +119,14 @@ class _ArchitectDecorativeDraftingOverlayState
       oldWidget.keyboardActions?.detach(this);
       _attachKeyboardActions();
     }
+    final presetId = widget.elementTool.activeDecorativePreset?.id;
     if (oldWidget.activeTool != widget.activeTool ||
-        oldWidget.elevation != widget.elevation) {
+        oldWidget.elevation != widget.elevation ||
+        _presetId != presetId) {
+      _presetId = presetId;
       _points.clear();
       _aim = null;
+      _isSemiArch = false;
       _invalidProfile = false;
     }
   }
@@ -130,11 +142,7 @@ class _ArchitectDecorativeDraftingOverlayState
         raw: raw,
         scale: widget.scale,
         anchors: [_points.lastOrNull, _points.firstOrNull].nonNulls,
-        closeAt:
-            widget.activeTool == ArchitectTool.decorativeProfile &&
-                _points.length >= 3
-            ? _points.first
-            : null,
+        closeAt: _tracing && _points.length >= 3 ? _points.first : null,
         paths: [
           ...widget.paths.values,
           ...widget.roofProfiles.values,
@@ -153,8 +161,12 @@ class _ArchitectDecorativeDraftingOverlayState
 
     switch (widget.activeTool) {
       case ArchitectTool.decorativeProfile:
-        if (_points.length >= 3 && pt == _points.first) {
-          _commitProfile();
+        if (!_tracing && _points.isNotEmpty) {
+          _commitTwoPointTool(_points.first, pt);
+          return;
+        }
+        if (_canFinish && _points.length >= 3 && pt == _points.first) {
+          _commitProfile(closed: true);
           return;
         }
         if (_points.contains(pt)) return;
@@ -256,11 +268,34 @@ class _ArchitectDecorativeDraftingOverlayState
     );
   }
 
-  void _commitProfile() {
+  void _commitProfile({bool closed = false}) {
+    if (_strip) {
+      final dimensions = widget.elementTool.decorativeStripDimensions;
+      final strip = ArchitectProfileDraftGeometry.strip(
+        _points,
+        dimensions.dx,
+        closed: closed,
+      );
+      if (strip == null) {
+        setState(() => _invalidProfile = true);
+        return;
+      }
+      _commitContour(strip.outer, holes: strip.holes, extrusion: dimensions.dy);
+      return;
+    }
     if (!BimPolygonGeometry.valid(_points)) {
       setState(() => _invalidProfile = true);
       return;
     }
+    _commitContour(List.of(_points));
+  }
+
+  void _commitContour(
+    List<Offset> contour, {
+    List<List<Offset>> holes = const [],
+    double? frameWidth,
+    double? extrusion,
+  }) {
     final id = ArchitectElementId.next('decor');
     final created = widget.elevation
         ? ArchitectDecorativeGeometry.createFromElevation(
@@ -269,8 +304,10 @@ class _ArchitectDecorativeDraftingOverlayState
             viewOrigin: widget.origin,
             viewRight: widget.right,
             viewInward: widget.inward,
-            viewContour: List<Offset>.from(_points),
-            depth: widget.elementTool.decorativeDepth,
+            viewContour: contour,
+            viewHoles: holes,
+            depth: extrusion ?? widget.elementTool.decorativeDepth,
+            frameWidth: frameWidth,
             normalOffset: widget.elementTool.decorativeNormalOffset,
           )
         : ArchitectDecorativeGeometry.createFromSection(
@@ -278,8 +315,10 @@ class _ArchitectDecorativeDraftingOverlayState
             project: _project,
             sectionOrigin: widget.origin,
             sectionRight: widget.right,
-            viewProfile: List<Offset>.from(_points),
-            spanLength: widget.elementTool.decorativeSpanLength,
+            viewProfile: contour,
+            sectionHoles: holes,
+            spanLength: extrusion ?? widget.elementTool.decorativeSpanLength,
+            frameWidth: frameWidth,
             normalOffset: widget.elementTool.decorativeNormalOffset,
           );
     _create(created.storeyId, created.element);
@@ -298,70 +337,25 @@ class _ArchitectDecorativeDraftingOverlayState
       _commitVoidCutout(rect);
       return;
     }
-
-    List<Offset> contour;
-    double? frameW;
-    if (widget.activeTool == ArchitectTool.decorativeFrame) {
-      if (rect.width < 0.02 || rect.height < 0.02) return;
-      contour = [
-        Offset(rect.left, rect.top),
-        Offset(rect.right, rect.top),
-        Offset(rect.right, rect.bottom),
-        Offset(rect.left, rect.bottom),
-      ];
+    if (_rectangular) {
+      final minimum = _customProfile ? .01 : .02;
+      if (rect.width < minimum || rect.height < minimum) return;
       final fw = widget.elementTool.decorativeFrameWidth;
-      frameW = (fw > 1e-4 && fw * 2 < math.min(rect.width, rect.height))
+      final frameWidth =
+          widget.activeTool == ArchitectTool.decorativeFrame &&
+              fw > 1e-4 &&
+              fw * 2 < math.min(rect.width, rect.height)
           ? fw
           : null;
-    } else {
-      // Circle or Semicircular Arch
-      final radius = (p2 - p1).distance;
-      if (radius < 0.02) return;
-      if (_isSemiArch) {
-        const steps = 20;
-        contour = [
-          for (var i = 0; i <= steps; i++)
-            Offset(
-              p1.dx + radius * math.cos(math.pi * (1.0 - i / steps)),
-              p1.dy + radius * math.sin(math.pi * (1.0 - i / steps)),
-            ),
-        ];
-      } else {
-        const steps = 28;
-        contour = [
-          for (var i = 0; i < steps; i++)
-            Offset(
-              p1.dx + radius * math.cos(2 * math.pi * i / steps),
-              p1.dy + radius * math.sin(2 * math.pi * i / steps),
-            ),
-        ];
-      }
+      _commitContour(
+        ArchitectProfileDraftGeometry.rectangle(p1, p2),
+        frameWidth: frameWidth,
+      );
+    } else if ((p2 - p1).distance >= (_customProfile ? .005 : .02)) {
+      _commitContour(
+        ArchitectProfileDraftGeometry.circle(p1, p2, semicircle: _isSemiArch),
+      );
     }
-
-    final id = ArchitectElementId.next('decor');
-    final created = widget.elevation
-        ? ArchitectDecorativeGeometry.createFromElevation(
-            id: id,
-            project: _project,
-            viewOrigin: widget.origin,
-            viewRight: widget.right,
-            viewInward: widget.inward,
-            viewContour: contour,
-            depth: widget.elementTool.decorativeDepth,
-            normalOffset: widget.elementTool.decorativeNormalOffset,
-            frameWidth: frameW,
-          )
-        : ArchitectDecorativeGeometry.createFromSection(
-            id: id,
-            project: _project,
-            sectionOrigin: widget.origin,
-            sectionRight: widget.right,
-            viewProfile: contour,
-            spanLength: widget.elementTool.decorativeSpanLength,
-            normalOffset: widget.elementTool.decorativeNormalOffset,
-            frameWidth: frameW,
-          );
-    _create(created.storeyId, created.element);
   }
 
   void _commitVoidCutout(Rect viewRect) {
@@ -411,111 +405,82 @@ class _ArchitectDecorativeDraftingOverlayState
 
   bool get _rectangular =>
       widget.activeTool == ArchitectTool.decorativeFrame ||
-      widget.activeTool == ArchitectTool.decorativeVoid;
+      widget.activeTool == ArchitectTool.decorativeVoid ||
+      (_customProfile && _shape == ArchitectProfileShape.rectangle);
 
   Future<void> _promptExactPoint() async {
-    if (_points.isEmpty) return;
-    final last = _points.last;
-    final delta = (_cursorView ?? last) - last;
+    final anchor = _points.last;
+    final aim = _cursorView ?? anchor;
+    final shape = _shape;
+    final tool = widget.activeTool;
     final unit = _project.units;
+    final decimals = _project.distanceDecimals;
     final l = context.l10n;
-    final decimals = math.max(
-      _project.distanceDecimals,
-      architectNumericDecimals(unit),
-    );
-    String initial(double metres) =>
-        formatArchitectNumericValue(unit.toUnit(metres), decimals: decimals);
-    if (!_rectangular) {
-      final point = await showArchitectProfileSegmentInput(
-        context,
-        title: widget.activeTool == ArchitectTool.decorativeArc
-            ? l.architectRadius
-            : l.architectDecorativeLength,
-        anchor: last,
-        aim: last + delta,
-        unit: unit,
-        decimals: decimals,
-        minimum: widget.activeTool == ArchitectTool.decorativeArc ? .02 : .0001,
-      );
-      if (mounted && point != null) _acceptPoint(point);
-      return;
+    final point = _rectangular
+        ? await showArchitectProfileCornerInput(
+            context,
+            anchor: anchor,
+            aim: aim,
+            unit: unit,
+            decimals: decimals,
+            minimum: tool == ArchitectTool.decorativeVoid
+                ? .01
+                : _customProfile
+                ? .01
+                : .02,
+          )
+        : await showArchitectProfileSegmentInput(
+            context,
+            title: _tracing ? l.architectDecorativeLength : l.architectRadius,
+            anchor: anchor,
+            aim: aim,
+            unit: unit,
+            decimals: decimals,
+            minimum: _tracing
+                ? .0001
+                : _customProfile
+                ? .005
+                : .02,
+          );
+    if (mounted &&
+        point != null &&
+        _points.lastOrNull == anchor &&
+        _shape == shape &&
+        widget.activeTool == tool) {
+      _acceptPoint(point);
     }
+  }
 
-    final min = unit.toUnit(
-      widget.activeTool == ArchitectTool.decorativeVoid ? .01 : .02,
+  Future<void> _promptStripDimensions() async {
+    final l = context.l10n;
+    final dimensions = await showArchitectProfileDimensions(
+      context,
+      title: l.architectDecorativeStrip,
+      firstLabel: l.architectDecorativeWidth,
+      secondLabel: l.architectDecorativeDepth,
+      metres: widget.elementTool.decorativeStripDimensions,
+      unit: _project.units,
+      decimals: _project.distanceDecimals,
+      minimum: .005,
+      secondMinimum: widget.elevation ? .005 : .02,
     );
-    final form = GlobalKey<FormState>();
-    var width = unit.toUnit(delta.dx.abs()),
-        height = unit.toUnit(delta.dy.abs());
-    final result = await showDialog<Offset>(
-      context: context,
-      builder: (ctx) => architectAlertDialog(
-        title: Text(l.architectSheetDimensions),
-        content: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (label, metres, setValue)
-                  in <(String, double, ValueChanged<double>)>[
-                    (
-                      l.architectDecorativeWidth,
-                      delta.dx.abs(),
-                      (value) => width = value,
-                    ),
-                    (
-                      l.architectDecorativeHeight,
-                      delta.dy.abs(),
-                      (value) => height = value,
-                    ),
-                  ])
-                ArchitectNumericFormField(
-                  title: label,
-                  decoration: InputDecoration(
-                    labelText: label,
-                    suffixText: unit.symbol,
-                  ),
-                  unitLabel: unit.symbol,
-                  initialValue: initial(metres),
-                  decimals: decimals,
-                  min: min,
-                  validator: (text) {
-                    final value = double.tryParse(text ?? '');
-                    return value != null && value.isFinite && value >= min
-                        ? null
-                        : l.roofUiNumericInvalid;
-                  },
-                  onSaved: (text) => setValue(double.parse(text!)),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!form.currentState!.validate()) return;
-              form.currentState!.save();
-              Navigator.pop(
-                ctx,
-                Offset(
-                  unit.fromUnit(width) * (delta.dx < 0 ? -1 : 1),
-                  unit.fromUnit(height) * (delta.dy < 0 ? -1 : 1),
-                ),
-              );
-            },
-            child: Text(l.save),
-          ),
-        ],
-      ),
-    );
-    if (mounted && result != null) _acceptPoint(last + result);
+    if (mounted && dimensions != null && _strip) {
+      setState(() {
+        widget.elementTool.decorativeStripDimensions = dimensions;
+        _invalidProfile = false;
+      });
+    }
   }
 
   String _hintText(AppLocalizations l) {
+    if (_customProfile) {
+      return switch (_shape) {
+        ArchitectProfileShape.freeform => l.architectDecorativeHintProfile,
+        ArchitectProfileShape.rectangle => l.architectMaskRectangleHint,
+        ArchitectProfileShape.circle => l.architectDecorativeHintArc,
+        ArchitectProfileShape.strip => l.architectDecorativeHintStrip,
+      };
+    }
     return switch (widget.activeTool) {
       ArchitectTool.decorativeFrame => l.architectDecorativeHintFrame,
       ArchitectTool.decorativeArc => l.architectDecorativeHintArc,
@@ -537,7 +502,14 @@ class _ArchitectDecorativeDraftingOverlayState
               activeTool: widget.activeTool,
               points: _points,
               cursorView: _cursorView,
-              frameWidth: widget.elementTool.decorativeFrameWidth,
+              frameWidth: widget.activeTool == ArchitectTool.decorativeFrame
+                  ? widget.elementTool.decorativeFrameWidth
+                  : 0,
+              tracing: _tracing,
+              rectangular: _rectangular,
+              stripWidth: _strip
+                  ? widget.elementTool.decorativeStripDimensions.dx
+                  : null,
               isSemiArch: _isSemiArch,
               toScreen: widget.toScreen,
               unit: _project.units,
@@ -546,6 +518,7 @@ class _ArchitectDecorativeDraftingOverlayState
           ),
         ),
         ArchitectTransformPointInput(
+          key: ValueKey((widget.activeTool, _shape, _presetId)),
           toModel: widget.toView,
           toScreen: widget.toScreen,
           snap: _resolveSnap,
@@ -554,6 +527,7 @@ class _ArchitectDecorativeDraftingOverlayState
           onNavigate: (delta, factor, focal) =>
               widget.onNavigate?.call(delta, factor, focal),
           offsetGripLength: widget.handleLength,
+          planTouchLift: true,
           draftAim: _aim,
           localizeSnap: (_) => null,
         ),
@@ -583,8 +557,33 @@ class _ArchitectDecorativeDraftingOverlayState
                         message: _hintText(l),
                         child: const Icon(Icons.help_outline, size: 18),
                       ),
+                      if (_customProfile)
+                        ArchitectProfileShapeMenu(
+                          key: const ValueKey('decorative-profile-shape'),
+                          selected: _shape,
+                          onSelected: (shape) {
+                            if (_shape == shape) return;
+                            setState(() {
+                              widget.elementTool.decorativeProfileShape = shape;
+                              _points.clear();
+                              _aim = null;
+                              _invalidProfile = false;
+                            });
+                          },
+                        ),
+                      if (_strip)
+                        IconButton(
+                          key: const ValueKey('decorative-strip-dimensions'),
+                          tooltip: l.architectSheetDimensions,
+                          onPressed: _promptStripDimensions,
+                          icon: const Icon(Icons.tune),
+                        ),
                       if (_invalidProfile)
-                        Text(l.architectDecorativeInvalidProfile),
+                        Text(
+                          _strip
+                              ? l.architectDecorativeInvalidStrip
+                              : l.architectDecorativeInvalidProfile,
+                        ),
                       if (widget.activeTool == ArchitectTool.decorativeArc)
                         FilterChip(
                           visualDensity: VisualDensity.compact,
@@ -593,23 +592,11 @@ class _ArchitectDecorativeDraftingOverlayState
                           onSelected: (v) => setState(() => _isSemiArch = v),
                         ),
                       if (_points.isNotEmpty)
-                        ActionChip(
+                        IconButton(
                           key: const ValueKey('decorative-draft-exact'),
                           tooltip: l.architectFenestrationExactDimension,
                           visualDensity: VisualDensity.compact,
-                          avatar: const Icon(
-                            Icons.calculate_outlined,
-                            size: 16,
-                          ),
-                          label: Text(
-                            _rectangular
-                                ? l.architectSheetDimensions
-                                : _project.formatLength(
-                                    ((_cursorView ?? _points.last) -
-                                            _points.last)
-                                        .distance,
-                                  ),
-                          ),
+                          icon: const Icon(Icons.calculate_outlined, size: 16),
                           onPressed: _promptExactPoint,
                         ),
                       if (_points.isNotEmpty)
@@ -635,8 +622,7 @@ class _ArchitectDecorativeDraftingOverlayState
                         tooltip: l.cancel,
                         onPressed: () => widget.onFinish(null),
                       ),
-                      if (_points.length >= 3 &&
-                          widget.activeTool == ArchitectTool.decorativeProfile)
+                      if (_canFinish)
                         ArchitectDraftActionButton(
                           buttonKey: const ValueKey('decorative-draft-finish'),
                           onPressed: _commitProfile,
@@ -660,6 +646,9 @@ class _DecorativeDraftPainter extends CustomPainter {
   final List<Offset> points;
   final Offset? cursorView;
   final double frameWidth;
+  final bool tracing;
+  final bool rectangular;
+  final double? stripWidth;
   final bool isSemiArch;
   final Offset Function(Offset) toScreen;
   final ArchitectUnit unit;
@@ -670,6 +659,9 @@ class _DecorativeDraftPainter extends CustomPainter {
     required this.points,
     required this.cursorView,
     required this.frameWidth,
+    required this.tracing,
+    required this.rectangular,
+    required this.stripWidth,
     required this.isSemiArch,
     required this.toScreen,
     required this.unit,
@@ -686,13 +678,30 @@ class _DecorativeDraftPainter extends CustomPainter {
       ..color = const Color(0x2600ACC1)
       ..style = PaintingStyle.fill;
     if (points.isNotEmpty) {
-      if (activeTool == ArchitectTool.decorativeProfile) {
+      if (tracing) {
         final previewPts = [
           ...points,
           if (cursorView != null && cursorView != points.last) cursorView!,
         ];
         final screenPts = previewPts.map(toScreen).toList();
-        if (screenPts.length >= 3) {
+        final width = stripWidth;
+        if (width != null && previewPts.length >= 2) {
+          final closed =
+              previewPts.length >= 4 && previewPts.last == previewPts.first;
+          final band = ArchitectProfileDraftGeometry.strip(
+            closed ? points : previewPts,
+            width,
+            closed: closed,
+          );
+          if (band != null) {
+            final path = ArchitectContour.path(
+              band.outer.map(toScreen).toList(),
+              [for (final hole in band.holes) hole.map(toScreen).toList()],
+            );
+            canvas.drawPath(path, fillPaint);
+            canvas.drawPath(path, strokePaint);
+          }
+        } else if (screenPts.length >= 3) {
           final poly = Path()..addPolygon(screenPts, true);
           canvas.drawPath(poly, fillPaint);
         }
@@ -700,7 +709,7 @@ class _DecorativeDraftPainter extends CustomPainter {
           canvas.drawLine(screenPts[i], screenPts[i + 1], strokePaint);
         }
         // Closing dashed line preview
-        if (screenPts.length >= 3) {
+        if (width == null && screenPts.length >= 3) {
           canvas.drawLine(
             screenPts.last,
             screenPts.first,
@@ -720,9 +729,7 @@ class _DecorativeDraftPainter extends CustomPainter {
                   : const Color(0xFF006064),
           );
         }
-      } else if ((activeTool == ArchitectTool.decorativeFrame ||
-              activeTool == ArchitectTool.decorativeVoid) &&
-          cursorView != null) {
+      } else if (rectangular && cursorView != null) {
         final p1 = points.first;
         final p2 = cursorView!;
         final rectScreen = Rect.fromPoints(toScreen(p1), toScreen(p2));
@@ -761,24 +768,14 @@ class _DecorativeDraftPainter extends CustomPainter {
           rectScreen.center,
           '${unit.format(wMetres, decimals: decimals)} × ${unit.format(hMetres, decimals: decimals)}',
         );
-      } else if (activeTool == ArchitectTool.decorativeArc &&
-          cursorView != null) {
+      } else if (cursorView != null) {
         final center = points.first;
         final radius = (cursorView! - center).distance;
-        const steps = 28;
-        final viewPts = [
-          for (var i = 0; i <= steps; i++)
-            if (isSemiArch)
-              Offset(
-                center.dx + radius * math.cos(math.pi * (1.0 - i / steps)),
-                center.dy + radius * math.sin(math.pi * (1.0 - i / steps)),
-              )
-            else
-              Offset(
-                center.dx + radius * math.cos(2 * math.pi * i / steps),
-                center.dy + radius * math.sin(2 * math.pi * i / steps),
-              ),
-        ];
+        final viewPts = ArchitectProfileDraftGeometry.circle(
+          center,
+          cursorView!,
+          semicircle: isSemiArch,
+        );
         final screenPts = viewPts.map(toScreen).toList();
         final path = Path()..addPolygon(screenPts, true);
         canvas.drawPath(path, fillPaint);
@@ -802,7 +799,7 @@ class _DecorativeDraftPainter extends CustomPainter {
           color: Color(0xFF004D40),
         ),
       ),
-      textDirection: ui.TextDirection.ltr,
+      textDirection: TextDirection.ltr,
     )..layout();
     final box = Rect.fromCenter(
       center: center,

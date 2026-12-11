@@ -12400,6 +12400,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectToolDecorativeProfile => 'Профил';
 
   @override
+  String get architectDecorativeFreeform => 'Свободна форма';
+
+  @override
+  String get architectDecorativeStrip => 'Плоска ивица';
+
+  @override
+  String get architectDecorativeHintStrip =>
+      'Начертайте водещата линия по средата на ивицата. Изберете „Завърши“ за отворена ивица или първата точка за затваряне.';
+
+  @override
+  String get architectDecorativeInvalidStrip =>
+      'Проверете водещата линия и ширината на ивицата.';
+
+  @override
   String get architectToolDecorativeFrame => 'Рамка / Пано';
 
   @override

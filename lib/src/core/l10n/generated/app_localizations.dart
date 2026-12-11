@@ -22530,6 +22530,30 @@ abstract class AppLocalizations {
   /// **'Profile'**
   String get architectToolDecorativeProfile;
 
+  /// No description provided for @architectDecorativeFreeform.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeform'**
+  String get architectDecorativeFreeform;
+
+  /// No description provided for @architectDecorativeStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat strip'**
+  String get architectDecorativeStrip;
+
+  /// No description provided for @architectDecorativeHintStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Trace the centreline. Finish for an open strip, or pick the first point to close it.'**
+  String get architectDecorativeHintStrip;
+
+  /// No description provided for @architectDecorativeInvalidStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the guide and strip width.'**
+  String get architectDecorativeInvalidStrip;
+
   /// No description provided for @architectToolDecorativeFrame.
   ///
   /// In en, this message translates to:

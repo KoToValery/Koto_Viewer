@@ -17,6 +17,7 @@ import '../services/architect_polygon_geometry.dart';
 import '../services/architect_polygon_editor.dart';
 import '../services/architect_polygon_displacement.dart';
 import '../services/architect_chamfer_fillet.dart';
+import '../services/architect_profile_draft_geometry.dart';
 import '../services/architect_profile_reference.dart';
 import '../services/architect_profile_snap.dart';
 import '../widgets/architect_chamfer_fillet_dialog.dart';
@@ -24,8 +25,8 @@ import '../widgets/architect_decorative_bar.dart';
 import '../widgets/architect_dialog.dart';
 import '../widgets/architect_numeric_keypad.dart';
 import '../widgets/architect_profile_segment_input.dart';
+import '../widgets/architect_profile_shape_menu.dart';
 import '../widgets/architect_transform_point_input.dart';
-import '../widgets/architect_wall_drafting_panel.dart';
 
 // ============================================================================
 // MASTER DECORATIVE EDITOR SCREEN LLM SEARCH INDEX & TABLE OF CONTENTS
@@ -88,6 +89,8 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   final _openingPoints = <Offset>[];
   ArchitectSnapResult? _openingAim;
   bool _openingInvalid = false;
+  ArchitectProfileShape _outlineShape = ArchitectProfileShape.freeform;
+  Offset _stripDimensions = const Offset(.12, .05);
   final _contourEditor = ArchitectPolygonEditor();
   ArchitectPolygonEdgeMode _contourEdgeMode = ArchitectPolygonEdgeMode.pull;
   ({bool front, int ring, int? index, bool edge})? _selectedHandle;
@@ -165,41 +168,19 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     required ValueChanged<double> onChanged,
     bool allowZero = false,
   }) async {
-    double draft = widget.unit.toUnit(currentMetres);
-    final result = await showDialog<double>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: SizedBox(
-          width: 260,
-          child: ArchitectWallDraftingPanel(
-            length: draft,
-            unit: widget.unit.symbol,
-            decimals: widget.decimals,
-            title: title,
-            endLabel: ctx.l10n.save,
-            keypadInitiallyOpen: true,
-            showContinue: false,
-            showDirection: false,
-            minimumLength: allowZero ? 0.0 : 0.01,
-            onLength: (v) => draft = v,
-            onEnd: () => Navigator.pop(ctx, draft),
-            onContinue: () {},
-            onUnlock: () {},
-            onCancel: () => Navigator.pop(ctx, null),
-          ),
-        ),
-      ),
+    final result = await showArchitectProfileLength(
+      context,
+      title: title,
+      metres: currentMetres,
+      unit: widget.unit,
+      decimals: widget.decimals,
+      minimum: allowZero ? 0 : .005,
     );
     if (result != null && mounted) {
-      final metres = widget.unit.fromUnit(result);
-      if (allowZero || metres >= 0.005) {
-        setState(() {
-          onChanged(metres);
-          _contourView.clear();
-        });
-      }
+      setState(() {
+        onChanged(result);
+        _contourView.clear();
+      });
     }
   }
 
@@ -751,6 +732,14 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
           )).paths;
     final opening = _opening?.front == isFront ? _opening!.shape : null;
     final drawingOutline = opening == _OpeningShape.outline;
+    final drawingStrip =
+        drawingOutline && _outlineShape == ArchitectProfileShape.strip;
+    final drawingCircle =
+        drawingOutline && _outlineShape == ArchitectProfileShape.circle;
+    final drawingRectangle =
+        opening == _OpeningShape.rectangle ||
+        (drawingOutline && _outlineShape == ArchitectProfileShape.rectangle);
+    final twoPoint = drawingRectangle || drawingCircle;
     final selection = _selectedHandle?.front == isFront
         ? _selectedHandle
         : null;
@@ -803,14 +792,51 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       _selectedHandle = (front: isFront, ring: ring, index: index, edge: edge);
     }
 
-    void finishContour(List<Offset> points) {
+    void finishContour(List<Offset> points, {bool closeStrip = false}) {
       if (drawingOutline) {
+        List<List<Offset>> stripHoles = const [];
+        if (drawingStrip) {
+          final band = ArchitectProfileDraftGeometry.strip(
+            points,
+            _stripDimensions.dx,
+            closed: closeStrip,
+          );
+          if (band == null ||
+              !band.holes.every(
+                (hole) => ArchitectContour.canAdd(band.outer, holes, hole),
+              )) {
+            setState(() => _openingInvalid = true);
+            return;
+          }
+          points = band.outer;
+          stripHoles = band.holes;
+        }
         if (!fits(0, points)) {
           setState(() => _openingInvalid = true);
           return;
         }
         setState(() {
-          _element = withRing(0, points);
+          var next = withRing(0, points);
+          if (drawingStrip) {
+            final offset = (Path()..addPolygon(points, true))
+                .getBounds()
+                .topLeft;
+            final localHoles = ArchitectContour.transform(
+              stripHoles,
+              (p) => p - offset,
+            );
+            next = isFront
+                ? next
+                      .copyWith(
+                        frontHoles: [...next.frontHoles, ...localHoles],
+                        clearFrameWidth: true,
+                      )
+                      .withDepth(_stripDimensions.dy)
+                : next
+                      .copyWith(sideHoles: [...next.sideHoles, ...localHoles])
+                      .withWidth(_stripDimensions.dy);
+          }
+          _element = next;
           _contourView.remove(isFront);
           select(0);
           _cancelOpening();
@@ -831,18 +857,18 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       });
     }
 
-    List<Offset> rectangle(Offset first, Offset second) {
-      final r = Rect.fromPoints(first, second);
-      return [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
-    }
-
     void pickOpening(Offset point) {
-      if (_openingPoints.isNotEmpty && opening == _OpeningShape.rectangle) {
-        finishContour(rectangle(_openingPoints.first, point));
+      if (_openingPoints.isNotEmpty && twoPoint) {
+        final first = _openingPoints.first;
+        finishContour(
+          drawingRectangle
+              ? ArchitectProfileDraftGeometry.rectangle(first, point)
+              : ArchitectProfileDraftGeometry.circle(first, point),
+        );
         return;
       }
       if (_openingPoints.length >= 3 && point == _openingPoints.first) {
-        finishContour(_openingPoints);
+        finishContour(_openingPoints, closeStrip: true);
         return;
       }
       if (_openingPoints.contains(point)) return;
@@ -898,9 +924,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
             ArchitectProfileSnap.resolve(
               raw: raw,
               scale: scale,
-              closeAt:
-                  opening != _OpeningShape.rectangle &&
-                      _openingPoints.length >= 3
+              closeAt: !twoPoint && _openingPoints.length >= 3
                   ? _openingPoints.first
                   : null,
               anchors: [
@@ -913,16 +937,37 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
             );
 
         Future<void> exactDraftSegment() async {
-          final last = _openingPoints.last;
-          final point = await showArchitectProfileSegmentInput(
-            context,
-            title: l.architectDecorativeLength,
-            anchor: last,
-            aim: _openingAim?.point ?? last,
-            unit: widget.unit,
-            decimals: widget.decimals,
-          );
-          if (mounted && point != null) pickOpening(point);
+          final anchor = _openingPoints.last;
+          final aim = _openingAim?.point ?? anchor;
+          final session = _opening;
+          final shape = _outlineShape;
+          final point = drawingRectangle
+              ? await showArchitectProfileCornerInput(
+                  context,
+                  anchor: anchor,
+                  aim: aim,
+                  unit: widget.unit,
+                  decimals: widget.decimals,
+                  minimum: .002,
+                )
+              : await showArchitectProfileSegmentInput(
+                  context,
+                  title: drawingCircle
+                      ? l.architectRadius
+                      : l.architectDecorativeLength,
+                  anchor: anchor,
+                  aim: aim,
+                  unit: widget.unit,
+                  decimals: widget.decimals,
+                  minimum: drawingCircle ? .002 : .0001,
+                );
+          if (mounted &&
+              point != null &&
+              _opening == session &&
+              _outlineShape == shape &&
+              _openingPoints.lastOrNull == anchor) {
+            pickOpening(point);
+          }
         }
 
         final handleLength = math.min(widget.handleLength, pad - 8);
@@ -1035,18 +1080,26 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
           }
         }
 
-        List<Offset> draft = const [];
         final aim = _openingAim?.point;
-        if (opening != null) {
-          draft =
-              opening == _OpeningShape.rectangle &&
-                  _openingPoints.isNotEmpty &&
-                  aim != null
-              ? rectangle(_openingPoints.first, aim)
-              : [
-                  ..._openingPoints,
-                  if (aim != null && aim != _openingPoints.lastOrNull) aim,
-                ];
+        final guide = [
+          ..._openingPoints,
+          if (aim != null && aim != _openingPoints.lastOrNull) aim,
+        ];
+        var draft = guide;
+        List<List<Offset>> draftHoles = const [];
+        if (guide.length >= 2 && twoPoint) {
+          draft = drawingRectangle
+              ? ArchitectProfileDraftGeometry.rectangle(guide.first, guide.last)
+              : ArchitectProfileDraftGeometry.circle(guide.first, guide.last);
+        } else if (drawingStrip && guide.length >= 2) {
+          final closed = guide.length >= 4 && guide.last == guide.first;
+          final strip = ArchitectProfileDraftGeometry.strip(
+            closed ? _openingPoints : guide,
+            _stripDimensions.dx,
+            closed: closed,
+          );
+          draft = strip?.outer ?? [];
+          draftHoles = strip?.holes ?? const [];
         }
 
         return Stack(
@@ -1197,6 +1250,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                         ? const []
                         : (previewRing == ring ? preview ?? contour : contour),
                     draft: draft,
+                    draftHoles: draftHoles,
+                    draftGuide: drawingStrip ? guide : const [],
+                    showDraftDimensions: !drawingCircle && !drawingStrip,
                     referencePaths: referencePaths,
                     guides: editing
                         ? _contourEditor.activeSnap?.magneticGuides ?? const []
@@ -1208,7 +1264,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
             if (opening != null)
               Positioned.fill(
                 child: ArchitectTransformPointInput(
-                  key: ValueKey('studio-opening-input-$opening'),
+                  key: ValueKey((opening, _outlineShape)),
                   toModel: toLocal,
                   toScreen: toScreen,
                   snap: snapOpening,
@@ -1216,6 +1272,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   onPick: (result) => pickOpening(result.point),
                   onNavigate: navigate,
                   offsetGripLength: widget.handleLength,
+                  planTouchLift: true,
                   draftAim: _openingAim,
                   localizeSnap: (_) => null,
                 ),
@@ -1257,7 +1314,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                       padding: const EdgeInsets.all(8),
                       child: Text(
                         drawingOutline
-                            ? l.architectDecorativeInvalidProfile
+                            ? (drawingStrip
+                                  ? l.architectDecorativeInvalidStrip
+                                  : l.architectDecorativeInvalidProfile)
                             : l.architectCutOpeningInvalid,
                         textAlign: TextAlign.center,
                       ),
@@ -1464,7 +1523,13 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                           ]
                         : [
                             Tooltip(
-                              message: drawingOutline
+                              message: drawingStrip
+                                  ? l.architectDecorativeHintStrip
+                                  : drawingCircle
+                                  ? l.architectDecorativeHintArc
+                                  : drawingRectangle
+                                  ? l.architectMaskRectangleHint
+                                  : drawingOutline
                                   ? l.architectDecorativeHintProfile
                                   : opening == _OpeningShape.polygon
                                   ? l.architectCutOpeningHint
@@ -1474,6 +1539,46 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                                 child: Icon(Icons.help_outline),
                               ),
                             ),
+                            if (drawingOutline)
+                              ArchitectProfileShapeMenu(
+                                key: const ValueKey('studio-profile-shape'),
+                                selected: _outlineShape,
+                                onSelected: (shape) {
+                                  if (shape == _outlineShape) return;
+                                  setState(() {
+                                    _outlineShape = shape;
+                                    _openingPoints.clear();
+                                    _openingAim = null;
+                                    _openingInvalid = false;
+                                  });
+                                },
+                              ),
+                            if (drawingStrip)
+                              IconButton(
+                                key: const ValueKey('studio-strip-dimensions'),
+                                tooltip: l.architectSheetDimensions,
+                                icon: const Icon(Icons.tune),
+                                onPressed: () async {
+                                  final dimensions =
+                                      await showArchitectProfileDimensions(
+                                        context,
+                                        title: l.architectDecorativeStrip,
+                                        firstLabel: l.architectDecorativeWidth,
+                                        secondLabel: l.architectDecorativeDepth,
+                                        metres: _stripDimensions,
+                                        unit: widget.unit,
+                                        decimals: widget.decimals,
+                                        minimum: .005,
+                                        secondMinimum: isFront ? .005 : .02,
+                                        secondMaximum: isFront ? 20 : 100,
+                                      );
+                                  if (!mounted || dimensions == null) return;
+                                  setState(() {
+                                    _stripDimensions = dimensions;
+                                    _openingInvalid = false;
+                                  });
+                                },
+                              ),
                             IconButton(
                               tooltip: l.undoAction,
                               onPressed: _openingPoints.isEmpty
@@ -1485,8 +1590,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                                     }),
                               icon: const AppIcon(AppIconId.undo),
                             ),
-                            if (_openingPoints.isNotEmpty &&
-                                opening != _OpeningShape.rectangle)
+                            if (_openingPoints.isNotEmpty)
                               IconButton(
                                 key: const ValueKey('studio-draft-exact'),
                                 tooltip: l.architectFenestrationExactDimension,
@@ -1506,11 +1610,15 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                               tooltip: l.cancel,
                               onPressed: () => setState(_cancelOpening),
                             ),
-                            if (opening != _OpeningShape.rectangle)
+                            if (!twoPoint)
                               ArchitectDraftActionButton(
-                                buttonKey: const ValueKey('studio-opening-finish'),
+                                buttonKey: const ValueKey(
+                                  'studio-opening-finish',
+                                ),
                                 tooltip: l.architectDimensionFinish,
-                                onPressed: _openingPoints.length < 3
+                                onPressed:
+                                    _openingPoints.length <
+                                        (drawingStrip ? 2 : 3)
                                     ? null
                                     : () => finishContour(_openingPoints),
                                 confirm: true,

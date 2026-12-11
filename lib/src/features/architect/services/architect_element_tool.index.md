@@ -13,6 +13,10 @@ returns the copy ID through the existing group/history path. Locked components
 are not duplicated. Translation is owned by `MoveArchitectElement` in the
 command controller, shared by direct selected-object movement and Drag.
 
+The decorative options under `[TAG:ELEMENT_TOOL]` keep
+`decorativeProfileShape` and `decorativeStripDimensions` between projection
+drafts. `ArchitectDecorativeDraftingOverlay` owns the current guide.
+
 1. Use this map to find the relevant section tag, class, or method name.
 2. Search the current Dart source with `rg -n "\[TAG:<NAME>\]|<SymbolName>" lib/src/features/architect/services/architect_element_tool.dart`.
 3. For behavior changes, read the target implementation and its immediate callers/callees; follow the Reference-First protocol in `AGENTS.md` / `GEMINI.md`.
