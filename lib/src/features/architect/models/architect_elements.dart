@@ -910,13 +910,13 @@ class ArchitectElevationMarker {
     decimals: decimals ?? 2,
   );
 
-  ArchitectElevationMarker moveInProjection(double dy) => copyWith(
-    position: position + Offset(0, dy),
-    elevation: elevation - dy,
-    leaderAnchor: leaderAnchor == null
-        ? null
-        : leaderAnchor! + Offset(0, dy),
-  );
+  ArchitectElevationMarker moveInProjection(double dy, {double dx = 0}) =>
+      copyWith(
+        position: position + Offset(dx, dy),
+        elevation: elevation - dy,
+        leaderAnchor: (leaderAnchor ?? (dx.abs() > 1e-7 ? position : null))
+            ?.translate(0, dy),
+      );
 
   ArchitectElevationMarker copyWith({
     String? id,

@@ -22,6 +22,18 @@ class ArchitectProjectionSnap {
   final _pitchRoofEdges = <(Offset, Offset)>{};
   final Set<String> movingIds;
 
+  ArchitectProjectionSnap.hatch(
+    Iterable<Path> contours,
+    Iterable<Path> targets,
+  ) : movingIds = const {} {
+    for (final contour in contours) {
+      _addEdges(contour, _moving);
+    }
+    for (final target in targets) {
+      _addEdges(target, _targets);
+    }
+  }
+
   ArchitectProjectionSnap.decorative(
     ArchitectProject project,
     Map<String, Path> paths,

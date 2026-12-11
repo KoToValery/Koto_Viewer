@@ -67,6 +67,21 @@ const roofSnapCut = ArchitectSection(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('vertical hatch movement snaps to an opening and a roof contour', () {
+    final hatch = Path()..addRect(const Rect.fromLTRB(2, 0, 3, 1));
+    final opening = Path()..addRect(const Rect.fromLTRB(1, 2, 4, 3));
+    final roof = Path()
+      ..addPolygon(const [Offset(1, 4), Offset(2.5, 5), Offset(4, 4)], true);
+    final snap = ArchitectProjectionSnap.hatch([hatch], [opening, roof]);
+
+    final sill = snap.resolve(const Offset(.1, .97), .06, horizontal: false);
+    expect(sill.delta, const Offset(.1, 1));
+    final ridge = snap.resolve(const Offset(.1, 3.97), .06, horizontal: false);
+    expect(ridge.delta.dx, .1);
+    expect(ridge.delta.dy, closeTo(4, 1e-6));
+    expect(ridge.contact!.dx, closeTo(2.5, 1e-6));
+    expect(ridge.contact!.dy, closeTo(5, 1e-6));
+  });
   test(
     'independent roof slopes snap their real ridge edges and persist one move',
     () {

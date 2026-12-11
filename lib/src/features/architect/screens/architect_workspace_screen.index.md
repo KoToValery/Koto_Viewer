@@ -100,6 +100,7 @@ title. The plan-marker painter uses the same marker beside both arrows.
 | [TAG:CAD_UNDERLAY_IMPORT] | Choose an underlay file, review CAD units or choose a PDF page, then publish |
 | [TAG:UNDERLAY_DRAG] | Underlay snap and repositioning |
 | [TAG:DRAG_TOOL] | Two-point drag and element relocation |
+| [TAG:PROJECTION_HATCH_MOVE] | Snap a projected hatch's translation to visible contours |
 | [TAG:NORTH_SYMBOL_EDIT] | North marker hit testing, context menu, and ordinary move |
 | [TAG:CEILING_GRID_ORIGIN] | Armstrong grid origin aiming, snapping, and placement |
 | [TAG:STATE_LIFECYCLE] | Initialization, listeners, and disposal |
@@ -152,7 +153,8 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Overlapping selections | _selectAt, _chooseTouchCandidate, _confirmTouchCandidate, _applyTouchCandidate | Arrows preview the current outline. Single confirmation applies the displayed element before opening the selection bar. Multi-select applies the configured operation to the displayed candidate. |
 | Plan selection actions | _buildSelectionBar, [TAG:FENESTRATION_SELECTION_FLIP], [TAG:BUILD_LAYOUT] | The mobile overflow includes wall attach and detach. Opening flips use the shared geometry preview and confirm as one history entry. Free Move hides the phone plan toolbar while preserving its space and the canvas size. |
 | 2D snapping in projected views | _projectionSnapGeometry, _snapElement, _snapDimensionPoint, _snapWall | Merge the visible projection paths with the active view's drawing entities through `ArchitectSnapGeometry.forProjection`. Convert projection heights to drawing coordinates, account for drawing masks, and reuse the Snap setting. |
-| Projected levels | [TAG:PROJECTION_LEVEL], _projectionLevelLabelPosition, _hitProjectionDrawing, _updatePointerPreview, _confirmDragPlacement | First pick snaps the elevation, second pick sets the horizontal offset at that height. Direct drag and two-point Move constrain movement to vertical. Facade level properties control the second line drawn from the current absolute datum. |
+| Projected levels | [TAG:PROJECTION_LEVEL], _projectionLevelLabelPosition, _startSelectionMove, _previewProjectionLevelMove | Placement picks the elevation and its label position. Move previews the label at one target, then Apply saves both axes and its horizontal witness. Direct drag and the explicit two-point Drag keep vertical adjustment. |
+| Projected hatch translation | [TAG:PROJECTION_HATCH_MOVE], _snapProjectionHatchMove, _snapMovingElements, _updateDragTarget | Vertical hatch movement snaps its frozen contour to projected opening, structural and roof contours in either translation path. |
 | Multileader placement | _handleTap, _updatePointerPreview, _promptAddLeaderAnnotation | The first tap shows the interaction painter's pale cue. Aiming updates its end before the second tap opens the annotation dialog. |
 | Plan levels | [TAG:PLAN_LEVEL], _planLevelElevation, _planLevelPreview | Preview and placement sample finished-floor height at the snapped point through `ArchitectPlanLevel`. The marker commit stores the sampled height. `ArchitectElementsPainterHelper._levelMarkerLayout` resolves the current height for drawing and picking. |
 | Selected roof direction | [TAG:ROOF_DIRECTION_ACTIONS]; _buildRadialMenuItems, ArchitectRoofBar | Existing edge-cycle and flip commands update the roof plane through UpdateArchitectRoofPlane; the bar and automatic plan arrow read drainageDirection. |

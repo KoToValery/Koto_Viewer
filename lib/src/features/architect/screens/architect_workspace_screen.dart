@@ -61,6 +61,7 @@ import '../services/architect_decorative_library_service.dart';
 import '../widgets/architect_decorative_drafting_overlay.dart';
 import '../widgets/architect_decorative_transform.dart';
 import '../services/architect_projection_editing.dart';
+import '../services/architect_projection_snap.dart';
 import '../services/architect_plan_level.dart';
 import 'decorative_editor_screen.dart';
 
@@ -1197,6 +1198,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     Map<String, Path> paths,
     ArchitectSnapGeometry geometry,
   })? _projectionDraftSnap;
+  ({
+    ArchitectProject source,
+    Map<String, Path> paths,
+    Set<String> ids,
+    ArchitectProjectionSnap? geometry,
+  })? _projectionHatchMoveSnap;
 
   ({ArchitectWorkspaceView type, String? id, String mode})? _viewDraft;
 
@@ -1375,6 +1382,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _newProjectionSelection = null;
     _projectionDraftSnap = null;
+    _projectionHatchMoveSnap = null;
     _terrainDrafting = false;
     _selectedCadUnderlayId = null;
 
@@ -9026,6 +9034,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   bool get _hasActiveCanvasEditSession =>
       _northMoveSource != null ||
+      _projectionLevelMoveMarker != null ||
       _newPointTargetId != null ||
       _dragController.isActive ||
       _curvingEdgeElementId != null ||
@@ -9985,7 +9994,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Offset _commandFloatingPosition(Size screenSize) {
-    if (_zoneContourEditActive) {
+    if (_zoneContourEditActive || _projectionLevelMoveMarker != null) {
       return Offset(math.max(8.0, _viewport.size.width - 108), 8);
     }
     Offset? modelTarget;
@@ -10362,7 +10371,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     );
   }
 
-  // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Level placement and vertical movement ---
+  // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Level placement, Move and Drag ---
   ArchitectElevationMarker? _projectionLevelFor(ArchitectProject project, String? id) {
     if (_commands.isPlan || id == null) return null;
     return project.activeStorey.elevationMarkers.where((m) => m.id == id).firstOrNull;
@@ -10377,17 +10386,52 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   ArchitectProject _moveProjectionLevel(
     ArchitectProject source,
     ArchitectElevationMarker marker,
-    double dy,
-  ) {
+    double dy, {
+    double dx = 0,
+  }) {
     final storey = source.activeStorey;
     return source.updateActiveStorey(
       storey.copyWith(
         elevationMarkers: [
           for (final m in storey.elevationMarkers)
-            if (m.id == marker.id) marker.moveInProjection(dy) else m,
+            if (m.id == marker.id) marker.moveInProjection(dy, dx: dx) else m,
         ],
       ),
     );
+  }
+
+  ArchitectElevationMarker? get _projectionLevelMoveMarker {
+    final session = _commandPreview;
+    if (_commandAction != ArchitectRadialAction.move || session == null) {
+      return null;
+    }
+    return _projectionLevelFor(
+      session.original,
+      _effectiveSelection.singleOrNull,
+    );
+  }
+
+  void _startSelectionMove() {
+    final level = _projectionLevelFor(_project, _effectiveSelection.singleOrNull);
+    if (level != null) {
+      _beginGeometryCommand(ArchitectRadialAction.move);
+    } else {
+      _startDragSession();
+    }
+  }
+
+  void _previewProjectionLevelMove(Offset target, {bool pick = false}) {
+    final marker = _projectionLevelMoveMarker;
+    if (marker == null || _commandReady) return;
+    final source = _commandPreview!.original;
+    final delta = ArchitectSnapHelper.precision(source)
+        .inputPoint(target - marker.position);
+    final candidate = delta.distance <= 1e-7
+        ? null
+        : _moveProjectionLevel(source, marker, delta.dy, dx: delta.dx);
+    _elementMovePreview = pick ? null : candidate;
+    if (pick && candidate != null) _commands.commit(candidate);
+    _repaintPreview();
   }
 
   Future<void> _editProjectionLevelMove(
@@ -11513,7 +11557,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   void _setSelectionMove(ArchitectSelectionMoveAction action) {
     if (action == ArchitectSelectionMoveAction.free) {
-      _startDragSession();
+      _startSelectionMove();
       return;
     }
     if (action == ArchitectSelectionMoveAction.offset) {
@@ -14888,6 +14932,63 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return geometry;
   }
 
+  // --- SUBSECTION: [TAG:PROJECTION_HATCH_MOVE] Projected hatch translation ---
+  ArchitectSnapResult? _snapProjectionHatchMove(
+    ArchitectProject source,
+    Set<String> ids,
+    Offset delta,
+    double tolerance,
+  ) {
+    if (_commands.isPlan ||
+        !_magnetEnabled ||
+        delta.dy.abs() < 1e-7 ||
+        delta.dy.abs() < delta.dx.abs()) {
+      return null;
+    }
+    _cacheProjection();
+    final paths = _facadeGeometry?.elementPaths ?? _sectionGeometry?.elementPaths;
+    if (paths == null || paths.isEmpty) return null;
+    var snap = _projectionHatchMoveSnap;
+    if (snap == null ||
+        !identical(snap.source, source) ||
+        !identical(snap.paths, paths) ||
+        snap.ids.length != ids.length ||
+        !snap.ids.containsAll(ids)) {
+      final toView = Matrix4.diagonal3Values(1, -1, 1).storage;
+      final contours = [
+        for (final hatch in source.activeStorey.cadPrimitives)
+          if (hatch.type == CadPrimitiveType.hatch && ids.contains(hatch.id))
+            ArchitectContour.path(
+              hatch.polygonCorners,
+              hatch.holes,
+              bulges: hatch.bulges,
+            ).transform(toView),
+      ];
+      final roofs = _sectionGeometry?.roofProfiles ?? const <String, Path>{};
+      snap = (
+        source: source,
+        paths: paths,
+        ids: Set<String>.of(ids),
+        geometry: contours.isEmpty
+            ? null
+            : ArchitectProjectionSnap.hatch(contours, {...paths, ...roofs}.values),
+      );
+      _projectionHatchMoveSnap = snap;
+    }
+    final result = snap.geometry?.resolve(
+      _flipProjectionY(delta),
+      tolerance,
+      horizontal: false,
+    );
+    if (result == null || result.contact == null) return null;
+    return ArchitectSnapResult(
+      point: _flipProjectionY(result.delta),
+      isSnapped: true,
+      snapLabel: context.l10n.snapEdge,
+    );
+  }
+
+  static Offset _flipProjectionY(Offset point) => Offset(point.dx, -point.dy);
 
   ArchitectSnapResult _snapTransformPoint(Offset raw, bool touch,
       {bool selectionOnly = false, Offset? anchor,
@@ -15331,6 +15432,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   Offset _snapMovingElements(Offset delta, Set<String> ids) {
+    final hatchSnap = _snapProjectionHatchMove(
+      _elementMoveOriginal!,
+      ids,
+      delta,
+      (_touchInput ? 14 : 10) / _currentScale,
+    );
+    if (hatchSnap != null) {
+      _activeSnapLabel = hatchSnap.snapLabel;
+      _activeMagneticGuides = hatchSnap.magneticGuides;
+      return hatchSnap.point;
+    }
 
     if (_magnetEnabled &&
 
@@ -26088,13 +26200,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         return level.id;
       }
     }
-    return _drawingMaskAt(point, tolerance: tolerance);
+    return _drawingMaskAt(point, tolerance: tolerance) ??
+        _drawingContourAt(point, CadPrimitiveType.hatch, tolerance: tolerance);
   }
 
-  String? _drawingMaskAt(Offset point, {double tolerance = 0}) {
+  String? _drawingMaskAt(Offset point, {double tolerance = 0}) =>
+      _drawingContourAt(point, CadPrimitiveType.mask, tolerance: tolerance);
+
+  String? _drawingContourAt(
+    Offset point,
+    CadPrimitiveType type, {
+    required double tolerance,
+  }) {
     final project = _project;
     for (final primitive in project.activeStorey.cadPrimitives.reversed) {
-      if (primitive.type != CadPrimitiveType.mask ||
+      if (primitive.type != type ||
           !project.isElementVisible(primitive.id, ArchitectLayer.cadLayerId)) {
         continue;
       }
@@ -29732,7 +29852,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
       case ArchitectRadialAction.move:
-        _startDragSession();
+        _startSelectionMove();
         break;
 
 
@@ -32909,6 +33029,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       magnetic: _magnetEnabled,
       ortho: _orthoEnabled,
       verticalOnly: level != null,
+      snapTranslation: source == null || _commands.isPlan || _dragController.isUnderlay
+          ? null
+          : (delta, tolerance) => _snapProjectionHatchMove(
+              source,
+              _dragController.elementIds,
+              delta,
+              math.min(tolerance, (_touchInput ? 14 : 10) / _currentScale),
+            ),
       orthoLabel: context.l10n.snapOrtho,
       ridgeLabel: context.l10n.architectRoofSnapRidgeAlignment,
     );
@@ -33164,11 +33292,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _viewport.toScreen(component.worldBoundingRect.bottomRight),
           ).inflate(8),
     ];
-    final clamped = _placeOverlayClearOfBounds(
-      screenPos,
-      objectBounds,
-      width: width,
-    );
+    // Keep an unplaced target clear of the controls even after a base snap.
+    final clamped = !isPicking && !_dragTargetPlaced
+        ? Offset(math.max(8.0, _viewport.size.width - width - 8), 8)
+        : _placeOverlayClearOfBounds(
+            screenPos,
+            objectBounds,
+            width: width,
+          );
     return ArchitectFloatingCommandOverlay(
       surfaceKey: const ValueKey('architect-drag-command-overlay'),
       position: clamped,
@@ -46458,6 +46589,24 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             onNavigate: (delta, factor, focal) => _viewport.navigate(
               previousFocal: focal - delta, focal: focal, scaleFactor: factor,
               ),
+            ),
+          ),
+        ),
+      if (_projectionLevelMoveMarker != null && !_commandReady)
+        Positioned.fill(
+          child: ArchitectTransformPointInput(
+            key: const ValueKey('architect-projection-level-move-input'),
+            toModel: _screenToModel,
+            toScreen: _viewport.toScreen,
+            snap: (raw, _) => ArchitectSnapResult(point: raw),
+            localizeSnap: _localizedSnapLabel,
+            onAim: (result) => _previewProjectionLevelMove(result.point),
+            onPick: (result) =>
+                _previewProjectionLevelMove(result.point, pick: true),
+            onNavigate: (delta, factor, focal) => _viewport.navigate(
+              previousFocal: focal - delta,
+              focal: focal,
+              scaleFactor: factor,
             ),
           ),
         ),

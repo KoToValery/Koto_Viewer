@@ -431,6 +431,7 @@ class ArchitectDragController extends ChangeNotifier {
     bool magnetic = true,
     bool ortho = false,
     bool verticalOnly = false,
+    ArchitectSnapResult? Function(Offset delta, double tolerance)? snapTranslation,
     String? orthoLabel,
     String? ridgeLabel,
   }) {
@@ -452,6 +453,17 @@ class ArchitectDragController extends ChangeNotifier {
 
     final effectiveRaw = constrained ? constrainOrtho(rawModelPoint) : rawModelPoint;
     final tolerance = (22.0 / math.max(scale, 1e-4)).clamp(0.08, 0.60);
+    final translationSnap = magnetic
+        ? snapTranslation?.call(effectiveRaw - base, tolerance)
+        : null;
+    if (translationSnap != null) {
+      _currentPointModel = base + translationSnap.point;
+      _isSnapped = true;
+      _currentSnapLabel = translationSnap.snapLabel;
+      _magneticGuides = translationSnap.magneticGuides;
+      notifyListeners();
+      return;
+    }
     if (magnetic && !_isUnderlay && _elementIds.length == 1) {
       final section = project.sections
           .where((section) => section.id == _elementIds.single)

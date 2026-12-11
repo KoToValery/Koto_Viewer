@@ -87,7 +87,7 @@
 | `toJson` | `ArchitectDimension` | `[TAG:ARCH_ELEMENT_ARCHITEC_2]` | Map<String, dynamic> toJson() => |
 | `ArchitectDimension.fromJson` | `ArchitectDimension` | `[TAG:ARCH_ELEMENT_ARCHITEC_2]` | factory ArchitectDimension.fromJson(Map<String, dynamic> json) |
 | `ArchitectElevationMarker` | `ArchitectElevationMarker` | `[TAG:ARCH_ELEMENT_ARCHITEC_3]` | const ArchitectElevationMarker({ required this.id, required Offset position |
-| `moveInProjection` | `ArchitectElevationMarker` | `[TAG:ARCH_ELEMENT_ARCHITEC_3]` | ArchitectElevationMarker moveInProjection(double dy) |
+| `moveInProjection` | `ArchitectElevationMarker` | `[TAG:ARCH_ELEMENT_ARCHITEC_3]` | Translates the marker and creates or carries the horizontal witness line. |
 | `copyWith` | `ArchitectElevationMarker` | `[TAG:ARCH_ELEMENT_ARCHITEC_3]` | ArchitectElevationMarker copyWith({ String? id, Offset? position, Offset? l |
 | `toJson` | `ArchitectElevationMarker` | `[TAG:ARCH_ELEMENT_ARCHITEC_3]` | Map<String, dynamic> toJson() => |
 | `ArchitectElevationMarker.fromJson` | `ArchitectElevationMarker` | `[TAG:ARCH_ELEMENT_ARCHITEC_3]` | factory ArchitectElevationMarker.fromJson(Map<String, dynamic> json) |
