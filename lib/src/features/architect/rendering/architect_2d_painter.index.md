@@ -91,3 +91,5 @@ zero-bulge circle has no finite radius. Input and commit ownership remain in
 session; no fixed ratio is inferred by the painter. `ArchitectEllipseGeometry`
 shares `startPoint`-as-centre paths and bounds across drawing, selection, snaps,
 hit tests, ghost floors, marquee and culling. Existing saved centres are retained.
+
+`_showContourDimensions` controls segment labels for selection handles and point insertion. Slabs and hatches keep their handles.

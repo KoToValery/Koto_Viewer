@@ -239,7 +239,7 @@ class _IfcPreparation {
         _slab(storey, slab, elements);
         await _checkpoint();
       }
-      for (final opening in storey.openings) {
+      for (final opening in storey.openings.where((o) => !o.inCeiling)) {
         if (elements.any(
           (e) => e['kind'] == 'opening' && e['sourceId'] == opening.id,
         )) {
@@ -781,6 +781,7 @@ class _IfcPreparation {
         'GrossArea': _area(slab.polygon),
       },
     });
+    final openings = ArchitectSlabGeometry.openingsFor(storey, project);
     final holes = ArchitectSlabGeometry.holes(storey, slab, project: project);
     for (var i = 0; i < holes.length; i++) {
       final h = holes[i];
@@ -794,8 +795,8 @@ class _IfcPreparation {
       final low = slab.polygon.map(surfaces.last.bottomAt).reduce(math.min);
       final high = slab.polygon.map(surfaces.first.topAt).reduce(math.max);
       final sourceIndex = i - slab.holes.length;
-      final source = sourceIndex >= 0 && sourceIndex < storey.openings.length
-          ? storey.openings[sourceIndex]
+      final source = sourceIndex >= 0 && sourceIndex < openings.length
+          ? openings[sourceIndex]
           : null;
       final sourceId = source?.id ?? 'contour:${_contourId(h)}';
       final openingId = '${slab.id}:opening:$sourceId';

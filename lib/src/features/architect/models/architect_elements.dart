@@ -380,12 +380,15 @@ class ArchitectOpening {
   final List<Offset> boundary;
   final String label;
   final OpeningType type;
+  /// True when the opening belongs to the ceiling above its owning storey.
+  final bool inCeiling;
 
   const ArchitectOpening({
     required this.id,
     required this.boundary,
     this.label = '',
     this.type = OpeningType.shaft,
+    this.inCeiling = false,
   });
 
   Offset get centroid {
@@ -403,11 +406,13 @@ class ArchitectOpening {
     List<Offset>? boundary,
     String? label,
     OpeningType? type,
+    bool? inCeiling,
   }) => ArchitectOpening(
     id: id ?? this.id,
     boundary: boundary ?? this.boundary,
     label: label ?? this.label,
     type: type ?? this.type,
+    inCeiling: inCeiling ?? this.inCeiling,
   );
 
   Map<String, dynamic> toJson() => {
@@ -415,11 +420,13 @@ class ArchitectOpening {
     'boundary': boundary.map((p) => {'x': p.dx, 'y': p.dy}).toList(),
     'label': label,
     'type': type.name,
+    if (inCeiling) 'inCeiling': true,
   };
 
   factory ArchitectOpening.fromJson(Map<String, dynamic> json) =>
       ArchitectOpening(
         id: json['id'] as String,
+        inCeiling: json['inCeiling'] == true,
         boundary:
             (json['boundary'] as List<dynamic>?)
                 ?.map(

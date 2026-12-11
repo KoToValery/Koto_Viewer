@@ -151,7 +151,7 @@ class ArchitectWallLayers {
           for (final level in project.storeys) {
             for (final slab in level.slabs) {
               var footprint = Path()..addPolygon(slab.polygon, true);
-              for (final opening in level.openings) {
+              for (final opening in ArchitectSlabGeometry.openingsFor(level, project)) {
                 footprint = Path.combine(
                   PathOperation.difference,
                   footprint,

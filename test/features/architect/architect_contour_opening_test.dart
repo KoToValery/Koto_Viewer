@@ -12,7 +12,9 @@ import 'package:kotoview/src/features/architect/rendering/architect_3d_builder.d
 import 'package:kotoview/src/features/architect/rendering/architect_elements_painter_helper.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/services/architect_closed_contour.dart';
+import 'package:kotoview/src/features/architect/services/architect_ceiling_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
+import 'package:kotoview/src/features/architect/models/architect_suspended_ceiling.dart';
 import 'package:kotoview/src/features/architect/services/architect_polygon_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_roof_junctions.dart';
 import 'package:kotoview/src/features/architect/services/architect_roof_geometry.dart';
@@ -71,6 +73,33 @@ List<ArchitectCadPrimitive> lines(List<Offset> p) => [
 ];
 
 void main() {
+  test('Ceiling opening is dashed in plan and cuts the ceiling and upper slab', () {
+    final base = project();
+    const opening = ArchitectOpening(id: 'overhead', boundary: hole, inCeiling: true);
+    const ceiling = ArchitectSuspendedCeiling(id: 'ceiling', polygon: outer);
+    final floor = base.activeStorey.copyWith(openings: [opening], ceilings: [ceiling]);
+    const upper = ArchitectStorey(
+      id: 'upper', name: 'Upper', elevation: 3,
+      slabs: [ArchitectSlab(id: 'upper-slab', polygon: outer)],
+    );
+    final saved = ArchitectProject.fromJson(base.copyWith(storeys: [floor, upper]).toJson());
+    final lower = saved.activeStorey;
+    const point = Offset(3, 3);
+    expect(lower.openings.single.inCeiling, isTrue);
+    expect(ArchitectSlabGeometry.contains(lower, lower.slabs.first, point, project: saved), isTrue);
+    expect(ArchitectSlabGeometry.contains(upper, upper.slabs.single, point, project: saved), isFalse);
+    expect(ArchitectCeilingGeometry.effectivePath(saved, lower, ceiling).contains(point), isFalse);
+
+    final canvas = ArchitectVectorCanvas();
+    ArchitectElementsPainterHelper.drawOpenings(
+      canvas: canvas, storey: lower, zoomScale: 40,
+      l10n: lookupAppLocalizations(const Locale('bg')),
+    );
+    final outline = canvas.operations.whereType<ArchitectVectorPath>().single;
+    expect(outline.lineType, 'DASHED');
+    expect(outline.knockout, isFalse);
+    expect(canvas.operations.whereType<ArchitectVectorText>().single.text, 'Отвор');
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   test('Openings belong to one host, persist, and undo/redo atomically', () {
     for (final id in ['slab', 'roof', 'hatch']) {

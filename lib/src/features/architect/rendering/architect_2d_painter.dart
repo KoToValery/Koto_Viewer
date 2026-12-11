@@ -108,13 +108,13 @@ enum ArchitectTool {
   cadRect,
   cadCircle,
   cadArc,
-  mask,
   leader,
   spline,
   cadEllipse,
   roofSlope,
   measure,
   hatch,
+  mask,
   floorDrain,
   section,
   elevation,
@@ -668,6 +668,8 @@ class Architect2dPainter extends CustomPainter {
         canvas: canvas,
         storey: _elementLayerStorey,
         zoomScale: zoomScale,
+        ceilingPlan: _isCeilingPlan,
+        l10n: l10n,
         selectedElementId: selectedElementId,
       );
       ArchitectElementsPainterHelper.drawStairs(
@@ -1138,6 +1140,7 @@ class Architect2dPainter extends CustomPainter {
     }
     if (selected.slabs.isNotEmpty) {
       ArchitectElementsPainterHelper.drawSlabs(
+        project: _project,
         palette: palette,
         canvas: canvas,
         storey: selected,
@@ -1440,6 +1443,12 @@ class Architect2dPainter extends CustomPainter {
     );
   }
 
+  bool _showContourDimensions(String id) =>
+      !_project.activeStorey.slabs.any((slab) => slab.id == id) &&
+      !_project.activeStorey.cadPrimitives.any(
+        (primitive) => primitive.id == id && primitive.type == CadPrimitiveType.hatch,
+      );
+
   void _drawNewPointPreview(Canvas canvas) {
     if (newPointCandidate == null) return;
     final draftingScale = zoomScale;
@@ -1492,25 +1501,27 @@ class Architect2dPainter extends CustomPainter {
             3.5 / draftingScale,
             Paint()..color = const Color(0xFF00E5FF),
           );
-          final edgeNormal = ArchitectPolygonGeometry.normal(activeContour, hit.edge);
-          ArchitectPolygonPainter.dimension(
-            canvas,
-            edgeP1,
-            newPointCandidate!,
-            edgeNormal,
-            zoomScale,
-            _project.units,
-            decimals: _project.distanceDecimals,
-          );
-          ArchitectPolygonPainter.dimension(
-            canvas,
-            newPointCandidate!,
-            edgeP2,
-            edgeNormal,
-            zoomScale,
-            _project.units,
-            decimals: _project.distanceDecimals,
-          );
+          if (_showContourDimensions(targetId)) {
+            final edgeNormal = ArchitectPolygonGeometry.normal(activeContour, hit.edge);
+            ArchitectPolygonPainter.dimension(
+              canvas,
+              edgeP1,
+              newPointCandidate!,
+              edgeNormal,
+              zoomScale,
+              _project.units,
+              decimals: _project.distanceDecimals,
+            );
+            ArchitectPolygonPainter.dimension(
+              canvas,
+              newPointCandidate!,
+              edgeP2,
+              edgeNormal,
+              zoomScale,
+              _project.units,
+              decimals: _project.distanceDecimals,
+            );
+          }
         }
       }
     }
@@ -1739,6 +1750,7 @@ class Architect2dPainter extends CustomPainter {
       unit: _project.units,
       decimals: _project.distanceDecimals,
       handles: showHandles,
+      showDimensions: _showContourDimensions(targetId),
       invalid: polygonEditInvalid && polygonEditHoleIndex == null,
       leaderLine: polygonEditHoleIndex == null ? polygonLeaderLine : null,
       offsetLengthPx: handleOffsetLength,
@@ -1751,6 +1763,7 @@ class Architect2dPainter extends CustomPainter {
         canvas: canvas, polygon: holes[i], scale: zoomScale,
         unit: _project.units, decimals: _project.distanceDecimals,
         handles: showHandles,
+        showDimensions: _showContourDimensions(targetId),
         invalid: polygonEditInvalid && polygonEditHoleIndex == i,
         leaderLine: polygonEditHoleIndex == i ? polygonLeaderLine : null,
         offsetLengthPx: handleOffsetLength,

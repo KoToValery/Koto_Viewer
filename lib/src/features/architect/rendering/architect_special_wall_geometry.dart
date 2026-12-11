@@ -837,7 +837,7 @@ class ArchitectSpecialWallGeometry {
         for (final floor in project.storeys) {
           for (final slab in floor.slabs) {
             var slabPath = Path()..addPolygon(slab.polygon, true);
-            for (final opening in floor.openings) {
+            for (final opening in ArchitectSlabGeometry.openingsFor(floor, project)) {
               slabPath = Path.combine(
                 PathOperation.difference,
                 slabPath,

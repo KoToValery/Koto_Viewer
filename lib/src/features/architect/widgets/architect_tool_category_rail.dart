@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import 'architect_tool_catalog.dart';
 
@@ -55,7 +54,7 @@ class ArchitectToolCategoryRail extends StatelessWidget {
                           ? colors.secondaryContainer
                           : null,
                     ),
-                    icon: AppIcon(item.iconId, size: 22),
+                    icon: item.toolbarSymbol(l10n, size: 22),
                     onPressed: () => onSelected(item),
                   ),
               ],

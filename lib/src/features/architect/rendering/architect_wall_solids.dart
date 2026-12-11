@@ -172,7 +172,7 @@ class ArchitectWallSolids {
       for (final floor in project.storeys) {
         for (final slab in floor.slabs) {
           var path = Path()..addPolygon(slab.polygon, true);
-          for (final opening in floor.openings) {
+          for (final opening in ArchitectSlabGeometry.openingsFor(floor, project)) {
             path = Path.combine(
               PathOperation.difference,
               path,

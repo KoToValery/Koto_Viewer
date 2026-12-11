@@ -46,7 +46,7 @@ enum ArchitectToolCategory {
     structure => AppIconId.beam,
     stairs => AppIconId.stairs,
     decorative => AppIconId.decorative3D,
-    services => AppIconId.component,
+    services => AppIconId.opening,
     furnishing => AppIconId.furniture,
     views => AppIconId.section,
     annotations => AppIconId.dimension,
@@ -54,6 +54,18 @@ enum ArchitectToolCategory {
     landscape => AppIconId.terrain,
     underlays => AppIconId.cadUnderlay,
   };
+
+  Widget toolbarSymbol(
+    AppLocalizations l, {
+    required double size,
+    Color? color,
+  }) =>
+      this == drawing
+          ? Text(
+              label(l),
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            )
+          : AppIcon(iconId, size: size, color: color);
 
   bool get availableInDrawing =>
       this == selection ||
@@ -336,12 +348,10 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                                           children: [
                                             Row(
                                               children: [
-                                                AppIcon(
-                                                  c.iconId,
-                                                  size: 20,
-                                                  color: colors.primary,
-                                                ),
-                                                const SizedBox(width: 6),
+                                                if (c != ArchitectToolCategory.drawing) ...[
+                                                  c.toolbarSymbol(l, size: 20, color: colors.primary),
+                                                  const SizedBox(width: 6),
+                                                ],
                                                 Expanded(
                                                   child: Text(
                                                     c.label(l),
@@ -405,7 +415,9 @@ class _ToolBrowserState extends State<ArchitectToolBrowser> {
                                   ? colors.secondaryContainer
                                   : null,
                             ),
-                            icon: AppIcon(t.presentation(l).$1, size: 20),
+                            icon: t == ArchitectTool.mask
+                                ? null
+                                : AppIcon(t.presentation(l).$1, size: 20),
                             label: Text(t.presentation(l).$2),
                             onPressed: () => Navigator.pop(context, (
                               category: ArchitectToolCategory.of(t),

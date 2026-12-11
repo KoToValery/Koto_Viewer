@@ -32,3 +32,5 @@
 - **Timber joist floors** (round-log / stud-frame schemes): Intermediate floors resolve to timber joist assemblies instead of RC slabs.
 - **Sandwich panels**: Industrial walls on ground slabs receive elevated RC plinth curbs, horizontal DPC, and starter profile flashing.
 - **Intermediate RC tie beams**: Tall masonry walls receive intermediate concrete tie beams per Eurocode height steps (`[TAG:TIE_BEAMS]`).
+
+Ceiling section spans use `ArchitectCeilingGeometry.sectionIntervals` with the owning storey so placed ceiling openings cut the suspended assembly.

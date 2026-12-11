@@ -3636,7 +3636,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectCategoryBuild => 'Building';
 
   @override
-  String get architectCategoryDrawing => '2D drawing';
+  String get architectCategoryDrawing => '2D';
 
   @override
   String get architectToolCategories => 'Categories';

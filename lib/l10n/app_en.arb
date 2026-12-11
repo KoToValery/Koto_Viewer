@@ -2664,7 +2664,7 @@
   "@architectCategoryPlan": {"description": "Architectural tool category"},
   "architectCategoryBuild": "Building",
   "@architectCategoryBuild": {"description": "Architectural tool category"},
-  "architectCategoryDrawing": "2D drawing",
+  "architectCategoryDrawing": "2D",
   "@architectCategoryDrawing": {"description": "Architectural tool category"},
   "architectToolCategories": "Categories",
   "@architectToolCategories": {"description": "Tooltip for architectural tool category picker"},

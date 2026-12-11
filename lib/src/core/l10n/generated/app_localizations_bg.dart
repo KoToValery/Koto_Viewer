@@ -3648,7 +3648,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectCategoryBuild => 'Сграда';
 
   @override
-  String get architectCategoryDrawing => 'Линии и щрих';
+  String get architectCategoryDrawing => '2D';
 
   @override
   String get architectToolCategories => 'Категории';

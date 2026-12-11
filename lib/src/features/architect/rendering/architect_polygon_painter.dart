@@ -16,6 +16,7 @@ class ArchitectPolygonPainter {
     required ArchitectUnit unit,
     int? decimals,
     bool handles = false,
+    bool showDimensions = true,
     bool invalid = false,
     Path? obstacles,
     (Offset, Offset)? leaderLine,
@@ -34,10 +35,12 @@ class ArchitectPolygonPainter {
     final effectiveScale = math.max(scale, 1e-4);
 
     // Pass 1: Segment dimensions first so offset extension stems/handles always draw on top.
-    for (var i = 0; i < polygon.length; i++) {
-      final a = polygon[i], b = polygon[(i + 1) % polygon.length];
-      final n = ArchitectPolygonGeometry.normal(polygon, i);
-      dimension(canvas, a, b, n, scale, unit, obstacles: obstacles, decimals: decimals);
+    if (showDimensions) {
+      for (var i = 0; i < polygon.length; i++) {
+        final a = polygon[i], b = polygon[(i + 1) % polygon.length];
+        final n = ArchitectPolygonGeometry.normal(polygon, i);
+        dimension(canvas, a, b, n, scale, unit, obstacles: obstacles, decimals: decimals);
+      }
     }
 
     // Pass 2: Handles and offset extension lines on top for crisp visibility at high zoom.

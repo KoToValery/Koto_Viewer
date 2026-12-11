@@ -320,6 +320,8 @@ class ArchitectElementsPainterHelper {
     required ArchitectStorey storey,
     required double zoomScale,
     String? selectedElementId,
+    bool ceilingPlan = false,
+    AppLocalizations? l10n,
   }) {
     final borderPaint = Paint()
       ..color = palette.foreground(ArchitectPaperStyle.ink)
@@ -344,6 +346,36 @@ class ArchitectElementsPainterHelper {
       architectDrawingSources(canvas, {opening.id}, 'openings');
       final path = Path()..addPolygon(opening.boundary, true);
       final selected = opening.id == selectedElementId;
+      final outline = selected
+          ? (Paint()
+              ..color = const Color(0xff00e5ff)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2 / zoomScale)
+          : borderPaint;
+      final bounds = path.getBounds();
+      if (opening.inCeiling && !ceilingPlan) {
+        architectDrawStyledPath(
+          canvas,
+          path,
+          outline,
+          lineType: 'DASHED',
+          dashPattern: [6 / zoomScale, 4 / zoomScale],
+        );
+        if (l10n != null) {
+          final text = ArchitectTextPainter(
+            elementId: opening.id,
+            role: ArchitectAnnotationRole.opening,
+            modelScale: 1 / zoomScale,
+            text: TextSpan(
+              text: l10n.architectToolOpening,
+              style: TextStyle(color: outline.color, fontSize: 12),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          text.paint(canvas, bounds.center - Offset(text.width, text.height) / 2);
+        }
+        continue;
+      }
       architectDrawKnockout(
         canvas,
         path,
@@ -351,16 +383,7 @@ class ArchitectElementsPainterHelper {
             ? Colors.white
             : palette.background,
       );
-      canvas.drawPath(
-        path,
-        selected
-            ? (Paint()
-                ..color = const Color(0xff00e5ff)
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 2 / zoomScale)
-            : borderPaint,
-      );
-      final bounds = path.getBounds();
+      canvas.drawPath(path, outline);
       canvas.save();
       canvas.clipPath(path);
       if (opening.type == OpeningType.circular) {
