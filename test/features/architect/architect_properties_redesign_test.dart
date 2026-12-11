@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
+import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_wall.dart';
 import 'package:kotoview/src/features/architect/models/architect_door.dart';
 import 'package:kotoview/src/features/architect/services/architect_command_controller.dart';
@@ -16,6 +17,7 @@ import 'architect_elevation_ui_test.dart' as qa;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'architect_workspace_interaction_test.dart' as workspace;
 import 'architect_tool_test_helper.dart' as tools;
+import 'architect_touch_candidates_test.dart' as touch;
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_view_properties_dialog.dart';
@@ -58,6 +60,83 @@ ArchitectProject project() => ArchitectProject(
 void main() {
   setUpAll(qa.loadQaFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  for (final language in ['bg', 'en']) {
+    testWidgets('phone level properties have room for labels ($language)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final capture = GlobalKey();
+      final model = project();
+      final withLevel = model.updateActiveStorey(
+        model.activeStorey.copyWith(
+          elevationMarkers: const [
+            ArchitectElevationMarker(
+              id: 'level',
+              position: Offset.zero,
+              elevation: .9,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          theme: ThemeData(fontFamily: 'TestReadable'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: RepaintBoundary(
+            key: capture,
+            child: Scaffold(
+              body: ArchitectElementPropertiesDialog(
+                project: withLevel,
+                elementIds: {'level'},
+                onApply: (_, _) => true,
+              ),
+            ),
+          ),
+        ),
+      );
+      final level = find.byKey(const ValueKey('architect-property-elevation'));
+      final group = find.byKey(
+        const ValueKey('architect-level-project-settings'),
+      );
+      expect(level.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(level).dy,
+        lessThan(tester.getTopLeft(group).dy),
+      );
+      await tester.ensureVisible(group);
+      await tester.tap(group);
+      await tester.pumpAndSettle();
+      final units = find.byKey(const ValueKey('architect-project-level-units'));
+      final decimals = find.byKey(
+        const ValueKey('architect-project-level-decimals'),
+      );
+      await tester.ensureVisible(decimals);
+      await tester.pumpAndSettle();
+      expect(units.hitTestable(), findsOneWidget);
+      expect(decimals.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(decimals).dy - tester.getBottomLeft(units).dy,
+        greaterThanOrEqualTo(12),
+      );
+      expect(
+        find.byKey(const ValueKey('architect-properties-save')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await qa.capturePhone(tester, capture, 'level-properties-$language');
+    });
+  }
   test(
     'dimension metadata converts area and paper pens without rounding geometry',
     () {
@@ -219,9 +298,14 @@ void main() {
           await tester.ensureVisible(followStorey);
           await tester.tap(followStorey);
           await tester.pumpAndSettle();
-          final decoration = tester.widget<InputDecorator>(
-            find.descendant(of: height, matching: find.byType(InputDecorator)),
-          ).decoration;
+          final decoration = tester
+              .widget<InputDecorator>(
+                find.descendant(
+                  of: height,
+                  matching: find.byType(InputDecorator),
+                ),
+              )
+              .decoration;
           expect(decoration.suffixText, 'm');
           expect(decoration.suffixIcon, isNull);
           expect(decoration.helperText, isNotNull);
@@ -361,20 +445,22 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final c = ArchitectCommandController(project());
+    final c = ArchitectCommandController(
+      project().copyWith(storeys: [touch.scene]),
+    );
     addTearDown(c.dispose);
     final capture = GlobalKey();
     await tester.pumpWidget(
       qa.host(ArchitectWorkspaceScreen(commandController: c), 'bg', capture),
     );
     await tester.pumpAndSettle();
-    await tools.choose(tester, Icons.near_me_outlined);
-    await workspace.wallTap(tester, const Offset(1, 0));
+    workspace
+        .camera(tester)
+        .fit(const Rect.fromLTWH(-4, -4, 8, 8), padding: 24);
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('architect-selection-properties')),
-    );
+    await workspace.wallTap(tester, const Offset(-2, 0));
     await tester.pumpAndSettle();
+    await tools.selectionAction(tester, 'architect-selection-properties');
     expect(tester.getTopLeft(find.byType(ArchitectPropertiesShell)).dy, 0);
     expect(c.undoCount, 0);
     expect(workspace.camera(tester).size.height, lessThan(400));

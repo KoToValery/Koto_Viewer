@@ -20,6 +20,9 @@ import 'package:kotoview/src/features/architect/services/architect_command_contr
 import 'package:kotoview/src/features/architect/services/architect_decorative_geometry.dart';
 import 'package:kotoview/src/features/architect/services/architect_decorative_library_service.dart';
 import 'package:kotoview/src/features/architect/services/architect_element_tool.dart';
+import 'package:kotoview/src/features/architect/services/architect_polygon_geometry.dart';
+import 'package:kotoview/src/features/architect/services/architect_profile_reference.dart';
+import 'package:kotoview/src/features/architect/services/architect_profile_snap.dart';
 import 'package:kotoview/src/features/architect/services/architect_projection_editing.dart';
 import 'package:kotoview/src/features/architect/services/architect_projection_snap.dart';
 import 'package:kotoview/src/features/architect/services/architect_selection.dart';
@@ -47,6 +50,69 @@ const sampleProfile = ArchitectDecorativeElement(
 );
 
 void main() {
+  test('Profile snaps find sloped edges and both drafting guides', () {
+    final outline = Path()
+      ..addPolygon(const [Offset.zero, Offset(4, 0), Offset(2, 2)], true);
+    final edge = ArchitectProfileSnap.resolve(
+      raw: const Offset(3.05, 1.02),
+      scale: 100,
+      paths: [outline],
+    );
+    expect(edge.isSnapped, isTrue);
+    expect(edge.point.dx + edge.point.dy, closeTo(4, 1e-5));
+    final emptyCorner = ArchitectProfileSnap.resolve(
+      raw: const Offset(4, 2),
+      scale: 100,
+      paths: [outline],
+    );
+    expect(emptyCorner.isSnapped, isFalse);
+    final aligned = ArchitectProfileSnap.resolve(
+      raw: const Offset(.03, 1.52),
+      scale: 100,
+      anchors: const [Offset(2, 1.5), Offset.zero],
+    );
+    expect(aligned.magneticGuides, hasLength(2));
+    expect(aligned.point.dx, closeTo(0, 1e-9));
+    expect(aligned.point.dy, closeTo(1.5, 1e-9));
+  });
+
+  test(
+    'Profile edits keep the stationary vertex and prune affected collinearity',
+    () {
+      const ring = [Offset.zero, Offset(2, 0), Offset(2, 2), Offset(0, 2)];
+      expect(
+        BimPolygonGeometry.moveVertex(
+          ring,
+          1,
+          ring.last,
+          mergeNonAdjacent: true,
+        ),
+        [ring[0], ring[2], ring[3]],
+      );
+      expect(BimPolygonGeometry.moveVertex(ring, 0, ring.last), ring.skip(1));
+      final withMidpoint = BimPolygonGeometry.insertMidpoint(ring, 3)!;
+      final displaced = BimPolygonGeometry.offsetEdge(
+        withMidpoint,
+        1,
+        1,
+        pruneCollinear: true,
+      )!;
+      expect(displaced, hasLength(5));
+      expect(displaced, contains(const Offset(0, 1)));
+      expect(displaced, isNot(contains(ring[1])));
+      expect(displaced, isNot(contains(ring[2])));
+      final shortened = BimPolygonGeometry.offsetEdge(
+        displaced,
+        displaced.indexOf(const Offset(3, 0)),
+        -1.5,
+        pruneCollinear: true,
+      )!;
+      expect(shortened, hasLength(5));
+      expect(shortened, contains(const Offset(1.5, 0)));
+      expect(shortened, isNot(contains(const Offset(3, 0))));
+    },
+  );
+
   test('Library overwrite and save as new persist distinct profiles', () async {
     SharedPreferences.setMockInitialValues({});
     final library = ArchitectDecorativeLibraryService.forTesting();
@@ -141,6 +207,29 @@ void main() {
   }
 
   group('3D Decorative Elements Model & Geometry', () {
+    test('Studio projects nearby wall edges into the placed profile', () async {
+      final project = sampleProject();
+      final profile = sampleProfile.copyWith(
+        origin: const Offset(1, -.15),
+        normal: const Offset(0, -1),
+        baseOffset: .8,
+      );
+      final reference = await ArchitectProfileReference.build(
+        project: project,
+        storey: project.activeStorey,
+        element: profile,
+        front: true,
+      );
+      final snap = ArchitectProfileSnap.resolve(
+        raw: const Offset(-.965, .6),
+        scale: 100,
+        paths: reference!.localPaths(profile, front: true),
+      );
+      expect(snap.isSnapped, isTrue);
+      expect(snap.point.dx, closeTo(-1, 1e-5));
+      expect(snap.point.dy, closeTo(.6, 1e-5));
+    });
+
     testWidgets('section moves the profile grip to an insulation edge', (
       tester,
     ) async {
@@ -527,7 +616,17 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Duplicate'), findsOneWidget);
-        await tester.tap(find.text('Delete'));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await tester.tapAt(tester.getTopLeft(editor) + updated.toScreen(body));
+        await tester.pumpAndSettle();
+        await tester.tap(properties);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('decorative-studio-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete model'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
         await projection.settleProjection(tester);
         expect(model.project.activeStorey.decorativeElements, isEmpty);
         expect(model.undoCount, 3);
@@ -598,9 +697,21 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('studio-draw-outline')));
       await tester.pump();
+      final first = Offset(canvas.left + 38, canvas.center.dy + 60);
+      final second = Offset(canvas.right - 38, first.dy);
+      await tester.tapAt(first);
+      await tester.pump();
+      await tester.dragFrom(
+        first + ArchitectOffsetGrip.diagonal(ArchitectOffsetGrip.defaultLength),
+        second - first,
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('studio-draft-point')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('studio-draft-exact')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bim-numeric-dialog-apply')));
+      await tester.pumpAndSettle();
       for (final point in [
-        Offset(canvas.left + 38, canvas.center.dy + 60),
-        Offset(canvas.right - 38, canvas.center.dy + 60),
         Offset(canvas.right - 38, canvas.center.dy - 60),
         Offset(canvas.left + 38, canvas.center.dy - 60),
       ]) {

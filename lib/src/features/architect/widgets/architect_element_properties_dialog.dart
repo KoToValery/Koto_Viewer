@@ -399,39 +399,34 @@ class _ArchitectElementPropertiesDialogState
       borderRadius: BorderRadius.circular(8),
       border: Border.all(color: zone.color.withValues(alpha: 0.3)),
     ),
-    child: Row(
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 4,
       children: [
-        Expanded(
-          child: Row(
-            children: [
-              Icon(Icons.square_foot, size: 16, color: zone.color),
-              const SizedBox(width: 4),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    '${l.architectZoneAreaLabel}: ${widget.project.units.formatArea(zone.area)}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.square_foot, size: 16, color: zone.color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${l.architectZoneAreaLabel}: ${widget.project.units.formatArea(zone.area)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            '${l.architectZonePerimeterLabel}: ${widget.project.formatLength(zone.perimeter)}',
-            style: TextStyle(
-              fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
+          ],
+        ),
+        Text(
+          '${l.architectZonePerimeterLabel}: ${widget.project.formatLength(zone.perimeter)}',
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -667,44 +662,41 @@ class _ArchitectElementPropertiesDialogState
     );
   }
 
-  Widget numberField(String key, bool walls) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: ArchitectPropertyNumberField(
-      key: ValueKey('architect-property-$key'),
-      descriptor: ArchitectPropertyDescriptor.of(key),
-      project: key == 'elevation' && _isLevel
-          ? widget.project.copyWith(
-              units: _levelUnit,
-              distanceDecimals: _levelDigits,
-            )
-          : widget.project,
-      label: label(key),
-      value: fieldValue(key),
-      onClear: (key == 'targetArea' || key == 'tiltAngle')
-          ? () => setState(() {
-              values.remove(key);
-              _cleared.add(key);
-              fields[key] = null;
-            })
-          : null,
-      readOnly:
-          (key == 'elevation' && _calculatedPlanLevel) ||
-          (walls && (key == 'thickness' || (key == 'height' && followsHeight))),
-      showReadOnlyIcon: !walls || key != 'height',
-      helper: walls && key == 'thickness'
-          ? context.l10n.propertiesCalculated
-          : walls && key == 'height' && followsHeight
-          ? context.l10n.architectWallFollowStorey
-          : null,
-      onChanged: (value) => setState(() {
-        if (value == fields[key]) {
-          values.remove(key);
-        } else {
-          _cleared.remove(key);
-          values[key] = value;
-        }
-      }),
-    ),
+  Widget numberField(String key, bool walls) => ArchitectPropertyNumberField(
+    key: ValueKey('architect-property-$key'),
+    descriptor: ArchitectPropertyDescriptor.of(key),
+    project: key == 'elevation' && _isLevel
+        ? widget.project.copyWith(
+            units: _levelUnit,
+            distanceDecimals: _levelDigits,
+          )
+        : widget.project,
+    label: label(key),
+    value: fieldValue(key),
+    onClear: (key == 'targetArea' || key == 'tiltAngle')
+        ? () => setState(() {
+            values.remove(key);
+            _cleared.add(key);
+            fields[key] = null;
+          })
+        : null,
+    readOnly:
+        (key == 'elevation' && _calculatedPlanLevel) ||
+        (walls && (key == 'thickness' || (key == 'height' && followsHeight))),
+    showReadOnlyIcon: !walls || key != 'height',
+    helper: walls && key == 'thickness'
+        ? context.l10n.propertiesCalculated
+        : walls && key == 'height' && followsHeight
+        ? context.l10n.architectWallFollowStorey
+        : null,
+    onChanged: (value) => setState(() {
+      if (value == fields[key]) {
+        values.remove(key);
+      } else {
+        _cleared.remove(key);
+        values[key] = value;
+      }
+    }),
   );
 
   Widget materialField(String key) {
@@ -968,34 +960,35 @@ class _ArchitectElementPropertiesDialogState
     super.dispose();
   }
 
-  Widget _textField(String key, String label) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: TextFormField(
-      key: ValueKey('architect-property-$key-${_initialText(key)}'),
-      controller: _textControllers.putIfAbsent(
-        key,
-        () => TextEditingController(
-          text: texts[key] ?? _common(key)?.toString() ?? '',
-        ),
+  Widget _textField(String key, String label) => TextFormField(
+    key: ValueKey('architect-property-$key'),
+    controller: _textControllers.putIfAbsent(
+      key,
+      () => TextEditingController(
+        text: texts[key] ?? _common(key)?.toString() ?? '',
       ),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: _common(key) == null ? context.l10n.wallMixedValue : null,
-      ),
-      onChanged: (v) {
-        texts[key] = v;
-        _inputDirty = true;
-        _timer?.cancel();
-        _timer = Timer(const Duration(milliseconds: 300), () {
-          if (mounted) _preview();
-        });
-      },
     ),
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: records.length > 1 && _common(key) == null
+          ? context.l10n.wallMixedValue
+          : null,
+    ),
+    onChanged: (v) {
+      texts[key] = v;
+      _inputDirty = true;
+      _timer?.cancel();
+      _timer = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) _preview();
+      });
+    },
   );
+
   Widget _scroll(List<Widget> children) => SingleChildScrollView(
     padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: children,
     ),
   );
@@ -1049,37 +1042,34 @@ class _ArchitectElementPropertiesDialogState
     Map<String, String> options, {
     Widget Function(String)? leading,
   }) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: DropdownButtonFormField<String>(
-          key: ValueKey('architect-property-$key-${_initialText(key)}'),
-          isExpanded: true,
-          initialValue: texts[key] ?? _common(key)?.toString(),
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: context.l10n.wallMixedValue,
-          ),
-          items: [
-            for (final e in options.entries)
-              DropdownMenuItem(
-                value: e.key,
-                child: leading == null
-                    ? Text(e.value)
-                    : Row(
-                        children: [
-                          leading(e.key),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(e.value, overflow: TextOverflow.ellipsis),
-                          ),
-                        ],
-                      ),
-              ),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => texts[key] = v);
-          },
+      DropdownButtonFormField<String>(
+        key: ValueKey('architect-property-$key-${_initialText(key)}'),
+        isExpanded: true,
+        initialValue: texts[key] ?? _common(key)?.toString(),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: context.l10n.wallMixedValue,
         ),
+        items: [
+          for (final e in options.entries)
+            DropdownMenuItem(
+              value: e.key,
+              child: leading == null
+                  ? Text(e.value)
+                  : Row(
+                      children: [
+                        leading(e.key),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(e.value, overflow: TextOverflow.ellipsis),
+                        ),
+                      ],
+                    ),
+            ),
+        ],
+        onChanged: (v) {
+          if (v != null) setState(() => texts[key] = v);
+        },
       );
   bool get _isText => widget.elementIds.every(
     (id) => widget.project.activeStorey.annotations.any((a) => a.id == id),
@@ -1295,28 +1285,37 @@ class _ArchitectElementPropertiesDialogState
       for (var i = 0; i <= 4; i++) '$i': '$i',
     }),
     ExpansionTile(
+      key: const ValueKey('architect-level-project-settings'),
       tilePadding: EdgeInsets.zero,
-      title: Text(l.architectInheritProject),
+      title: Text(l.architectProjectLevelSettings),
       children: [
-        DropdownButtonFormField<ArchitectUnit>(
-          key: const ValueKey('architect-project-level-units'),
-          initialValue: _projectLevelUnits ?? widget.project.levelUnits,
-          decoration: InputDecoration(labelText: l.architectLevelFormat),
-          items: [
-            for (final u in ArchitectUnit.values)
-              DropdownMenuItem(value: u, child: Text(u.symbol)),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            DropdownButtonFormField<ArchitectUnit>(
+              key: const ValueKey('architect-project-level-units'),
+              isExpanded: true,
+              initialValue: _projectLevelUnits ?? widget.project.levelUnits,
+              decoration: InputDecoration(labelText: l.architectLevelFormat),
+              items: [
+                for (final u in ArchitectUnit.values)
+                  DropdownMenuItem(value: u, child: Text(u.symbol)),
+              ],
+              onChanged: (u) => setState(() => _projectLevelUnits = u),
+            ),
+            DropdownButtonFormField<int>(
+              key: const ValueKey('architect-project-level-decimals'),
+              isExpanded: true,
+              initialValue: _projectLevelDecimals ?? widget.project.levelDecimals,
+              decoration: InputDecoration(labelText: l.architectPrecision),
+              items: [
+                for (var i = 0; i <= 4; i++)
+                  DropdownMenuItem(value: i, child: Text('$i')),
+              ],
+              onChanged: (n) => setState(() => _projectLevelDecimals = n),
+            ),
           ],
-          onChanged: (u) => setState(() => _projectLevelUnits = u),
-        ),
-        DropdownButtonFormField<int>(
-          key: const ValueKey('architect-project-level-decimals'),
-          initialValue: _projectLevelDecimals ?? widget.project.levelDecimals,
-          decoration: InputDecoration(labelText: l.architectPrecision),
-          items: [
-            for (var i = 0; i <= 4; i++)
-              DropdownMenuItem(value: i, child: Text('$i')),
-          ],
-          onChanged: (n) => setState(() => _projectLevelDecimals = n),
         ),
       ],
     ),
@@ -1390,7 +1389,11 @@ class _ArchitectElementPropertiesDialogState
       pages.add(
         _scroll([
           if (_isText) ..._textFields(l),
-          if (_isLevel) ..._levelFields(l),
+          if (_isLevel) ...[
+            if (fields.containsKey('elevation')) numberField('elevation', false),
+            _textField('label', l.architectPropertyName),
+            ..._levelFields(l),
+          ],
           if (_isSlopeArrow) ..._slopeArrowFields(l),
           if (_areGridAxes) ...() {
             final axes = widget.project.gridAxes
@@ -1455,6 +1458,7 @@ class _ArchitectElementPropertiesDialogState
             ),
           )) ...[
             DropdownButtonFormField<ArchitectLineEndCap>(
+              isExpanded: true,
               decoration: InputDecoration(labelText: l.architectLineStartCap),
               value:
                   ArchitectLineEndCap.values
@@ -1493,8 +1497,8 @@ class _ArchitectElementPropertiesDialogState
               ],
               onChanged: (v) => setState(() => texts['startCap'] = v?.name ?? 'none'),
             ),
-            const SizedBox(height: 8),
             DropdownButtonFormField<ArchitectLineEndCap>(
+              isExpanded: true,
               decoration: InputDecoration(labelText: l.architectLineEndCap),
               value:
                   ArchitectLineEndCap.values
@@ -1566,7 +1570,6 @@ class _ArchitectElementPropertiesDialogState
               icon: const AppIcon(AppIconId.schedule, size: 18),
               label: Text(l.architectZoneScheduleTitle),
             ),
-            const SizedBox(height: 8),
           ],
           if (widget.onSlabLayers != null)
             OutlinedButton.icon(
@@ -1597,7 +1600,6 @@ class _ArchitectElementPropertiesDialogState
               const SizedBox(height: 8),
               _zoneCategoryField(l),
             ],
-            const SizedBox(height: 4),
             numberField('clearHeight', false),
             if (!widget.elementIds.every(
               (id) => widget.project.activeStorey.zones.any(
@@ -1692,36 +1694,27 @@ class _ArchitectElementPropertiesDialogState
                   ),
                 ),
                 const SizedBox(width: 8),
-                Tooltip(
-                  message: l.architectBrowseLibrary,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 14,
-                      ),
-                    ),
-                    icon: const AppIcon(AppIconId.library, size: 18),
-                    label: Text(l.architectBrowseLibrary),
-                    onPressed: () {
-                      ArchitectComponentLibraryDialog.show(
-                        context,
-                        initialCategory: isDoor
-                            ? ArchitectComponentCategory.doors
-                            : ArchitectComponentCategory.windows,
-                        onSelectFenestration: (style) {
-                          setState(() {
-                            texts['styleId'] = style.id;
-                            if (!_preserveDimensionsOnStyleChange) {
-                              values['width'] = style.defaultWidth;
-                              values['height'] = style.defaultHeight;
-                              values['sillHeight'] = style.defaultSillHeight;
-                            }
-                          });
-                        },
-                      );
-                    },
-                  ),
+                IconButton.outlined(
+                  tooltip: l.architectBrowseLibrary,
+                  icon: const AppIcon(AppIconId.library, size: 20),
+                  onPressed: () {
+                    ArchitectComponentLibraryDialog.show(
+                      context,
+                      initialCategory: isDoor
+                          ? ArchitectComponentCategory.doors
+                          : ArchitectComponentCategory.windows,
+                      onSelectFenestration: (style) {
+                        setState(() {
+                          texts['styleId'] = style.id;
+                          if (!_preserveDimensionsOnStyleChange) {
+                            values['width'] = style.defaultWidth;
+                            values['height'] = style.defaultHeight;
+                            values['sillHeight'] = style.defaultSillHeight;
+                          }
+                        });
+                      },
+                    );
+                  },
                 ),
               ],
             ),
@@ -1766,7 +1759,6 @@ class _ArchitectElementPropertiesDialogState
                 setState(() => texts['hasCasing'] = '$val');
               },
             ),
-            const SizedBox(height: 8),
           ],
           if ((isDoor || isWindow) && widget.elementIds.length == 1)
             ArchitectPropertiesPlanPreview(
@@ -1823,7 +1815,6 @@ class _ArchitectElementPropertiesDialogState
                 ),
               ],
             ),
-            const SizedBox(height: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1872,7 +1863,6 @@ class _ArchitectElementPropertiesDialogState
                 ),
               ],
             ),
-            const SizedBox(height: 8),
           ],
           if (isWindow) ...[
             ListTile(
@@ -1890,7 +1880,6 @@ class _ArchitectElementPropertiesDialogState
                 },
               ),
             ),
-            const SizedBox(height: 8),
           ],
           if (records.every(
             (e) =>
@@ -1934,7 +1923,6 @@ class _ArchitectElementPropertiesDialogState
                 if (v != null) setState(() => texts['cutDisplayMode'] = v);
               },
             ),
-            const SizedBox(height: 8),
           ],
           if (_supportsHatch) ...[
             ArchitectHatchPicker(
@@ -2079,16 +2067,18 @@ class _ArchitectElementPropertiesDialogState
               'offsetDistance',
               'stepCount',
             ].where(fields.containsKey))
-              if (!(key == 'depth' &&
-                  widget.elementIds.every(
-                    (id) => widget.project.activeStorey.columns.any(
-                      (c) => c.id == id && c.shape.name == 'circular',
-                    ),
-                  )))
+              if (!(key == 'elevation' && _isLevel) &&
+                  !(key == 'depth' &&
+                      widget.elementIds.every(
+                        (id) => widget.project.activeStorey.columns.any(
+                          (c) => c.id == id && c.shape.name == 'circular',
+                        ),
+                      )))
                 numberField(key, false),
           if (!isZone)
             for (final key in ['name', 'label', 'text', 'customText'])
-              if (records.every((e) => e.containsKey(key)))
+              if (!(key == 'label' && _isLevel) &&
+                  records.every((e) => e.containsKey(key)))
                 TextFormField(
                   key: ValueKey('architect-property-$key-${_initialText(key)}'),
                   controller: _textControllers.putIfAbsent(
@@ -2137,7 +2127,6 @@ class _ArchitectElementPropertiesDialogState
               ],
             ),
           ),
-          const SizedBox(height: 16),
           if (normalWalls) ...[
             CheckboxListTile(
               key: const ValueKey('architect-property-followStoreyHeight'),
@@ -2353,7 +2342,6 @@ class _ArchitectElementPropertiesDialogState
                   : 'right';
             }),
           ),
-          const SizedBox(height: 16),
           _choice('referenceLine', l.architectWallLeadingLine, {
             'center': l.architectWallReferenceCenter,
             'inner': l.architectWallReferenceInner,
@@ -2486,52 +2474,68 @@ class _ArchitectElementPropertiesDialogState
       isDirty: () => _dirty,
       onSave: _save,
       navigation: walls
-          ? SizedBox(
-              height:
-                  48 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 2),
-              child: Row(
-                children: [
-                  for (var i = 0; i < pages.length; i++)
-                    Expanded(
-                      child: TextButton(
-                        key: ValueKey('properties-tab-$i'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: _tab == i
+          ? LayoutBuilder(
+              builder: (context, constraints) {
+                final labels = [
+                  l.propertiesBasic,
+                  l.roofUiAssembly,
+                  l.propertiesMore,
+                  l.architectTextures,
+                ];
+                Widget tab(int index) => TextButton(
+                  key: ValueKey('properties-tab-$index'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _tab == index
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                    shape: const RoundedRectangleBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  onPressed: () => setState(() {
+                    _tab = index;
+                    if (index > 0) _shell.currentState?.expand();
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          width: 2,
+                          color: _tab == index
                               ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                          shape: const RoundedRectangleBorder(),
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                        ),
-                        onPressed: () => setState(() {
-                          _tab = i;
-                          if (i > 0) _shell.currentState?.expand();
-                        }),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                width: 2,
-                                color: _tab == i
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.transparent,
-                              ),
-                            ),
-                          ),
-                          child: Text(
-                            [
-                              l.propertiesBasic,
-                              l.roofUiAssembly,
-                              l.propertiesMore,
-                              l.architectTextures,
-                            ][i],
-                            textAlign: TextAlign.center,
-                          ),
+                              : Colors.transparent,
                         ),
                       ),
                     ),
-                ],
-              ),
+                    child: Text(
+                      labels[index],
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+                final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                final narrow = constraints.maxWidth / textScale < 280;
+                if (narrow && MediaQuery.viewInsetsOf(context).bottom > 0) {
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [for (var i = 0; i < labels.length; i++) tab(i)],
+                    ),
+                  );
+                }
+                final columns = narrow ? 2 : 4;
+                return Wrap(
+                  children: [
+                    for (var i = 0; i < labels.length; i++)
+                      SizedBox(
+                        width: constraints.maxWidth / columns,
+                        child: tab(i),
+                      ),
+                  ],
+                );
+              },
             )
           : null,
       content: Form(

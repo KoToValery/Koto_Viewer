@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter/semantics.dart' show SemanticsProperties;
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../rendering/architect_offset_grip.dart';
@@ -181,6 +183,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
   Offset? _contextDown;
   int _pipeSelectionRevision = 0;
   bool? _stretchingIsLeft;
+  double _selectionHudHeight = 0;
   final measureRects = <ArchitectOpeningMeasure, Rect>{};
   void updateDrag(Offset point) {
     final raw = point - dragStart!;
@@ -391,6 +394,12 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 startsInSection: !widget.elevation,
                 editingPlacedElement: true,
                 handleLength: widget.handleLength,
+                project: document,
+                storey: ref.storey,
+                onDeletePlacedElement: () =>
+                    mounted &&
+                    identical(project, document) &&
+                    _deleteDecorative(ref),
               ),
             ),
           );
@@ -646,7 +655,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             .contains(localPosition);
   }
 
-  void _deleteDecorative(ArchitectProjectedElement ref) {
+  bool _deleteDecorative(ArchitectProjectedElement ref) {
     if (apply(
       () => DeleteArchitectDecorativeElement(
         storeyId: ref.storey.id,
@@ -657,7 +666,9 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
         id = null;
         _candidates = null;
       });
+      return true;
     }
+    return false;
   }
 
   void _clearSelection() => setState(() {
@@ -1076,7 +1087,7 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final ref = selected, l = context.l10n;
+    final ref = selected;
     if (pitchEditing && ref?.kind == ArchitectProjectionKind.roof) {
       final roof = ref!.storey.roofs.firstWhere((r) => r.id == ref.id);
       return ArchitectRoofPitchEditor(
@@ -1180,13 +1191,18 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 contextMenu(d.localPosition, d.globalPosition),
             onTapUp: (details) {
               if (_hitDecorativeMoveHandle(details.localPosition)) return;
-              if (_pickDrawingOverlay(details.localPosition, contextMenu: false)) return;
-              for (final entry in measureRects.entries) {
-                if (entry.value.inflate(6).contains(details.localPosition)) {
-                  editDistance(entry.key);
-                  return;
-                }
+              final tap = details.localPosition;
+              final measure = measureRects.entries
+                      .where((entry) => entry.value.contains(tap))
+                      .firstOrNull ??
+                  measureRects.entries
+                      .where((entry) => entry.value.inflate(6).contains(tap))
+                      .firstOrNull;
+              if (measure != null) {
+                editDistance(measure.key);
+                return;
               }
+              if (_pickDrawingOverlay(tap, contextMenu: false)) return;
               if (_hitDecorativeStretchHandle(details.localPosition) != null) {
                 return;
               }
@@ -1341,6 +1357,10 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
                 project.units,
                 Theme.of(context).textTheme.bodyMedium?.fontFamily,
                 (ref?.hasFacadeClearances == true) && widget.elevation,
+                measureLabel: (measure) =>
+                    '${label(measure.kind)} ${project.formatLength(measure.value)}',
+                onEditMeasure: editDistance,
+                selectionHudHeight: () => _selectionHudHeight,
                 snapContact: snapContact,
                 showMoveHandle: ref?.isDecorative == true,
                 showStretchHandles:
@@ -1416,58 +1436,29 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
             left: 8,
             right: 8,
             bottom: 8,
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (error != null)
-                    Material(
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Text(
-                          error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+            child: _ProjectionHud(
+              onLayout: (height) => _selectionHudHeight = height + 8,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (error != null)
+                      Material(
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Text(
+                            error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  _selectionActions(context, ref),
-                  if (ref.isOpening) _openingDimensions(ref),
-                  if (ref.hasFacadeClearances && !ref.isDecorative)
-                    Card(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 4,
-                        children: [
-                          for (final measure in measures)
-                            if (widget.elevation ||
-                                measure.kind == ArchitectOpeningDistance.sill ||
-                                measure.kind == ArchitectOpeningDistance.head)
-                              TextButton(
-                                key: ValueKey(
-                                  'projection-distance-${measure.kind.name}',
-                                ),
-                                onPressed: () => editDistance(measure),
-                                child: Text(
-                                  '${label(measure.kind)} ${project.formatLength(measure.value)}',
-                                ),
-                              ),
-                          if (!measures.any(
-                            (m) => m.kind == ArchitectOpeningDistance.head,
-                          ))
-                            Tooltip(
-                              message: l.architectProjectionNoSlab,
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Text(l.architectProjectionNoSlab),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
+                    _selectionActions(context, ref),
+                    if (ref.isOpening) _openingDimensions(ref),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1478,6 +1469,34 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
 
 // === SECTION: [SEC-08-WIDGET] WIDGET DECLARATIONS & PUBLIC API ===
 // --- SUBSECTION: [TAG:ARCH_EDITOR_WIDGET_2] Profile grip geometry, selection painter and numeric dialog ---
+/// Reports the action strip height during layout, before measuring badges.
+class _ProjectionHud extends SingleChildRenderObjectWidget {
+  const _ProjectionHud({required this.onLayout, required super.child});
+
+  final ValueChanged<double> onLayout;
+
+  @override
+  _ProjectionHudBox createRenderObject(BuildContext context) =>
+      _ProjectionHudBox(onLayout);
+
+  @override
+  void updateRenderObject(BuildContext context, _ProjectionHudBox renderObject) {
+    renderObject.onLayout = onLayout;
+  }
+}
+
+class _ProjectionHudBox extends RenderProxyBox {
+  _ProjectionHudBox(this.onLayout);
+
+  ValueChanged<double> onLayout;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onLayout(size.height);
+  }
+}
+
 ArchitectOffsetGrip _decorativeMoveGrip(
   Rect bounds,
   Offset Function(Offset) screen,
@@ -1516,6 +1535,9 @@ class _ProjectionSelectionPainter extends CustomPainter {
   final ArchitectUnit unit;
   final String? fontFamily;
   final bool horizontal;
+  final String Function(ArchitectOpeningMeasure) measureLabel;
+  final ValueChanged<ArchitectOpeningMeasure> onEditMeasure;
+  final double Function() selectionHudHeight;
   final Offset? snapContact;
   final bool showMoveHandle;
   final bool showStretchHandles;
@@ -1530,12 +1552,73 @@ class _ProjectionSelectionPainter extends CustomPainter {
     this.unit,
     this.fontFamily,
     this.horizontal, {
+    required this.measureLabel,
+    required this.onEditMeasure,
+    required this.selectionHudHeight,
     this.snapContact,
     this.showMoveHandle = false,
     this.showStretchHandles = false,
     this.stretchingIsLeft,
     required this.handleLength,
   });
+
+  @override
+  SemanticsBuilderCallback get semanticsBuilder => (size) => [
+    for (final entry in rects.entries)
+      if ((Offset.zero & size).contains(entry.value.center))
+        CustomPainterSemantics(
+          rect: entry.value,
+          properties: SemanticsProperties(
+            label: measureLabel(entry.key),
+            textDirection: ui.TextDirection.ltr,
+            button: true,
+            onTap: () => onEditMeasure(entry.key),
+          ),
+        ),
+  ];
+
+  Rect? _placeMeasureLabel(Offset target, Size badge, Rect viewport) {
+    final minX = viewport.left + badge.width / 2;
+    final maxX = viewport.right - badge.width / 2;
+    final minY = viewport.top + badge.height / 2;
+    final maxY = viewport.bottom - badge.height / 2;
+    if (maxX < minX || maxY < minY) return null;
+
+    final xs = <double>[target.dx];
+    final ys = <double>[target.dy];
+    const gap = 4.0;
+    for (final occupied in rects.values) {
+      xs.addAll([
+        occupied.left - badge.width / 2 - gap,
+        occupied.right + badge.width / 2 + gap,
+      ]);
+      ys.addAll([
+        occupied.top - badge.height / 2 - gap,
+        occupied.bottom + badge.height / 2 + gap,
+      ]);
+    }
+
+    Rect? closest;
+    var closestDistance = double.infinity;
+    for (final x in xs) {
+      for (final y in ys) {
+        final center = Offset(x.clamp(minX, maxX), y.clamp(minY, maxY));
+        final distance = (center - target).distanceSquared;
+        if (distance >= closestDistance) continue;
+        final box = Rect.fromCenter(
+          center: center,
+          width: badge.width,
+          height: badge.height,
+        );
+        if (rects.values.any((other) => other.inflate(gap / 2).overlaps(box))) {
+          continue;
+        }
+        closest = box;
+        closestDistance = distance;
+      }
+    }
+    return closest;
+  }
   @override
   void paint(Canvas canvas, Size size) {
     rects.clear();
@@ -1618,6 +1701,12 @@ class _ProjectionSelectionPainter extends CustomPainter {
       canvas.drawLine(at - const Offset(9, 0), at + const Offset(9, 0), paint);
       canvas.drawLine(at - const Offset(0, 9), at + const Offset(0, 9), paint);
     }
+    final badgeViewport = Rect.fromLTRB(
+      5,
+      5,
+      size.width - 5,
+      size.height - selectionHudHeight() - 5,
+    );
     for (final m in measures) {
       if (!horizontal &&
           (m.kind == ArchitectOpeningDistance.left ||
@@ -1662,32 +1751,20 @@ class _ProjectionSelectionPainter extends CustomPainter {
         ),
         textDirection: ui.TextDirection.ltr,
       )..layout();
-      var at = (a + b) / 2 + offset - Offset(tp.width / 2, tp.height / 2);
-      at = Offset(
-        at.dx.clamp(
-          5.0,
-          (size.width - tp.width - 5).clamp(5.0, double.infinity),
-        ),
-        at.dy.clamp(
-          5.0,
-          (size.height - tp.height - 5).clamp(5.0, double.infinity),
-        ),
+      final box = _placeMeasureLabel(
+        (a + b) / 2 + offset,
+        Size(tp.width + 8, tp.height + 8),
+        badgeViewport,
       );
-      var box = (at & tp.size).inflate(4);
-      for (
-        var attempt = 0;
-        attempt < 8 && rects.values.any((r) => r.inflate(3).overlaps(box));
-        attempt++
-      ) {
-        at -= Offset(0, tp.height + 10);
-        box = (at & tp.size).inflate(4);
+      if (box != null) {
+        rects[m] = box;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(box, const Radius.circular(3)),
+          Paint()..color = Colors.white,
+        );
+        tp.paint(canvas, box.topLeft + const Offset(4, 4));
       }
-      rects[m] = box;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(3)),
-        Paint()..color = Colors.white,
-      );
-      tp.paint(canvas, at);
+      tp.dispose();
     }
   }
 

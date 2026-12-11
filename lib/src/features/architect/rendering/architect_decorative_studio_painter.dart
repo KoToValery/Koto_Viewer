@@ -20,6 +20,7 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
   final List<Offset> handles;
   final List<Offset> draft;
   final List<(Offset, Offset)> guides;
+  final List<Path> referencePaths;
 
   const ArchitectDecorativeStudioPainter({
     required this.element,
@@ -35,6 +36,7 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
     required this.handles,
     required this.draft,
     required this.guides,
+    this.referencePaths = const [],
   });
 
   @override
@@ -90,6 +92,14 @@ class ArchitectDecorativeStudioPainter extends CustomPainter {
       ..setEntry(0, 3, p0.dx)
       ..setEntry(1, 3, p0.dy);
     final screenPath = path.transform(m.storage);
+
+    final referencePaint = Paint()
+      ..color = const Color(0xFFB8C0C7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final reference in referencePaths) {
+      canvas.drawPath(reference.transform(m.storage), referencePaint);
+    }
 
     canvas.drawPath(screenPath, Paint()..color = const Color(0x3300838F));
     canvas.drawPath(

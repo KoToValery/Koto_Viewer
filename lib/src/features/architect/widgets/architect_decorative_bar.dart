@@ -8,20 +8,6 @@ import '../rendering/architect_2d_painter.dart';
 import '../services/architect_decorative_library_service.dart';
 import 'architect_wall_drafting_panel.dart';
 
-extension ArchitectDecorativeMaterialL10n on ArchitectDecorativeMaterial {
-  String localizedLabel(AppLocalizations l10n) => switch (this) {
-    ArchitectDecorativeMaterial.eps => l10n.architectDecorativeMaterialEps,
-    ArchitectDecorativeMaterial.plaster =>
-      l10n.architectDecorativeMaterialPlaster,
-    ArchitectDecorativeMaterial.stone => l10n.architectDecorativeMaterialStone,
-    ArchitectDecorativeMaterial.timber =>
-      l10n.architectDecorativeMaterialTimber,
-    ArchitectDecorativeMaterial.concrete =>
-      l10n.architectDecorativeMaterialConcrete,
-    ArchitectDecorativeMaterial.metal => l10n.architectDecorativeMaterialMetal,
-  };
-}
-
 extension ArchitectDecorativePresetL10n on ArchitectDecorativeElement {
   String localizedPresetName(AppLocalizations l10n) =>
       ArchitectDecorativeElement.localizedPresetName(l10n, this);
@@ -35,14 +21,12 @@ class ArchitectDecorativeBar extends StatelessWidget {
   final double spanLength;
   final double frameWidth;
   final double normalOffset;
-  final ArchitectDecorativeMaterial material;
   final ArchitectDecorativeElement? activePreset;
   final bool showOnPlan;
   final ValueChanged<double>? onDepthChanged;
   final ValueChanged<double>? onSpanLengthChanged;
   final ValueChanged<double>? onFrameWidthChanged;
   final ValueChanged<double>? onNormalOffsetChanged;
-  final ValueChanged<ArchitectDecorativeMaterial>? onMaterialChanged;
   final ValueChanged<ArchitectDecorativeElement?>? onPresetChanged;
   final ValueChanged<bool>? onShowOnPlanChanged;
   final VoidCallback? onOpenStudio;
@@ -56,14 +40,12 @@ class ArchitectDecorativeBar extends StatelessWidget {
     required this.spanLength,
     required this.frameWidth,
     required this.normalOffset,
-    required this.material,
     this.activePreset,
     this.showOnPlan = false,
     this.onDepthChanged,
     this.onSpanLengthChanged,
     this.onFrameWidthChanged,
     this.onNormalOffsetChanged,
-    this.onMaterialChanged,
     this.onPresetChanged,
     this.onShowOnPlanChanged,
     this.onOpenStudio,
@@ -355,25 +337,7 @@ class ArchitectDecorativeBar extends StatelessWidget {
             ),
           ),
 
-          // 7. Material selector
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: PopupMenuButton<ArchitectDecorativeMaterial>(
-              tooltip: l.architectDecorativeMaterial,
-              onSelected: onMaterialChanged,
-              itemBuilder: (_) => [
-                for (final m in ArchitectDecorativeMaterial.values)
-                  PopupMenuItem(value: m, child: Text(m.localizedLabel(l))),
-              ],
-              child: Chip(
-                label: Text(
-                  '${l.architectDecorativeMaterial}: ${material.localizedLabel(l)}',
-                ),
-              ),
-            ),
-          ),
-
-          // 8. Show on Floor Plan toggle
+          // Show on Floor Plan toggle
           if (onShowOnPlanChanged != null)
             FilterChip(
               key: const ValueKey('architect-decorative-show-on-plan'),

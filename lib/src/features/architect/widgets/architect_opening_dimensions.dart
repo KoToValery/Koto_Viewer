@@ -36,10 +36,13 @@ class ArchitectOpeningDimensions extends StatelessWidget {
       double max,
       ValueChanged<double>? onChanged,
     ) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: Text(label, style: textStyle),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: Text(label, style: textStyle),
+          ),
         ),
         architectNumericKeypadChip(
           context,
@@ -53,39 +56,36 @@ class ArchitectOpeningDimensions extends StatelessWidget {
         ),
       ],
     );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          field(
-            'width',
-            isDoor ? l.architectDoorWidth : l.architectWindowWidth,
-            width,
-            isDoor ? 30 : 20,
-            isDoor ? 600 : 1000,
-            onWidth,
-          ),
-          const SizedBox(width: 10),
-          field(
-            'height',
-            isDoor ? l.architectDoorHeight : l.architectWindowHeight,
-            height,
-            isDoor ? 100 : 20,
-            500,
-            onHeight,
-          ),
-          const SizedBox(width: 10),
-          field(
-            'sill',
-            isDoor ? l.architectDoorSill : l.architectWindowSill,
-            sill,
-            0,
-            300,
-            onSill,
-          ),
-        ],
-      ),
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      children: [
+        field(
+          'width',
+          isDoor ? l.architectDoorWidth : l.architectWindowWidth,
+          width,
+          isDoor ? 30 : 20,
+          isDoor ? 600 : 1000,
+          onWidth,
+        ),
+        field(
+          'height',
+          isDoor ? l.architectDoorHeight : l.architectWindowHeight,
+          height,
+          isDoor ? 100 : 20,
+          500,
+          onHeight,
+        ),
+        field(
+          'sill',
+          isDoor ? l.architectDoorSill : l.architectWindowSill,
+          sill,
+          0,
+          300,
+          onSill,
+        ),
+      ],
     );
   }
 }

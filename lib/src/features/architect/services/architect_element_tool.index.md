@@ -97,7 +97,6 @@ command controller, shared by direct selected-object movement and Drag.
 - `decorativeSpanLength` (`double`)
 - `decorativeFrameWidth` (`double`)
 - `decorativeNormalOffset` (`double`)
-- `decorativeMaterial` (`ArchitectDecorativeMaterial`)
 - `activeDecorativePreset` (`ArchitectDecorativeElement?`)
 - `slabDraftPoints` (`List<Offset>`)
 - `slabCandidatePoint` (`Offset?`)

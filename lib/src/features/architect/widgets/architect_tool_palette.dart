@@ -214,8 +214,6 @@ class ArchitectToolPalette extends StatefulWidget {
   final ValueChanged<double>? onDecorativeFrameWidthChanged;
   final double decorativeNormalOffset;
   final ValueChanged<double>? onDecorativeNormalOffsetChanged;
-  final ArchitectDecorativeMaterial decorativeMaterial;
-  final ValueChanged<ArchitectDecorativeMaterial>? onDecorativeMaterialChanged;
   final ArchitectDecorativeElement? activeDecorativePreset;
   final ValueChanged<ArchitectDecorativeElement?>? onDecorativePresetChanged;
   final bool showDecorativeOnPlan;
@@ -354,8 +352,6 @@ class ArchitectToolPalette extends StatefulWidget {
     this.onDecorativeFrameWidthChanged,
     this.decorativeNormalOffset = 0.0,
     this.onDecorativeNormalOffsetChanged,
-    this.decorativeMaterial = ArchitectDecorativeMaterial.eps,
-    this.onDecorativeMaterialChanged,
     this.activeDecorativePreset,
     this.onDecorativePresetChanged,
     this.showDecorativeOnPlan = false,
@@ -2300,14 +2296,12 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
       spanLength: widget.decorativeSpanLength,
       frameWidth: widget.decorativeFrameWidth,
       normalOffset: widget.decorativeNormalOffset,
-      material: widget.decorativeMaterial,
       activePreset: widget.activeDecorativePreset,
       showOnPlan: widget.showDecorativeOnPlan,
       onDepthChanged: widget.onDecorativeDepthChanged,
       onSpanLengthChanged: widget.onDecorativeSpanLengthChanged,
       onFrameWidthChanged: widget.onDecorativeFrameWidthChanged,
       onNormalOffsetChanged: widget.onDecorativeNormalOffsetChanged,
-      onMaterialChanged: widget.onDecorativeMaterialChanged,
       onPresetChanged: widget.onDecorativePresetChanged,
       onShowOnPlanChanged: widget.onShowDecorativeOnPlanChanged,
       onOpenStudio: widget.onOpenDecorativeStudio,

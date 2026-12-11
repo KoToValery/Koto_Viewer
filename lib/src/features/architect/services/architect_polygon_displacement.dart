@@ -61,7 +61,7 @@ class ArchitectPolygonDisplacement {
 
   Offset target(double meters) => origin + direction * meters;
 
-  List<Offset>? atDistance(double meters) {
+  List<Offset>? atDistance(double meters, {bool pruneEdgeVertices = false}) {
     if (!meters.isFinite) return null;
     if (meters.abs() <= ArchitectPolygonGeometry.epsilon) {
       return List.of(polygon);
@@ -72,6 +72,7 @@ class ArchitectPolygonDisplacement {
             index,
             meters,
             mode: mode,
+            pruneCollinear: pruneEdgeVertices,
           )
         : ArchitectPolygonGeometry.moveVertex(polygon, index, target(meters));
   }

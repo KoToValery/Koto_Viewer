@@ -49,7 +49,10 @@ class _ArchitectCeilingPropertiesDialogState
     text: formatArchitectNumericValue(_working.gridSystemHeight, decimals: 3),
   );
   late final TextEditingController _insulationCtrl = TextEditingController(
-    text: formatArchitectNumericValue(_working.insulationThickness, decimals: 3),
+    text: formatArchitectNumericValue(
+      _working.insulationThickness,
+      decimals: 3,
+    ),
   );
   late final TextEditingController _tileWCtrl = TextEditingController(
     text: formatArchitectNumericValue(_working.tileWidth, decimals: 3),
@@ -337,10 +340,7 @@ class _ArchitectCeilingPropertiesDialogState
                   value: CeilingElevationAnchor.fromUpperSlab,
                   label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
-                      l.architectCeilingAnchorUpperSlab,
-                      maxLines: 1,
-                    ),
+                    child: Text(l.architectCeilingAnchorUpperSlab, maxLines: 1),
                   ),
                 ),
                 ButtonSegment(
@@ -505,53 +505,46 @@ class _ArchitectCeilingPropertiesDialogState
                 ],
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: ArchitectNumericFormField(
-                      controller: _tileWCtrl,
-                      title: l.architectCeilingTileWidth,
-                      unitLabel: 'm',
-                      decimals: 3,
-                      min: 0.15,
-                      max: 2.0,
-                      decoration: InputDecoration(
-                        labelText: l.architectCeilingTileWidth,
-                        suffixText: 'm',
-                        border: const OutlineInputBorder(),
-                      ),
-                      onChanged: (text) {
-                        final v = double.tryParse(text.replaceAll(',', '.'));
-                        if (v != null && v >= 0.15 && v <= 2.0) {
-                          _commitNumeric(tileWidth: v);
-                        }
-                      },
-                    ),
+              _pairedFields([
+                ArchitectNumericFormField(
+                  controller: _tileWCtrl,
+                  title: l.architectCeilingTileWidth,
+                  unitLabel: 'm',
+                  decimals: 3,
+                  min: 0.15,
+                  max: 2.0,
+                  decoration: InputDecoration(
+                    labelText: l.architectCeilingTileWidth,
+                    suffixText: 'm',
+                    border: const OutlineInputBorder(),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ArchitectNumericFormField(
-                      controller: _tileLCtrl,
-                      title: l.architectCeilingTileLength,
-                      unitLabel: 'm',
-                      decimals: 3,
-                      min: 0.15,
-                      max: 2.0,
-                      decoration: InputDecoration(
-                        labelText: l.architectCeilingTileLength,
-                        suffixText: 'm',
-                        border: const OutlineInputBorder(),
-                      ),
-                      onChanged: (text) {
-                        final v = double.tryParse(text.replaceAll(',', '.'));
-                        if (v != null && v >= 0.15 && v <= 2.0) {
-                          _commitNumeric(tileLength: v);
-                        }
-                      },
-                    ),
+                  onChanged: (text) {
+                    final v = double.tryParse(text.replaceAll(',', '.'));
+                    if (v != null && v >= 0.15 && v <= 2.0) {
+                      _commitNumeric(tileWidth: v);
+                    }
+                  },
+                ),
+                ArchitectNumericFormField(
+                  controller: _tileLCtrl,
+                  title: l.architectCeilingTileLength,
+                  unitLabel: 'm',
+                  decimals: 3,
+                  min: 0.15,
+                  max: 2.0,
+                  decoration: InputDecoration(
+                    labelText: l.architectCeilingTileLength,
+                    suffixText: 'm',
+                    border: const OutlineInputBorder(),
                   ),
-                ],
-              ),
+                  onChanged: (text) {
+                    final v = double.tryParse(text.replaceAll(',', '.'));
+                    if (v != null && v >= 0.15 && v <= 2.0) {
+                      _commitNumeric(tileLength: v);
+                    }
+                  },
+                ),
+              ]),
               const SizedBox(height: 10),
               DropdownButtonFormField<ArmstrongProfileType>(
                 isExpanded: true,
@@ -559,10 +552,7 @@ class _ArchitectCeilingPropertiesDialogState
                 decoration: const InputDecoration(border: OutlineInputBorder()),
                 items: [
                   for (final p in ArmstrongProfileType.values)
-                    DropdownMenuItem(
-                      value: p,
-                      child: Text(p.localizedName(l)),
-                    ),
+                    DropdownMenuItem(value: p, child: Text(p.localizedName(l))),
                 ],
                 onChanged: (p) {
                   if (p != null) {
@@ -606,10 +596,7 @@ class _ArchitectCeilingPropertiesDialogState
                 decoration: const InputDecoration(border: OutlineInputBorder()),
                 items: [
                   for (final v in GypsumBoardVariant.values)
-                    DropdownMenuItem(
-                      value: v,
-                      child: Text(v.localizedName(l)),
-                    ),
+                    DropdownMenuItem(value: v, child: Text(v.localizedName(l))),
                 ],
                 onChanged: (v) {
                   if (v != null) {
@@ -628,53 +615,46 @@ class _ArchitectCeilingPropertiesDialogState
             const Divider(height: 20),
 
             // --- Construction layers & insulation ---
-            Row(
-              children: [
-                Expanded(
-                  child: ArchitectNumericFormField(
-                    controller: _panelThickCtrl,
-                    title: l.architectCeilingPanelThickness,
-                    unitLabel: 'm',
-                    decimals: 4,
-                    min: 0.005,
-                    max: 0.10,
-                    decoration: InputDecoration(
-                      labelText: l.architectCeilingPanelThickness,
-                      suffixText: 'm',
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (text) {
-                      final v = double.tryParse(text.replaceAll(',', '.'));
-                      if (v != null && v >= 0.005 && v <= 0.10) {
-                        _commitNumeric(panelThickness: v);
-                      }
-                    },
-                  ),
+            _pairedFields([
+              ArchitectNumericFormField(
+                controller: _panelThickCtrl,
+                title: l.architectCeilingPanelThickness,
+                unitLabel: 'm',
+                decimals: 4,
+                min: 0.005,
+                max: 0.10,
+                decoration: InputDecoration(
+                  labelText: l.architectCeilingPanelThickness,
+                  suffixText: 'm',
+                  border: const OutlineInputBorder(),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ArchitectNumericFormField(
-                    controller: _carrierCtrl,
-                    title: l.architectCeilingCarrierHeight,
-                    unitLabel: 'm',
-                    decimals: 3,
-                    min: 0.01,
-                    max: 0.30,
-                    decoration: InputDecoration(
-                      labelText: l.architectCeilingCarrierHeight,
-                      suffixText: 'm',
-                      border: const OutlineInputBorder(),
-                    ),
-                    onChanged: (text) {
-                      final v = double.tryParse(text.replaceAll(',', '.'));
-                      if (v != null && v >= 0.01 && v <= 0.30) {
-                        _commitNumeric(gridSystemHeight: v);
-                      }
-                    },
-                  ),
+                onChanged: (text) {
+                  final v = double.tryParse(text.replaceAll(',', '.'));
+                  if (v != null && v >= 0.005 && v <= 0.10) {
+                    _commitNumeric(panelThickness: v);
+                  }
+                },
+              ),
+              ArchitectNumericFormField(
+                controller: _carrierCtrl,
+                title: l.architectCeilingCarrierHeight,
+                unitLabel: 'm',
+                decimals: 3,
+                min: 0.01,
+                max: 0.30,
+                decoration: InputDecoration(
+                  labelText: l.architectCeilingCarrierHeight,
+                  suffixText: 'm',
+                  border: const OutlineInputBorder(),
                 ),
-              ],
-            ),
+                onChanged: (text) {
+                  final v = double.tryParse(text.replaceAll(',', '.'));
+                  if (v != null && v >= 0.01 && v <= 0.30) {
+                    _commitNumeric(gridSystemHeight: v);
+                  }
+                },
+              ),
+            ]),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: Text(l.architectCeilingInsulation),
@@ -741,6 +721,17 @@ class _ArchitectCeilingPropertiesDialogState
           child: Text(l.applyAction),
         ),
       ],
+    );
+  }
+
+  Widget _pairedFields(List<Widget> fields) {
+    final media = MediaQuery.of(context);
+    if (media.size.width < 480 || media.textScaler.scale(14) > 18) {
+      return Column(spacing: 12, children: fields);
+    }
+    return Row(
+      spacing: 12,
+      children: [for (final field in fields) Expanded(child: field)],
     );
   }
 

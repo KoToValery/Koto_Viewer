@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoview/src/core/l10n/generated/app_localizations.dart';
+import 'package:kotoview/src/core/l10n/l10n_extensions.dart';
 import 'package:kotoview/src/features/architect/models/architect_elements.dart';
 import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
@@ -19,6 +20,8 @@ import 'package:kotoview/src/features/architect/services/architect_workspace_vie
 import 'package:kotoview/src/features/architect/widgets/architect_annotation_settings.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_ceiling_drafting_bar.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_ceiling_properties_dialog.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_candidate_picker.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_projection_editor.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_sheet_viewport.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_workspace_view_bar.dart';
@@ -28,43 +31,49 @@ import 'package:kotoview/src/features/bim_editing/widgets/bim_editing_viewport.d
 import 'package:kotoview/src/features/structural_designer/rendering/structural_pointer_painter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-ArchitectProject _ceilingProject({bool hasCeilingPlan = false}) => ArchitectProject(
-  id: 'p_ceil',
-  name: 'Ceiling House',
-  createdAt: DateTime(2026, 11, 20),
-  updatedAt: DateTime(2026, 11, 20),
-  activeStoreyId: 's0',
-  storeys: [
-    ArchitectStorey(
-      id: 's0',
-      name: '±0.00',
-      elevation: 0.0,
-      height: 3.0,
-      hasCeilingPlan: hasCeilingPlan,
-      ceilings: const [
-        ArchitectSuspendedCeiling(
-          id: 'c1',
-          type: SuspendedCeilingType.armstrong,
-          polygon: [Offset(0, 0), Offset(4, 0), Offset(4, 3), Offset(0, 3)],
-          dropFromUpperSlab: 0.25,
+ArchitectProject _ceilingProject({bool hasCeilingPlan = false}) =>
+    ArchitectProject(
+      id: 'p_ceil',
+      name: 'Ceiling House',
+      createdAt: DateTime(2026, 11, 20),
+      updatedAt: DateTime(2026, 11, 20),
+      activeStoreyId: 's0',
+      storeys: [
+        ArchitectStorey(
+          id: 's0',
+          name: '±0.00',
+          elevation: 0.0,
+          height: 3.0,
+          hasCeilingPlan: hasCeilingPlan,
+          ceilings: const [
+            ArchitectSuspendedCeiling(
+              id: 'c1',
+              type: SuspendedCeilingType.armstrong,
+              polygon: [Offset(0, 0), Offset(4, 0), Offset(4, 3), Offset(0, 3)],
+              dropFromUpperSlab: 0.25,
+            ),
+          ],
+        ),
+        const ArchitectStorey(
+          id: 's1',
+          name: '+3.00',
+          elevation: 3.0,
+          height: 2.8,
+          slabs: [
+            ArchitectSlab(
+              id: 'slab_upper',
+              polygon: [
+                Offset(-1, -1),
+                Offset(6, -1),
+                Offset(6, 5),
+                Offset(-1, 5),
+              ],
+              thickness: 0.20,
+            ),
+          ],
         ),
       ],
-    ),
-    const ArchitectStorey(
-      id: 's1',
-      name: '+3.00',
-      elevation: 3.0,
-      height: 2.8,
-      slabs: [
-        ArchitectSlab(
-          id: 'slab_upper',
-          polygon: [Offset(-1, -1), Offset(6, -1), Offset(6, 5), Offset(-1, 5)],
-          thickness: 0.20,
-        ),
-      ],
-    ),
-  ],
-);
+    );
 
 const _referenceWall = ArchitectWall(
   id: 'wall',
@@ -84,40 +93,49 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('Ceiling plan guards wall commits and keeps floor editing available', () {
-    final controller = ArchitectCommandController(_ceilingProjectWithWall());
-    final view = ArchitectWorkspaceViewController(controller);
-    addTearDown(controller.dispose);
-    addTearDown(view.dispose);
-    view.setPlanMode(ArchitectPlanMode.ceilingServices);
-    final wall = view.project.activeStorey.walls.single;
-    final originalHistory = controller.undoCount;
-    final move = UpdateArchitectWall(
-      storeyId: 's0',
-      wall: wall.copyWith(
-        startPoint: wall.startPoint + const Offset(0, 1),
-        endPoint: wall.endPoint + const Offset(0, 1),
-      ),
-    );
-    view.execute(move);
-    view.commit(
-      view.project.updateActiveStorey(
-        view.project.activeStorey.copyWith(walls: const []),
-      ),
-    );
-    expect(view.project.activeStorey.walls.single.startPoint, wall.startPoint);
-    expect(controller.undoCount, originalHistory);
+  test(
+    'Ceiling plan guards wall commits and keeps floor editing available',
+    () {
+      final controller = ArchitectCommandController(_ceilingProjectWithWall());
+      final view = ArchitectWorkspaceViewController(controller);
+      addTearDown(controller.dispose);
+      addTearDown(view.dispose);
+      view.setPlanMode(ArchitectPlanMode.ceilingServices);
+      final wall = view.project.activeStorey.walls.single;
+      final originalHistory = controller.undoCount;
+      final move = UpdateArchitectWall(
+        storeyId: 's0',
+        wall: wall.copyWith(
+          startPoint: wall.startPoint + const Offset(0, 1),
+          endPoint: wall.endPoint + const Offset(0, 1),
+        ),
+      );
+      view.execute(move);
+      view.commit(
+        view.project.updateActiveStorey(
+          view.project.activeStorey.copyWith(walls: const []),
+        ),
+      );
+      expect(
+        view.project.activeStorey.walls.single.startPoint,
+        wall.startPoint,
+      );
+      expect(controller.undoCount, originalHistory);
 
-    view.setPlanMode(ArchitectPlanMode.floor);
-    view.execute(move);
-    expect(
-      view.project.activeStorey.walls.single.startPoint,
-      move.wall.startPoint,
-    );
-    expect(controller.undoCount, originalHistory + 1);
-    view.undo();
-    expect(view.project.activeStorey.walls.single.startPoint, wall.startPoint);
-  });
+      view.setPlanMode(ArchitectPlanMode.floor);
+      view.execute(move);
+      expect(
+        view.project.activeStorey.walls.single.startPoint,
+        move.wall.startPoint,
+      );
+      expect(controller.undoCount, originalHistory + 1);
+      view.undo();
+      expect(
+        view.project.activeStorey.walls.single.startPoint,
+        wall.startPoint,
+      );
+    },
+  );
 
   testWidgets('Layout ceiling text sizes match the working plan and sheet', (
     tester,
@@ -145,7 +163,9 @@ void main() {
           profileMm: const {'ordinary': 2.8},
           viewScales: const {'plan:s0': 500},
           drawings: const [drawing],
-          sheets: [ArchitectSheet(id: 's', placements: const [placement])],
+          sheets: [
+            ArchitectSheet(id: 's', placements: const [placement]),
+          ],
         ),
       ),
     );
@@ -169,24 +189,25 @@ void main() {
           .toList();
       expect(working, hasLength(2));
       for (final scale in [50, 100]) {
-        final paper = ArchitectSheetComposer.placementContent(
-          project,
-          placement.copyWith(scale: scale),
-          l,
-        ).operations
-            .whereType<ArchitectVectorText>()
-            .where((text) => text.role == 'ceiling')
-            .toList();
-        expect(paper.map((text) => text.text), working.map((text) => text.text));
+        final paper =
+            ArchitectSheetComposer.placementContent(
+                  project,
+                  placement.copyWith(scale: scale),
+                  l,
+                ).operations
+                .whereType<ArchitectVectorText>()
+                .where((text) => text.role == 'ceiling')
+                .toList();
+        expect(
+          paper.map((text) => text.text),
+          working.map((text) => text.text),
+        );
         for (var i = 0; i < paper.length; i++) {
           expect(
             paper[i].size * ArchitectDrawingScale.fontCapRatio,
             closeTo(mm * 50 / scale, 1e-8),
           );
-          expect(
-            working[i].size,
-            closeTo(paper[i].size * scale / 1000, 1e-8),
-          );
+          expect(working[i].size, closeTo(paper[i].size * scale / 1000, 1e-8));
         }
       }
     }
@@ -293,7 +314,8 @@ void main() {
         final l = await AppLocalizations.delegate.load(locale);
         final plan = find.byKey(const ValueKey('architect-view-plan'));
         Finder entry(String id) => find.byWidgetPredicate(
-          (widget) => widget is CheckedPopupMenuItem<String> && widget.value == id,
+          (widget) =>
+              widget is CheckedPopupMenuItem<String> && widget.value == id,
         );
         expect(
           find.byKey(const ValueKey('architect-plan-mode-switch')),
@@ -314,7 +336,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(entry('s0'));
         await tester.pumpAndSettle();
-        expect(find.text('±0.00 · ${l.architectCeilingPlanShort}'), findsNothing);
+        expect(
+          find.text('±0.00 · ${l.architectCeilingPlanShort}'),
+          findsNothing,
+        );
 
         await tester.tap(plan);
         await tester.pumpAndSettle();
@@ -471,37 +496,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Architect2dPainter renders ceilingServices and floor modes cleanly', (
-    tester,
-  ) async {
-    final project = _ceilingProject(hasCeilingPlan: true);
-    for (final mode in ArchitectPlanMode.values) {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('bg'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SizedBox(
-              width: 300,
-              height: 300,
-              child: CustomPaint(
-                painter: Architect2dPainter(
-                  project: project,
-                  activeTool: ArchitectTool.ceiling,
-                  planMode: mode,
-                  zoomScale: 30.0,
+  testWidgets(
+    'Architect2dPainter renders ceilingServices and floor modes cleanly',
+    (tester) async {
+      final project = _ceilingProject(hasCeilingPlan: true);
+      for (final mode in ArchitectPlanMode.values) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('bg'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: 300,
+                height: 300,
+                child: CustomPaint(
+                  painter: Architect2dPainter(
+                    project: project,
+                    activeTool: ArchitectTool.ceiling,
+                    planMode: mode,
+                    zoomScale: 30.0,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-    }
-    expect(find.byType(ArchitectWorkspaceViewBar), findsNothing);
-  });
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.byType(ArchitectWorkspaceViewBar), findsNothing);
+    },
+  );
 
   testWidgets('Ceiling plan locks walls and still snaps grid origins to them', (
     tester,
@@ -521,20 +547,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('architect-view-plan')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byWidgetPredicate(
-      (w) => w is CheckedPopupMenuItem<String> && w.value == 'ceiling:s0',
-    ));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is CheckedPopupMenuItem<String> && w.value == 'ceiling:s0',
+      ),
+    );
     await tester.pumpAndSettle();
 
     final viewport = find.byWidgetPredicate(
-      (w) => w is BimEditingViewport &&
+      (w) =>
+          w is BimEditingViewport &&
           w.inputKey == const ValueKey('architect-viewport-input'),
     );
     final box = tester.renderObject<RenderBox>(viewport);
-    final camera = tester.widget<BimEditingViewport>(viewport).controller
-        as BimViewportController;
+    final camera =
+        tester.widget<BimEditingViewport>(viewport).controller
+            as BimViewportController;
     Offset wallMidpoint() => box.localToGlobal(
-      camera.toScreen((_referenceWall.startPoint + _referenceWall.endPoint) / 2),
+      camera.toScreen(
+        (_referenceWall.startPoint + _referenceWall.endPoint) / 2,
+      ),
     );
     await tester.tapAt(wallMidpoint());
     await tester.pumpAndSettle();
@@ -545,14 +577,19 @@ void main() {
     await tools.chooseCategory(tester, ArchitectToolCategory.build);
     final wallTool = find.byKey(const ValueKey('architect-tool-wall'));
     expect(wallTool, findsNothing);
-    await tester.tapAt(box.localToGlobal(camera.toScreen(const Offset(2, 1.5))));
+    await tester.tapAt(
+      box.localToGlobal(camera.toScreen(const Offset(2, 1.5))),
+    );
     await tester.pumpAndSettle();
     final pickOrigin = find.byKey(const ValueKey('ceiling-pick-origin'));
     await tester.ensureVisible(pickOrigin);
     await tester.pumpAndSettle();
     await tester.tap(pickOrigin);
     await tester.pumpAndSettle();
-    expect(tester.widget<BimEditingViewport>(viewport).touchHoldToPlace, isTrue);
+    expect(
+      tester.widget<BimEditingViewport>(viewport).touchHoldToPlace,
+      isTrue,
+    );
 
     ArchitectSuspendedCeiling ceiling() =>
         controller.project.activeStorey.ceilings.single;
@@ -577,9 +614,13 @@ void main() {
     await gesture.moveTo(nearFinger);
     await tester.pump();
 
-    final marker = tester.widget<CustomPaint>(
-      find.byKey(const ValueKey('architect-offset-pointer')),
-    ).painter! as StructuralPointerPainter;
+    final marker =
+        tester
+                .widget<CustomPaint>(
+                  find.byKey(const ValueKey('architect-offset-pointer')),
+                )
+                .painter!
+            as StructuralPointerPainter;
     expect(marker.placementPos, tip);
     expect(marker.snappedPos, tip);
     expect(
@@ -593,7 +634,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(ceiling().gridOrigin, corner);
     expect(ceiling().gridCentered, isFalse);
-    expect(find.byKey(const ValueKey('architect-offset-pointer')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('architect-offset-pointer')),
+      findsNothing,
+    );
     controller.undo();
     expect(ceiling().gridOrigin, isNull);
     controller.redo();
@@ -633,9 +677,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('architect-view-plan')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byWidgetPredicate(
-      (w) => w is CheckedPopupMenuItem<String> && w.value == 's0',
-    ));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is CheckedPopupMenuItem<String> && w.value == 's0',
+      ),
+    );
     await tester.pumpAndSettle();
     await tools.chooseCategory(tester, ArchitectToolCategory.build);
     expect(wallTool, findsOneWidget);
@@ -868,39 +914,51 @@ void main() {
       );
       await projection.settleProjection(tester);
 
-      final viewportFinder = find.descendant(
-        of: find.byType(ArchitectWorkspaceScreen),
-        matching: find.byWidgetPredicate(
-          (w) =>
-              w is BimEditingViewport &&
-              w.inputKey == const ValueKey('architect-viewport-input'),
-        ),
+      final editorFinder = find.byType(ArchitectProjectionEditor);
+      final editor = tester.widget<ArchitectProjectionEditor>(editorFinder);
+      final ceilingPath = editor.paths['c1']!;
+      await tester.tapAt(
+        tester.getTopLeft(editorFinder) +
+            editor.toScreen(ceilingPath.getBounds().center),
       );
-      final viewportBox = tester.renderObject<RenderBox>(viewportFinder);
-      BimViewportController cameraOf() =>
-          tester.widget<BimEditingViewport>(viewportFinder).controller
-              as BimViewportController;
+      await projection.settleProjection(tester);
+      final picker = find.byType(ArchitectCandidatePicker);
+      if (picker.evaluate().isNotEmpty) {
+        final options = tester.widget<ArchitectCandidatePicker>(picker);
+        final ceiling = options.labels.indexWhere(
+          (candidate) => candidate.id == 'c1',
+        );
+        expect(ceiling, greaterThanOrEqualTo(0));
+        options.onIndex(ceiling);
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey('architect-candidate-list')),
+        );
+        await projection.settleProjection(tester);
+      }
 
-      // Tap the ceiling plate in section (upper slab bottom = 2.80, drop = 0.25 => z = 2.55, view x = 2.5).
-      final hitScreen = viewportBox.localToGlobal(
-        cameraOf().toScreen(const Offset(2.5, -2.56)),
-      );
-      await tester.tapAt(hitScreen);
-      await tester.pumpAndSettle();
-
+      final l = tester.element(find.byType(ArchitectProjectionEditor)).l10n;
       expect(
         find.byKey(const ValueKey('projection-distance-head')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(const ValueKey('projection-distance-sill')),
-        findsOneWidget,
+        findsNothing,
       );
+      final upper = projection.projectionMeasureBadge(
+        tester,
+        l.architectCeilingSectionToUpper,
+      );
+      final floor = projection.projectionMeasureBadge(
+        tester,
+        l.architectCeilingSectionToFloor,
+      );
+      expect(upper.overlaps(floor), isFalse);
 
-      // Tap lower dimension button ("До готов под") -> keypad opens -> enter 2.20 m -> save.
-      await tester.tap(
-        find.byKey(const ValueKey('projection-distance-sill')),
-      );
+      // Tap the dimension to the floor and enter a new clear height.
+      await tester.tapAt(floor.center);
+      await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
 
       final dialog = find.byType(Dialog).last;

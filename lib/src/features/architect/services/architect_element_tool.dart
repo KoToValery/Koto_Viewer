@@ -127,8 +127,6 @@ class ArchitectElementTool extends ChangeNotifier {
   double decorativeSpanLength = 2.00;
   double decorativeFrameWidth = 0.12;
   double decorativeNormalOffset = 0.0;
-  ArchitectDecorativeMaterial decorativeMaterial =
-      ArchitectDecorativeMaterial.eps;
   ArchitectDecorativeElement? activeDecorativePreset;
 
   // Slab drafting state
@@ -264,7 +262,6 @@ class ArchitectElementTool extends ChangeNotifier {
     double? spanLength,
     double? frameWidth,
     double? normalOffset,
-    ArchitectDecorativeMaterial? material,
     ArchitectDecorativeElement? preset,
     bool clearPreset = false,
   }) {
@@ -272,7 +269,6 @@ class ArchitectElementTool extends ChangeNotifier {
     if (spanLength != null) decorativeSpanLength = spanLength;
     if (frameWidth != null) decorativeFrameWidth = frameWidth;
     if (normalOffset != null) decorativeNormalOffset = normalOffset;
-    if (material != null) decorativeMaterial = material;
     if (clearPreset) {
       activeDecorativePreset = null;
     } else if (preset != null) {
@@ -280,7 +276,6 @@ class ArchitectElementTool extends ChangeNotifier {
       decorativeDepth = preset.depth;
       decorativeSpanLength = preset.spanLength;
       decorativeFrameWidth = preset.frameWidth ?? 0.0;
-      decorativeMaterial = preset.material;
     }
     notifyListeners();
   }

@@ -1,4 +1,3 @@
-// === SECTION: 3D DECORATIVE DETAIL STUDIO SCREEN ===
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
@@ -17,13 +16,32 @@ import '../services/architect_polygon_geometry.dart';
 import '../services/architect_polygon_editor.dart';
 import '../services/architect_polygon_displacement.dart';
 import '../services/architect_chamfer_fillet.dart';
+import '../services/architect_profile_reference.dart';
+import '../services/architect_profile_snap.dart';
 import '../widgets/architect_chamfer_fillet_dialog.dart';
 import '../widgets/architect_decorative_bar.dart';
 import '../widgets/architect_dialog.dart';
 import '../widgets/architect_numeric_keypad.dart';
+import '../widgets/architect_profile_segment_input.dart';
 import '../widgets/architect_transform_point_input.dart';
 import '../widgets/architect_wall_drafting_panel.dart';
 
+// ============================================================================
+// MASTER DECORATIVE EDITOR SCREEN LLM SEARCH INDEX & TABLE OF CONTENTS
+// ============================================================================
+// COMPANION MAP: See 'decorative_editor_screen.index.md' for reference patterns and symbols.
+// QUICK NAV: Use rg -n on a [TAG:...] anchor or concrete class/method name from the companion map.
+//
+// [SEC-01-WIDGET]  [TAG:DECORATIVE_STUDIO_WIDGET] Route inputs and modes
+// [SEC-02-STATE]   [TAG:DECORATIVE_STUDIO_STATE] Contour, reference and orbit state
+// [SEC-03-COMMITS] [TAG:DECORATIVE_STUDIO_COMMANDS] Exact dimensions, library and project edits
+// [SEC-04-BUILD]   [TAG:DECORATIVE_STUDIO_CONTROLS] Menus, dimensions and tabs
+// [SEC-05-CONTOURS] [TAG:DECORATIVE_STUDIO_CONTOURS] Contour drafting, snapping, gestures and preview
+// [SEC-06-PREVIEW] [TAG:DECORATIVE_STUDIO_PREVIEW] Orbit control and solid preview painter
+// ============================================================================
+
+// === SECTION: [SEC-01-WIDGET] EDITOR ROUTE ===
+// --- SUBSECTION: [TAG:DECORATIVE_STUDIO_WIDGET] Route inputs and modes ---
 enum _OpeningShape { outline, polygon, rectangle, clear }
 
 enum _ContourAction { move, pull, extend, removePoint, deleteOpening }
@@ -35,6 +53,10 @@ class DecorativeEditorScreen extends StatefulWidget {
   final bool startsInSection;
   final bool editingPlacedElement;
   final double handleLength;
+  final bool Function()? onDeletePlacedElement;
+  final ValueChanged<String>? onDeleteTemplate;
+  final ArchitectProject? project;
+  final ArchitectStorey? storey;
 
   const DecorativeEditorScreen({
     super.key,
@@ -44,6 +66,10 @@ class DecorativeEditorScreen extends StatefulWidget {
     this.startsInSection = false,
     this.editingPlacedElement = false,
     this.handleLength = ArchitectOffsetGrip.defaultLength,
+    this.onDeletePlacedElement,
+    this.onDeleteTemplate,
+    this.project,
+    this.storey,
   });
 
   @override
@@ -52,12 +78,14 @@ class DecorativeEditorScreen extends StatefulWidget {
 
 class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     with SingleTickerProviderStateMixin {
+  // === SECTION: [SEC-02-STATE] EDITOR STATE ===
+  // --- SUBSECTION: [TAG:DECORATIVE_STUDIO_STATE] Contour, reference and orbit state ---
   late TabController _tabController;
   late ArchitectDecorativeElement _element;
   late TextEditingController _nameController;
   ({bool front, _OpeningShape shape})? _opening;
   final _openingPoints = <Offset>[];
-  Offset? _openingAim;
+  ArchitectSnapResult? _openingAim;
   bool _openingInvalid = false;
   final _contourEditor = ArchitectPolygonEditor();
   ArchitectPolygonEdgeMode _contourEdgeMode = ArchitectPolygonEdgeMode.pull;
@@ -66,6 +94,10 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
   bool? _dragFront;
   Offset Function(Offset)? _dragToLocal;
   final _contourView = <bool, ({Size fit, double zoom, Offset pan})>{};
+  final _references = <bool, ArchitectProfileReference?>{};
+  final _loadingReferences = <bool>{};
+  final _referencePaths =
+      <bool, ({ArchitectDecorativeElement element, List<Path> paths})>{};
   Offset? _contourDown;
   double _contourGestureScale = 1;
   bool _navigatingContour = false;
@@ -91,6 +123,30 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
           sidePolygon: [],
         );
     _nameController = TextEditingController(text: _element.name);
+    _tabController.addListener(_loadReferences);
+    _loadReferences();
+  }
+
+  Future<void> _loadReferences() async {
+    final tab = _tabController.index;
+    final project = widget.project;
+    final storey = widget.storey;
+    if (tab == 2 || project == null || storey == null) return;
+    final front = tab == 0;
+    if (_references.containsKey(front) || !_loadingReferences.add(front)) {
+      return;
+    }
+    final reference = await ArchitectProfileReference.build(
+      project: project,
+      storey: storey,
+      element: _element,
+      front: front,
+    );
+    if (!mounted) return;
+    setState(() {
+      _loadingReferences.remove(front);
+      _references[front] = reference;
+    });
   }
 
   @override
@@ -100,6 +156,8 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     super.dispose();
   }
 
+  // === SECTION: [SEC-03-COMMITS] GEOMETRY AND MODEL COMMANDS ===
+  // --- SUBSECTION: [TAG:DECORATIVE_STUDIO_COMMANDS] Exact dimensions, library and project edits ---
   Future<void> _promptDimension({
     required String title,
     required double currentMetres,
@@ -245,6 +303,67 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     );
   }
 
+  Future<void> _deleteModel() async {
+    if (_saving) return;
+    final library = ArchitectDecorativeLibraryService.instance;
+    final template = widget.editingPlacedElement
+        ? null
+        : _libraryTemplate(library);
+    final l = context.l10n;
+    final name = _nameController.text.trim();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => architectAlertDialog(
+        title: Text(l.architectDecorativeDeleteModel),
+        content: Text(
+          l.architectDecorativeDeleteModelConfirm(
+            template?.localizedPresetName(l) ??
+                (name.isEmpty ? _element.localizedPresetName(l) : name),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.delete),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    if (widget.editingPlacedElement) {
+      if (widget.onDeletePlacedElement?.call() == true) {
+        Navigator.pop(context);
+      }
+      return;
+    }
+
+    _saving = true;
+    try {
+      if (template != null && await library.deleteTemplate(template.id)) {
+        widget.onDeleteTemplate?.call(template.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _element = const ArchitectDecorativeElement(
+          id: '',
+          frontPolygon: [],
+          sidePolygon: [],
+        );
+        _nameController.clear();
+        _savedTemplateId = null;
+        _selectedHandle = null;
+        _contourView.clear();
+        _cancelOpening();
+      });
+    } finally {
+      _saving = false;
+    }
+  }
+
   void _cancelOpening() {
     _opening = null;
     _openingPoints.clear();
@@ -279,6 +398,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       validate: (value) {
         final points = drag.atDistance(
           unit.fromUnit(value) * drag.distance.sign,
+          pruneEdgeVertices: true,
         );
         return points != null && fits(points)
             ? null
@@ -292,7 +412,10 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     setState(() {
       _edgePreview = null;
       if (value == null) return;
-      final next = drag.atDistance(unit.fromUnit(value) * drag.distance.sign);
+      final next = drag.atDistance(
+        unit.fromUnit(value) * drag.distance.sign,
+        pruneEdgeVertices: true,
+      );
       if (next == null || !fits(next)) return;
       apply(next);
       if (next.length != drag.polygon.length) {
@@ -365,6 +488,8 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     });
   }
 
+  // === SECTION: [SEC-04-BUILD] STUDIO CONTROLS ===
+  // --- SUBSECTION: [TAG:DECORATIVE_STUDIO_CONTROLS] Menus, dimensions and tabs ---
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -397,6 +522,25 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
               icon: const AppIcon(AppIconId.confirm, size: 18),
               label: Text(l.save),
             ),
+          ),
+          PopupMenuButton<bool>(
+            key: const ValueKey('decorative-studio-menu'),
+            enabled:
+                _opening == null &&
+                (widget.editingPlacedElement
+                    ? widget.onDeletePlacedElement != null
+                    : _element.frontPolygon.isNotEmpty ||
+                          _element.sidePolygon.isNotEmpty),
+            onSelected: (_) => _deleteModel(),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: true,
+                child: AppMenuLabel(
+                  icon: AppIconId.delete,
+                  child: Text(l.architectDecorativeDeleteModel),
+                ),
+              ),
+            ],
           ),
         ],
         bottom: TabBar(
@@ -450,6 +594,9 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                               onSelected: (_) {
                                 setState(() {
                                   _savedTemplateId = preset.id;
+                                  if (!widget.editingPlacedElement) {
+                                    _nameController.text = preset.name;
+                                  }
                                   _element = _element.copyWith(
                                     presetId: preset.presetId,
                                     frontRotation: preset.frontRotation,
@@ -551,22 +698,6 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                         ),
                       ),
                       const SizedBox(width: 6),
-                      PopupMenuButton<ArchitectDecorativeMaterial>(
-                        onSelected: (m) => setState(
-                          () => _element = _element.copyWith(material: m),
-                        ),
-                        itemBuilder: (_) => [
-                          for (final m in ArchitectDecorativeMaterial.values)
-                            PopupMenuItem(
-                              value: m,
-                              child: Text(m.localizedLabel(l)),
-                            ),
-                        ],
-                        child: Chip(
-                          label: Text(_element.material.localizedLabel(l)),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
                       FilterChip(
                         selected: _element.showOnPlan,
                         label: Text(l.architectDecorativeShowOnPlan),
@@ -598,6 +729,8 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     );
   }
 
+  // === SECTION: [SEC-05-CONTOURS] PLANAR PROFILE EDITING ===
+  // --- SUBSECTION: [TAG:DECORATIVE_STUDIO_CONTOURS] Contour drafting, snapping, gestures and preview ---
   Widget _build2dViewEditor({required bool isFront}) {
     final l = context.l10n;
     final maxX = isFront ? _element.spanLength : _element.depth;
@@ -605,6 +738,16 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     final outer = isFront ? _element.frontPolygon : _element.sidePolygon;
     final holes = isFront ? _element.frontHoles : _element.sideHoles;
     final rings = [outer, ...holes];
+    final reference = _references[isFront];
+    final cachedPaths = _referencePaths[isFront];
+    final referencePaths = reference == null
+        ? const <Path>[]
+        : identical(cachedPaths?.element, _element)
+        ? cachedPaths!.paths
+        : (_referencePaths[isFront] = (
+            element: _element,
+            paths: reference.localPaths(_element, front: isFront),
+          )).paths;
     final opening = _opening?.front == isFront ? _opening!.shape : null;
     final drawingOutline = opening == _OpeningShape.outline;
     final selection = _selectedHandle?.front == isFront
@@ -704,7 +847,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
       if (_openingPoints.contains(point)) return;
       setState(() {
         _openingPoints.add(point);
-        _openingAim = point;
+        _openingAim = ArchitectSnapResult(point: point);
         _openingInvalid = false;
       });
     }
@@ -750,51 +893,35 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
             origin + Offset(p.dx * scale, -p.dy * scale);
         Offset toLocal(Offset p) =>
             Offset((p.dx - origin.dx) / scale, (origin.dy - p.dy) / scale);
-        Offset onGrid(Offset point) => Offset(
-          (point.dx / .005).round() * .005,
-          (point.dy / .005).round() * .005,
-        );
-
-        ArchitectSnapResult snapDirection(
-          Offset raw,
-          Iterable<Offset> anchors,
-        ) {
-          ArchitectSnapResult? best;
-          var tolerance = 8.0 / scale;
-          for (final anchor in anchors) {
-            final delta = raw - anchor;
-            final snap = ArchitectSnapHelper.snapDirection(
-              anchor: anchor,
-              delta: delta,
+        ArchitectSnapResult snapOpening(Offset raw, bool _) =>
+            ArchitectProfileSnap.resolve(
+              raw: raw,
               scale: scale,
+              closeAt:
+                  opening != _OpeningShape.rectangle &&
+                      _openingPoints.length >= 3
+                  ? _openingPoints.first
+                  : null,
+              anchors: [
+                _openingPoints.lastOrNull,
+                _openingPoints.firstOrNull,
+              ].nonNulls,
+              rings: drawingOutline ? rings : const [],
+              paths: drawingOutline ? referencePaths : const [],
+              snapToGrid: true,
             );
-            final gap = (snap.point - delta).distance;
-            if (snap.isSnapped && gap < tolerance) {
-              final snapped = anchor + snap.point;
-              tolerance = gap;
-              best = ArchitectSnapResult(
-                point: snapped,
-                isSnapped: true,
-                snapLabel: snap.snapLabel,
-                magneticGuides: snap.magneticGuides,
-              );
-            }
-          }
-          return best ??
-              ArchitectSnapResult(point: onGrid(raw), isSnapped: true);
-        }
 
-        ArchitectSnapResult snapOpening(Offset raw, bool touch) {
-          final first = _openingPoints.firstOrNull;
-          if (opening != _OpeningShape.rectangle &&
-              _openingPoints.length >= 3 &&
-              (raw - first!).distance * scale <= 12) {
-            return ArchitectSnapResult(point: first, isSnapped: true);
-          }
-          return snapDirection(
-            raw,
-            {first, _openingPoints.lastOrNull}.nonNulls,
+        Future<void> exactDraftSegment() async {
+          final last = _openingPoints.last;
+          final point = await showArchitectProfileSegmentInput(
+            context,
+            title: l.architectDecorativeLength,
+            anchor: last,
+            aim: _openingAim?.point ?? last,
+            unit: widget.unit,
+            decimals: widget.decimals,
           );
+          if (mounted && point != null) pickOpening(point);
         }
 
         final handleLength = math.min(widget.handleLength, pad - 8);
@@ -908,7 +1035,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
         }
 
         List<Offset> draft = const [];
-        final aim = _openingAim;
+        final aim = _openingAim?.point;
         if (opening != null) {
           draft =
               opening == _OpeningShape.rectangle &&
@@ -1029,8 +1156,16 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                         setState(
                           () => _contourEditor.update(
                             toDragPoint(details.localFocalPoint),
-                            (point) => snapDirection(point, anchors),
-                            6 / scale,
+                            (point) => ArchitectProfileSnap.resolve(
+                              raw: point,
+                              scale: scale,
+                              anchors: anchors,
+                              paths: hit == 0 ? referencePaths : const [],
+                              snapToGrid: !_contourEditor.edge,
+                            ),
+                            8 / scale,
+                            mergeNonAdjacent: true,
+                            pruneEdgeVertices: true,
                           ),
                         );
                       },
@@ -1061,6 +1196,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                         ? const []
                         : (previewRing == ring ? preview ?? contour : contour),
                     draft: draft,
+                    referencePaths: referencePaths,
                     guides: editing
                         ? _contourEditor.activeSnap?.magneticGuides ?? const []
                         : const [],
@@ -1075,9 +1211,11 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                   toModel: toLocal,
                   toScreen: toScreen,
                   snap: snapOpening,
-                  onAim: (result) => setState(() => _openingAim = result.point),
+                  onAim: (result) => setState(() => _openingAim = result),
                   onPick: (result) => pickOpening(result.point),
                   onNavigate: navigate,
+                  offsetGripLength: widget.handleLength,
+                  draftAim: _openingAim,
                   localizeSnap: (_) => null,
                 ),
               ),
@@ -1326,9 +1464,7 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                         : [
                             Tooltip(
                               message: drawingOutline
-                                  ? (isFront
-                                        ? l.architectDecorativeHintFacade
-                                        : l.architectDecorativeHintSection)
+                                  ? l.architectDecorativeHintProfile
                                   : opening == _OpeningShape.polygon
                                   ? l.architectCutOpeningHint
                                   : l.architectMaskRectangleHint,
@@ -1348,6 +1484,23 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                                     }),
                               icon: const AppIcon(AppIconId.undo),
                             ),
+                            if (_openingPoints.isNotEmpty &&
+                                opening != _OpeningShape.rectangle)
+                              IconButton(
+                                key: const ValueKey('studio-draft-exact'),
+                                tooltip: l.architectFenestrationExactDimension,
+                                onPressed: exactDraftSegment,
+                                icon: const Icon(Icons.calculate_outlined),
+                              ),
+                            if (aim != null && aim != _openingPoints.lastOrNull)
+                              IconButton(
+                                key: const ValueKey('studio-draft-point'),
+                                tooltip: l.architectDecorativePlacePoint,
+                                onPressed: () => pickOpening(aim),
+                                icon: const Icon(
+                                  Icons.add_location_alt_outlined,
+                                ),
+                              ),
                             if (opening != _OpeningShape.rectangle)
                               IconButton(
                                 key: const ValueKey('studio-opening-finish'),
@@ -1373,6 +1526,8 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
     );
   }
 
+  // === SECTION: [SEC-06-PREVIEW] SOLID PREVIEW ===
+  // --- SUBSECTION: [TAG:DECORATIVE_STUDIO_PREVIEW] Orbit control and solid preview painter ---
   Widget _build3dPreview(BuildContext context) {
     final mesh = ArchitectDecorativeGeometry.buildLocalMesh(_element);
     return GestureDetector(

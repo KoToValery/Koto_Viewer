@@ -1895,6 +1895,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           activeTool: _activeTool,
           paths: paths,
           roofProfiles: _sectionGeometry?.roofProfiles ?? const {},
+          sectionLayers:
+              _sectionGeometry?.drawingRegions.map((region) => region.path) ??
+              const [],
           elevation: _commands.view == ArchitectWorkspaceView.elevation,
           origin: facade?.centre ?? cut?.drawingOrigin ?? Offset.zero,
           right: facade?.right ?? cut?.drawingRight ?? const Offset(1, 0),
@@ -26047,6 +26050,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     String? storeyId,
   ]) async {
     final document = _modelCommands.project;
+    final storey = document.storeys.where((s) => s.id == storeyId).firstOrNull;
     final result = await Navigator.push<ArchitectDecorativeElement>(
       context,
       MaterialPageRoute(
@@ -26059,6 +26063,28 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               _commands.view == ArchitectWorkspaceView.section,
           editingPlacedElement: storeyId != null,
           handleLength: _handleOffsetLength,
+          project: document,
+          storey: storey,
+          onDeletePlacedElement: storey == null || initialElement == null
+              ? null
+              : () {
+                  if (!mounted || !identical(document, _modelCommands.project)) {
+                    return false;
+                  }
+                  _modelCommands.execute(
+                    DeleteArchitectDecorativeElement(
+                      storeyId: storey.id,
+                      elementId: initialElement.id,
+                    ),
+                  );
+                  _saveBiMProjectIfAttached();
+                  return true;
+                },
+          onDeleteTemplate: (id) {
+            if (mounted && _elementTool.activeDecorativePreset?.id == id) {
+              setState(() => _elementTool.setDecorativeParams(clearPreset: true));
+            }
+          },
         ),
       ),
     );
@@ -39464,10 +39490,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       decorativeNormalOffset: _elementTool.decorativeNormalOffset,
       onDecorativeNormalOffsetChanged: (no) => setState(
         () => _elementTool.setDecorativeParams(normalOffset: no),
-      ),
-      decorativeMaterial: _elementTool.decorativeMaterial,
-      onDecorativeMaterialChanged: (m) => setState(
-        () => _elementTool.setDecorativeParams(material: m),
       ),
       activeDecorativePreset: _elementTool.activeDecorativePreset,
       onDecorativePresetChanged: (p) => setState(

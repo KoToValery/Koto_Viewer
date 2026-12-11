@@ -23,13 +23,17 @@ uses the local front plane when it calls the same command without a view axis.
 The profile move grip uses the same pointer-down and drag commit path as roof
 translation. `ArchitectProjectionSnap.decorative` matches profile contours to
 visible walls, wall layers in section, and opening edges. Stretch grips are
-available in elevations. Profile dimensions are edited in the studio.
+available in elevations. The studio edits profile dimensions and can delete
+the selected model through the same project history as the projection menu.
 
 The candidate picker previews a dashed projection outline until the user
 confirms the displayed element. Confirmed selections use
 `ArchitectSelectionActionBar`. `ArchitectOpeningDimensions` provides the same
 width, height and sill controls as the plan, while projection commands update
 the opening on its owning storey.
+Clearance editing uses the dimension labels on the drawing. The selection
+painter keeps those labels clear of the quick controls and gives them tap
+targets in the semantics tree.
 
 ---
 
@@ -89,7 +93,7 @@ the opening on its owning storey.
 | `properties` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_PROPERTIES]` | Future<void> properties() async |
 | `align` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | void align(String side) |
 | `_hitDecorativeStretchHandle` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | bool? _hitDecorativeStretchHandle(Offset localPosition) |
-| `_deleteDecorative` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | void _deleteDecorative(ArchitectProjectedElement ref) |
+| `_deleteDecorative` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | bool _deleteDecorative(ArchitectProjectedElement ref) |
 | `_duplicateDecorative` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | Future<void> _duplicateDecorative(ArchitectProjectedElement ref) async |
 | `_hitDecorativeMoveHandle` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | bool _hitDecorativeMoveHandle(Offset localPosition) |
 | `startPitch` | `_ProjectionEditorState` | `[TAG:ARCH_EDITOR_CONTEXT_MENU]` | void startPitch() |

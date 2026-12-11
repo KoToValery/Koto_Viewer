@@ -7,6 +7,8 @@ In floor plans the elevation field reads the current finished-floor height from
 `ArchitectPlanLevel.elevationAt` and is read-only.
 Facade level properties can override the automatic absolute-height line. The
 marker stores the preference and the painter reads the live project datum.
+The level and name fields precede the formatting controls. Project defaults
+expand within the scrolling form with space for both dropdown labels.
 
 > **Path**: `lib/src/features/architect/widgets/architect_element_properties_dialog.dart`  
 > **Primary class**: `_ArchitectElementPropertiesDialogState` (+1 more)  
@@ -42,6 +44,9 @@ shell. The surface choices use the same draft and save path as wall properties.
 The paper text controls use `_textFields` to show the current view's paper
 height. `_candidate` converts edits to 1:50 paper millimetres before saving
 per-element heights through `ArchitectDocument.commonOverrideMm`.
+
+`_scroll` sets the spacing between fields on the shared element property pages.
+`ArchitectPropertiesShell` supplies the header, footer and expansion styling.
 
 `[TAG:ARCH_PROPS_ZONE_ROOMS]` opens `showArchitectRoomNumberDialog` for direct
 room number entry. The result joins the staged properties and is applied by
