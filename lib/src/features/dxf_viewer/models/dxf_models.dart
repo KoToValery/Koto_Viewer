@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../rendering/dxf_math.dart';
 import '../rendering/dxf_quadtree.dart';
@@ -218,23 +219,66 @@ class DxfCompiledSubpath {
   final int? colorIndex;
   final int? trueColor;
   final double? lineWeight;
-  final Path path;
+  Path? _path;
+  Float64List? _commands;
   /// Counts line vertices and estimates the control points of oval contours.
   final int pointCount;
 
-  const DxfCompiledSubpath({
+  DxfCompiledSubpath._({
     required this.layer,
     this.colorIndex,
     this.trueColor,
     this.lineWeight,
-    required this.path,
+    required Float64List commands,
     this.pointCount = 0,
-  });
+  }) : _commands = commands;
+
+  Path get path {
+    final cached = _path;
+    if (cached != null) return cached;
+    final path = Path();
+    final commands = _commands!;
+    var i = 0;
+    while (i < commands.length) {
+      switch (commands[i++].toInt()) {
+        case _DxfSubpathGeometry.move:
+          path.moveTo(commands[i++], commands[i++]);
+        case _DxfSubpathGeometry.line:
+          path.lineTo(commands[i++], commands[i++]);
+        case _DxfSubpathGeometry.oval:
+          path.addOval(Rect.fromCircle(
+            center: Offset(commands[i++], commands[i++]),
+            radius: commands[i++],
+          ));
+        case _DxfSubpathGeometry.closeContour:
+          path.close();
+      }
+    }
+    _commands = null;
+    return _path = path;
+  }
 }
 
 class _DxfSubpathGeometry {
-  final path = Path();
+  static const move = 0, line = 1, oval = 2, closeContour = 3;
+  final commands = <double>[];
   int pointCount = 0;
+
+  void moveTo(double x, double y) {
+    commands
+      ..add(move.toDouble())
+      ..add(x)
+      ..add(y);
+  }
+  void lineTo(double x, double y) {
+    commands
+      ..add(line.toDouble())
+      ..add(x)
+      ..add(y);
+  }
+  void addOval(double x, double y, double radius) =>
+      commands.addAll([oval.toDouble(), x, y, radius]);
+  void close() => commands.add(closeContour.toDouble());
 }
 
 /// Compiled representation of a CAD Block definition for ultra-fast batch rendering.
@@ -248,9 +292,9 @@ class DxfCompiledBlock {
   final bool hasSingleLayer;
   final String? singleLayer;
   final bool isHomogeneousContinuousLines;
-  final Path? linePath;
+  late final Path? linePath = _makeLinePath();
 
-  DxfCompiledBlock({
+  DxfCompiledBlock._({
     required this.block,
     required this.subpaths,
     required this.lines,
@@ -260,8 +304,20 @@ class DxfCompiledBlock {
     required this.hasSingleLayer,
     this.singleLayer,
     required this.isHomogeneousContinuousLines,
-    this.linePath,
-  });
+    required bool allContinuous,
+  }) : _allContinuous = allContinuous;
+
+  Path? _makeLinePath() {
+    if (lines.isEmpty || !hasSingleLayer || !_allContinuous) return null;
+    final path = Path();
+    for (final line in lines) {
+      path.moveTo(line.lx1, line.ly1);
+      path.lineTo(line.lx2, line.ly2);
+    }
+    return path;
+  }
+
+  final bool _allContinuous;
 
   factory DxfCompiledBlock.fromBlock(DxfBlock block, {bool preserveDrawOrder = false}) {
     final lines = <DxfCompiledLine>[];
@@ -284,10 +340,10 @@ class DxfCompiledBlock {
       return lt.isEmpty || lt == 'CONTINUOUS' || lt == 'BYLAYER' || lt == 'BYBLOCK';
     }
 
-    void addToSubpath(String layer, int? colorIndex, int? trueColor, double? lineWeight, int Function(Path p) addGeom) {
+    void addToSubpath(String layer, int? colorIndex, int? trueColor, double? lineWeight, int Function(_DxfSubpathGeometry) addGeom) {
       final style = (layer: layer, colorIndex: colorIndex, trueColor: trueColor, lineWeight: lineWeight);
       final geometry = subpathsByStyle.putIfAbsent(style, _DxfSubpathGeometry.new);
-      geometry.pointCount += addGeom(geometry.path);
+      geometry.pointCount += addGeom(geometry);
     }
 
     for (final e in block.entities) {
@@ -367,7 +423,7 @@ class DxfCompiledBlock {
         final cy = e.center.dy - baseY;
         final r = e.radius;
         addToSubpath(e.layer, e.colorIndex, e.trueColor, e.lineWeight, (p) {
-          p.addOval(Rect.fromCircle(center: Offset(cx, cy), radius: r));
+          p.addOval(cx, cy, r);
           return 16; // Upper estimate for the oval's control points and verbs.
         });
       } else if (e is DxfLwPolyline && isContinuous(e.lineType) && e.vertices.isNotEmpty) {
@@ -404,31 +460,21 @@ class DxfCompiledBlock {
     final subpaths = <DxfCompiledSubpath>[];
     for (final entry in subpathsByStyle.entries) {
       final style = entry.key;
-      subpaths.add(DxfCompiledSubpath(
+      subpaths.add(DxfCompiledSubpath._(
         layer: style.layer,
         colorIndex: style.colorIndex,
         trueColor: style.trueColor,
         lineWeight: style.lineWeight,
-        path: entry.value.path,
+        commands: Float64List.fromList(entry.value.commands),
         pointCount: entry.value.pointCount,
       ));
     }
 
-    final isOnlyLines = other.isEmpty && subpaths.every((s) => true);
+    final isOnlyLines = other.isEmpty;
     final isOnlyGeometry = other.isEmpty;
     final isHomogeneousContinuousLines = isOnlyLines && hasSingleLayer && allContinuous;
 
-    Path? linePath;
-    if (lines.isNotEmpty && hasSingleLayer && allContinuous) {
-      linePath = Path();
-      for (int i = 0; i < lines.length; i++) {
-        final l = lines[i];
-        linePath.moveTo(l.lx1, l.ly1);
-        linePath.lineTo(l.lx2, l.ly2);
-      }
-    }
-
-    return DxfCompiledBlock(
+    return DxfCompiledBlock._(
       block: block,
       subpaths: subpaths,
       lines: lines,
@@ -438,7 +484,7 @@ class DxfCompiledBlock {
       hasSingleLayer: hasSingleLayer,
       singleLayer: commonLayer,
       isHomogeneousContinuousLines: isHomogeneousContinuousLines,
-      linePath: linePath,
+      allContinuous: allContinuous,
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/geometry/bim_line_geometry.dart';
@@ -216,12 +217,14 @@ class _ArchitectSiteOrientationOverlayState
                             ),
                           ),
                         ),
-                      IconButton(
-                        key: const ValueKey('architect-site-orientation-close'),
-                        tooltip: l.cancel,
-                        onPressed: widget.onCancel,
-                        icon: const Icon(Icons.close),
-                      ),
+                      if (selected == null)
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey(
+                            'architect-site-orientation-close',
+                          ),
+                          tooltip: l.cancel,
+                          onPressed: widget.onCancel,
+                        ),
                     ],
                   ),
                   Wrap(
@@ -269,15 +272,23 @@ class _ArchitectSiteOrientationOverlayState
                           onPressed: () => setState(_clear),
                           child: Text(l.architectSiteOrientRetry),
                         ),
-                        FilledButton(
-                          key: const ValueKey(
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey(
+                            'architect-site-orientation-close',
+                          ),
+                          tooltip: l.cancel,
+                          onPressed: widget.onCancel,
+                        ),
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey(
                             'architect-site-orientation-apply',
                           ),
                           onPressed: () => widget.onApply(
                             (selected.$1 + selected.$2) / 2,
                             delta,
                           ),
-                          child: Text(l.applyAction),
+                          tooltip: l.applyAction,
+                          confirm: true,
                         ),
                       ],
                     ],

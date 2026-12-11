@@ -378,8 +378,8 @@ void main() {
       await editing.hold(tester, const Offset(2, .2));
       await tester.tap(find.byKey(const ValueKey('wall-detach')));
       await tester.pumpAndSettle();
-      await editing.acceptGeometryCommand(tester);
       expect(model.project.activeStorey.walls.single.isDetached, isTrue);
+      expect(find.byKey(const ValueKey('architect-command-apply')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('architect-wall-actions')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('wall-mirror')));

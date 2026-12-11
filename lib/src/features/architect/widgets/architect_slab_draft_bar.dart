@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import 'architect_draft_action_button.dart';
 
 /// Compact manual contour actions; all geometry remains in the workspace.
 class ArchitectSlabDraftBar extends StatelessWidget {
@@ -24,15 +25,14 @@ class ArchitectSlabDraftBar extends StatelessWidget {
       String key,
       String tooltip,
       AppIconId icon,
-      VoidCallback? onPressed, {
-      Color? iconColor,
-    }) => IconButton(
+      VoidCallback? onPressed,
+    ) => IconButton(
       key: ValueKey(key),
       tooltip: tooltip,
       constraints: const BoxConstraints.tightFor(width: 44, height: 44),
       padding: EdgeInsets.zero,
       onPressed: onPressed,
-      icon: AppIcon(icon, size: 20, color: iconColor),
+      icon: AppIcon(icon, size: 20),
     );
     return Material(
       color: colors.surface,
@@ -52,14 +52,17 @@ class ArchitectSlabDraftBar extends StatelessWidget {
           ),
           if (pointCount > 0) ...[
             action('slab-draft-undo', l.undoAction, AppIconId.undo, onUndo),
-            action(
-              'slab-draft-finish',
-              l.applyAction,
-              AppIconId.confirm,
-              canFinish ? onFinish : null,
-              iconColor: canFinish ? const Color(0xFF16A34A) : null,
+            ArchitectDraftActionButton(
+              buttonKey: const ValueKey('slab-draft-cancel'),
+              tooltip: l.cancel,
+              onPressed: onCancel,
             ),
-            action('slab-draft-cancel', l.cancel, AppIconId.close, onCancel),
+            ArchitectDraftActionButton(
+              buttonKey: const ValueKey('slab-draft-finish'),
+              tooltip: l.applyAction,
+              onPressed: canFinish ? onFinish : null,
+              confirm: true,
+            ),
           ] else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),

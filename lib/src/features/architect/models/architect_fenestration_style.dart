@@ -578,6 +578,8 @@ class ArchitectFenestrationStyle {
   final int casingColorValue; // 0xFFECEFF1
   final bool
   includeBottomCasing; // true = trim under window; false = external sill ledge
+  final bool includeLeftCasing, includeRightCasing;
+  final double casingDepthBelowSill;
 
   // Subdivision tree
   final FenestrationSubdivision rootSubdivision;
@@ -602,6 +604,9 @@ class ArchitectFenestrationStyle {
     this.casingPlacement = CasingPlacement.exterior,
     this.casingColorValue = 0xFFECEFF1,
     this.includeBottomCasing = false,
+    this.includeLeftCasing = true,
+    this.includeRightCasing = true,
+    this.casingDepthBelowSill = 0,
     required this.rootSubdivision,
     this.transom,
   });
@@ -613,6 +618,73 @@ class ArchitectFenestrationStyle {
 
   Color get glassColor => Color(glassColorValue);
   Color get casingColor => Color(casingColorValue);
+  Rect get casingExtents {
+    final trim = hasCasing ? casingWidth : 0.0;
+    final below = hasCasing
+        ? math.max(
+            includeBottomCasing ? trim : 0.0,
+            casingSideExtension,
+          )
+        : 0.0;
+    return Rect.fromLTRB(
+      includeLeftCasing ? -trim : 0,
+      -below,
+      defaultWidth + (includeRightCasing ? trim : 0),
+      defaultHeight + trim,
+    );
+  }
+
+  double get casingSideExtension =>
+      kind == FenestrationKind.window && (includeLeftCasing || includeRightCasing)
+      ? casingDepthBelowSill
+      : 0;
+
+  /// Metric rectangles in the opening's face, with elevation increasing in Y.
+  Iterable<Rect> casingPanels(double width, double height) sync* {
+    if (!hasCasing || casingWidth <= 0) return;
+    final trim = casingWidth;
+    final left = includeLeftCasing ? -trim : 0.0;
+    final right = width + (includeRightCasing ? trim : 0);
+    final below = math.max(includeBottomCasing ? trim : 0.0, casingSideExtension);
+    yield Rect.fromLTRB(left, height, right, height + trim);
+    if (includeLeftCasing) yield Rect.fromLTRB(left, -below, 0, height);
+    if (includeRightCasing) yield Rect.fromLTRB(width, -below, right, height);
+    if (includeBottomCasing) yield Rect.fromLTRB(0, -trim, width, 0);
+  }
+
+  Map<String, Object> get casingDimensions => {
+    'casingWidth': casingWidth,
+    'casingProjection': casingProjection,
+    'includeBottomCasing': includeBottomCasing,
+    'includeLeftCasing': includeLeftCasing,
+    'includeRightCasing': includeRightCasing,
+    'casingDepthBelowSill': casingDepthBelowSill,
+  };
+
+  ArchitectFenestrationStyle withCasingDimensions(Map<String, dynamic> data) {
+    double length(String key, double min, double max) {
+      final value = data[key];
+      if (value is! num || !value.isFinite || value < min || value > max) {
+        throw ArgumentError.value(value, key);
+      }
+      return value.toDouble();
+    }
+
+    bool side(String key) {
+      final value = data[key];
+      if (value is! bool) throw ArgumentError.value(value, key);
+      return value;
+    }
+
+    return copyWith(
+      casingWidth: length('casingWidth', .005, 1),
+      casingProjection: length('casingProjection', .001, .5),
+      includeBottomCasing: side('includeBottomCasing'),
+      includeLeftCasing: side('includeLeftCasing'),
+      includeRightCasing: side('includeRightCasing'),
+      casingDepthBelowSill: length('casingDepthBelowSill', 0, 3),
+    );
+  }
   static final _presetIds = standardCatalog().map((s) => s.id).toSet();
   bool get isPreset => _presetIds.contains(id);
   double get doorBodyHeight => defaultHeight - (transom?.height ?? 0);
@@ -737,6 +809,9 @@ class ArchitectFenestrationStyle {
     CasingPlacement? casingPlacement,
     int? casingColorValue,
     bool? includeBottomCasing,
+    bool? includeLeftCasing,
+    bool? includeRightCasing,
+    double? casingDepthBelowSill,
     FenestrationSubdivision? rootSubdivision,
     FenestrationTransom? transom,
     bool clearTransom = false,
@@ -759,6 +834,9 @@ class ArchitectFenestrationStyle {
     casingPlacement: casingPlacement ?? this.casingPlacement,
     casingColorValue: casingColorValue ?? this.casingColorValue,
     includeBottomCasing: includeBottomCasing ?? this.includeBottomCasing,
+    includeLeftCasing: includeLeftCasing ?? this.includeLeftCasing,
+    includeRightCasing: includeRightCasing ?? this.includeRightCasing,
+    casingDepthBelowSill: casingDepthBelowSill ?? this.casingDepthBelowSill,
     rootSubdivision: rootSubdivision ?? this.rootSubdivision,
     transom: clearTransom ? null : transom ?? this.transom,
   );
@@ -885,22 +963,20 @@ class ArchitectFenestrationStyle {
     bool dimensions = true,
   }) {
     final inset = dimensions && size.shortestSide >= 180 ? 52.0 : 10.0;
-    final trim = hasCasing ? casingWidth : 0.0;
-    final bottomTrim = includeBottomCasing ? trim : 0.0;
+    final extents = casingExtents;
     final scale = math.max(
       .001,
       math.min(
-            math.max(1, size.width - 2 * inset) / (defaultWidth + 2 * trim),
-            math.max(1, size.height - 2 * inset) /
-                (defaultHeight + trim + bottomTrim),
+            math.max(1, size.width - 2 * inset) / extents.width,
+            math.max(1, size.height - 2 * inset) / extents.height,
           ) *
           .96,
     );
     return (
       scale: scale,
       origin: Offset(
-        (size.width - defaultWidth * scale) / 2,
-        size.height / 2 + (defaultHeight + trim - bottomTrim) * scale / 2,
+        size.width / 2 - extents.center.dx * scale,
+        size.height / 2 + extents.center.dy * scale,
       ),
     );
   }
@@ -1218,7 +1294,8 @@ class ArchitectFenestrationStyle {
           ..lineTo(lc3.dx, lc3.dy)
           ..lineTo(lc4.dx, lc4.dy)
           ..close();
-        canvas.drawPath(leftCasingPath, casingPaint);
+        final leftOnBaseline = side < 0 ? includeLeftCasing : includeRightCasing;
+        if (leftOnBaseline) canvas.drawPath(leftCasingPath, casingPaint);
 
         // Right Casing Ear: from pRight to (pRight + u * casingWidth)
         final rc1 = (pRightBase + casingBaseNormal);
@@ -1232,7 +1309,8 @@ class ArchitectFenestrationStyle {
           ..lineTo(rc3.dx, rc3.dy)
           ..lineTo(rc4.dx, rc4.dy)
           ..close();
-        canvas.drawPath(rightCasingPath, casingPaint);
+        final rightOnBaseline = side < 0 ? includeRightCasing : includeLeftCasing;
+        if (rightOnBaseline) canvas.drawPath(rightCasingPath, casingPaint);
       }
     }
 
@@ -1358,42 +1436,16 @@ class ArchitectFenestrationStyle {
 
     // 1. Exterior Casing (if enabled)
     if (hasCasing) {
-      final cLeft = -casingWidth;
-      final cRight = defaultWidth + casingWidth;
-      final cTop = defaultHeight + casingWidth;
-      final cBottom = includeBottomCasing ? -casingWidth : 0.0;
-
-      final p1 = toCanvas(cLeft, cTop);
-      final p2 = toCanvas(cRight, cTop);
-      final p3 = toCanvas(cRight, cBottom);
-      final p4 = toCanvas(cLeft, cBottom);
-
-      final casingOuter = Path()
-        ..moveTo(p1.dx, p1.dy)
-        ..lineTo(p2.dx, p2.dy)
-        ..lineTo(p3.dx, p3.dy)
-        ..lineTo(p4.dx, p4.dy)
-        ..close();
-
-      final openingP1 = toCanvas(0, defaultHeight);
-      final openingP2 = toCanvas(defaultWidth, defaultHeight);
-      final openingP3 = toCanvas(defaultWidth, 0);
-      final openingP4 = toCanvas(0, 0);
-
-      final casingInner = Path()
-        ..moveTo(openingP1.dx, openingP1.dy)
-        ..lineTo(openingP2.dx, openingP2.dy)
-        ..lineTo(openingP3.dx, openingP3.dy)
-        ..lineTo(openingP4.dx, openingP4.dy)
-        ..close();
-
-      final fullCasing = Path.combine(
-        PathOperation.difference,
-        casingOuter,
-        casingInner,
-      );
-      canvas.drawPath(fullCasing, casingFill);
-      canvas.drawPath(fullCasing, casingPaint);
+      var outline = Path();
+      for (final panel in casingPanels(defaultWidth, defaultHeight)) {
+        final part = Path()..addRect(Rect.fromPoints(
+          toCanvas(panel.left, panel.top),
+          toCanvas(panel.right, panel.bottom),
+        ));
+        outline = Path.combine(PathOperation.union, outline, part);
+      }
+      canvas.drawPath(outline, casingFill);
+      canvas.drawPath(outline, casingPaint);
     }
 
     // 2. Outer Frame Outer Box
@@ -2155,11 +2207,9 @@ class ArchitectFenestrationStyle {
     'glazingThickness': glazingThickness,
     'glassColorValue': glassColorValue,
     'hasCasing': hasCasing,
-    'casingWidth': casingWidth,
-    'casingProjection': casingProjection,
+    ...casingDimensions,
     'casingPlacement': casingPlacement.name,
     'casingColorValue': casingColorValue,
-    'includeBottomCasing': includeBottomCasing,
     'rootSubdivision': rootSubdivision.toJson(),
     if (transom != null) 'transom': transom!.toJson(),
   };
@@ -2194,6 +2244,9 @@ class ArchitectFenestrationStyle {
     ),
     casingColorValue: (json['casingColorValue'] as num?)?.toInt() ?? 0xFFECEFF1,
     includeBottomCasing: json['includeBottomCasing'] as bool? ?? false,
+    includeLeftCasing: json['includeLeftCasing'] as bool? ?? true,
+    includeRightCasing: json['includeRightCasing'] as bool? ?? true,
+    casingDepthBelowSill: (json['casingDepthBelowSill'] as num?)?.toDouble() ?? 0,
     rootSubdivision: FenestrationSubdivision.fromJson(
       json['rootSubdivision'] as Map<String, dynamic>,
     ),

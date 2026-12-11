@@ -22,8 +22,6 @@ class LocalNetworkReceiveDialog extends StatefulWidget {
 
 class _LocalNetworkReceiveDialogState extends State<LocalNetworkReceiveDialog> {
   bool _isStarting = true;
-  bool _hasError = false;
-  String? _serverUrl;
   String? _errorMessage;
 
   StreamSubscription<File>? _fileSub;
@@ -69,28 +67,16 @@ class _LocalNetworkReceiveDialogState extends State<LocalNetworkReceiveDialog> {
   Future<void> _startServer() async {
     setState(() {
       _isStarting = true;
-      _hasError = false;
+      _errorMessage = null;
     });
 
     try {
-      final url = await LocalServerService.startReceiveServer();
-
-      if (url != null && mounted) {
-        await Future.delayed(const Duration(milliseconds: 80));
-        setState(() {
-          _serverUrl = url;
-          _isStarting = false;
-        });
-      } else {
-        throw Exception('Failed to start server');
-      }
+      await LocalServerService.startReceiveServer();
     } on SocketException catch (e, stack) {
       AppErrorHandler.recordError(e, stack, context: 'LocalNetworkReceiveDialog._startServer.socket',
       );
       if (mounted) {
         setState(() {
-          _hasError = true;
-          _isStarting = false;
           _errorMessage = e.message;
         });
       }
@@ -99,11 +85,11 @@ class _LocalNetworkReceiveDialogState extends State<LocalNetworkReceiveDialog> {
       );
       if (mounted) {
         setState(() {
-          _hasError = true;
-          _isStarting = false;
           _errorMessage = e.toString();
         });
       }
+    } finally {
+      if (mounted) setState(() => _isStarting = false);
     }
   }
 
@@ -303,12 +289,14 @@ class _LocalNetworkReceiveDialogState extends State<LocalNetworkReceiveDialog> {
                 ),
               ],
 
-              if (_isStarting)
-                _buildLoading()
-              else if (_hasError)
-                _buildError(context)
-              else
-                _buildContent(context),
+              ValueListenableBuilder<String?>(
+                valueListenable: LocalServerService.serverUrlChanges,
+                builder: (context, url, _) {
+                  if (_isStarting) return _buildLoading();
+                  if (url == null) return _buildError(context);
+                  return _buildContent(context, url);
+                },
+              ),
             ],
           ),
         ),
@@ -385,10 +373,9 @@ class _LocalNetworkReceiveDialogState extends State<LocalNetworkReceiveDialog> {
     );
   }
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, String displayUrl) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final displayUrl = _serverUrl ?? '';
 
     return Column(
       mainAxisSize: MainAxisSize.min,

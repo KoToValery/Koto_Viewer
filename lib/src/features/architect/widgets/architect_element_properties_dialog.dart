@@ -31,6 +31,7 @@ import '../services/architect_wall_compositions.dart';
 import '../services/architect_wall_library.dart';
 import 'architect_properties_shell.dart';
 import 'architect_numeric_keypad.dart';
+import 'architect_opening_casing_dialog.dart';
 import 'architect_property_number_field.dart';
 import 'architect_properties_plan_preview.dart';
 import 'architect_room_number_dialog.dart';
@@ -960,6 +961,36 @@ class _ArchitectElementPropertiesDialogState
     super.dispose();
   }
 
+  Future<void> _editOpeningCasing() async {
+    final library = FenestrationLibraryService.instance;
+    final selectedStyle = texts['styleId'];
+    var style =
+        (selectedStyle != null && selectedStyle != _common('styleId')
+            ? library.getStyleById(selectedStyle)
+            : null) ??
+        library.styleForOpening(records.first);
+    if (texts['openingCasing'] case final encoded?) {
+      style = style.withCasingDimensions(jsonDecode(encoded) as Map<String, dynamic>);
+    }
+    final result = await showArchitectOpeningCasing(
+      context,
+      enabled: true,
+      style: style.copyWith(
+        defaultWidth: values['width'] ?? (records.first['width'] as num).toDouble(),
+        defaultHeight: values['height'] ?? (records.first['height'] as num).toDouble(),
+        defaultSillHeight:
+            values['sillHeight'] ?? (records.first['sillHeight'] as num? ?? 0).toDouble(),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      texts['hasCasing'] = '${result.hasCasing}';
+      if (result.hasCasing) {
+        texts['openingCasing'] = jsonEncode(result.casingDimensions);
+      }
+    });
+  }
+
   Widget _textField(String key, String label) => TextFormField(
     key: ValueKey('architect-property-$key'),
     controller: _textControllers.putIfAbsent(
@@ -1734,31 +1765,42 @@ class _ArchitectElementPropertiesDialogState
               onChanged: (v) =>
                   setState(() => _preserveDimensionsOnStyleChange = v ?? true),
             ),
-            SwitchListTile.adaptive(
-              key: const ValueKey('architect-property-hasCasing'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                l.architectCasingToggle,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              value: texts.containsKey('hasCasing')
+            Builder(builder: (context) {
+              final library = FenestrationLibraryService.instance;
+              final draftStyleId = texts['styleId'];
+              final style = draftStyleId != null && draftStyleId != _common('styleId')
+                  ? library.getStyleById(draftStyleId)
+                  : library.styleForOpening(records.first);
+              final enabled = texts.containsKey('hasCasing')
                   ? texts['hasCasing'] == 'true'
-                  : (_common('hasCasing') as bool? ??
-                      FenestrationLibraryService.instance
-                          .getStyleById(
-                            texts['styleId'] ??
-                                _common('styleId') as String? ??
-                                '',
-                          )
-                          ?.hasCasing ??
-                      false),
-              onChanged: (val) {
-                setState(() => texts['hasCasing'] = '$val');
-              },
-            ),
+                  : (_common('hasCasing') as bool? ?? style?.hasCasing ?? false);
+              return Row(
+                children: [
+                  Expanded(
+                    child: SwitchListTile.adaptive(
+                      key: const ValueKey('architect-property-hasCasing'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.architectOpeningCasingTitle),
+                      value: enabled,
+                      onChanged: (value) {
+                        if (value) {
+                          _editOpeningCasing();
+                        } else {
+                          setState(() => texts['hasCasing'] = 'false');
+                        }
+                      },
+                    ),
+                  ),
+                  if (enabled)
+                    IconButton(
+                      tooltip: l.architectOpeningCasingTitle,
+                      icon: const Icon(Icons.tune),
+                      onPressed: _editOpeningCasing,
+                    ),
+                ],
+              );
+            }),
           ],
           if ((isDoor || isWindow) && widget.elementIds.length == 1)
             ArchitectPropertiesPlanPreview(

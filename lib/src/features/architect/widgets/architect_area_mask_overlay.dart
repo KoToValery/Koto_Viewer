@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -313,21 +314,20 @@ class _AreaMaskState extends State<ArchitectAreaMaskOverlay> {
                                 icon: const AppIcon(AppIconId.delete),
                               ),
                           ],
-                          IconButton(
-                            key: const ValueKey('architect-mask-cancel'),
+                          ArchitectDraftActionButton(
+                            buttonKey: const ValueKey('architect-mask-cancel'),
                             tooltip: l.cancel,
                             onPressed: widget.onCancel,
-                            icon: const AppIcon(AppIconId.close),
                           ),
-                          IconButton.filled(
-                            key: const ValueKey('architect-mask-save'),
+                          ArchitectDraftActionButton(
+                            buttonKey: const ValueKey('architect-mask-save'),
                             tooltip: l.applyAction,
                             onPressed:
                                 !_editor.active &&
                                     ((_shape == null && _changed) || _hasDraft)
                                 ? _apply
                                 : null,
-                            icon: const AppIcon(AppIconId.confirm),
+                            confirm: true,
                           ),
                         ],
                       ),

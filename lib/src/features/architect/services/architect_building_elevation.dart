@@ -545,7 +545,11 @@ class ArchitectBuildingElevation {
       ],
       slopes: [
         for (final slope in baseGeometry.slopes)
-          if (!mask.contains(slope.start) && !mask.contains(slope.end)) slope,
+          if (paths[slope.id] case final roof?)
+            if (roof.contains(slope.start) &&
+                roof.contains(slope.end) &&
+                roof.contains((slope.start + slope.end) / 2))
+              slope,
       ],
       terrain: ground,
       existingTerrain: existingPts,

@@ -39,6 +39,9 @@ void main() {
         hasCasing: true,
         casingWidth: 0.12,
         casingProjection: 0.04,
+        includeLeftCasing: false,
+        includeBottomCasing: true,
+        casingDepthBelowSill: 0.25,
         rootSubdivision: const FenestrationSubdivision(
           id: 'root',
           isSplit: true,
@@ -72,6 +75,16 @@ void main() {
       expect(restored.hasCasing, isTrue);
       expect(restored.casingWidth, equals(0.12));
       expect(restored.casingProjection, equals(0.04));
+      expect(restored.includeLeftCasing, isFalse);
+      expect(restored.includeRightCasing, isTrue);
+      expect(restored.includeBottomCasing, isTrue);
+      final casing = restored.casingPanels(1.60, 1.50).toList();
+      expect(casing, hasLength(3));
+      expect(casing.every((panel) => panel.left >= 0), isTrue);
+      expect(
+        casing.any((panel) => panel.left == 1.60 && panel.top == -0.25),
+        isTrue,
+      );
       expect(restored.rootSubdivision.isSplit, isTrue);
       expect(restored.rootSubdivision.children.length, equals(2));
       expect(restored.rootSubdivision.children[0].pane?.paneType,
@@ -109,7 +122,7 @@ void main() {
     test('Builds 3D mesh with 5-chamber frame, double glass, and exterior casing', () {
       final style = ArchitectFenestrationStyle.standardCatalog().firstWhere(
         (s) => s.id == 'win_double_with_casing',
-      );
+      ).copyWith(includeLeftCasing: false, casingDepthBelowSill: .22);
 
       const wallStart = Offset(0, 0);
       const wallEnd = Offset(4.0, 0); // Along X axis
@@ -156,6 +169,11 @@ void main() {
       // Frame is in the core center at Y in [-0.035, +0.035].
       final casingTris = tris.where((t) => t.color == style.casingColor).toList();
       expect(casingTris.isNotEmpty, isTrue);
+      final casingVertices = casingTris.expand((t) => [t.v0, t.v1, t.v2]);
+      expect(casingVertices.every((p) => p.x <= 2.7 + 1e-6), isTrue);
+      expect(casingVertices.any((p) =>
+        (p.x - 1.2).abs() < 1e-6 && (p.z - .63).abs() < 1e-6
+      ), isTrue);
       for (final t in casingTris) {
         expect(t.v0.y, greaterThanOrEqualTo(0.184),
             reason: 'Casing must sit on exterior wall surface without intersecting core');

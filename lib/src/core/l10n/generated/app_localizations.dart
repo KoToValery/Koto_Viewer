@@ -7631,6 +7631,66 @@ abstract class AppLocalizations {
   /// **'Width'**
   String get architectWindowWidth;
 
+  /// No description provided for @architectOpeningWidthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'W'**
+  String get architectOpeningWidthShort;
+
+  /// No description provided for @architectOpeningHeightShort.
+  ///
+  /// In en, this message translates to:
+  /// **'H'**
+  String get architectOpeningHeightShort;
+
+  /// No description provided for @architectOpeningSillShort.
+  ///
+  /// In en, this message translates to:
+  /// **'S'**
+  String get architectOpeningSillShort;
+
+  /// No description provided for @architectOpeningCasingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Casing'**
+  String get architectOpeningCasingTitle;
+
+  /// No description provided for @architectOpeningCasingWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get architectOpeningCasingWidth;
+
+  /// No description provided for @architectOpeningCasingThickness.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get architectOpeningCasingThickness;
+
+  /// No description provided for @architectOpeningCasingLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get architectOpeningCasingLeft;
+
+  /// No description provided for @architectOpeningCasingRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get architectOpeningCasingRight;
+
+  /// No description provided for @architectOpeningCasingBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get architectOpeningCasingBottom;
+
+  /// No description provided for @architectOpeningCasingExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Below sill'**
+  String get architectOpeningCasingExtension;
+
   /// Window height label
   ///
   /// In en, this message translates to:

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../models/architect_elements.dart';
@@ -309,26 +310,29 @@ class ArchitectStairDraftOverlay extends StatelessWidget {
                     draft.complete ? draft.proposeFit : null,
                   ),
                   if (draft.fitCandidate != null) ...[
-                    action(
-                      'stair-draft-accept-fit',
-                      l.stairAcceptFit,
-                      Icons.playlist_add_check,
-                      draft.acceptFit,
+                    ArchitectDraftActionButton(
+                      buttonKey: const ValueKey('stair-draft-reject-fit'),
+                      tooltip: l.cancel,
+                      onPressed: draft.rejectFit,
                     ),
-                    action(
-                      'stair-draft-reject-fit',
-                      l.cancel,
-                      Icons.undo,
-                      draft.rejectFit,
+                    ArchitectDraftActionButton(
+                      buttonKey: const ValueKey('stair-draft-accept-fit'),
+                      tooltip: l.stairAcceptFit,
+                      onPressed: draft.acceptFit,
+                      confirm: true,
                     ),
                   ],
-                  action(
-                    'stair-draft-apply',
-                    l.applyAction,
-                    Icons.check,
-                    canApply ? onApply : null,
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('stair-draft-cancel'),
+                    tooltip: l.cancel,
+                    onPressed: onCancel,
                   ),
-                  action('stair-draft-cancel', l.cancel, Icons.close, onCancel),
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('stair-draft-apply'),
+                    tooltip: l.applyAction,
+                    onPressed: canApply ? onApply : null,
+                    confirm: true,
+                  ),
                 ],
               ),
             ),

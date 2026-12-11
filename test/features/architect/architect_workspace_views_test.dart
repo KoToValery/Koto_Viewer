@@ -14,6 +14,7 @@ import 'package:kotoview/src/features/architect/models/architect_project.dart';
 import 'package:kotoview/src/features/architect/models/architect_section.dart';
 import 'package:kotoview/src/features/architect/models/architect_view_drawing.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_elements_painter_helper.dart';
+import 'package:kotoview/src/features/architect/rendering/architect_path_solid.dart';
 import 'package:kotoview/src/features/architect/rendering/architect_vector_scene.dart';
 import 'package:kotoview/src/features/architect/screens/architect_workspace_screen.dart';
 import 'package:kotoview/src/features/architect/services/architect_building_elevation.dart';
@@ -65,18 +66,24 @@ void main() {
     final geometry = ArchitectBuildingElevation.build(initial, facade);
     final opening = geometry.elementPaths['w00']!.getBounds();
     final center = Offset(opening.center.dx, -.3);
-    final source = ArchitectCommandController(initial.copyWith(
-      elevations: [facade.copyWith(drawing: ArchitectViewDrawing(
-        cadPrimitives: [
-          ArchitectCadPrimitive(
-            id: 'hatch',
-            type: CadPrimitiveType.hatch,
-            startPoint: center - const Offset(.2, .1),
-            endPoint: center + const Offset(.2, .1),
+    final source = ArchitectCommandController(
+      initial.copyWith(
+        elevations: [
+          facade.copyWith(
+            drawing: ArchitectViewDrawing(
+              cadPrimitives: [
+                ArchitectCadPrimitive(
+                  id: 'hatch',
+                  type: CadPrimitiveType.hatch,
+                  startPoint: center - const Offset(.2, .1),
+                  endPoint: center + const Offset(.2, .1),
+                ),
+              ],
+            ),
           ),
         ],
-      ))],
-    ));
+      ),
+    );
     addTearDown(source.dispose);
     await workspace.open(tester, source);
     await select(tester, 'elevation', facade.id);
@@ -92,14 +99,21 @@ void main() {
     final verticalDelta = -opening.top - (center.dy - .1);
     final gap = 5 / workspace.camera(tester).scale;
     await workspace.wallTap(tester, base + Offset(0, verticalDelta + gap));
-    final preview = workspace.overlay(tester).project.activeStorey.cadPrimitives.single;
+    final preview = workspace
+        .overlay(tester)
+        .project
+        .activeStorey
+        .cadPrimitives
+        .single;
     expect(preview.startPoint.dy, closeTo(-opening.top, 1e-6));
     expect(drag.deltaModel!.dx, closeTo(0, 1e-6));
     final old = source.project;
     await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
     await projection.settleProjection(tester);
-    expect(source.project.elevations.single.drawing.cadPrimitives.single.toJson(),
-      preview.toJson());
+    expect(
+      source.project.elevations.single.drawing.cadPrimitives.single.toJson(),
+      preview.toJson(),
+    );
     source.undo();
     expect(source.project, same(old));
   });
@@ -120,8 +134,10 @@ void main() {
     expect(painter.activeDraftStart, isNotNull);
     final canvas = ArchitectVectorCanvas();
     painter.paint(canvas, workspace.camera(tester).size);
-    final strokes = canvas.operations.whereType<ArchitectVectorPath>()
-        .where((path) => path.sources.contains('leader-preview')).toList();
+    final strokes = canvas.operations
+        .whereType<ArchitectVectorPath>()
+        .where((path) => path.sources.contains('leader-preview'))
+        .toList();
     expect(strokes, isNotEmpty);
     expect(strokes.every((path) => path.color.a < 1), isTrue);
     expect(model.project.elevations.single.drawing.annotations, isEmpty);
@@ -195,6 +211,92 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'a facade level snaps its witness to a visible inner window frame',
+    (tester) async {
+      final initial = project();
+      final facade = initial.elevations.single;
+      final geometry = ArchitectBuildingElevation.build(initial, facade);
+      final opening = geometry.elementPaths['w00']!.getBounds();
+      final station = opening.left + opening.width * .24;
+      final frameHeights = <double>[];
+      for (final face in geometry.faces) {
+        for (final ring in ArchitectPathSolid.contours(
+          face,
+          preserveShortEdges: true,
+        )) {
+          for (var i = 0; i < ring.length; i++) {
+            final a = ring[i], b = ring[(i + 1) % ring.length];
+            if ((a.dy - b.dy).abs() < 1e-6 &&
+                a.dy > opening.top + .01 &&
+                a.dy < opening.bottom - .01 &&
+                (a.dx - station) * (b.dx - station) < 0) {
+              frameHeights.add(a.dy);
+            }
+          }
+        }
+      }
+      expect(frameHeights, isNotEmpty);
+      frameHeights.sort();
+      final frame = frameHeights.last;
+      final mark = ArchitectElevationMarker(
+        id: 'window-level',
+        position: Offset(opening.left - .55, -frame + .35),
+        leaderAnchor: Offset(station, -frame + .35),
+        elevation: frame - .35,
+      );
+      final source = ArchitectCommandController(
+        initial.copyWith(
+          elevations: [
+            facade.copyWith(
+              drawing: ArchitectViewDrawing(elevationMarkers: [mark]),
+            ),
+          ],
+        ),
+      );
+      addTearDown(source.dispose);
+      await workspace.open(tester, source);
+      await select(tester, 'elevation', facade.id);
+      await tools.choose(tester, Icons.near_me_outlined);
+      await tester.pumpAndSettle();
+      await workspace.wallTap(tester, mark.position);
+      await projection.settleProjection(tester);
+
+      final raw = Offset(
+        mark.position.dx,
+        -frame + .6 / workspace.camera(tester).scale,
+      );
+      final drag = await tester.startGesture(
+        workspace.screen(tester, mark.position),
+      );
+      await drag.moveTo(workspace.screen(tester, raw));
+      await tester.pump();
+      expect(
+        workspace
+            .overlay(tester)
+            .project
+            .activeStorey
+            .elevationMarkers
+            .single
+            .elevation,
+        closeTo(frame, 1e-6),
+      );
+      expect(
+        source.project.elevations.single.drawing.elevationMarkers.single,
+        mark,
+      );
+      await drag.up();
+      await projection.settleProjection(tester);
+      final moved =
+          source.project.elevations.single.drawing.elevationMarkers.single;
+      expect(moved.elevation, closeTo(frame, 1e-6));
+      expect(moved.position.dx, mark.position.dx);
+      expect(moved.leaderAnchor, Offset(station, -frame));
+      expect(source.undoCount, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final (kind, viewId, geometryId) in [
     ('elevation', fixture.facade.id, 'w00'),
     ('section', 'cut', 'left0'),
@@ -223,14 +325,17 @@ void main() {
       final symbol = kind == 'elevation'
           ? ArchitectLevelSymbol.elevationVertical
           : ArchitectLevelSymbol.elevationVerticalFilled;
-      final symbolButton = find.byKey(ValueKey('architect-level-symbol-${symbol.name}'));
+      final symbolButton = find.byKey(
+        ValueKey('architect-level-symbol-${symbol.name}'),
+      );
       await tester.ensureVisible(symbolButton);
       await tester.tap(symbolButton);
       await tester.pump();
 
       ArchitectViewDrawing drawing() {
-        if (kind == 'elevation')
+        if (kind == 'elevation') {
           return source.project.elevations.single.drawing;
+        }
         final section = source.project.sections.single;
         return section.drawing.reflectedHorizontally(section.length);
       }
@@ -295,77 +400,76 @@ void main() {
       await tester.pumpAndSettle();
       expect(workspace.overlay(tester).selectedElementIds, {placed.id});
 
-      await tools.selectionAction(tester, 'architect-selection-move');
-      expect(find.byKey(const ValueKey('architect-projection-level-move-input')),
-        findsOneWidget);
-      expect(workspace.overlay(tester).dragController!.isActive, isFalse);
+      await tools.setMagnetic(tester, false);
+      final undoBeforeMove = source.undoCount;
+      final originalCamera = workspace.camera(tester).translation;
       const moveDelta = Offset(.45, -.25);
-      await workspace.wallTap(tester, placed.position + moveDelta);
-      final movePreview = workspace.overlay(tester)
-          .project.activeStorey.elevationMarkers.single;
-      expect((movePreview.position - placed.position - moveDelta).distance,
-        lessThan(.002));
-      expect(movePreview.elevation, closeTo(placed.elevation + .25, .002));
-      expect(movePreview.leaderAnchor!.dx, placed.leaderAnchor!.dx);
-      expect(movePreview.leaderAnchor!.dy, movePreview.position.dy);
-      expect(drawing().elevationMarkers.single.position, placed.position);
-      await tester.tap(find.byKey(const ValueKey('architect-command-apply')));
-      await projection.settleProjection(tester);
-      expect(drawing().elevationMarkers.single.position, movePreview.position);
-      source.undo();
-      await projection.settleProjection(tester);
-      expect(drawing().elevationMarkers.single.position, placed.position);
-
-      if (kind == 'section') return;
-      await workspace.wallTap(tester, placed.position);
-      final start = workspace.screen(tester, placed.position);
-      final shift = Offset(.5 * scale, 0);
-      await tester.dragFrom(start, shift, kind: PointerDeviceKind.mouse);
-      await projection.settleProjection(tester);
-      final moved = drawing().elevationMarkers.single;
-      expect(moved.position, placed.position);
-      expect(moved.elevation, placed.elevation);
-      expect(moved.leaderAnchor, placed.leaderAnchor);
-
-      final dragStart = workspace.screen(tester, moved.position);
-      final dragEnd = workspace.screen(
-        tester,
-        moved.position + const Offset(.8, -.5),
+      await tools.selectionAction(tester, 'architect-selection-move');
+      final moveHud = find.byKey(
+        const ValueKey('architect-projection-level-move'),
       );
-      final gesture = await tester.startGesture(
-        dragStart,
-        kind: PointerDeviceKind.mouse,
+      expect(moveHud, findsOneWidget);
+      expect(workspace.overlay(tester).dragController!.isActive, isFalse);
+      final moveGesture = await tester.startGesture(
+        workspace.screen(tester, placed.position),
+        kind: PointerDeviceKind.touch,
       );
-      await gesture.moveTo(dragEnd);
+      await moveGesture.moveTo(
+        workspace.screen(tester, placed.position + moveDelta),
+      );
       await tester.pump();
-      final preview = workspace
+      final movePreview = workspace
           .overlay(tester)
           .project
           .activeStorey
           .elevationMarkers
           .single;
-      expect(preview.elevation, closeTo(moved.elevation + .5, .02));
-      expect(preview.position.dx, moved.position.dx);
-      expect(preview.position.dy, preview.leaderAnchor!.dy);
-      expect(drawing().elevationMarkers.single.elevation, moved.elevation);
-      await gesture.up();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final apply = find.byKey(const ValueKey('bim-numeric-dialog-apply'));
-      expect(apply, findsOneWidget);
-      for (final digit
-          in source.project.levelUnits.toUnit(1).round().toString().split('')) {
-        await tester.tap(find.byKey(ValueKey('bim-number-key-$digit')));
-        await tester.pump();
-      }
-      await tester.tap(apply);
+      expect(
+        (movePreview.position - placed.position - moveDelta).distance,
+        lessThan(.002),
+      );
+      expect(movePreview.elevation, closeTo(placed.elevation + .25, .002));
+      expect(movePreview.leaderAnchor!.dx, placed.leaderAnchor!.dx);
+      expect(movePreview.leaderAnchor!.dy, movePreview.position.dy);
+      expect(drawing().elevationMarkers.single.position, placed.position);
+      await moveGesture.up();
       await projection.settleProjection(tester);
-      final corrected = drawing().elevationMarkers.single;
-      expect(corrected.elevation, closeTo(moved.elevation + 1, .002));
-      expect(corrected.position, moved.position + const Offset(0, -1));
-      expect(corrected.leaderAnchor, moved.leaderAnchor! + const Offset(0, -1));
+      expect(find.byType(Dialog), findsNothing);
+      expect(moveHud, findsNothing);
+      expect(workspace.camera(tester).translation, originalCamera);
+      expect(drawing().elevationMarkers.single.position, movePreview.position);
+      expect(source.undoCount, undoBeforeMove + 1);
       source.undo();
-      expect(drawing().elevationMarkers.single.elevation, moved.elevation);
+      await projection.settleProjection(tester);
+      expect(drawing().elevationMarkers.single.position, placed.position);
+
+      await workspace.wallTap(tester, placed.position);
+      await tester.dragFrom(
+        workspace.screen(tester, placed.position),
+        const Offset(.5, 0) * scale,
+        kind: PointerDeviceKind.mouse,
+      );
+      await projection.settleProjection(tester);
+      final moved = drawing().elevationMarkers.single;
+      expect(moved.position.dx, closeTo(placed.position.dx + .5, .002));
+      expect(moved.elevation, placed.elevation);
+      expect(moved.leaderAnchor, placed.leaderAnchor);
+      expect(source.undoCount, undoBeforeMove + 1);
+      expect(workspace.camera(tester).translation, originalCamera);
+
+      final gesture = await tester.startGesture(
+        workspace.screen(tester, moved.position),
+        kind: PointerDeviceKind.touch,
+      );
+      await gesture.moveTo(
+        workspace.screen(tester, moved.position + const Offset(.3, -.5)),
+      );
+      await tester.pump();
+      expect(drawing().elevationMarkers.single.position, moved.position);
+      await gesture.cancel();
+      await projection.settleProjection(tester);
+      expect(drawing().elevationMarkers.single.position, moved.position);
+      expect(source.undoCount, undoBeforeMove + 1);
       expect(tester.takeException(), isNull);
     });
 

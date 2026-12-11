@@ -4383,6 +4383,36 @@ class AppLocalizationsBg extends AppLocalizations {
   String get architectWindowWidth => 'Шир.';
 
   @override
+  String get architectOpeningWidthShort => 'Ш';
+
+  @override
+  String get architectOpeningHeightShort => 'В';
+
+  @override
+  String get architectOpeningSillShort => 'ПК';
+
+  @override
+  String get architectOpeningCasingTitle => 'Обрамчване';
+
+  @override
+  String get architectOpeningCasingWidth => 'Ширина';
+
+  @override
+  String get architectOpeningCasingThickness => 'Дебелина';
+
+  @override
+  String get architectOpeningCasingLeft => 'Ляво';
+
+  @override
+  String get architectOpeningCasingRight => 'Дясно';
+
+  @override
+  String get architectOpeningCasingBottom => 'Долу';
+
+  @override
+  String get architectOpeningCasingExtension => 'Под прозореца';
+
+  @override
   String get architectWindowHeight => 'Височина';
 
   @override

@@ -126,10 +126,13 @@ class _KotoViewAppState extends State<KotoViewApp> with WidgetsBindingObserver {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
-        LocalServerService.stopServer();
+        LocalServerService.suspendServer();
+        break;
+      case AppLifecycleState.resumed:
+        LocalServerService.resumeServer();
+        _processPendingFile();
         break;
       case AppLifecycleState.inactive:
-      case AppLifecycleState.resumed:
         _processPendingFile();
         break;
     }

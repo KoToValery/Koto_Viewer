@@ -39,3 +39,6 @@ Explicit KCAD v6 output and `DxfDocumentTransformer` preserve the mask flag.
 `[TAG:DXF_M_SUBPATH_POINTS]` counts the geometry in a `DxfCompiledSubpath` as
 the block definition is batched by style. The Viewer uses that count to limit
 the memory committed to transformed paths.
+KCAD prepares the referenced blocks as `Float64List` drawing commands on its
+worker. The first call to `DxfCompiledSubpath.path` builds and caches the native
+path. `DxfDocument.toIsolateSafe` discards those render caches for export.

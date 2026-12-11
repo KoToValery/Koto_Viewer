@@ -14,11 +14,13 @@ class ArchitectOpeningDimensions extends StatelessWidget {
     required this.onWidth,
     required this.onHeight,
     required this.onSill,
+    this.compact = false,
   });
 
   final bool isDoor;
   final double width, height, sill;
   final ValueChanged<double>? onWidth, onHeight, onSill;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,39 +33,47 @@ class ArchitectOpeningDimensions extends StatelessWidget {
     Widget field(
       String name,
       String label,
+      String shortLabel,
       double value,
       double min,
       double max,
       ValueChanged<double>? onChanged,
-    ) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 6),
-            child: Text(label, style: textStyle),
+    ) {
+      final chip = architectNumericKeypadChip(
+        context,
+        key: ValueKey('$kind-$name-input'),
+        label: label,
+        shortLabel: compact ? shortLabel : null,
+        displayValue: value * 100,
+        unitLabel: 'cm',
+        min: min,
+        max: max,
+        onChanged: onChanged == null ? null : (cm) => onChanged(cm / 100),
+      );
+      if (compact) return chip;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: Text(label, style: textStyle),
+            ),
           ),
-        ),
-        architectNumericKeypadChip(
-          context,
-          key: ValueKey('$kind-$name-input'),
-          label: label,
-          displayValue: value * 100,
-          unitLabel: 'cm',
-          min: min,
-          max: max,
-          onChanged: onChanged == null ? null : (cm) => onChanged(cm / 100),
-        ),
-      ],
-    );
+          chip,
+        ],
+      );
+    }
+
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 10,
+      spacing: compact ? 4 : 10,
       children: [
         field(
           'width',
           isDoor ? l.architectDoorWidth : l.architectWindowWidth,
+          l.architectOpeningWidthShort,
           width,
           isDoor ? 30 : 20,
           isDoor ? 600 : 1000,
@@ -72,6 +82,7 @@ class ArchitectOpeningDimensions extends StatelessWidget {
         field(
           'height',
           isDoor ? l.architectDoorHeight : l.architectWindowHeight,
+          l.architectOpeningHeightShort,
           height,
           isDoor ? 100 : 20,
           500,
@@ -80,6 +91,7 @@ class ArchitectOpeningDimensions extends StatelessWidget {
         field(
           'sill',
           isDoor ? l.architectDoorSill : l.architectWindowSill,
+          l.architectOpeningSillShort,
           sill,
           0,
           300,
@@ -94,6 +106,7 @@ Widget architectNumericKeypadChip(
   BuildContext context, {
   Key? key,
   required String label,
+  String? shortLabel,
   required double displayValue,
   required String unitLabel,
   String? chipSuffix,
@@ -111,12 +124,20 @@ Widget architectNumericKeypadChip(
     displayValue.toStringAsFixed(decimals),
   );
   final suffix = chipSuffix ?? ' $unitLabel';
+  final valueText = '$formatted$suffix';
   final chip = ActionChip(
     key: key,
     side: warning ? BorderSide(color: colors.error, width: 1.3) : null,
     backgroundColor: warning
         ? colors.errorContainer.withValues(alpha: 0.72)
         : null,
+    padding: shortLabel == null ? null : EdgeInsets.zero,
+    labelPadding: shortLabel == null
+        ? null
+        : const EdgeInsets.symmetric(horizontal: 6),
+    labelStyle: shortLabel == null
+        ? null
+        : Theme.of(context).textTheme.labelMedium,
     label: warning
         ? Row(
             mainAxisSize: MainAxisSize.min,
@@ -132,7 +153,7 @@ Widget architectNumericKeypadChip(
               ),
             ],
           )
-        : Text('$formatted$suffix'),
+        : Text(shortLabel == null ? valueText : '$shortLabel $valueText'),
     onPressed: onChanged == null
         ? null
         : () async {
@@ -154,6 +175,9 @@ Widget architectNumericKeypadChip(
           },
     visualDensity: VisualDensity.compact,
   );
+  if (shortLabel != null) {
+    return Tooltip(message: '$label $valueText', child: chip);
+  }
   if (warning && warningTooltip != null) {
     return Tooltip(message: warningTooltip, child: chip);
   }

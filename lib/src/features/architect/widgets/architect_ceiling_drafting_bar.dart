@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 
 import '../../../core/l10n/l10n_extensions.dart';
@@ -279,31 +280,16 @@ class ArchitectCeilingDraftingBar extends StatelessWidget {
                     onPressed: onUndo,
                     icon: const AppIcon(AppIconId.undo, size: 18),
                   ),
-                  IconButton(
-                    key: const ValueKey('ceiling-draft-finish'),
-                    tooltip: l.applyAction,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 38,
-                      height: 38,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: canFinish ? onFinish : null,
-                    icon: AppIcon(
-                      AppIconId.confirm,
-                      size: 18,
-                      color: canFinish ? const Color(0xFF22C55E) : null,
-                    ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('ceiling-draft-cancel'),
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('ceiling-draft-cancel'),
                     tooltip: l.cancel,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 38,
-                      height: 38,
-                    ),
-                    padding: EdgeInsets.zero,
                     onPressed: onCancel,
-                    icon: const AppIcon(AppIconId.close, size: 18),
+                  ),
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('ceiling-draft-finish'),
+                    tooltip: l.applyAction,
+                    onPressed: canFinish ? onFinish : null,
+                    confirm: true,
                   ),
                 ],
               ],

@@ -2,6 +2,7 @@ import 'architect_dialog.dart';
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import 'package:flutter/services.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../services/architect_rotation.dart';
@@ -317,12 +318,11 @@ class _RotationState extends State<ArchitectRotationOverlay> {
                         onPressed: _resetPicking,
                         icon: const AppIcon(AppIconId.fitView),
                       ),
-                      if (widget.alignReferenceToAxes)
-                        IconButton(
-                          key: const ValueKey('architect-rotation-close'),
+                      if (widget.alignReferenceToAxes && stage != 2)
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey('architect-rotation-close'),
                           tooltip: l.cancel,
                           onPressed: widget.onCancel,
-                          icon: const AppIcon(AppIconId.close),
                         ),
                     ],
                   ),
@@ -394,11 +394,16 @@ class _RotationState extends State<ArchitectRotationOverlay> {
                             icon: const AppIcon(AppIconId.refresh, size: 16),
                             label: Text(l.architectSiteOrientRetry),
                           ),
-                          FilledButton.icon(
-                            key: const ValueKey('architect-rotation-apply'),
+                          ArchitectDraftActionButton(
+                            buttonKey: const ValueKey('architect-rotation-close'),
+                            tooltip: l.cancel,
+                            onPressed: widget.onCancel,
+                          ),
+                          ArchitectDraftActionButton(
+                            buttonKey: const ValueKey('architect-rotation-apply'),
                             onPressed: _confirmUnderlayAlignment,
-                            icon: const AppIcon(AppIconId.confirm, size: 16),
-                            label: Text(l.applyAction),
+                            confirm: true,
+                            tooltip: l.applyAction,
                           ),
                         ],
                       ),

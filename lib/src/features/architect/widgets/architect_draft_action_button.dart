@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/icons/app_icon.dart';
 
-/// The compact drawing controls used next to the last placed point.
+/// Compact cancel and confirm controls for staged architectural commands.
 class ArchitectDraftActionButton extends StatelessWidget {
   final Key? buttonKey;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool confirm;
   final bool columnCancel;
 
@@ -22,6 +22,7 @@ class ArchitectDraftActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
     return IconButton(
       key: buttonKey,
       tooltip: tooltip,
@@ -34,12 +35,16 @@ class ArchitectDraftActionButton extends StatelessWidget {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            key: confirm ? null : const ValueKey('architect-draft-cancel-mark'),
+            key: buttonKey == const ValueKey('architect-draft-cancel')
+                ? const ValueKey('architect-draft-cancel-mark')
+                : null,
             width: 22,
             height: 22,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: confirm
+              color: !enabled
+                  ? colors.surfaceContainerHighest
+                  : confirm
                   ? const Color(0xFF16A34A)
                   : columnCancel
                   ? Colors.white
@@ -48,7 +53,9 @@ class ArchitectDraftActionButton extends StatelessWidget {
             child: AppIcon(
               confirm ? AppIconId.confirm : AppIconId.close,
               size: confirm ? 16 : 13,
-              color: confirm
+              color: !enabled
+                  ? colors.onSurface.withValues(alpha: .38)
+                  : confirm
                   ? Colors.white
                   : columnCancel
                   ? Colors.red

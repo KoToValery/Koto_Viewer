@@ -87,6 +87,7 @@
 | `getPaneRect` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_XFORM_COORDS]` | Gets the metric rect for a given pane ID. |
 | `paintPlan2D` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_PAINT_PLAN2]` | Draws plan frames and jambs. For openings without supplied wall geometry, it records a paper knockout that clips geometry in CAD export. |
 | `paintElevation2D` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_PAINT_PLAN2]` | Draws the interactive 2D facade elevation in the editor workspace. |
+| `casingPanels` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_CORE_LOGIC]` | Face rectangles used by the casing preview and 3D extrusion. |
 | `_renderSubdivisionElevation` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_PAINT_RENDER]` | void _renderSubdivisionElevation( |
 | `_drawElevationDimensions` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_DIMS_ANNOT]` | void _drawElevationDimensions(Canvas canvas, Offset origin, double scale) |
 | `localizedName` | `ArchitectFenestrationStyle` | `[TAG:ARCH_STYLE_DIMS_ANNOT]` | Returns the localized display name for preset styles, or [name] for custom  |

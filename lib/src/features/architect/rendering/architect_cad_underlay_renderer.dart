@@ -34,6 +34,47 @@ class ArchitectCadUnderlayCache {
   }
 }
 
+final _smallStaticDrawings = Expando<bool>();
+
+bool _isSmallStaticDrawing(DxfDocument document) =>
+    _smallStaticDrawings[document] ??= _fitsWholeDrawingCache(document);
+
+bool _fitsWholeDrawingCache(DxfDocument document) {
+  const limit = 5000;
+  final blockCosts = <String, int>{};
+  final visiting = <String>{};
+
+  int cost(Iterable<DxfEntity> entities) {
+    var total = 0;
+    for (final entity in entities) {
+      if (entity.isPaperSpace) continue;
+      total += switch (entity) {
+        DxfLwPolyline() => 1 + entity.vertices.length ~/ 4,
+        DxfPolyline() => 1 + entity.vertices.length ~/ 4,
+        DxfHatch() => limit + 1,
+        _ => 1,
+      };
+      final name = switch (entity) {
+        DxfInsert() => entity.blockName,
+        DxfDimension() => entity.blockName,
+        _ => null,
+      };
+      final block = document.blocks[name];
+      if (block != null) {
+        if (visiting.length >= 12 || !visiting.add(block.name)) {
+          return limit + 1;
+        }
+        total += blockCosts.putIfAbsent(block.name, () => cost(block.entities));
+        visiting.remove(block.name);
+      }
+      if (total > limit) return total;
+    }
+    return total;
+  }
+
+  return cost(document.layoutEntities['Model'] ?? document.entities) <= limit;
+}
+
 /// Shared model-space rendering for the import preview, the plan and its drag ghost.
 void paintArchitectCadUnderlay({
   required Canvas canvas,
@@ -77,6 +118,10 @@ void paintArchitectCadUnderlay({
       visibleCadRect: frame.rectToCad(visibleModel),
       interactiveHatches: overlayColor == null,
       viewportPictures: overlayColor == null ? pictureCache : null,
+      cacheWholeDrawing:
+          overlayColor == null &&
+          pictureCache != null &&
+          _isSmallStaticDrawing(document),
       drawingColorOverride:
           overlayColor?.withValues(alpha: 1) ??
           (config?.useOriginalColors == true

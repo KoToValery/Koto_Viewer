@@ -733,6 +733,7 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         }
       }
       for (final value in textValues.entries) {
+        if (value.key == 'openingCasing') continue;
         if (value.key == 'preserveWallPosition') continue;
         final isText = project.activeStorey.annotations.any(
           (a) => a.id == e['id'],
@@ -1098,6 +1099,18 @@ class SetArchitectElementProperties extends ArchitectModelCommand {
         if (updatedSpec != null) {
           e['specId'] = updatedSpec;
         }
+      }
+      final casing = textValues['openingCasing'];
+      if (casing != null) {
+        if (!e.containsKey('isHingeLeft') && !e.containsKey('panesCount')) {
+          throw ArgumentError('Trim applies to doors and windows');
+        }
+        final settings = jsonDecode(casing);
+        if (settings is! Map<String, dynamic>) {
+          throw ArgumentError('Invalid trim settings');
+        }
+        final style = FenestrationLibraryService.instance.styleForOpening(e);
+        e['style'] = style.withCasingDimensions(settings).toJson();
       }
       if (targetStorey.walls.any((w) => w.id == e['id'])) {
         if (textValues.containsKey('location') &&

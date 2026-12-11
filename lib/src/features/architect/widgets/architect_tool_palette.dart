@@ -14,6 +14,7 @@ import '../components/definitions/service_components.dart';
 import 'component_dimensions_dialog.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import 'architect_opening_dimensions.dart';
+import 'architect_draft_action_button.dart';
 import '../models/architect_column.dart';
 import '../models/architect_decorative_element.dart';
 import '../models/architect_elements.dart';
@@ -141,7 +142,7 @@ class ArchitectToolPalette extends StatefulWidget {
   final bool isHingeLeft;
   final ValueChanged<bool> onHingeSideChanged;
   final bool doorHasCasing;
-  final ValueChanged<bool>? onDoorHasCasingChanged;
+  final VoidCallback? onDoorCasingPressed;
   final ArchitectDoor? selectedDoor;
 
   // Window options
@@ -152,7 +153,7 @@ class ArchitectToolPalette extends StatefulWidget {
   final double windowSill;
   final ValueChanged<double>? onWindowSillChanged;
   final bool windowHasCasing;
-  final ValueChanged<bool>? onWindowHasCasingChanged;
+  final VoidCallback? onWindowCasingPressed;
   final bool? windowIsFlipped;
   final ValueChanged<bool>? onWindowFlippedChanged;
   final ArchitectWindow? selectedWindow;
@@ -291,7 +292,7 @@ class ArchitectToolPalette extends StatefulWidget {
     required this.isHingeLeft,
     required this.onHingeSideChanged,
     this.doorHasCasing = false,
-    this.onDoorHasCasingChanged,
+    this.onDoorCasingPressed,
     this.selectedDoor,
     this.windowWidth = 1.20,
     this.onWindowWidthChanged,
@@ -300,7 +301,7 @@ class ArchitectToolPalette extends StatefulWidget {
     this.windowSill = 0.90,
     this.onWindowSillChanged,
     this.windowHasCasing = false,
-    this.onWindowHasCasingChanged,
+    this.onWindowCasingPressed,
     this.windowIsFlipped,
     this.onWindowFlippedChanged,
     this.selectedWindow,
@@ -1241,10 +1242,10 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
             icon: AppIcon(AppIconId.layers),
           ),
         if (!widget.curvedWall && isChainingWall && onFinishChainedWall != null)
-          IconButton(
+          ArchitectDraftActionButton(
             tooltip: l.architectFinishChained,
             onPressed: onFinishChainedWall,
-            icon: AppIcon(AppIconId.confirm),
+            confirm: true,
           ),
       ],
     );
@@ -1373,9 +1374,11 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
               ),
               const SizedBox(width: 8),
               FilterChip(
-                label: Text(l10n.architectDoorCasing),
+                label: Text(l10n.architectOpeningCasingTitle),
                 selected: effectiveCasing,
-                onSelected: (val) => widget.onDoorHasCasingChanged?.call(val),
+                onSelected: widget.onDoorCasingPressed == null
+                    ? null
+                    : (_) => widget.onDoorCasingPressed!(),
                 avatar: AppIcon(
                   effectiveCasing ? AppIconId.checkCircle : AppIconId.radioOff,
                   size: 14,
@@ -1480,9 +1483,11 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                 const SizedBox(width: 8),
               ],
               FilterChip(
-                label: Text(l10n.architectDoorCasing),
+                label: Text(l10n.architectOpeningCasingTitle),
                 selected: effectiveCasing,
-                onSelected: (val) => widget.onWindowHasCasingChanged?.call(val),
+                onSelected: widget.onWindowCasingPressed == null
+                    ? null
+                    : (_) => widget.onWindowCasingPressed!(),
                 avatar: AppIcon(
                   effectiveCasing ? AppIconId.checkCircle : AppIconId.radioOff,
                   size: 14,

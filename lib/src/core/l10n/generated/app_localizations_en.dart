@@ -4366,6 +4366,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get architectWindowWidth => 'Width';
 
   @override
+  String get architectOpeningWidthShort => 'W';
+
+  @override
+  String get architectOpeningHeightShort => 'H';
+
+  @override
+  String get architectOpeningSillShort => 'S';
+
+  @override
+  String get architectOpeningCasingTitle => 'Casing';
+
+  @override
+  String get architectOpeningCasingWidth => 'Width';
+
+  @override
+  String get architectOpeningCasingThickness => 'Thickness';
+
+  @override
+  String get architectOpeningCasingLeft => 'Left';
+
+  @override
+  String get architectOpeningCasingRight => 'Right';
+
+  @override
+  String get architectOpeningCasingBottom => 'Bottom';
+
+  @override
+  String get architectOpeningCasingExtension => 'Below sill';
+
+  @override
   String get architectWindowHeight => 'Height';
 
   @override

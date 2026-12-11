@@ -152,7 +152,10 @@ void main() {
         newElementId: 'split',
       ).apply(p);
       expect(p.activeStorey.groups.single.elementIds, {'a', 'b', 'split'});
-      final deleted = tool.deleteElementsByIds(p.activeStorey, {'a', 'split'});
+      final deleted = ArchitectElementTool.deleteElementsByIds(
+        p.activeStorey,
+        {'a', 'split'},
+      );
       expect(deleted.groups, isEmpty);
       final serialized = deleted.toJson();
       expect(serialized.containsKey('groups'), isFalse);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/widgets/bim_numeric_keypad.dart';
@@ -695,12 +696,11 @@ class ArchitectLandscapeBar extends StatelessWidget {
       ),
       if (canFinishClosed) ...[
         const SizedBox(width: 4),
-        IconButton(
-          key: const ValueKey('architect-pathway-finish-plaza'),
+        ArchitectDraftActionButton(
+          buttonKey: const ValueKey('architect-pathway-finish-plaza'),
           tooltip: l.commandIconConfirm,
-          visualDensity: VisualDensity.compact,
           onPressed: onCommitDraft,
-          icon: AppIcon(AppIconId.confirm, size: 17, color: colors.primary),
+          confirm: true,
         ),
       ],
     ];

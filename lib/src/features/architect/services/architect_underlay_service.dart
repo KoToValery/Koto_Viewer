@@ -413,8 +413,9 @@ class ArchitectUnderlayService {
 
   Future<DxfDocument> _parseCadFile(File file, String ext) async {
     if (ext == 'kcad') {
-      return StructuralUnderlaySource.original(
-        await KcadService.loadKcadFile(file),
+      return KcadService.loadKcadFile(
+        file,
+        prepare: StructuralUnderlaySource.original,
       );
     }
     if (ext == 'dwg') return DwgReaderService.read(file.path);

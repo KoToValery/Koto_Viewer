@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -93,6 +94,7 @@ class DxfViewportPictureCache {
     required double scale,
     required void Function(Canvas canvas, Rect region, double scale) record,
     bool retainFitPicture = false,
+    bool wholeDrawing = false,
   }) {
     if (_content != content) {
       dispose();
@@ -126,8 +128,21 @@ class DxfViewportPictureCache {
     }
     final recorder = PictureRecorder();
     try {
-      record(Canvas(recorder), viewport, band);
-      final entry = DxfViewportPicture._(recorder.endRecording(), region, band);
+      Timeline.timeSync(
+        'CAD record vector picture',
+        () => record(
+          Canvas(recorder),
+          wholeDrawing ? drawingBounds : viewport,
+          band,
+        ),
+        arguments: {'wholeDrawing': wholeDrawing, 'scaleBand': band},
+      );
+      final entry = DxfViewportPicture._(
+        recorder.endRecording(),
+        wholeDrawing ? drawingBounds : region,
+        band,
+        wholeDrawing,
+      );
       _regions.add(entry);
       if (isFullFit) _fitPicture = entry;
       _estimatedBytes += entry._bytes;
@@ -170,14 +185,15 @@ class DxfViewportPictureCache {
 }
 
 class DxfViewportPicture {
-  DxfViewportPicture._(this.picture, this.region, this.scale)
+  DxfViewportPicture._(this.picture, this.region, this.scale, this.wholeDrawing)
     : _bytes = picture.approximateBytesUsed;
 
   final Picture picture;
   final Rect region;
   final double scale;
+  final bool wholeDrawing;
   final int _bytes;
 
   bool covers(Rect viewport, double band) =>
-      scale == band && region.intersect(viewport) == viewport;
+      scale == band && (wholeDrawing || region.intersect(viewport) == viewport);
 }

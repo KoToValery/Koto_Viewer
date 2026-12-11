@@ -706,13 +706,18 @@ class ArchitectFacadePainter extends CustomPainter {
         );
       }
     }
-    final symbols = <({String id, Offset start, Offset end, Path? roof, Rect label, ArchitectTextPainter text})>[];
+    final symbols = <({String id, Offset start, Offset end, Path roof, Rect label, ArchitectTextPainter text})>[];
     Offset screen(Offset p) => MatrixUtils.transformPoint(matrix, p);
     String format(double value) => (value - value.round()).abs() < .05
         ? value.round().toString()
         : value.toStringAsFixed(1);
     for (final slope in geometry.slopes) {
+      final roof = geometry.elementPaths[slope.id];
+      if (roof == null || !roof.contains((slope.start + slope.end) / 2)) {
+        continue;
+      }
       final a = screen(slope.start), b = screen(slope.end);
+      if ((b - a).distance < 8) continue;
       final text = ArchitectTextPainter(
         elementId: 'slope',
         role: ArchitectAnnotationRole.dimension,
@@ -735,14 +740,21 @@ class ArchitectFacadePainter extends CustomPainter {
             ? Offset(0, -box.height / 2 - 7 - delta.dy.abs() / 2)
             : Offset(box.width / 2 + 7 + delta.dx.abs() / 2, 0));
       }
-      while (symbols.any((s) => s.label.overlaps(box))) {
-        box = box.shift(Offset(0, -box.height - 2));
+      bool overlaps(Rect label) => symbols.any((s) => s.label.overlaps(label));
+      if (overlaps(box)) {
+        final clearance = box.height + 2;
+        final alternative = [
+          box.shift(Offset(0, -clearance)),
+          box.shift(Offset(0, clearance)),
+        ].where((label) => !overlaps(label)).firstOrNull;
+        if (alternative == null) continue;
+        box = alternative;
       }
       symbols.add((
         id: slope.id,
         start: a,
         end: b,
-        roof: geometry.elementPaths[slope.id]?.transform(matrix.storage),
+        roof: roof.transform(matrix.storage),
         label: box,
         text: text,
       ));
@@ -750,14 +762,13 @@ class ArchitectFacadePainter extends CustomPainter {
     for (final symbol in symbols) {
       final a = symbol.start, b = symbol.end;
       final length = (b - a).distance;
-      if (length < 8) continue;
       final u = (b - a) / length;
       final head = math.min(7.0, length * .35);
       final base = b - u * head;
       final normal = Offset(-u.dy, u.dx) * (head * 3 / 7);
       canvas.save();
       architectDrawingSources(canvas, {symbol.id}, 'roofSlope');
-      if (symbol.roof case final roof?) canvas.clipPath(roof);
+      canvas.clipPath(symbol.roof);
       final bounds = Rect.fromPoints(a, b).inflate(head);
       for (final other in symbols) {
         if (bounds.overlaps(other.label)) {

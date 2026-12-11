@@ -19,8 +19,6 @@ class LocalNetworkShareDialog extends StatefulWidget {
 
 class _LocalNetworkShareDialogState extends State<LocalNetworkShareDialog> {
   bool _isStarting = true;
-  bool _hasError = false;
-  String? _serverUrl;
   String? _errorMessage;
 
   @override
@@ -38,32 +36,20 @@ class _LocalNetworkShareDialogState extends State<LocalNetworkShareDialog> {
   Future<void> _startServer() async {
     setState(() {
       _isStarting = true;
-      _hasError = false;
+      _errorMessage = null;
     });
 
     try {
       final fileName = widget.filePath.split(Platform.pathSeparator).last;
-      final url = await LocalServerService.startServer(
+      await LocalServerService.startServer(
         widget.filePath,
         fileName: fileName,
       );
-
-      if (url != null && mounted) {
-        await Future.delayed(const Duration(milliseconds: 100));
-        setState(() {
-          _serverUrl = url;
-          _isStarting = false;
-        });
-      } else {
-        throw Exception('Failed to start server');
-      }
     } on SocketException catch (e, stack) {
       AppErrorHandler.recordError(e, stack, context: 'LocalNetworkShareDialog._startServer.socket',
       );
       if (mounted) {
         setState(() {
-          _hasError = true;
-          _isStarting = false;
           _errorMessage = e.message;
         });
       }
@@ -72,11 +58,11 @@ class _LocalNetworkShareDialogState extends State<LocalNetworkShareDialog> {
       );
       if (mounted) {
         setState(() {
-          _hasError = true;
-          _isStarting = false;
           _errorMessage = e.toString();
         });
       }
+    } finally {
+      if (mounted) setState(() => _isStarting = false);
     }
   }
 
@@ -161,12 +147,14 @@ class _LocalNetworkShareDialogState extends State<LocalNetworkShareDialog> {
 
             const SizedBox(height: 18),
 
-            if (_isStarting)
-              _buildLoading()
-            else if (_hasError)
-              _buildError(context)
-            else
-              _buildSuccess(context),
+            ValueListenableBuilder<String?>(
+              valueListenable: LocalServerService.serverUrlChanges,
+              builder: (context, url, _) {
+                if (_isStarting) return _buildLoading();
+                if (url == null) return _buildError(context);
+                return _buildSuccess(context, url);
+              },
+            ),
           ],
         ),
       ),
@@ -241,12 +229,10 @@ class _LocalNetworkShareDialogState extends State<LocalNetworkShareDialog> {
     );
   }
 
-  Widget _buildSuccess(BuildContext context) {
+  Widget _buildSuccess(BuildContext context, String displayUrl) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    // Get the IP URL returned by LocalServerService.startServer containing the security token.
-    final displayUrl = _serverUrl ?? '';
 
     final isDxf = widget.filePath.toLowerCase().endsWith('.dxf');
     final isSvg = widget.filePath.toLowerCase().endsWith('.svg');

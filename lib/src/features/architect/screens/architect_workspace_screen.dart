@@ -25,6 +25,7 @@ import '../widgets/architect_cad_import_dialog.dart';
 import '../../bim_projects/services/bim_underlay_picker_helper.dart';
 import '../widgets/architect_dialog.dart';
 import '../widgets/architect_numeric_keypad.dart';
+import '../widgets/architect_opening_casing_dialog.dart';
 import '../widgets/architect_north_symbol_dialog.dart';
 import '../services/architect_column_clearance.dart';
 import '../services/architect_free_opening_clearance.dart';
@@ -62,6 +63,7 @@ import '../widgets/architect_decorative_drafting_overlay.dart';
 import '../widgets/architect_decorative_transform.dart';
 import '../services/architect_projection_editing.dart';
 import '../services/architect_projection_snap.dart';
+import '../services/architect_projection_level_snap.dart';
 import '../services/architect_plan_level.dart';
 import 'decorative_editor_screen.dart';
 
@@ -429,7 +431,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 //   ↳ [SUB]        [TAG:ARC_EXACT_PLACEMENT] Chord input, shaping, exact rise, commit
 //   ↳ [SUB]        [TAG:WALL_ENDPOINT_ANGLE] Endpoint angle constraint and fine adjustment
 //   ↳ [SUB]        [TAG:POLYGON_ANGLE_LOCK] Temporary on-canvas contour angle constraint
-//   ↳ [SUB]        [TAG:PROJECTION_LEVEL] Level placement and vertical movement
+//   ↳ [SUB]        [TAG:PROJECTION_LEVEL] Level placement and projected marker movement
 //   ↳ [SUB]        [TAG:SLAB_DRAFT_CONTROLS] Manual slab defaults and contour actions
 //   ↳ [SUB]        [TAG:CEILING_GRID_ORIGIN] Suspended ceiling drafting and grid placement
 //   ↳ [SUB]        [TAG:STATE_LIFECYCLE] Lifecycle: initState & dispose
@@ -437,6 +439,7 @@ import '../widgets/architect_wall_overshoot_banner.dart';
 // [SEC-04-TOUCH]   [TAG:TOUCH_DOWN] _onPointerDown Input Dispatch
 //   ↳ [SUB]        [TAG:TOUCH_MOVE] _onPointerMove Input Dispatch & Previews
 //   ↳ [SUB]        [TAG:SECTION_RIDGE_SNAP] Section marker picks along roof ridges
+//   ↳ [SUB]        [TAG:PROJECTION_HATCH_MOVE] Projected hatch translation
 //   ↳ [SUB]        [TAG:OBJECT_PLACEMENT] Exclusive preview, review and commit
 //   ↳ [SUB]        [TAG:TERRAIN_PAD_SNAPPING] Shared pad hover and placement guides
 //   ↳ [SUB]        [TAG:TOUCH_UP] _onPointerUp Input Dispatch & Tool Commits
@@ -1199,6 +1202,11 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     ArchitectSnapGeometry geometry,
   })? _projectionDraftSnap;
   ({
+    ArchitectProject drawing,
+    Object scene,
+    ArchitectSnapGeometry geometry,
+  })? _projectionLevelSnap;
+  ({
     ArchitectProject source,
     Map<String, Path> paths,
     Set<String> ids,
@@ -1382,6 +1390,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
     _newProjectionSelection = null;
     _projectionDraftSnap = null;
+    _projectionLevelSnap = null;
     _projectionHatchMoveSnap = null;
     _terrainDrafting = false;
     _selectedCadUnderlayId = null;
@@ -8711,7 +8720,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   String? _wallJoinSourceId;
   String? _wallAttachSourceId;
   Offset? _wallAttachPointer;
-  Set<String>? _pendingDetachWallIds;
 
   Offset? _wallJoinPointer;
   String? _chamferFilletSourceId;
@@ -8956,7 +8964,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       !_is3DView &&
       _radialMenuScreenPosition == null &&
       _newPointTargetId == null &&
-      _pendingDetachWallIds == null &&
       _wallAttachSourceId == null;
   bool get _showSelectionControl => _multiSelect &&
       _dragController.isIdle &&
@@ -9309,10 +9316,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return true;
     }
-    if (_pendingDetachWallIds != null) {
-      _confirmWallDetach();
-      return true;
-    }
     if (_cutOpeningTargetId != null) {
       if (_canConfirmContour) {
         _commitCutOpening();
@@ -9346,6 +9349,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   bool _cancelWithEscape() {
+    if (_projectionLevelMoveMarker != null) {
+      _cancelProjectionLevelMove();
+      return true;
+    }
     if (_projectionLevelAnchor != null) {
       setState(() {
         _projectionLevelAnchor = null;
@@ -9439,10 +9446,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return true;
     }
-    if (_pendingDetachWallIds != null) {
-      _cancelWallDetach();
-      return true;
-    }
     if (_duplicateMove != null) {
       _cancelActiveDrags();
       _repaintPreview();
@@ -9487,7 +9490,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     if (_hasActiveCanvasEditSession ||
         _mirrorActive ||
         _stairDraft != null ||
-        _pendingDetachWallIds != null ||
         _hasStagedComponentPlacement ||
         _hasStagedColumnPlacement ||
         _isZoneTablePlacementActive ||
@@ -9997,7 +9999,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   Offset _commandFloatingPosition(Size screenSize) {
-    if (_zoneContourEditActive || _projectionLevelMoveMarker != null) {
+    if (_zoneContourEditActive) {
       return Offset(math.max(8.0, _viewport.size.width - 108), 8);
     }
     Offset? modelTarget;
@@ -10254,7 +10256,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _wallExtendId != null ||
         _wallJoinSourceId != null ||
         _wallAttachSourceId != null ||
-        _pendingDetachWallIds != null ||
         _curvingEdgeElementId != null ||
         _radialMenuScreenPosition != null) {
       return const SizedBox.shrink();
@@ -10374,7 +10375,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     );
   }
 
-  // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Level placement, Move and Drag ---
+  // --- SUBSECTION: [TAG:PROJECTION_LEVEL] Level placement and projected marker movement ---
   ArchitectElevationMarker? _projectionLevelFor(ArchitectProject project, String? id) {
     if (_commands.isPlan || id == null) return null;
     return project.activeStorey.elevationMarkers.where((m) => m.id == id).firstOrNull;
@@ -10403,38 +10404,124 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     );
   }
 
-  ArchitectElevationMarker? get _projectionLevelMoveMarker {
-    final session = _commandPreview;
-    if (_commandAction != ArchitectRadialAction.move || session == null) {
-      return null;
-    }
-    return _projectionLevelFor(
-      session.original,
-      _effectiveSelection.singleOrNull,
-    );
-  }
+  ArchitectElevationMarker? get _projectionLevelMoveMarker =>
+      _moveSelection && _commandPreview == null
+      ? _projectionLevelFor(_project, _effectiveSelection.singleOrNull)
+      : null;
 
   void _startSelectionMove() {
     final level = _projectionLevelFor(_project, _effectiveSelection.singleOrNull);
     if (level != null) {
-      _beginGeometryCommand(ArchitectRadialAction.move);
+      _discardGeometryCommand();
+      _cancelActiveDrags();
+      setState(() {
+        _moveSelection = true;
+        _transverseMove = false;
+      });
+      _focusWorkspace();
     } else {
       _startDragSession();
     }
   }
 
-  void _previewProjectionLevelMove(Offset target, {bool pick = false}) {
-    final marker = _projectionLevelMoveMarker;
-    if (marker == null || _commandReady) return;
-    final source = _commandPreview!.original;
-    final delta = ArchitectSnapHelper.precision(source)
-        .inputPoint(target - marker.position);
-    final candidate = delta.distance <= 1e-7
-        ? null
-        : _moveProjectionLevel(source, marker, delta.dy, dx: delta.dx);
-    _elementMovePreview = pick ? null : candidate;
-    if (pick && candidate != null) _commands.commit(candidate);
+  void _cancelProjectionLevelMove() {
+    setState(() {
+      _moveSelection = false;
+      _cancelActiveDrags();
+    });
     _repaintPreview();
+  }
+
+  ArchitectSnapGeometry? _projectionLevelSnapGeometry(ArchitectProject drawing) {
+    if (!_magnetEnabled) return null;
+    _cacheProjection();
+    final facade = _facadeGeometry;
+    final section = _sectionGeometry;
+    final scene = facade ?? section;
+    if (scene == null) return null;
+    final cached = _projectionLevelSnap;
+    if (cached != null &&
+        identical(cached.drawing, drawing) &&
+        identical(cached.scene, scene)) {
+      return cached.geometry;
+    }
+    final geometry = ArchitectSnapGeometry.forProjection(
+      drawing,
+      facade?.elementPaths ?? section!.elementPaths,
+      visibleFaces: facade?.faces ?? [
+        ...?section?.background?.faces,
+        if (section != null) for (final region in section.drawingRegions) region.path,
+      ],
+    );
+    _projectionLevelSnap = (drawing: drawing, scene: scene, geometry: geometry);
+    return geometry;
+  }
+
+  void _previewProjectionLevelDrag(
+    ArchitectProject source,
+    ArchitectElevationMarker marker,
+    Offset raw,
+  ) {
+    final start = _elementMoveStart!;
+    final delta = ArchitectSnapHelper.precision(source).inputPoint(
+      _constrainOrtho(raw, start) - start,
+    );
+    final snap = ArchitectProjectionLevelSnap.resolve(
+      markerId: marker.id,
+      position: marker.position,
+      witness: marker.leaderAnchor ?? marker.position,
+      delta: delta,
+      tolerance: (_touchInput ? 14 : 10) / _currentScale,
+      geometry: _projectionLevelSnapGeometry(source),
+    );
+    final moved = snap.point - marker.position;
+    _elementMoveDelta = moved;
+    _elementMovePreview = moved.distance <= 1e-7
+        ? source
+        : _moveProjectionLevel(source, marker, moved.dy, dx: moved.dx);
+    _cursorModel = snap.isSnapped ? snap.point : null;
+    _activeSnapLabel = snap.snapLabel;
+    _activeMagneticGuides = snap.magneticGuides;
+    _repaintPreview();
+  }
+
+  bool _tryStartProjectionLevelDrag(PointerDownEvent event) {
+    if (_commands.isPlan ||
+        _commandPreview != null ||
+        (_hasActiveCanvasEditSession && _projectionLevelMoveMarker == null) ||
+        _draftOverlayContains(event.localPosition)) {
+      return false;
+    }
+    final project = _project;
+    final marker = _projectionLevelFor(
+      project, _effectiveSelection.singleOrNull,
+    );
+    if (marker == null ||
+        !project.isElementVisible(marker.id, ArchitectLayer.textLayerId)) {
+      return false;
+    }
+    final point = _screenToModel(event.localPosition);
+    if (!ArchitectElementsPainterHelper.hitTestElevationMarker(
+      marker,
+      point,
+      storey: project.activeStorey,
+      project: project,
+      tolerance: 8 / _currentScale,
+      renderScale: _currentScale,
+    )) {
+      return false;
+    }
+    _touchInput = event.kind == PointerDeviceKind.touch;
+    _handlePointerDown = event.localPosition;
+    _handleMoved = false;
+    _groupDragIds = {};
+    _draggingElementId = marker.id;
+    _elementMoveStart = point;
+    _elementMoveDelta = Offset.zero;
+    _elementMoveOriginal = project;
+    _elementMovePreview = project;
+    _isHandleEngaged = true;
+    return true;
   }
 
   Future<void> _editProjectionLevelMove(
@@ -11235,25 +11322,16 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
               }),
               icon: const AppIcon(AppIconId.undo, size: 20),
             ),
-            IconButton(
-              key: const ValueKey('architect-mask-save'),
-              tooltip: l.applyAction,
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              padding: EdgeInsets.zero,
-              onPressed: canFinish ? _commitMaskDraft : null,
-              icon: AppIcon(
-                AppIconId.confirm,
-                size: 20,
-                color: canFinish ? const Color(0xFF16A34A) : null,
-              ),
-            ),
-            IconButton(
-              key: const ValueKey('architect-mask-cancel'),
+            ArchitectDraftActionButton(
+              buttonKey: const ValueKey('architect-mask-cancel'),
               tooltip: l.cancel,
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              padding: EdgeInsets.zero,
               onPressed: () => setState(_elementTool.cancelSlabDrafting),
-              icon: const AppIcon(AppIconId.close, size: 20),
+            ),
+            ArchitectDraftActionButton(
+              buttonKey: const ValueKey('architect-mask-save'),
+              tooltip: l.applyAction,
+              onPressed: canFinish ? _commitMaskDraft : null,
+              confirm: true,
             ),
           ],
         ],
@@ -11356,21 +11434,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         }),
         ),
 
-      if (_commandPreview == null) IconButton(key: const ValueKey('opening-draft-finish'),
-
-        tooltip: context.l10n.architectCutOpening,
-
-        icon: const AppIcon(AppIconId.confirm),
-
-        onPressed: _canConfirmContour ? _commitCutOpening : null,
-          ),
-
-      if (_commandPreview == null) IconButton(key: const ValueKey('opening-draft-cancel'),
-
-        tooltip: context.l10n.cancel, icon: const AppIcon(AppIconId.close),
-
-        onPressed: _cancelDrafting,
-          ),
+      if (_commandPreview == null) ...[
+        ArchitectDraftActionButton(
+          buttonKey: const ValueKey('opening-draft-cancel'),
+          tooltip: context.l10n.cancel,
+          onPressed: _cancelDrafting,
+        ),
+        ArchitectDraftActionButton(
+          buttonKey: const ValueKey('opening-draft-finish'),
+          tooltip: context.l10n.architectCutOpening,
+          onPressed: _canConfirmContour ? _commitCutOpening : null,
+          confirm: true,
+        ),
+      ],
 
     ],
     ),
@@ -12997,6 +13073,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       }
       return;
     }
+    if (_tryStartProjectionLevelDrag(event)) return;
     if (_startUnderlayCrop(_screenToModel(event.localPosition))) {
       _touchInput = event.kind == PointerDeviceKind.touch;
       _handlePointerDown = event.localPosition;
@@ -16809,20 +16886,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         _elementMoveOriginal != null) {
 
+      final levelSource = _elementMoveOriginal!;
+      final level = _projectionLevelFor(levelSource, _draggingElementId);
+      if (level != null) {
+        _previewProjectionLevelDrag(levelSource, level, rawModel);
+        return;
+      }
+
       var delta = ArchitectSnapHelper.precision(
 
         _project,
 
       ).inputPoint(rawModel - _elementMoveStart!);
-
-      final levelSource = _elementMoveOriginal!;
-      final level = _projectionLevelFor(levelSource, _draggingElementId);
-      if (level != null) {
-        _elementMoveDelta = Offset(0, delta.dy);
-        _elementMovePreview = _moveProjectionLevel(levelSource, level, delta.dy);
-        _repaintPreview();
-        return;
-      }
 
       final selectedWall = _selectedLinearElement;
 
@@ -18302,7 +18377,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _offsetSidePlaced = false;
 
     _offsetValid = false;
-    _pendingDetachWallIds = null;
     _wallAttachSourceId = null;
     _wallAttachPointer = null;
 
@@ -18482,21 +18556,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
 
   void _commitActiveHandleDrag(Offset screenPos) {
-    final levelSource = _elementMoveOriginal;
-    final levelDelta = _elementMoveDelta;
-    final level = levelSource == null || _groupDragIds.isNotEmpty
-        ? null
-        : _projectionLevelFor(levelSource, _draggingElementId);
-    if (level != null) {
-      _cancelActiveDrags();
-      if (levelDelta != null && levelDelta.dy.abs() > 1e-7) {
-        unawaited(_editProjectionLevelMove(levelSource!, level, levelDelta.dy));
-      } else {
-        _repaintPreview();
-      }
-      return;
-    }
-
     if (_isDraggingRoofKnuckle) {
       _isDraggingRoofKnuckle = false;
       _draggingRoofKnuckleId = null;
@@ -18760,6 +18819,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           : const <String>{};
       final wasPathwayStairDrag = _pathwayStairOriginal != null;
       final sourceBeforeDrag = _elementMoveOriginal;
+      final movedLevel = sourceBeforeDrag != null && _groupDragIds.isEmpty &&
+          _projectionLevelFor(sourceBeforeDrag, _draggingElementId) != null;
       final movedDelta = _elementMoveDelta;
       final undoBeforeCommit = _modelCommands.undoCount;
 
@@ -18786,6 +18847,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       );
 
       _cancelActiveDrags();
+      if (movedLevel) {
+        _cursorModel = null;
+        if (_moveSelection) setState(() => _moveSelection = false);
+      }
 
       if (preview != null && !wasPathwayStairDrag && sourceBeforeDrag != null) {
         final beforeMap = {
@@ -19399,10 +19464,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       }
 
-    }
-
-    if (_pendingDetachWallIds != null) {
-      return;
     }
 
     if (_wallAttachSourceId != null) {
@@ -22007,42 +22068,14 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         actions: [
 
-          TextButton(
-
+          ArchitectDraftActionButton(
+            tooltip: l10n.architectZoneMergeKeepSeparate,
             onPressed: () => Navigator.of(ctx).pop(false),
-
-            child: Text(
-
-              l10n.architectZoneMergeKeepSeparate,
-
-              style: const TextStyle(color: Colors.white60),
-
-            ),
-
           ),
-
-          ElevatedButton.icon(
-
-            style: ElevatedButton.styleFrom(
-
-              backgroundColor: const Color(0xFF00E5FF),
-
-              foregroundColor: Colors.black,
-
-            ),
-
-            icon: const AppIcon(AppIconId.confirm, size: 18),
-
-            label: Text(
-
-              l10n.architectZoneMergeConfirm,
-
-              style: const TextStyle(fontWeight: FontWeight.bold),
-
-            ),
-
+          ArchitectDraftActionButton(
+            tooltip: l10n.architectZoneMergeConfirm,
             onPressed: () => Navigator.of(ctx).pop(true),
-
+            confirm: true,
           ),
 
         ],
@@ -24587,53 +24620,21 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         ),
                       ],
                       if (_commandPreview == null)
-                      IconButton(
-
-                        key: const ValueKey('polygon-edit-close'),
-
-                        constraints: const BoxConstraints.tightFor(
-
-                          width: 44,
-
-                          height: 44,
-
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey('polygon-edit-close'),
+                          tooltip: context.l10n.close,
+                          onPressed: _polygonDistanceOpen ? null : () {
+                            if (_hatchOrSlabSelected) {
+                              _clearSelection();
+                            } else {
+                              setState(() {
+                                _polygonEditId = null;
+                                _polygonSelectedEdge = null;
+                                _zoneTool.cancelEditingZone();
+                              });
+                            }
+                          },
                         ),
-
-                        padding: EdgeInsets.zero,
-
-                        tooltip: context.l10n.close,
-
-                        onPressed: _polygonDistanceOpen
-
-                            ? null
-
-                            : () {
-                                if (_hatchOrSlabSelected) {
-                                  _clearSelection();
-                                } else if (_commandPreview != null) {
-                                  _confirmGeometryCommand();
-                                  if (_commandPreview != null && !_commandReady) {
-                                    _cancelGeometryCommand();
-                                  }
-                                } else {
-                                  setState(() {
-                                    _polygonEditId = null;
-                                    _polygonSelectedEdge = null;
-                                    _zoneTool.cancelEditingZone();
-                                  });
-                                }
-                              },
-
-                        icon: AppIcon(
-                          AppIconId.confirm,
-
-                          size: 20,
-
-                          color: Theme.of(context).colorScheme.primary,
-
-                        ),
-
-                      ),
 
                     ],
 
@@ -32268,38 +32269,17 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   void _triggerWallDetach() {
     final wallIds = _selectedWallIds;
     if (wallIds.isEmpty) return;
-    setState(() {
-      _cancelActiveDrags();
-      _pendingDetachWallIds = Set.from(wallIds);
-      _elementMoveOriginal = _project;
-      _elementMovePreview = SetArchitectWallConnection(
-        storeyId: _project.activeStoreyId,
-        wallIds: wallIds,
-        connected: false, temporary: true,
-      ).apply(_project);
-    });
-    _repaintPreview();
-  }
-
-  void _confirmWallDetach() {
-    final wallIds = _pendingDetachWallIds;
-    if (wallIds == null) return;
-    final original = _elementMoveOriginal ?? _commands.documentProject;
-    final candidate = SetArchitectWallConnection(storeyId: original.activeStoreyId,
-      wallIds: wallIds, connected: false, temporary: true).apply(original);
     _cancelActiveDrags();
     _discardGeometryCommand();
+    final original = _commands.documentProject;
+    final candidate = SetArchitectWallConnection(
+      storeyId: original.activeStoreyId,
+      wallIds: wallIds,
+      connected: false,
+      temporary: true,
+    ).apply(original);
     _commands.commit(candidate);
     _saveBiMProjectIfAttached();
-    _repaintPreview();
-  }
-
-  void _cancelWallDetach() {
-    setState(() {
-      _pendingDetachWallIds = null;
-      _elementMoveOriginal = null;
-      _elementMovePreview = null;
-    });
     _repaintPreview();
   }
 
@@ -32806,18 +32786,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       onFlip: _flipCurvingEdgeDirection,
       onConfirm: _commitCurvingEdgeSession,
       onCancel: _cancelCurvingEdgeSession,
-    );
-  }
-
-  Widget _buildDetachFloatingOverlay() {
-    final anchor = _selectedLinearElement?.referencePointAt(0.5) ?? Offset.zero;
-    final screenPos = _viewport.toScreen(anchor);
-    final clamped = _clampOverlayPosition(screenPos, width: 210);
-    return ArchitectFloatingCommandOverlay(
-      position: clamped,
-      ready: true,
-      onCancel: _cancelWallDetach,
-      onConfirm: _confirmWallDetach,
     );
   }
 
@@ -34401,9 +34369,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   tooltip: l.architectWallDetachPrompt,
                   icon: AppIcon.fromMaterial(
                     Icons.link_off,
-                    color: _pendingDetachWallIds != null
-                        ? Colors.amber
-                        : Colors.white,
+                    color: Colors.white,
                   ),
                   onPressed: () => _triggerWallDetach(),
                 ),
@@ -35092,7 +35058,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       _offsetSide = null;
       _offsetSidePlaced = false;
       _offsetValid = false;
-      _pendingDetachWallIds = null;
       _wallAttachSourceId = null;
       _wallAttachPointer = null;
       _polygonEditId = null;
@@ -35162,7 +35127,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     } on ArgumentError {
       _elementMovePreviewValue = null;
       _offsetValid = false;
-      _pendingDetachWallIds = null;
       _wallAttachSourceId = null;
       _wallAttachPointer = null;
     }
@@ -35859,13 +35823,58 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
   }
 
   // --- SUBSECTION: [TAG:FENESTRATION_SELECTION_UPDATES] Live Door & Window Parameter Mutators ---
+  Future<void> _editPaletteOpeningCasing({
+    ArchitectDoor? door,
+    ArchitectWindow? window,
+    required bool isDoor,
+    ({String storeyId, String elementId})? opening3d,
+  }) async {
+    final library = FenestrationLibraryService.instance;
+    final record = door?.toJson() ?? window?.toJson();
+    final style = record != null
+        ? library.styleForOpening(record)
+        : isDoor
+        ? _elementTool.activeDoorStyle ?? library.activeDoorStyle
+        : _elementTool.activeWindowStyle ?? library.activeWindowStyle;
+    final edited = await showArchitectOpeningCasing(
+      context,
+      enabled: true,
+      style: style.copyWith(
+        defaultWidth: door?.width ?? window?.width ??
+            (isDoor ? _doorWidth : _elementTool.windowWidth),
+        defaultHeight: door?.height ?? window?.height ??
+            (isDoor ? _doorHeight : _elementTool.windowHeight),
+        defaultSillHeight: door?.sillHeight ?? window?.sillHeight ??
+            (isDoor ? _doorSill : _elementTool.windowSill),
+      ),
+    );
+    if (!mounted || edited == null) return;
+    if (record != null) {
+      if ((opening3d?.elementId ?? _selectedElementId) != record['id']) return;
+      _updateOpeningSettings(const {}, {
+        'hasCasing': '${edited.hasCasing}',
+        if (edited.hasCasing) 'openingCasing': jsonEncode(edited.casingDimensions),
+      }, opening3d: opening3d);
+    } else {
+      final nextStyle = style.withCasingDimensions(edited.casingDimensions);
+      setState(() {
+        if (isDoor) {
+          _elementTool.activeDoorStyle = nextStyle;
+          _doorHasCasing = edited.hasCasing;
+        } else {
+          _elementTool.activeWindowStyle = nextStyle;
+          _elementTool.setWindowParams(hasCasing: edited.hasCasing);
+        }
+      });
+    }
+  }
+
   void _updateSelectedDoor({
     ({String storeyId, String elementId})? opening3d,
     double? width,
     double? height,
     double? sill,
     bool? isHingeLeft,
-    bool? hasCasing,
     String? styleId,
   }) {
     final values = <String, double>{
@@ -35875,7 +35884,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     };
     final texts = <String, String>{
       if (isHingeLeft != null) 'isHingeLeft': '$isHingeLeft',
-      if (hasCasing != null) 'hasCasing': '$hasCasing',
       if (styleId != null) 'styleId': styleId,
     };
     _updateOpeningSettings(values, texts, opening3d: opening3d);
@@ -35887,7 +35895,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     double? height,
     double? sill,
     bool? isFlipped,
-    bool? hasCasing,
     String? styleId,
   }) {
     final values = <String, double>{
@@ -35897,7 +35904,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     };
     final texts = <String, String>{
       if (isFlipped != null) 'isFlipped': '$isFlipped',
-      if (hasCasing != null) 'hasCasing': '$hasCasing',
       if (styleId != null) 'styleId': styleId,
     };
     _updateOpeningSettings(values, texts, opening3d: opening3d);
@@ -37454,7 +37460,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             l.architectWallDetach,
             Icons.link_off,
             _triggerWallDetach,
-            color: _pendingDetachWallIds != null ? Colors.amber : null,
             tooltip: l.architectWallDetachPrompt,
           ),
         );
@@ -39142,23 +39147,19 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
           : selectedWindow,
 
       doorHasCasing: selectedDoor?.effectiveHasCasing ?? _doorHasCasing,
-      onDoorHasCasingChanged: (c) {
-        if (selectedDoor != null) {
-          _updateSelectedDoor(hasCasing: c, opening3d: opening3d);
-        } else {
-          setState(() => _doorHasCasing = c);
-        }
-      },
+      onDoorCasingPressed: () => _editPaletteOpeningCasing(
+        door: selectedDoor,
+        isDoor: true,
+        opening3d: opening3d,
+      ),
 
       windowHasCasing: selectedWindow?.effectiveHasCasing ??
           _elementTool.windowHasCasing,
-      onWindowHasCasingChanged: (c) {
-        if (selectedWindow != null) {
-          _updateSelectedWindow(hasCasing: c, opening3d: opening3d);
-        } else {
-          _elementTool.setWindowParams(hasCasing: c);
-        }
-      },
+      onWindowCasingPressed: () => _editPaletteOpeningCasing(
+        window: selectedWindow,
+        isDoor: false,
+        opening3d: opening3d,
+      ),
 
       windowIsFlipped: selectedWindow?.isFlipped,
       onWindowFlippedChanged: (f) {
@@ -40290,8 +40291,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                         (_hasStagedColumnPlacement ||
                             _hasStagedComponentPlacement))
                       _buildPlacementFloatingOverlay(),
-                    if (_pendingDetachWallIds != null && !_is3DView)
-                      _buildDetachFloatingOverlay(),
                     if (_wallAttachSourceId != null && !_is3DView)
                       _buildAttachFloatingOverlay(),
                     if (_chamferFilletSourceId != null && !_is3DView)
@@ -43098,33 +43097,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   ),
                 ),
                 if (hasDraft && _landscapeTool.draftPoints.length >= 3)
-                  IconButton(
-                    key: const ValueKey('pathway-plaza-confirm'),
-                    constraints:
-                        const BoxConstraints.tightFor(width: 36, height: 38),
-                    padding: EdgeInsets.zero,
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('pathway-plaza-confirm'),
                     tooltip: l.commandIconConfirm,
                     onPressed: _commitLandscapeDraft,
-                    icon: const AppIcon(
-                      AppIconId.confirm,
-                      size: 19,
-                      color: Color(0xFF00E676),
-                    ),
+                    confirm: true,
                   ),
               ],
               if (hasDraft)
-                IconButton(
-                  key: const ValueKey('pathway-stop-drawing'),
-                  constraints:
-                      const BoxConstraints.tightFor(width: 36, height: 38),
-                  padding: EdgeInsets.zero,
+                ArchitectDraftActionButton(
+                  buttonKey: const ValueKey('pathway-stop-drawing'),
                   tooltip: l.architectPathwayStopTooltip,
                   onPressed: _finishPathwayDraft,
-                  icon: const AppIcon(
-                    AppIconId.close,
-                    size: 18,
-                    color: Colors.white,
-                  ),
                 ),
             ],
           ),
@@ -43929,7 +43913,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _wallJoinSourceId == null &&
             _chamferFilletSourceId == null &&
             _wallAttachSourceId == null &&
-            _pendingDetachWallIds == null &&
 
             _radialMenuScreenPosition == null &&
 
@@ -43941,7 +43924,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
         onToolHoldStart: _beginPlacementHold,
 
-        onSelectionHold: !_isPositioningDimension && _stairDraft == null && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
+        onSelectionHold: !_isPositioningDimension && _stairDraft == null && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
 
             ? (screenPoint) {
                 final hadSelection = _selectedElementId != null;
@@ -43954,9 +43937,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
             : null,
 
-        onSecondaryTap: !_pickingCeilingOrigin && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null
+        onSecondaryTap: !_pickingCeilingOrigin && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _wallAttachSourceId == null
             ? _onViewportSecondaryTap : null,
-        onContextHold: !_isPositioningDimension && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _pendingDetachWallIds == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
+        onContextHold: !_isPositioningDimension && _stairDraft == null && !_placingComponent && !_dragController.isActive && _chamferFilletSourceId == null && _offsetOptions == null && _duplicateMove == null && _newPointTargetId == null && _wallAttachSourceId == null && _cutOpeningTargetId == null && !_blocksElementPickOrContextMenu
 
             ? _onContextHold
 
@@ -43974,7 +43957,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _isPositioningDimension ||
             _selectionBoxDown != null ||
             _newPointTargetId != null || _isActivelyDraggingHandle ||
-            (!_touchInput && _hasActiveCanvasEditSession) ||
+            (!_touchInput &&
+                _hasActiveCanvasEditSession &&
+                _projectionLevelMoveMarker == null) ||
             (_curvedDraftTool && _draftStart != null),
 
         onToolDown: _onPointerDown,
@@ -45121,20 +45106,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       const SizedBox(width: 8),
                       _lineStyleControl(),
                       if (!_splineTraceMode && _elementTool.slabDraftPoints.length >= 2)
-                        IconButton(
+                        ArchitectDraftActionButton(
                           tooltip: context.l10n.applyAction,
-                          icon: const DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF16A34A),
-                            ),
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: AppIcon(AppIconId.confirm, size: 16, color: Colors.white),
-                            ),
-                          ),
                           onPressed: () => _commitSpline(closed: false),
+                          confirm: true,
                         ),
                       if (!_splineTraceMode && _elementTool.slabDraftPoints.length >= 3)
                         IconButton(
@@ -45143,9 +45118,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                           onPressed: () => _commitSpline(closed: true),
                         ),
                       if (_elementTool.slabDraftPoints.isNotEmpty || _splineTraceMode)
-                        IconButton(
+                        ArchitectDraftActionButton(
                           tooltip: context.l10n.cancel,
-                          icon: const AppIcon(AppIconId.close, color: Colors.white70),
                           onPressed: () => setState(() {
                             _elementTool.cancelSlabDrafting();
                             _splineTracePreview = null;
@@ -45684,22 +45658,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
                         ),
 
-                        IconButton(
-
-                          key: const ValueKey('wall-arc-confirm'),
-
-                          constraints: const BoxConstraints.tightFor(
-                            width: 32,
-                            height: 36,
-                          ),
-                          style: IconButton.styleFrom(
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: EdgeInsets.zero,
-                          ),
-                          padding: EdgeInsets.zero,
-
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey('wall-arc-confirm'),
                           tooltip: context.l10n.applyAction,
-
+                          confirm: true,
                           onPressed: () {
                             if (_draftArcExactBulge == null) {
                               unawaited(_editWallArcDimension(
@@ -45710,14 +45672,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                               _commitWallArc();
                             }
                           },
-
-                          icon: const AppIcon(
-                                AppIconId.confirm,
-
-                            color: Colors.cyanAccent,
-
-                          ),
-
                         ),
 
                       ],
@@ -45861,18 +45815,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                       const Spacer(),
 
                       if (!_wallDirectionLocked)
-
-                        IconButton(key: const ValueKey('architect-draft-group-finish',
-                                  ),
-
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey('architect-draft-group-finish'),
                           tooltip: context.l10n.bimGroupDone,
-
-                          icon: const AppIcon(
-                            AppIconId.confirm,
-                            color: Color(0xFF00E676),
-                            size: 22,
-                          ), onPressed: _finishChainedWall,
-                                ),
+                          onPressed: _finishChainedWall,
+                          confirm: true,
+                        ),
 
                     ],
                           ),
@@ -46614,23 +46562,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             ),
           ),
         ),
-      if (_projectionLevelMoveMarker != null && !_commandReady)
-        Positioned.fill(
-          child: ArchitectTransformPointInput(
-            key: const ValueKey('architect-projection-level-move-input'),
-            toModel: _screenToModel,
-            toScreen: _viewport.toScreen,
-            snap: (raw, _) => ArchitectSnapResult(point: raw),
-            localizeSnap: _localizedSnapLabel,
-            onAim: (result) => _previewProjectionLevelMove(result.point),
-            onPick: (result) =>
-                _previewProjectionLevelMove(result.point, pick: true),
-            onNavigate: (delta, factor, focal) => _viewport.navigate(
-              previousFocal: focal - delta,
-              focal: focal,
-              scaleFactor: factor,
-            ),
-          ),
+      if (_projectionLevelMoveMarker != null)
+        ArchitectFloatingCommandOverlay(
+          surfaceKey: const ValueKey('architect-projection-level-move'),
+          label: context.l10n.dragToMoveTooltip,
+          position: const Offset(8, 8),
+          onCancel: _cancelProjectionLevelMove,
         ),
       if (_commandReviewOnly &&
           !_mirrorActive &&

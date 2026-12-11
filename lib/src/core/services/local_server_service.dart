@@ -19,13 +19,22 @@ class LocalServerService {
   LocalServerService._();
 
   static HttpServer? _server;
-  static String? _serverUrl;
+  static final _url = ValueNotifier<String?>(null);
   static String? _ipAddress;
   static int? _port;
   static String? _serverName;
 
   static bool _isRunning = false;
   static bool _isReceiveMode = false;
+  static int _serverGeneration = 0;
+  static Future<void>? _closingServer;
+  static bool _suspended = false;
+  static ({
+    String? filePath,
+    String? fileName,
+    bool receiveMode,
+    DateTime expiresAt,
+  })? _session;
 
   static Timer? _autoShutdownTimer;
   static DateTime? _shutdownAt;
@@ -44,8 +53,9 @@ class LocalServerService {
 
   static bool get isRunning => _isRunning;
   static bool get isReceiveMode => _isReceiveMode;
-  static String? get serverUrl => _serverUrl;
-  static String? get shareUrl => _serverUrl;
+  static ValueListenable<String?> get serverUrlChanges => _url;
+  static String? get serverUrl => _url.value;
+  static String? get shareUrl => serverUrl;
   static String? get ipAddress => _ipAddress;
   static int? get port => _port;
   static String? get serverName => _serverName;
@@ -87,7 +97,18 @@ class LocalServerService {
     Duration? shutdownTimeout,
     bool isReceiveMode = false,
   }) async {
-    await stopServer();
+    final generation = ++_serverGeneration;
+    final expiresAt = DateTime.now().add(
+      shutdownTimeout ?? defaultShutdownTimeout,
+    );
+    _session = (
+      filePath: filePath,
+      fileName: fileName,
+      receiveMode: isReceiveMode,
+      expiresAt: expiresAt,
+    );
+    await _closeServer();
+    if (generation != _serverGeneration || _suspended) return null;
 
     try {
       File? file;
@@ -106,9 +127,10 @@ class LocalServerService {
       }
 
       final ip = await _resolveLanIpv4();
+      if (generation != _serverGeneration) return null;
 
       if (ip == null) {
-        throw StateError(
+        throw const SocketException(
           'No LAN IPv4 address found. Connect the device to Wi-Fi first.',
         );
       }
@@ -124,6 +146,10 @@ class LocalServerService {
       );
 
       final server = await _bindServer(handler);
+      if (generation != _serverGeneration) {
+        await server.close(force: true);
+        return null;
+      }
 
       _server = server;
       _ipAddress = ip;
@@ -132,21 +158,24 @@ class LocalServerService {
       _isRunning = true;
       _isReceiveMode = filePath == null || isReceiveMode;
 
-      _serverUrl = server.port == 80
+      final url = server.port == 80
           ? 'http://$ip'
           : 'http://$ip:${server.port}';
 
-      _scheduleAutoShutdown(timeout: shutdownTimeout ?? defaultShutdownTimeout);
+      _scheduleAutoShutdown(expiresAt);
+      _url.value = url;
 
-      debugPrint('KoTo Viewer server started: $_serverUrl (receiveMode: $_isReceiveMode)');
+      debugPrint('KoTo Viewer server started: $url (receiveMode: $_isReceiveMode)');
 
-      return _serverUrl;
+      return url;
     } on SocketException catch (e, stackTrace) {
+      if (generation != _serverGeneration) return null;
       AppErrorHandler.recordError(e, stackTrace, context: 'LocalServerService.startServer: SocketException');
       debugPrint('Failed to start KoTo Viewer server: $e');
       await stopServer();
       return null;
     } on Exception catch (e, stackTrace) {
+      if (generation != _serverGeneration) return null;
       AppErrorHandler.recordError(e, stackTrace, context: 'LocalServerService.startServer');
       debugPrint('Failed to start KoTo Viewer server: $e');
       await stopServer();
@@ -198,7 +227,7 @@ class LocalServerService {
           return shelf.Response.ok(
             _buildUploadHtmlPage(
               serverName: serverName,
-              currentUrl: _serverUrl ?? '',
+              currentUrl: serverUrl ?? '',
             ),
             headers: _htmlHeaders,
           );
@@ -211,7 +240,7 @@ class LocalServerService {
             fileTypeLabel: fileTypeLabel,
             fileIcon: fileIcon,
             extension: extension,
-            currentUrl: _serverUrl ?? '',
+            currentUrl: serverUrl ?? '',
           ),
           headers: _htmlHeaders,
         );
@@ -222,7 +251,7 @@ class LocalServerService {
         return shelf.Response.ok(
           _buildUploadHtmlPage(
             serverName: serverName,
-            currentUrl: _serverUrl ?? '',
+            currentUrl: serverUrl ?? '',
           ),
           headers: _htmlHeaders,
         );
@@ -418,7 +447,7 @@ class LocalServerService {
       }
     }
 
-    throw StateError('Could not bind HTTP server: $lastError');
+    throw SocketException('Could not bind HTTP server: $lastError');
   }
 
   static Future<String?> _resolveLanIpv4() async {
@@ -486,55 +515,96 @@ class LocalServerService {
   }
 
   static void resetAutoShutdownTimer({Duration? timeout}) {
-    if (!_isRunning) {
-      return;
-    }
-
-    _scheduleAutoShutdown(timeout: timeout ?? defaultShutdownTimeout);
+    final session = _session;
+    if (!_isRunning || session == null) return;
+    final expiresAt = DateTime.now().add(timeout ?? defaultShutdownTimeout);
+    _session = (
+      filePath: session.filePath,
+      fileName: session.fileName,
+      receiveMode: session.receiveMode,
+      expiresAt: expiresAt,
+    );
+    _scheduleAutoShutdown(expiresAt);
   }
 
   static void _refreshAutoShutdownTimer() {
     resetAutoShutdownTimer();
   }
 
-  static void _scheduleAutoShutdown({required Duration timeout}) {
+  static void _scheduleAutoShutdown(DateTime expiresAt) {
     _autoShutdownTimer?.cancel();
-    _shutdownAt = DateTime.now().add(timeout);
-
-    _autoShutdownTimer = Timer(timeout, () {
+    _shutdownAt = expiresAt;
+    _autoShutdownTimer = Timer(expiresAt.difference(DateTime.now()), () {
       // ignore: discarded_futures
       stopServer();
     });
   }
 
-  static Future<void> stopServer() async {
+  static Future<void> stopServer() {
+    _session = null;
+    _serverGeneration++;
+    return _closeServer();
+  }
+
+  static Future<void> suspendServer() {
+    _suspended = true;
+    _serverGeneration++;
+    return _closeServer();
+  }
+
+  static Future<void> resumeServer() async {
+    if (!_suspended) return;
+    _suspended = false;
+    final session = _session;
+    if (session == null) return;
+    final remaining = session.expiresAt.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      _session = null;
+      return;
+    }
+    await startServer(
+      session.filePath,
+      fileName: session.fileName,
+      isReceiveMode: session.receiveMode,
+      shutdownTimeout: remaining,
+    );
+  }
+
+  static Future<void> _closeServer() async {
+    final server = _server;
+    if (server == null) {
+      await _closingServer;
+      return;
+    }
+
     _autoShutdownTimer?.cancel();
     _autoShutdownTimer = null;
     _shutdownAt = null;
 
-    final server = _server;
-
     _server = null;
-    _serverUrl = null;
     _ipAddress = null;
     _port = null;
     _serverName = null;
     _isRunning = false;
     _isReceiveMode = false;
 
-    if (server != null) {
-      try {
-        await server.close(force: true);
-      } on SocketException catch (_) {
-        // Already closed
-      } on HttpException catch (_) {
-        // Already closed
-      } on Exception catch (_) {
-        // Already closed
-      }
+    final closing = _closeSocket(server);
+    _closingServer = closing;
+    _url.value = null;
+    try {
+      await closing;
+    } finally {
+      _closingServer = null;
     }
+  }
 
-    debugPrint('KoTo Viewer server stopped');
+  static Future<void> _closeSocket(HttpServer server) async {
+    try {
+      await server.close(force: true);
+      debugPrint('KoTo Viewer server stopped');
+    } on Exception catch (e, stackTrace) {
+      AppErrorHandler.recordError(e, stackTrace, context: 'LocalServerService.stopServer');
+    }
   }
 
   static String _generateServerName() {

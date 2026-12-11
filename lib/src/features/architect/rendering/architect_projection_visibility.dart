@@ -178,7 +178,8 @@ ArchitectProjectionContours solveArchitectProjection(
       (silhouettes[face.silhouette!] ??= []).addAll(contours);
     }
     for (final source in face.sources) {
-      final pieces = face.sources.length == 1
+      final pieces = face.sources.length == 1 &&
+              face.pieces.every((piece) => piece.source == source)
           ? contours
           : visible(face, onlySource: source);
       (sourceContours[source] ??= []).addAll(pieces);

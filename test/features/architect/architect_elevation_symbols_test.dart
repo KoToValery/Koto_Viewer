@@ -295,5 +295,17 @@ void main() {
         true,
       );
     }
+    final canvas = ArchitectVectorCanvas();
+    ArchitectFacadePainter(
+      ArchitectBuildingElevation(
+        [visible],
+        visible.getBounds(),
+        elementPaths: {roof.id: visible},
+        slopes: [slope],
+      ),
+      visible.getBounds().center,
+      2,
+    ).paint(canvas, const Size(320, 240));
+    expect(canvas.operations.whereType<ArchitectVectorText>(), isEmpty);
   });
 }

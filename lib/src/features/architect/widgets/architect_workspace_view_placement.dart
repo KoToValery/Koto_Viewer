@@ -1,5 +1,6 @@
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
 import '../models/architect_section.dart';
@@ -427,12 +428,6 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
                             : l.architectViewDirectionHint,
                       ),
                     ),
-                    if (widget.mode == 'edit' && widget.onPreview == null)
-                      IconButton(
-                        tooltip: l.applyAction,
-                        onPressed: saveEdit,
-                        icon: const AppIcon(AppIconId.confirm),
-                      ),
                     IconButton(
                       tooltip: l.architectViewDepth,
                       onPressed: widget.id == null
@@ -500,10 +495,15 @@ class _PlacementState extends State<ArchitectWorkspaceViewPlacement> {
                       icon: const AppIcon(AppIconId.measure),
                     ),
                     if (widget.onPreview == null)
-                      IconButton(
+                      ArchitectDraftActionButton(
                         tooltip: l.cancel,
                         onPressed: () => widget.onDone(null),
-                        icon: const AppIcon(AppIconId.close),
+                      ),
+                    if (widget.mode == 'edit' && widget.onPreview == null)
+                      ArchitectDraftActionButton(
+                        tooltip: l.applyAction,
+                        onPressed: saveEdit,
+                        confirm: true,
                       ),
                   ],
                 ),

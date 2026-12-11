@@ -1,6 +1,6 @@
-import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import 'architect_draft_action_button.dart';
 
 class ArchitectCommandPreviewBar extends StatelessWidget {
   final String label;
@@ -39,19 +39,16 @@ class ArchitectCommandPreviewBar extends StatelessWidget {
                 ),
               ),
             ),
-            IconButton(
-              key: const ValueKey('architect-command-cancel'),
+            ArchitectDraftActionButton(
+              buttonKey: const ValueKey('architect-command-cancel'),
               tooltip: l.cancel,
               onPressed: onCancel,
-              icon: const AppIcon(AppIconId.close),
             ),
-            IconButton(
-              key: const ValueKey('architect-command-apply'),
+            ArchitectDraftActionButton(
+              buttonKey: const ValueKey('architect-command-apply'),
               tooltip: l.applyAction,
               onPressed: ready ? onConfirm : null,
-              icon: AppIcon(
-                AppIconId.confirm, color: ready ? Colors.green : null,
-              ),
+              confirm: true,
             ),
           ],
         ),

@@ -549,6 +549,14 @@ void main() {
           closeTo(1, 1e-6),
         );
         final width = find.byKey(const ValueKey('window-width-input'));
+        final height = find.byKey(const ValueKey('window-height-input'));
+        final sillInput = find.byKey(const ValueKey('window-sill-input'));
+        expect(tester.getTopLeft(width).dy, tester.getTopLeft(height).dy);
+        expect(tester.getTopLeft(width).dy, tester.getTopLeft(sillInput).dy);
+        expect(find.descendant(
+          of: width,
+          matching: find.textContaining(l.architectOpeningWidthShort),
+        ), findsOneWidget);
         await tester.tap(width);
         await tester.pumpAndSettle();
         for (final digit in ['1', '1', '0']) {
@@ -571,6 +579,7 @@ void main() {
       'phone standalone section exposes native opening properties ($locale)',
       (tester) async {
         await qa.phone(tester);
+        tester.view.physicalSize = const Size(320, 844);
         final source = ArchitectCommandController(
           fixture.elevationProject().copyWith(
             sections: const [
@@ -614,6 +623,11 @@ void main() {
           find.byKey(const ValueKey('projection-properties')),
           findsOneWidget,
         );
+        final openingRows = [
+          for (final name in ['width', 'height', 'sill'])
+            tester.getTopLeft(find.byKey(ValueKey('window-$name-input'))).dy,
+        ];
+        expect(openingRows.toSet(), hasLength(1));
         await tester.tap(find.byKey(const ValueKey('projection-move-z')));
         await enterNumber(tester, '0.1');
         expect(
@@ -621,6 +635,37 @@ void main() {
           closeTo(1, 1e-6),
         );
         await qa.capturePhone(tester, capture, 'editable-section-$locale');
+        await tester.tap(find.byKey(const ValueKey('projection-properties')));
+        await projection.settleProjection(tester);
+        final casingSwitch = find.byKey(
+          const ValueKey('architect-property-hasCasing'),
+        );
+        await tester.ensureVisible(casingSwitch);
+        await tester.tap(casingSwitch);
+        await tester.pumpAndSettle();
+        final casingDialog = find.byKey(
+          const ValueKey('architect-opening-casing-dialog'),
+        );
+        expect(casingDialog, findsOneWidget);
+        final l = tester.element(casingDialog).l10n;
+        final left = find.widgetWithText(FilterChip, l.architectOpeningCasingLeft);
+        await tester.ensureVisible(left);
+        await tester.tap(left);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilterChip>(left).selected, isFalse);
+        await tester.tap(find.byKey(const ValueKey('architect-opening-casing-apply')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('architect-properties-save')));
+        await projection.settleProjection(tester);
+        final window = source.project.storeys.first.walls.first.windows.first;
+        expect(window.effectiveHasCasing, isTrue);
+        expect(window.resolvedStyle?.includeLeftCasing, isFalse);
+        source.undo();
+        await projection.settleProjection(tester);
+        expect(
+          source.project.storeys.first.walls.first.windows.first.effectiveHasCasing,
+          isFalse,
+        );
         expect(tester.takeException(), isNull);
       },
     );

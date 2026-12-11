@@ -126,6 +126,22 @@ class FenestrationLibraryService extends ChangeNotifier {
     return getAllStyles().where((s) => s.id == id).firstOrNull;
   }
 
+  ArchitectFenestrationStyle styleForOpening(Map<String, dynamic> opening) {
+    final style = opening['style'];
+    if (style is Map) {
+      return ArchitectFenestrationStyle.fromJson(Map<String, dynamic>.from(style));
+    }
+    final id = opening['styleId'] as String?;
+    final fallbackId = opening.containsKey('isHingeLeft')
+        ? 'door_interior_standard'
+        : switch (opening['panesCount']) {
+            1 => 'win_single_casement',
+            3 => 'win_triple_casement',
+            _ => 'win_double_casement',
+          };
+    return (id == null ? null : getStyleById(id)) ?? getStyleById(fallbackId)!;
+  }
+
   /// Saves or updates a custom style in the internal library and persists to storage.
   static int _serial = 0;
   static String _newId() =>

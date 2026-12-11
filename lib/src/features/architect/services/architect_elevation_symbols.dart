@@ -225,6 +225,7 @@ class ArchitectElevationSlope {
         final path = visible[roof.id];
         if (path == null || roof.slopePercent.abs() < .01) continue;
         final box = path.getBounds();
+        if (box.isEmpty) continue;
         // Find an actual visible point, including concave/partly hidden roofs.
         Offset? anchor;
         var score = double.infinity;

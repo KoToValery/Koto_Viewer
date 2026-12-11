@@ -4,6 +4,7 @@ import 'package:kotoview/src/core/icons/app_icon.dart';
 // outlining) the floor source with undo / confirm / cancel.
 
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_floor_drain.dart';
 import '../services/architect_floor_drain_geometry.dart';
@@ -192,20 +193,18 @@ class ArchitectFloorDrainBar extends StatelessWidget {
                     icon: const AppIcon(AppIconId.undo),
                     onPressed: pointCount == 0 ? null : onUndo,
                   ),
-                if (onConfirm != null)
-                  IconButton(
-                    key: const ValueKey('drain-confirm'),
-                    tooltip: l.architectToolFloorDrain,
-                    icon: const AppIcon(AppIconId.confirm),
-                    color: const Color(0xFF66BB6A),
-                    onPressed: pointCount >= 3 ? onConfirm : null,
-                  ),
                 if (onCancel != null)
-                  IconButton(
-                    key: const ValueKey('drain-cancel'),
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('drain-cancel'),
                     tooltip: l.cancel,
-                    icon: const AppIcon(AppIconId.close),
                     onPressed: onCancel,
+                  ),
+                if (onConfirm != null)
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('drain-confirm'),
+                    tooltip: l.applyAction,
+                    confirm: true,
+                    onPressed: pointCount >= 3 ? onConfirm : null,
                   ),
               ],
             ),

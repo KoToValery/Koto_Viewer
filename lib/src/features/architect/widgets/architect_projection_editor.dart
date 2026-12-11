@@ -890,8 +890,9 @@ class _ProjectionEditorState extends State<ArchitectProjectionEditor> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: ArchitectOpeningDimensions(
+          compact: true,
           isDoor: door != null,
           width: door?.width ?? window!.width,
           height: door?.height ?? window!.height,

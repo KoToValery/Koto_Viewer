@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:kotoview/src/core/icons/app_icon.dart';
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../models/architect_project.dart';
 import '../services/architect_roof_tool.dart';
@@ -143,17 +144,10 @@ class ArchitectRoofBar extends StatelessWidget {
               children: [
                 if (drafting) ...[
                   Expanded(
-                    child: canFinish
-                        ? FilledButton.icon(
-                            key: const ValueKey('roof-poly-finish-front'),
-                            onPressed: onFinishPolygon,
-                            icon: const AppIcon(AppIconId.confirm),
-                            label: Text(l.architectDimensionFinish),
-                          )
-                        : Text(
-                            l.roofUiPoints(tool.draftPoints.length),
-                            textAlign: TextAlign.center,
-                          ),
+                    child: Text(
+                      l.roofUiPoints(tool.draftPoints.length),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   IconButton(
                     key: const ValueKey('roof-draft-undo'),
@@ -161,12 +155,18 @@ class ArchitectRoofBar extends StatelessWidget {
                     onPressed: onUndoDraftPoint,
                     icon: const AppIcon(AppIconId.undo),
                   ),
-                  IconButton(
-                    key: const ValueKey('roof-draft-cancel'),
+                  ArchitectDraftActionButton(
+                    buttonKey: const ValueKey('roof-draft-cancel'),
                     tooltip: l.cancel,
                     onPressed: onCancelDraft,
-                    icon: const AppIcon(AppIconId.close),
                   ),
+                  if (canFinish)
+                    ArchitectDraftActionButton(
+                      buttonKey: const ValueKey('roof-poly-finish-front'),
+                      tooltip: l.architectDimensionFinish,
+                      onPressed: onFinishPolygon,
+                      confirm: true,
+                    ),
                 ] else if (roof == null) ...[
                   Expanded(
                     child: PopupMenuButton<String>(

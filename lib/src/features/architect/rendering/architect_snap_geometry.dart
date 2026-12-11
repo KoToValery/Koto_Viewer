@@ -53,13 +53,19 @@ class ArchitectSnapGeometry {
   /// Adds the visible elevation or section outlines to its 2D drawing layer.
   static ArchitectSnapGeometry forProjection(
     ArchitectProject drawing,
-    Map<String, Path> paths,
-  ) => ArchitectSnapGeometry._(drawing, projectedPaths: paths);
+    Map<String, Path> paths, {
+    Iterable<Path> visibleFaces = const [],
+  }) => ArchitectSnapGeometry._(
+    drawing,
+    projectedPaths: paths,
+    projectedFaces: visibleFaces,
+  );
 
   ArchitectSnapGeometry._(
     ArchitectProject project, {
     bool wallCoresOnly = true,
     Map<String, Path> projectedPaths = const {},
+    Iterable<Path> projectedFaces = const [],
   }) {
     void point(Offset p, String label, String owner) {
       if (!p.dx.isFinite || !p.dy.isFinite) return;
@@ -796,7 +802,7 @@ class ArchitectSnapGeometry {
     }
     final flip = Matrix4.diagonal3Values(1, -1, 1).storage;
     Path? mask;
-    if (projectedPaths.isNotEmpty) {
+    if (projectedPaths.isNotEmpty || projectedFaces.isNotEmpty) {
       for (final primitive in floor.cadPrimitives) {
         if (primitive.type != CadPrimitiveType.mask ||
             !project.isElementVisible(primitive.id, ArchitectLayer.cadLayerId)) {
@@ -810,8 +816,8 @@ class ArchitectSnapGeometry {
         mask = mask == null ? next : Path.combine(PathOperation.union, mask, next);
       }
     }
-    for (final entry in projectedPaths.entries) {
-      final path = entry.value.transform(flip);
+    void addProjectionPath(Path projection, String owner) {
+      final path = projection.transform(flip);
       final visible = mask == null || !path.getBounds().overlaps(mask.getBounds())
           ? path
           : Path.combine(PathOperation.difference, path, mask);
@@ -819,8 +825,14 @@ class ArchitectSnapGeometry {
         visible,
         preserveShortEdges: true,
       )) {
-        polygon(contour, entry.key);
+        polygon(contour, owner);
       }
+    }
+    for (final entry in projectedPaths.entries) {
+      addProjectionPath(entry.value, entry.key);
+    }
+    for (final face in projectedFaces) {
+      addProjectionPath(face, '@projection-face');
     }
     for (final edge in edges) {
       _edgeIndex.add(Rect.fromPoints(edge.a, edge.b), edge);

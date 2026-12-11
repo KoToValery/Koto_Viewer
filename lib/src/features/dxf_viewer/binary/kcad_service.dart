@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -9,8 +10,39 @@ import 'kcad_reader.dart';
 import 'kcad_writer.dart';
 
 /// Top-level helper function for background isolate deserialization.
-DxfDocument _kcadReadIsolate(Uint8List bytes) {
-  return KcadReader.read(bytes);
+DxfDocument _kcadReadIsolate(
+  (Uint8List, DxfDocument Function(DxfDocument)?) request,
+) {
+  final (bytes, prepare) = request;
+  final decoded = Timeline.timeSync(
+    'KCAD decode and index',
+    () => KcadReader.read(bytes),
+  );
+  final document = prepare?.call(decoded) ?? decoded;
+  Timeline.timeSync('KCAD prepare model geometry', () {
+    document.orBuildSpatialIndex;
+    final compiled = <String>{};
+    final pending = [document.entities.iterator];
+    while (pending.isNotEmpty) {
+      final entities = pending.last;
+      if (!entities.moveNext()) {
+        pending.removeLast();
+        continue;
+      }
+      final name = switch (entities.current) {
+        DxfInsert(:final blockName) => blockName,
+        DxfDimension(:final blockName) => blockName,
+        _ => null,
+      };
+      if (name == null || !compiled.add(name)) continue;
+      final block = document.blocks[name];
+      if (block == null) continue;
+      // The compiled subpaths contain only typed coordinates until painted.
+      block.compiled;
+      pending.add(block.entities.iterator);
+    }
+  });
+  return document;
 }
 
 /// Top-level helper function for background isolate serialization.
@@ -102,7 +134,7 @@ class KcadService {
 
       final sw = Stopwatch()..start();
       final bytes = await cacheFile.readAsBytes();
-      final doc = await compute(_kcadReadIsolate, bytes);
+      final doc = await compute(_kcadReadIsolate, (bytes, null));
       sw.stop();
       debugPrint(
         'KcadService: Loaded binary cache in ${sw.elapsedMilliseconds} ms (${doc.entities.length} entities) -> $cachePath',
@@ -212,10 +244,13 @@ class KcadService {
   }
 
   /// Loads [file] directly as KCAD if it has `.kcad` extension.
-  static Future<DxfDocument> loadKcadFile(File file) async {
+  static Future<DxfDocument> loadKcadFile(
+    File file, {
+    DxfDocument Function(DxfDocument)? prepare,
+  }) async {
     final sw = Stopwatch()..start();
     final bytes = await file.readAsBytes();
-    final doc = await compute(_kcadReadIsolate, bytes);
+    final doc = await compute(_kcadReadIsolate, (bytes, prepare));
     sw.stop();
     debugPrint(
       'KcadService: Loaded binary file in ${sw.elapsedMilliseconds} ms (${doc.entities.length} entities) -> ${file.path}',

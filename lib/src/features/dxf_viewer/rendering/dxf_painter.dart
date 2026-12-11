@@ -260,6 +260,7 @@ class DxfPainter extends CustomPainter {
   /// Omit ordinary patterned hatches in the Model Viewer near fit to screen.
   final bool hideOverviewHatches;
   final DxfViewportPictureCache? viewportPictures;
+  final bool cacheWholeDrawing;
   final DxfViewportBlockPaths? _blockPaths;
   final ValueListenable<DxfViewportMotion>? motionPreview;
   final bool overlaysOnly;
@@ -300,6 +301,7 @@ class DxfPainter extends CustomPainter {
     this.interactiveHatches = false,
     this.hideOverviewHatches = false,
     this.viewportPictures,
+    this.cacheWholeDrawing = false,
     DxfViewportBlockPaths? blockPaths,
     this.motionPreview,
     this.overlaysOnly = false,
@@ -328,7 +330,7 @@ class DxfPainter extends CustomPainter {
     if (reuseDrawing) {
       final content = (
         document, revision, theme, activeLayout, size, settings, showGrid,
-        interactiveHatches, hideOverviewHatches, entityFilter,
+        interactiveHatches, hideOverviewHatches, entityFilter, cacheWholeDrawing,
         _SetContentKey(originalStyleLayers),
         drawingColorOverride, drawingStrokeWidthOverride, modelPlacement,
         _MapContentKey(modelLayerOverrides),
@@ -351,12 +353,13 @@ class DxfPainter extends CustomPainter {
           scale: currentScale,
           retainFitPicture: activeLayout == 'Model' &&
               motionPreview != null && modelPlacement == null,
+          wholeDrawing: cacheWholeDrawing,
           record: (target, region, scale) => DxfPainter(
             document: document,
             theme: theme,
             activeLayout: activeLayout,
             currentScale: scale,
-            visibleCadRect: region,
+            visibleCadRect: cacheWholeDrawing ? null : region,
             interactiveHatches: interactiveHatches,
             hideOverviewHatches: hideOverviewHatches,
             blockPaths: activeLayout == 'Model' ? cache.blockPaths : null,
@@ -4216,6 +4219,7 @@ class DxfPainter extends CustomPainter {
         oldDelegate.interactiveHatches != interactiveHatches ||
         oldDelegate.hideOverviewHatches != hideOverviewHatches ||
         oldDelegate.viewportPictures != viewportPictures ||
+        oldDelegate.cacheWholeDrawing != cacheWholeDrawing ||
         oldDelegate.motionPreview != motionPreview ||
         oldDelegate.overlaysOnly != overlaysOnly ||
         oldDelegate.settings != settings) {

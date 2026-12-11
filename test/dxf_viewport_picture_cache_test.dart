@@ -123,6 +123,32 @@ void main() {
     expect(obtain(1), isNot(same(partialFit)));
   });
 
+  test('a complete recording follows the camera within each zoom band', () {
+    const bounds = Rect.fromLTWH(0, 0, 1000, 1000);
+    final cache = DxfViewportPictureCache();
+    addTearDown(cache.dispose);
+    DxfViewportPicture obtain(Rect viewport, double zoom, int revision) =>
+        cache.obtain(
+          content: revision,
+          viewport: viewport,
+          drawingBounds: bounds,
+          scale: zoom,
+          wholeDrawing: true,
+          record: (canvas, region, _) {
+            expect(region, bounds);
+            canvas.drawRect(region, Paint());
+          },
+        );
+
+    const left = Rect.fromLTWH(0, 0, 200, 200);
+    const right = Rect.fromLTWH(800, 800, 200, 200);
+    expect(obtain(left, 1, 0), same(obtain(right, 1.02, 0)));
+    expect(obtain(right, 2, 0), isNot(same(obtain(right, 1, 0))));
+    expect(cache.recordings, 2);
+    final oldRevision = obtain(right, 2, 0);
+    expect(obtain(right, 2, 1), isNot(same(oldRevision)));
+  });
+
   test('retains block paths by their complete scene transform', () {
     final block = DxfBlock(
       name: 'detail',

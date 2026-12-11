@@ -556,47 +556,28 @@ class Fenestration3dBuilder {
     required double zBottom,
     required double zTop,
   }) {
-    final cWidth = style.casingWidth;
-    final cProj = style.casingProjection;
-    final cColor = style.casingColor;
-
-    // Exterior finished wall surface plane:
-    // Sits at distance `dExt` from wall centerline:
-    // If wall has insulation, exterior surface is coreFace + insulation
-    final halfWall = wallThickness / 2.0;
-    final extSurfaceBase = centerPos + n * (exteriorSign * halfWall);
-    final extProjBase = extSurfaceBase + n * (exteriorSign * cProj);
-
-    // Left Casing Ear: from (centerPos - u * (halfW + cWidth)) to (centerPos - u * halfW)
-    final lc1 = (extSurfaceBase - u * (halfW + cWidth));
-    final lc2 = (extSurfaceBase - u * halfW);
-    final lc3 = (extProjBase - u * halfW);
-    final lc4 = (extProjBase - u * (halfW + cWidth));
-
-    final bZ = style.includeBottomCasing ? zBottom - cWidth : zBottom;
-    final tZ = zTop + cWidth;
-
-    _addBoxFromPoints(tris, lc1, lc2, lc3, lc4, zBottom, zTop, cColor);
-
-    // Right Casing Ear: from (centerPos + u * halfW) to (centerPos + u * (halfW + cWidth))
-    final rc1 = (extSurfaceBase + u * halfW);
-    final rc2 = (extSurfaceBase + u * (halfW + cWidth));
-    final rc3 = (extProjBase + u * (halfW + cWidth));
-    final rc4 = (extProjBase + u * halfW);
-
-    _addBoxFromPoints(tris, rc1, rc2, rc3, rc4, zBottom, zTop, cColor);
-
-    // Lintel Casing Header (Горно обрамчване): spans between outer casing edges
-    final tc1 = (extSurfaceBase - u * (halfW + cWidth));
-    final tc2 = (extSurfaceBase + u * (halfW + cWidth));
-    final tc3 = (extProjBase + u * (halfW + cWidth));
-    final tc4 = (extProjBase - u * (halfW + cWidth));
-
-    _addBoxFromPoints(tris, tc1, tc2, tc3, tc4, zTop, tZ, cColor);
-
-    // Bottom Casing Sill (Долно обрамчване, ако е включено)
-    if (style.includeBottomCasing) {
-      _addBoxFromPoints(tris, tc1, tc2, tc3, tc4, bZ, zBottom, cColor);
+    final surface = centerPos + n * (exteriorSign * wallThickness / 2);
+    final projection = n * (exteriorSign * style.casingProjection);
+    for (final panel in style.casingPanels(2 * halfW, zTop - zBottom)) {
+      // The visible left and right are relative to the face being viewed.
+      final alongStart = exteriorSign > 0
+          ? halfW - panel.right
+          : panel.left - halfW;
+      final alongEnd = exteriorSign > 0
+          ? halfW - panel.left
+          : panel.right - halfW;
+      final left = surface + u * alongStart;
+      final right = surface + u * alongEnd;
+      _addBoxFromPoints(
+        tris,
+        left,
+        right,
+        right + projection,
+        left + projection,
+        zBottom + panel.top,
+        zBottom + panel.bottom,
+        style.casingColor,
+      );
     }
   }
 

@@ -19,8 +19,10 @@
 
 `[TAG:VIEWPORT_PICTURES]` replays a cached scene-space `Picture` when its
 buffered CAD region covers the new viewport at the same scale band. The
-Viewer supplies the cache and layer revision. Other painter callers use the
-direct path. `_paintOverlays` also supports the Viewer overlay boundary.
+Viewer supplies the cache and layer revision. Architectural underlays use
+`cacheWholeDrawing` for small static drawings and regional recording for
+larger drawings and hatches. `_paintOverlays` also supports the Viewer overlay
+boundary.
 The cache retains a full Model fit-to-screen picture within the existing cache
 budget. It can prepare one bounded raster image for motion in dense Model views.
 Both belong to the same content key and are discarded when that content changes.

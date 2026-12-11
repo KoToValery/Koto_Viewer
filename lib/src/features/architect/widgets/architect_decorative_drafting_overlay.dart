@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'architect_draft_action_button.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../bim_editing/interaction/bim_overlay_keyboard_actions.dart';
@@ -630,20 +631,18 @@ class _ArchitectDecorativeDraftingOverlayState
                           onPressed: () => _acceptPoint(_cursorView!),
                           icon: const Icon(Icons.add_location_alt_outlined),
                         ),
-                      if (_points.length >= 3 &&
-                          widget.activeTool == ArchitectTool.decorativeProfile)
-                        FilledButton.tonalIcon(
-                          key: const ValueKey('decorative-draft-finish'),
-                          onPressed: _commitProfile,
-                          icon: const AppIcon(AppIconId.confirm, size: 16),
-                          label: Text(l.architectDimensionFinish),
-                        ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
+                      ArchitectDraftActionButton(
                         tooltip: l.cancel,
                         onPressed: () => widget.onFinish(null),
-                        icon: const AppIcon(AppIconId.close, size: 18),
                       ),
+                      if (_points.length >= 3 &&
+                          widget.activeTool == ArchitectTool.decorativeProfile)
+                        ArchitectDraftActionButton(
+                          buttonKey: const ValueKey('decorative-draft-finish'),
+                          onPressed: _commitProfile,
+                          confirm: true,
+                          tooltip: l.architectDimensionFinish,
+                        ),
                     ],
                   ),
                 ),

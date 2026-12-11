@@ -47,6 +47,8 @@ per-element heights through `ArchitectDocument.commonOverrideMm`.
 
 `_scroll` sets the spacing between fields on the shared element property pages.
 `ArchitectPropertiesShell` supplies the header, footer and expansion styling.
+`_editOpeningCasing` opens the shared trim dialog and stages the result in
+the same property patch as other opening edits.
 
 `[TAG:ARCH_PROPS_ZONE_ROOMS]` opens `showArchitectRoomNumberDialog` for direct
 room number entry. The result joins the staged properties and is applied by

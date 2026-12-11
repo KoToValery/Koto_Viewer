@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../widgets/architect_draft_action_button.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../dxf_3d_viewer/models/mesh_3d.dart';
@@ -516,11 +517,11 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: FilledButton.icon(
-              key: const ValueKey('decorative-studio-apply'),
+            child: ArchitectDraftActionButton(
+              buttonKey: const ValueKey('decorative-studio-apply'),
               onPressed: canSave ? _applyAndClose : null,
-              icon: const AppIcon(AppIconId.confirm, size: 18),
-              label: Text(l.save),
+              confirm: true,
+              tooltip: l.save,
             ),
           ),
           PopupMenuButton<bool>(
@@ -1501,20 +1502,19 @@ class _DecorativeEditorScreenState extends State<DecorativeEditorScreen>
                                   Icons.add_location_alt_outlined,
                                 ),
                               ),
+                            ArchitectDraftActionButton(
+                              tooltip: l.cancel,
+                              onPressed: () => setState(_cancelOpening),
+                            ),
                             if (opening != _OpeningShape.rectangle)
-                              IconButton(
-                                key: const ValueKey('studio-opening-finish'),
+                              ArchitectDraftActionButton(
+                                buttonKey: const ValueKey('studio-opening-finish'),
                                 tooltip: l.architectDimensionFinish,
                                 onPressed: _openingPoints.length < 3
                                     ? null
                                     : () => finishContour(_openingPoints),
-                                icon: const AppIcon(AppIconId.confirm),
+                                confirm: true,
                               ),
-                            IconButton(
-                              tooltip: l.cancel,
-                              onPressed: () => setState(_cancelOpening),
-                              icon: const AppIcon(AppIconId.close),
-                            ),
                           ],
                   ),
                 ),

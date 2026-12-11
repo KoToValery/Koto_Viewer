@@ -121,7 +121,7 @@ title. The plan-marker painter uses the same marker beside both arrows.
 | [TAG:WALL_SPLIT] | Wall splitting and cut sessions |
 | [TAG:FENEST_RADIAL] | Door/window placement and radial context actions |
 | [TAG:SELECTION_BAR] | Selection HUD, action bars, and layer dialogs |
-| [TAG:FENESTRATION_SELECTION_UPDATES] | Selected opening parameter updates |
+| [TAG:FENESTRATION_SELECTION_UPDATES] | Selected opening parameters and `_editPaletteOpeningCasing` |
 | [TAG:FLOATING_HUD] | Multi-step overlays and interactive edge curving |
 | [TAG:CURVING_EXACT_INPUT] | Existing-element Curve: exact h first, fixed-rise side preview, final Apply/Cancel |
 | [TAG:CURVING_FEEDBACK] | One neutral localized rise/snap badge, placed clear of edited geometry |
@@ -153,7 +153,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Overlapping selections | _selectAt, _chooseTouchCandidate, _confirmTouchCandidate, _applyTouchCandidate | Arrows preview the current outline. Single confirmation applies the displayed element before opening the selection bar. Multi-select applies the configured operation to the displayed candidate. |
 | Plan selection actions | _buildSelectionBar, [TAG:FENESTRATION_SELECTION_FLIP], [TAG:BUILD_LAYOUT] | The mobile overflow includes wall attach and detach. Opening flips use the shared geometry preview and confirm as one history entry. Free Move hides the phone plan toolbar while preserving its space and the canvas size. |
 | 2D snapping in projected views | _projectionSnapGeometry, _snapElement, _snapDimensionPoint, _snapWall | Merge the visible projection paths with the active view's drawing entities through `ArchitectSnapGeometry.forProjection`. Convert projection heights to drawing coordinates, account for drawing masks, and reuse the Snap setting. |
-| Projected levels | [TAG:PROJECTION_LEVEL], _projectionLevelLabelPosition, _startSelectionMove, _previewProjectionLevelMove | Placement picks the elevation and its label position. Move previews the label at one target, then Apply saves both axes and its horizontal witness. Direct drag and the explicit two-point Drag keep vertical adjustment. |
+| Projected levels | [TAG:PROJECTION_LEVEL], _projectionLevelLabelPosition, _tryStartProjectionLevelDrag, _previewProjectionLevelDrag | Placement picks the elevation and its label position. Move arms the same grip drag used by a selected mark. Dragging previews both axes and saves on release. The witness retains its horizontal station and snaps with the label using visible projection edges. The explicit two-point Drag retains vertical numeric adjustment. |
 | Projected hatch translation | [TAG:PROJECTION_HATCH_MOVE], _snapProjectionHatchMove, _snapMovingElements, _updateDragTarget | Vertical hatch movement snaps its frozen contour to projected opening, structural and roof contours in either translation path. |
 | Multileader placement | _handleTap, _updatePointerPreview, _promptAddLeaderAnnotation | The first tap shows the interaction painter's pale cue. Aiming updates its end before the second tap opens the annotation dialog. |
 | Plan levels | [TAG:PLAN_LEVEL], _planLevelElevation, _planLevelPreview | Preview and placement sample finished-floor height at the snapped point through `ArchitectPlanLevel`. The marker commit stores the sampled height. `ArchitectElementsPainterHelper._levelMarkerLayout` resolves the current height for drawing and picking. |
@@ -406,7 +406,7 @@ axis remains fixed while the saved reference is reconstructed, including
 concentric arcs; connected neighbours are not carried by that representation
 change. The setting can be disabled explicitly.
 
-`_confirmWallDetach` publishes its candidate directly after its sole confirmation.
+`_triggerWallDetach` commits the selected walls' detached state immediately.
 The persisted `ArchitectWall.autoAttachAfterMove` distinguishes a temporary user
 Detach from cut ends. Movement commands call `ArchitectWallConnectionPolicy.afterMove`
 using the original detached wall, so old neighbours do not follow it. A real

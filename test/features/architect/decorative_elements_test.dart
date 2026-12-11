@@ -692,7 +692,7 @@ void main() {
         find.byKey(const ValueKey('studio-contour-front')),
       );
       final save = find.byKey(const ValueKey('decorative-studio-apply'));
-      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(tester.widget<IconButton>(save).onPressed, isNull);
       await tester.tap(find.byTooltip('Zoom out'));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('studio-draw-outline')));
@@ -720,7 +720,7 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('studio-opening-finish')));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(tester.widget<IconButton>(save).onPressed, isNotNull);
       final library = ArchitectDecorativeLibraryService.instance;
       await tester.tap(save);
       await tester.pumpAndSettle();
