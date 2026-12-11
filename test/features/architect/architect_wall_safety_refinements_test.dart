@@ -652,7 +652,7 @@ void main() {
       },
     );
     testWidgets(
-      'Phone Detach has one confirmation and Hatch starts with locked movement: $language',
+      'Phone bottom-bar Detach commits once and Hatch shows Move without a lock button: $language',
       (tester) async {
         tester.view.physicalSize = const Size(360, 800);
         tester.view.devicePixelRatio = 1;
@@ -674,9 +674,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await editing.contextHold(tester, const Offset(2, 0));
-        await groups.action(tester, BimEditAction.detach);
-        await editing.acceptGeometryCommand(tester);
+        await workspace.wallTap(tester, const Offset(2, 0));
+        await tester.tap(find.byKey(const ValueKey('wall-detach')));
+        await tester.pumpAndSettle();
         expect(
           model.project.activeStorey.walls.single.autoAttachAfterMove,
           isTrue,
@@ -723,7 +723,7 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('architect-polygon-angle-lock')),
-          findsOneWidget,
+          findsNothing,
         );
         final move = find.byKey(const ValueKey('polygon-edge-move'));
         expect(

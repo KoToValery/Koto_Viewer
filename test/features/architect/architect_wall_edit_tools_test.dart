@@ -525,6 +525,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final id in [
       'architect-wall-actions',
+      'wall-detach',
       'architect-selection-properties',
       'architect-selection-move',
       'architect-selection-control-clear',
@@ -535,7 +536,6 @@ void main() {
     }
     await tester.tap(find.byKey(const ValueKey('architect-wall-actions')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('wall-detach')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('wall-cut')));
     await tester.pumpAndSettle();
     await workspace.wallTap(tester, const Offset(0, -1.8));

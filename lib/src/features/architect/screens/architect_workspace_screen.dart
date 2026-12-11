@@ -8552,10 +8552,12 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     return null;
   }
 
+  bool get _selectedHatchOrSlab =>
+      _selectedHatch != null || _selectedSlab != null;
+
   bool get _hatchOrSlabSelected =>
-      _selectedHatch != null ||
+      _selectedHatchOrSlab ||
       _selectedMask != null ||
-      _selectedSlab != null ||
       _selectedCeiling != null ||
       _selectedTerrainBoundary != null ||
       (_effectiveSelection.length == 1 &&
@@ -8565,7 +8567,9 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectPolygonEdgeMode get _effectivePolygonEdgeMode => _hatchOrSlabSelected
       ? _polygonPull ? ArchitectPolygonEdgeMode.pull
-          : _polygonAnglesLocked ? ArchitectPolygonEdgeMode.extendCatheti : ArchitectPolygonEdgeMode.move
+          : (_selectedHatchOrSlab || _polygonAnglesLocked)
+              ? ArchitectPolygonEdgeMode.extendCatheti
+              : ArchitectPolygonEdgeMode.move
       : _polygonEdgeMode;
 
   void _enterPolygonEditing(String id) {
@@ -10229,7 +10233,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     builder: (context, _) {
       final polygon = _editablePolygon;
       if (!_commands.isPlan || _printPreview || !_hatchOrSlabSelected ||
-          _selectedCeiling != null ||
+          _selectedHatchOrSlab || _selectedCeiling != null ||
           polygon == null || polygon.length < 3 || _polygonPull ||
           _radialMenuScreenPosition != null || _newPointTargetId != null ||
           _moveSelection || _mirrorActive || _splitActive || _offsetOptions != null ||
@@ -34143,16 +34147,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
                   onPressed: () => _triggerWallAttach(),
                 ),
 
-                IconButton(
-                  key: const ValueKey('architect-wall-detach'),
-                  tooltip: l.architectWallDetachPrompt,
-                  icon: AppIcon.fromMaterial(
-                    Icons.link_off,
-                    color: Colors.white,
-                  ),
-                  onPressed: () => _triggerWallDetach(),
-                ),
-
                 if (wallIds.length == 1) ...[
 
                   IconButton(
@@ -37166,6 +37160,18 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         ),
       );
     }
+    if (generic && wallIds.isNotEmpty) {
+      actions.add(
+        action(
+          'wall-detach',
+          l.architectWallDetach,
+          Icons.link_off,
+          _triggerWallDetach,
+          primary: true,
+          tooltip: l.architectWallDetachPrompt,
+        ),
+      );
+    }
     actions.add(
       action(
         'architect-selection-properties',
@@ -37231,15 +37237,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
             _triggerWallAttach,
             color: _wallAttachSourceId != null ? Colors.amber : null,
             tooltip: l.architectWallAttach,
-          ),
-        );
-        actions.add(
-          action(
-            'wall-detach',
-            l.architectWallDetach,
-            Icons.link_off,
-            _triggerWallDetach,
-            tooltip: l.architectWallDetachPrompt,
           ),
         );
         if (wallIds.length == 1) {

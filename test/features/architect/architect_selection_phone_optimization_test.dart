@@ -238,6 +238,7 @@ void main() {
       await workspace.wallTap(tester, const Offset(-2, 0));
       for (final key in [
         'architect-selection-move',
+        'wall-detach',
         'architect-selection-properties',
         'architect-selection-delete',
         'architect-clear-selection',
@@ -257,7 +258,6 @@ void main() {
       expect(find.text(l.architectMirrorMove), findsOneWidget);
       expect(find.text(l.bimNewPoint), findsOneWidget);
       expect(find.byKey(const ValueKey('wall-attach')), findsOneWidget);
-      expect(find.byKey(const ValueKey('wall-detach')), findsOneWidget);
       expect(find.byKey(const ValueKey('wall-cut')), findsOneWidget);
       await capture(tester, 'actions-bg');
       await tools.selectionAction(tester, 'architect-selection-mirror-move');

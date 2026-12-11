@@ -134,7 +134,7 @@ title. The plan-marker painter uses the same marker beside both arrows.
 | [TAG:ELLIPSE_DRAFT] | Centre/first semi-axis/second semi-axis drafting and exact review |
 | [TAG:SHAPE_EXACT_INPUT] | Shared size panel bounded to the available canvas above the palette |
 | [TAG:SLAB_DRAFT_CONTROLS] | Manual slab toolbar and staged composition defaults |
-| [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab icon-only angle constraint |
+| [TAG:POLYGON_ANGLE_LOCK] | On-canvas angle constraint for selected site and mask contours |
 | [TAG:VIEW_3D] | 3D viewport and publication preview |
 | [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. `build3dOpeningSettings` also shows the 2D palette settings for picked doors and windows. |
 | [TAG:VIEW_3D_LEVELS] | `_place3dLevel` commits a level mark at the snapped 3D coordinates with model history and autosave. The viewport owns the two-point distance tool and delegates edge snapping and the offset pointer to `Cad3DViewport`. |
@@ -151,7 +151,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Decorative profiles | _decorativeToolsEnabled, _nativeProjectionEditor, _openDecorativeStudio, [TAG:VIEW_3D_SELECTION] | `ArchitectDecorativeDraftingOverlay` uses plan-style touch lift, projected contour and layer snaps, and the shared dimension dialogs. It creates freeform profiles, rectangles, circles and guide-based strips through `CreateArchitectDecorativeElement`, then hands the selected ID to `ArchitectProjectionEditor`. Studio shares the drafting geometry and applies edits on the model's owning storey. |
 | Drawing masks in projected views | _drawingMaskAt, _nativeProjectionEditor, _commitMaskDraft | Give visible drawing masks priority over projected solids, then pass selection, contour handles and menu actions to the regular CAD editor. The view drawing owns the mask and its undo history. |
 | Overlapping selections | _selectAt, _chooseTouchCandidate, _confirmTouchCandidate, _applyTouchCandidate | Arrows preview the current outline. Single confirmation applies the displayed element before opening the selection bar. Multi-select applies the configured operation to the displayed candidate. |
-| Plan selection actions | _buildSelectionBar, [TAG:FENESTRATION_SELECTION_FLIP], [TAG:BUILD_LAYOUT] | The mobile overflow includes wall attach and detach. Opening flips use the shared geometry preview and confirm as one history entry. Free Move hides the phone plan toolbar while preserving its space and the canvas size. |
+| Plan selection actions | _buildSelectionBar, [TAG:FENESTRATION_SELECTION_FLIP], [TAG:BUILD_LAYOUT] | Wall Detach is a direct bottom-bar action and Attach is in the mobile overflow. Opening flips use the shared geometry preview and confirm as one history entry. Free Move hides the phone plan toolbar while preserving its space and the canvas size. |
 | 2D snapping in projected views | _projectionSnapGeometry, _snapElement, _snapDimensionPoint, _snapWall | Merge the visible projection paths with the active view's drawing entities through `ArchitectSnapGeometry.forProjection`. Convert projection heights to drawing coordinates, account for drawing masks, and reuse the Snap setting. |
 | Projected levels | [TAG:PROJECTION_LEVEL], _projectionLevelLabelPosition, _tryStartProjectionLevelDrag, _previewProjectionLevelDrag | Placement picks the elevation and its label position. Move arms the same grip drag used by a selected mark. Dragging previews both axes and saves on release. The witness retains its horizontal station and snaps with the label using visible projection edges. The explicit two-point Drag retains vertical numeric adjustment. |
 | Projected wall and roof movement | _nativeProjectionEditor, _showSectionRoofContextMenu | The shared projection editor owns the armed grip, preview, and confirmation. The fallback roof menu opens exact vertical displacement. |
@@ -425,10 +425,9 @@ Persistent dimension chains have their independent measurement convention.
 Chamfer/Fillet initial input and parameter changes share
 `BimDistanceDraftingPanel`, project units/decimals and one final command preview.
 The second-wall HUD excludes the generic HUD until a result is ready.
-Hatch and slab edit entry initializes angle-preserving movement (`extendCatheti`).
-The contextual padlock switches between that constraint and free `move` for the
-current element. Explicit `pull` remains a separate extrusion operation and hides
-the padlock. Other CAD contours retain their existing three operation choices.
+Hatch and slab movement uses `extendCatheti` without a padlock. Eligible site
+and mask contours use the contextual padlock to switch between that constraint
+and free `move`. Explicit `pull` is a separate extrusion operation.
 
 Regression coverage: `architect_wall_safety_refinements_test.dart`,
 `architect_wall_core_operations_phone_test.dart`, `architect_mirror_elements_test.dart`,

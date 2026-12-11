@@ -81,8 +81,7 @@ enum ArchitectToolCategory {
         category,
   ];
 
-  // A tool has one home. Sanitary fittings belong to furnishing; roofs are
-  // architectural building elements rather than structural analysis tools.
+  // A tool has one home. Slabs and roofs belong to Building.
   static ArchitectToolCategory of(ArchitectTool tool) => switch (tool) {
     ArchitectTool.select ||
     ArchitectTool.pan ||
@@ -94,6 +93,7 @@ enum ArchitectToolCategory {
     ArchitectTool.wall ||
     ArchitectTool.door ||
     ArchitectTool.window ||
+    ArchitectTool.slab ||
     ArchitectTool.ceiling ||
     ArchitectTool.roof => build,
     ArchitectTool.stair => stairs,
@@ -104,9 +104,7 @@ enum ArchitectToolCategory {
     ArchitectTool.decorativeLibrary => decorative,
     ArchitectTool.opening || ArchitectTool.services => services,
     ArchitectTool.component || ArchitectTool.floorDrain => furnishing,
-    ArchitectTool.column ||
-    ArchitectTool.beam ||
-    ArchitectTool.slab => structure,
+    ArchitectTool.column || ArchitectTool.beam => structure,
     ArchitectTool.section || ArchitectTool.elevation => views,
     ArchitectTool.dimension ||
     ArchitectTool.level ||

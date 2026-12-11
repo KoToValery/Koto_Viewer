@@ -16,7 +16,7 @@ import 'package:kotoview/src/features/architect/services/architect_polygon_edito
 import 'package:kotoview/src/features/architect/widgets/architect_exact_input_overlay.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_tool_palette.dart';
 import 'package:kotoview/src/features/architect/widgets/architect_underlay_crop_overlay.dart';
-import 'package:kotoview/src/features/architect/widgets/architect_polygon_angle_control.dart';
+import 'package:kotoview/src/features/architect/widgets/architect_tool_catalog.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_shape_dimension_panel.dart';
 import 'package:kotoview/src/features/bim_editing/widgets/bim_distance_drafting_panel.dart';
 import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
@@ -24,6 +24,7 @@ import 'package:kotoview/src/features/dxf_viewer/models/dxf_models.dart';
 import 'architect_editing_test.dart' as editing;
 import 'architect_hatch_editing_regression_test.dart' as hatches;
 import 'architect_polygon_exact_offset_test.dart' as exact;
+import 'architect_tool_test_helper.dart' as tools;
 import 'architect_workspace_interaction_test.dart' as workspace;
 
 Widget app(
@@ -216,7 +217,7 @@ void main() {
 
   for (final slab in [false, true]) {
     testWidgets(
-      'Hatch/slab edge gets exact offset without a precision toggle slab=$slab',
+      'Hatch/slab edge keeps angles and opens exact offset without a lock button slab=$slab',
       (tester) async {
         final model = editing.seeded(
           ArchitectStorey(
@@ -238,29 +239,9 @@ void main() {
           findsNothing,
         );
         expect(
-          tester
-              .widget<ArchitectPolygonAngleControl>(
-                find.byType(ArchitectPolygonAngleControl),
-              )
-              .locked,
-          isTrue,
-        );
-        await tester.tap(
           find.byKey(const ValueKey('architect-polygon-angle-lock')),
+          findsNothing,
         );
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widget<ArchitectPolygonAngleControl>(
-                find.byType(ArchitectPolygonAngleControl),
-              )
-              .locked,
-          isFalse,
-        );
-        await tester.tap(
-          find.byKey(const ValueKey('architect-polygon-angle-lock')),
-        );
-        await tester.pumpAndSettle();
         final handle = exact.edgeHandle(tester, hatches.outer, 1);
         final original = model.project;
         await exact.drag(tester, handle, handle + const Offset(.5, 0));
@@ -290,12 +271,14 @@ void main() {
   }
 
   testWidgets(
-    'Slab toolbar remains manual with undo-point, properties and finish',
+    'Building opens the manual slab toolbar with undo-point, properties and finish',
     (tester) async {
       final model = workspace.commands();
       addTearDown(model.dispose);
       await workspace.open(tester, model);
-      await tool(tester, ArchitectTool.slab);
+      await tools.chooseCategory(tester, ArchitectToolCategory.build);
+      await tester.tap(find.byKey(const ValueKey('architect-tool-slab')));
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('slab-draft-properties')),
         findsOneWidget,
