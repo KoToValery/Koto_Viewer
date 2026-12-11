@@ -805,8 +805,8 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
                           children: [
                             if (compactComponents &&
                                 MediaQuery.sizeOf(context).width < 600)
-                              AppIcon(
-                                category.iconId,
+                              category.toolbarSymbol(
+                                l10n,
                                 size: 20,
                                 color: colors.primary,
                               )
@@ -1062,17 +1062,19 @@ class _ArchitectToolPaletteState extends State<ArchitectToolPalette> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppIcon(
-                    icon,
-                    size: 18,
-                    color: !enabled
-                        ? colors.onSurface.withValues(alpha: .38)
-                        : isSelected
-                        ? colors.primary
-                        : colors.onSurfaceVariant,
-                  ),
-                  if (!iconOnly) ...[
-                    SizedBox(width: compact ? 5 : 7),
+                  if (tool != ArchitectTool.mask)
+                    AppIcon(
+                      icon,
+                      size: 18,
+                      color: !enabled
+                          ? colors.onSurface.withValues(alpha: .38)
+                          : isSelected
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
+                    ),
+                  if (!iconOnly || tool == ArchitectTool.mask) ...[
+                    if (tool != ArchitectTool.mask)
+                      SizedBox(width: compact ? 5 : 7),
                     Text(
                       label,
                       style: TextStyle(

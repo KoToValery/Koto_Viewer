@@ -1141,7 +1141,7 @@
   "@architectCategoryPlan": {"description": "Architectural tool category"},
   "architectCategoryBuild": "Сграда",
   "@architectCategoryBuild": {"description": "Architectural tool category"},
-  "architectCategoryDrawing": "Линии и щрих",
+  "architectCategoryDrawing": "2D",
   "@architectCategoryDrawing": {"description": "Architectural tool category"},
   "architectToolCategories": "Категории",
   "@architectToolCategories": {"description": "Tooltip for architectural tool category picker"},

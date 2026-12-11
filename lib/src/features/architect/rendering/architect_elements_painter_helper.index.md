@@ -7,3 +7,5 @@
 | `[TAG:ARCH_ELEMENT_LABELS]` | `drawElevationMarkers`, `drawAnnotations` | `ArchitectDrawingPublisher.build` filters visibility before painting. `ArchitectAnnotationLayout` chooses the typography role from `hasLeader` for layout and picking. |
 | `[TAG:ARCH_ELEMENT_LABELS]` | `_levelMarkerLayout`, `drawElevationMarkers`, `hitTestElevationMarker` | `ArchitectLevelSymbolGeometry` supplies the same symbol paths to drawing and previews. Floor-plan labels resolve the finished-floor height. Facade markers add the live datum below the shelf when enabled, by default at project zero. Drawing, hit testing and marquee selection share the measured outline. |
 | `[TAG:ARCH_ELEMENT_LABELS]` | `drawElevationMarkers` | The dashed witness connects the snapped point to the label. `ArchitectElevationMarker.position` aligns the label to the witness height for display and publishing. |
+
+`drawOpenings` draws a dashed, labelled ceiling opening in the floor plan and a cut symbol in the ceiling plan.

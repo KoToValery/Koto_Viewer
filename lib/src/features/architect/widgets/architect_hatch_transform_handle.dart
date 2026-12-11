@@ -120,13 +120,6 @@ class _HatchHandleState extends State<ArchitectHatchTransformHandle> {
                 color: color,
                 dragging: dragging,
                 snapped: snapped,
-                textStyle: Theme.of(context).textTheme.bodySmall!.copyWith(
-                  color: const Color(0xff303030),
-                  fontSize: 12,
-                ),
-                label:
-                    '${((angle + familyAngle) % 360).toStringAsFixed(1)}°'
-                    ' · ${(scale * 100).round()}%',
               ),
             ),
           ),
@@ -181,16 +174,12 @@ class _HatchHandlePainter extends CustomPainter {
   final Offset pivot, end;
   final Color color;
   final bool dragging, snapped;
-  final String label;
-  final TextStyle textStyle;
   const _HatchHandlePainter({
     required this.pivot,
     required this.end,
     required this.color,
     required this.dragging,
     required this.snapped,
-    required this.label,
-    required this.textStyle,
   });
 
   @override
@@ -215,19 +204,6 @@ class _HatchHandlePainter extends CustomPainter {
     canvas.drawCircle(pivot, 3, ink..style = PaintingStyle.stroke);
     canvas.drawCircle(end, 7, Paint()..color = Colors.white);
     canvas.drawCircle(end, 7, ink);
-    final text = TextPainter(
-      text: TextSpan(text: label, style: textStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final at = Offset(
-      (end.dx + 12).clamp(4.0, math.max(4.0, size.width - text.width - 4)),
-      (end.dy - text.height - 10).clamp(
-        4.0,
-        math.max(4.0, size.height - text.height - 4),
-      ),
-    );
-    canvas.drawRect((at & text.size).inflate(3), Paint()..color = Colors.white);
-    text.paint(canvas, at);
   }
 
   @override
@@ -236,7 +212,5 @@ class _HatchHandlePainter extends CustomPainter {
       end != old.end ||
       color != old.color ||
       dragging != old.dragging ||
-      snapped != old.snapped ||
-      textStyle != old.textStyle ||
-      label != old.label;
+      snapped != old.snapped;
 }

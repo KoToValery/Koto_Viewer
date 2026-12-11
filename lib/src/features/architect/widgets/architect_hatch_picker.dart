@@ -36,19 +36,24 @@ class ArchitectHatchSample extends StatelessWidget {
   final ArchitectHatchPattern pattern;
   final double width, height;
   final Color? color;
+  final bool paper;
   const ArchitectHatchSample({
     super.key,
     required this.pattern,
     this.width = 76,
     this.height = 38,
     this.color,
+    this.paper = false,
   });
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: Size(width, height),
-    painter: _HatchSamplePainter(
-      pattern,
-      color ?? Theme.of(context).colorScheme.onSurface,
+  Widget build(BuildContext context) => ColoredBox(
+    color: paper ? Colors.white : Colors.transparent,
+    child: CustomPaint(
+      size: Size(width, height),
+      painter: _HatchSamplePainter(
+        pattern,
+        paper ? Colors.black : color ?? Theme.of(context).colorScheme.onSurface,
+      ),
     ),
   );
 }
@@ -140,7 +145,7 @@ class ArchitectHatchPicker extends StatelessWidget {
                       children: [
                         ArchitectHatchSample(
                           pattern: p,
-                          color: colorValue == null ? null : Color(colorValue!),
+                          paper: true,
                         ),
                         if (!p.isPreset && onDeletePattern != null)
                           IconButton(
@@ -234,7 +239,7 @@ class ArchitectHatchPicker extends StatelessWidget {
             child: Center(
               child: ArchitectHatchSample(
                 pattern: value ?? ArchitectHatchPattern.diagonal,
-                color: colorValue == null ? null : Color(colorValue!),
+                paper: true,
                 width: 42,
                 height: 28,
               ),
@@ -256,7 +261,7 @@ class ArchitectHatchPicker extends StatelessWidget {
           ? const Text('—')
           : ArchitectHatchSample(
               pattern: value!,
-              color: colorValue == null ? null : Color(colorValue!),
+              paper: true,
             ),
       onTap: () => _choose(context),
     );

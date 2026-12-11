@@ -31,7 +31,7 @@ class ArchitectProjectionDrawingMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       key: const ValueKey('architect-projection-drawing-tools'),
       tooltip: l.architectCategoryDrawing,
-      icon: const AppIcon(AppIconId.edit),
+      child: Text(l.architectCategoryDrawing),
       onSelected: (value) {
         if (value == 'terrain') {
           onTerrain?.call();
@@ -45,8 +45,10 @@ class ArchitectProjectionDrawingMenu extends StatelessWidget {
             value: entry.key.name,
             child: Row(
               children: [
-                AppIcon(entry.value.$1, size: 20),
-                const SizedBox(width: 8),
+                if (entry.key != ArchitectTool.mask) ...[
+                  AppIcon(entry.value.$1, size: 20),
+                  const SizedBox(width: 8),
+                ],
                 Text(entry.value.$2),
               ],
             ),

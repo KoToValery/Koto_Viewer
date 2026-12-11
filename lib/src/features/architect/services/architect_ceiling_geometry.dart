@@ -566,19 +566,25 @@ class ArchitectCeilingGeometry {
     ArchitectSuspendedCeiling ceiling, {
     CeilingElevationMetrics? metrics,
   }) {
-    final rawPath = ArchitectContour.path(
-      ceiling.polygon,
-      ceiling.holes,
-      bulges: ceiling.bulges,
-    );
-    if (ceiling.polygon.length < 3) return rawPath;
     final m = metrics ?? computeMetrics(project, storey, ceiling);
-    if (m.overheadSupport != CeilingOverheadSupport.roof) return rawPath;
-    return _clipPathToRoof(
-      project: project,
-      ceiling: ceiling,
-      cutZ: m.ceilingElevation,
-    );
+    var path = m.overheadSupport == CeilingOverheadSupport.roof
+        ? _clipPathToRoof(
+            project: project,
+            ceiling: ceiling,
+            cutZ: m.ceilingElevation,
+          )
+        : ArchitectContour.path(
+            ceiling.polygon,
+            ceiling.holes,
+            bulges: ceiling.bulges,
+          );
+    for (final opening in storey.openings) {
+      if (!opening.inCeiling || opening.boundary.length < 3) continue;
+      path = Path.combine(
+        PathOperation.difference, path, Path()..addPolygon(opening.boundary, true),
+      );
+    }
+    return path;
   }
 
   /// Trims section intervals `[a, b]` along [section] to regions where the
@@ -670,10 +676,15 @@ class ArchitectCeilingGeometry {
   /// Section intervals `[a, b]` along [section] inside [ceiling] excluding holes.
   static List<(double, double)> sectionIntervals(
     ArchitectSuspendedCeiling ceiling,
-    ArchitectSection section,
-  ) => ArchitectSlabGeometry.contourIntervals(
+    ArchitectSection section, {
+    ArchitectStorey? storey,
+  }) => ArchitectSlabGeometry.contourIntervals(
     ceiling.tessellatedPolygon,
-    ceiling.holes,
+    [
+      ...ceiling.holes,
+      for (final opening in storey?.openings ?? const <ArchitectOpening>[])
+        if (opening.inCeiling) opening.boundary,
+    ],
     section,
   );
 

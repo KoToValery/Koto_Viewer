@@ -6260,7 +6260,7 @@ abstract class AppLocalizations {
   /// Architectural tool category
   ///
   /// In en, this message translates to:
-  /// **'2D drawing'**
+  /// **'2D'**
   String get architectCategoryDrawing;
 
   /// Tooltip for architectural tool category picker

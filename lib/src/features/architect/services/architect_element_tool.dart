@@ -462,6 +462,7 @@ class ArchitectElementTool extends ChangeNotifier {
 
   (ArchitectStorey, ArchitectOpening)? placeOpening({
     required ArchitectStorey storey,
+    bool inCeiling = false,
     required Offset p1,
     required Offset p2,
   }) {
@@ -482,6 +483,7 @@ class ArchitectElementTool extends ChangeNotifier {
       id: 'op_$now',
       boundary: boundary,
       type: openingType,
+      inCeiling: inCeiling,
     );
 
     return (

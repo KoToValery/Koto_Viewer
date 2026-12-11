@@ -155,3 +155,5 @@
 - `_stepCount` (`int`)
 - `_hasLanding` (`bool`)
 - *+112 additional fields in source*
+
+`ArchitectOpening.inCeiling` preserves the owning storey for selection, copy, and undo. Slab and ceiling geometry resolve which surface the opening cuts.

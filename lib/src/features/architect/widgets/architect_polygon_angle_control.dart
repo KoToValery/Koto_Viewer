@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/l10n/l10n_extensions.dart';
@@ -73,13 +72,11 @@ class ArchitectPolygonAngleControl extends StatelessWidget {
             ])
               Rect.fromCircle(center: toScreen(p), radius: 28),
         ],
-        size: const Size(104, 44),
+        size: const Size.square(44),
         intersectsWall: (r) => obstacles.intersects(
           Rect.fromPoints(toModel(r.topLeft), toModel(r.bottomRight)),
         ),
       );
-      final degrees =
-          (math.atan2(delta.dy, delta.dx) * 180 / math.pi + 360) % 360;
       final l = context.l10n;
       return Stack(
         children: [
@@ -105,30 +102,11 @@ class ArchitectPolygonAngleControl extends StatelessWidget {
                     key: const ValueKey('architect-polygon-angle-lock'),
                     onTap: onToggle,
                     borderRadius: BorderRadius.circular(5),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        children: [
-                          AppIcon(
-                            locked ? AppIconId.lock : AppIconId.unlock,
-                            size: 18,
-                            color: Colors.black87,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${degrees.toStringAsFixed(1)}°',
-                                style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                    child: Center(
+                      child: AppIcon(
+                        locked ? AppIconId.lock : AppIconId.unlock,
+                        size: 18,
+                        color: Colors.black87,
                       ),
                     ),
                   ),

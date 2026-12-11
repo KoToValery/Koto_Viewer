@@ -134,7 +134,7 @@ title. The plan-marker painter uses the same marker beside both arrows.
 | [TAG:ELLIPSE_DRAFT] | Centre/first semi-axis/second semi-axis drafting and exact review |
 | [TAG:SHAPE_EXACT_INPUT] | Shared size panel bounded to the available canvas above the palette |
 | [TAG:SLAB_DRAFT_CONTROLS] | Manual slab toolbar and staged composition defaults |
-| [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab on-canvas angle constraint |
+| [TAG:POLYGON_ANGLE_LOCK] | Selected Hatch/slab icon-only angle constraint |
 | [TAG:VIEW_3D] | 3D viewport and publication preview |
 | [TAG:VIEW_3D_SELECTION] | Opens the existing property editor for the picked BIM element on its owning storey. `Architect3dViewport` uses the shared `ArchitectRadialMenu` for Info, and `Cad3DViewport` uses the BIM offset pointer for precision picking on phones. `build3dOpeningSettings` also shows the 2D palette settings for picked doors and windows. |
 | [TAG:VIEW_3D_LEVELS] | `_place3dLevel` commits a level mark at the snapped 3D coordinates with model history and autosave. The viewport owns the two-point distance tool and delegates edge snapping and the offset pointer to `Cad3DViewport`. |
@@ -146,7 +146,7 @@ These are existing reference patterns, not mandatory templates. For a new featur
 | Interaction archetype | Reference examples to inspect | What to trace |
 | --- | --- | --- |
 | Drafting and placement with live preview | Wall chain: [TAG:TOUCH_DOWN], [TAG:TOUCH_MOVE], [TAG:TOUCH_UP], [TAG:WALL_DRAFT], [TAG:CANVAS_2D]; _onPointerDown, _onPointerMove, _onPointerUp, _placeDraftSegment, _finishChainedWall | Tool activation/configuration, viewport input, snapping, preview, finish/cancel behavior, commit and undo/persistence |
-| Opening placement and editing | [TAG:OPENING_EXACT_SIZE], [TAG:FENEST_RADIAL], [TAG:FENESTRATION_SELECTION_UPDATES]; _placeOpeningWithDimensions, _showOpeningDimensions, _editFreeOpeningClearance | Free openings use exact modal placement and editing. Clearance edits move them through `MoveArchitectElement`. Hosted doors and windows use their own placement preview and `_updateOpeningSettings`. |
+| Opening placement and editing | [TAG:OPENING_EXACT_SIZE], [TAG:FENEST_RADIAL], [TAG:FENESTRATION_SELECTION_UPDATES]; _placeOpeningWithDimensions, _showOpeningDimensions, _editFreeOpeningClearance | Free openings use exact modal placement and editing. New building-storey openings belong to its ceiling, with geometry resolved by `ArchitectSlabGeometry.openingsFor`. Clearance edits move them through `MoveArchitectElement`. Hosted doors and windows use their own placement preview and `_updateOpeningSettings`. |
 | Selected-element context actions | [TAG:SELECTION_BAR], [TAG:FENEST_RADIAL], [TAG:GRID_AXIS]; _handleSelectionTap, _buildSelectionBar | Selection hit path, contextual actions, property controls, cancellation/closing, state updates |
 | Decorative profiles | _decorativeToolsEnabled, _nativeProjectionEditor, _openDecorativeStudio, [TAG:VIEW_3D_SELECTION] | `ArchitectDecorativeDraftingOverlay` uses the shared point input, visible contour and layer snaps, and an exact segment dialog. Drafting hands the selected ID to `ArchitectProjectionEditor`. Studio applies edits and deletes placed models on their owning storey. |
 | Drawing masks in projected views | _drawingMaskAt, _nativeProjectionEditor, _commitMaskDraft | Give visible drawing masks priority over projected solids, then pass selection, contour handles and menu actions to the regular CAD editor. The view drawing owns the mask and its undo history. |

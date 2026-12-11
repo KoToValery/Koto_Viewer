@@ -11301,14 +11301,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 10, right: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const AppIcon(AppIconId.mask, size: 18),
-                const SizedBox(width: 6),
-                Text(l.architectToolMask),
-              ],
-            ),
+            child: Text(l.architectToolMask),
           ),
           if (pointCount > 0) ...[
             IconButton(
@@ -40892,6 +40885,7 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     final result = _elementTool.placeOpening(
       storey: source.activeStorey,
+      inCeiling: source.activeStorey.isBuildingStorey,
       p1: anchor,
       p2: anchor + Offset(dimensions.first, dimensions.last),
     );

@@ -25,6 +25,9 @@ and ends incompatible drawing via Pan. Individual tool buttons invoke the
 workspace's existing tool callbacks. Phone tool buttons use localized tooltips.
 When `wallsReadOnly` is active, the quick bar and catalog omit wall, door and
 window editing tools.
+The rail, catalog, and quick bar honor `decorativeToolsEnabled`. The Drawing
+category uses its localized label as the rail symbol, and Mask keeps its
+localized text visible in icon-only layouts.
 
 Site Plan opens in Select. `_buildSiteQuickBar` shows alignment, parcel,
 setback, CAD visibility when available, and terrain commands for a selected

@@ -77,6 +77,27 @@ class ArchitectSlabGeometry {
   static bool inside(List<Offset> polygon, Offset p) =>
       polygon.length >= 3 && (Path()..addPolygon(polygon, true)).contains(p);
 
+  static List<ArchitectOpening> openingsFor(
+    ArchitectStorey storey, [
+    ArchitectProject? project,
+  ]) {
+    ArchitectStorey? below;
+    for (final floor in project?.storeys ?? const <ArchitectStorey>[]) {
+      if (floor.isBuildingStorey &&
+          floor.elevation < storey.elevation - 1e-4 &&
+          (below == null || floor.elevation > below.elevation)) {
+        below = floor;
+      }
+    }
+    return [
+      for (final opening in storey.openings)
+        if (!opening.inCeiling) opening,
+      if (!storey.isSite && below != null)
+        for (final opening in below.openings)
+          if (opening.inCeiling) opening,
+    ];
+  }
+
   static List<List<Offset>> holes(
     ArchitectStorey storey,
     ArchitectSlab slab, {
@@ -90,7 +111,7 @@ class ArchitectSlabGeometry {
         ArchitectSlabAssemblies.concreteTopOffset(slab, assembly);
     return [
       ...slab.holes,
-      ...storey.openings.map((o) => o.boundary),
+      ...openingsFor(storey, project).map((o) => o.boundary),
       ...ArchitectServiceGeometry.slabHoles(
         storey,
         project: project,

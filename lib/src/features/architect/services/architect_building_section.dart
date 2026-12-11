@@ -1989,7 +1989,7 @@ class ArchitectBuildingSection {
     for (final floor in project.storeys) {
       if (!floor.isBuildingStorey || floor.ceilings.isEmpty) continue;
       for (final ceiling in floor.ceilings) {
-        final rawSpans = ArchitectCeilingGeometry.sectionIntervals(ceiling, cut);
+        final rawSpans = ArchitectCeilingGeometry.sectionIntervals(ceiling, cut, storey: floor);
         if (rawSpans.isEmpty) continue;
 
         final metrics = ArchitectCeilingGeometry.computeMetrics(
@@ -2808,7 +2808,7 @@ class ArchitectBuildingSection {
       upperZ = metrics.upperSlabBottom;
     } else if (metrics.overheadSupport == CeilingOverheadSupport.roof &&
         project.roofStorey != null) {
-      final rawSpans = ArchitectCeilingGeometry.sectionIntervals(ceiling, cut);
+      final rawSpans = ArchitectCeilingGeometry.sectionIntervals(ceiling, cut, storey: floor);
       final spans = ArchitectCeilingGeometry.trimSectionSpansToRoof(
         project: project,
         section: cut,

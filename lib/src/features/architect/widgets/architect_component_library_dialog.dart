@@ -76,6 +76,9 @@ class _ArchitectComponentLibraryDialogState
   String _search = '';
   ColorScheme get colors => Theme.of(context).colorScheme;
   FenestrationPreviewMode _previewMode = FenestrationPreviewMode.plan;
+  bool get _showElevation =>
+      _category == ArchitectComponentCategory.doors ||
+      _category == ArchitectComponentCategory.windows;
   bool get _show3d => _previewMode == FenestrationPreviewMode.threeD;
 
   @override
@@ -240,10 +243,11 @@ class _ArchitectComponentLibraryDialogState
                   ),
                 ),
                 segments: [
-                  ButtonSegment(
-                    value: FenestrationPreviewMode.elevation,
-                    label: Text(l.architectFenestrationElevationShort),
-                  ),
+                  if (_showElevation)
+                    ButtonSegment(
+                      value: FenestrationPreviewMode.elevation,
+                      label: Text(l.architectFenestrationElevationShort),
+                    ),
                   ButtonSegment(
                     value: FenestrationPreviewMode.plan,
                     label: Text(l.architectFenestrationPlanShort),
@@ -294,7 +298,13 @@ class _ArchitectComponentLibraryDialogState
                                 child: Text(componentCategoryLabel(l, c)),
                               ),
                         ],
-                        onChanged: (value) => setState(() => _category = value),
+                        onChanged: (value) => setState(() {
+                          _category = value;
+                          if (!_showElevation &&
+                              _previewMode == FenestrationPreviewMode.elevation) {
+                            _previewMode = FenestrationPreviewMode.plan;
+                          }
+                        }),
                       ),
                     ),
                   ),
