@@ -68,9 +68,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
 
   String? selectedDetail;
   String? selectedRoofId;
-  bool movingRoofVertically = false;
-  double? _roofDragStartLocalY;
-  double? _roofDragInitialOffset;
   Offset? firstPoint, secondPoint;
   bool editingCut = false,
       placingDetail = false,
@@ -116,7 +113,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
           ArchitectBuildingSection.findRoofById(project, selectedRoofId!) ==
               null) {
         selectedRoofId = null;
-        movingRoofVertically = false;
       }
     });
   }
@@ -161,7 +157,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
     reattaching = false;
     selectedDetail = null;
     selectedRoofId = null;
-    movingRoofVertically = false;
   }
 
   void _updateRoof(
@@ -206,7 +201,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
     setState(() {
       if (selectedRoofId == roofId) {
         selectedRoofId = null;
-        movingRoofVertically = false;
       }
     });
   }
@@ -333,10 +327,7 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
     if (!mounted || action == null) return;
     switch (action) {
       case 'move_vertical':
-        setState(() {
-          selectedRoofId = roofId;
-          movingRoofVertically = true;
-        });
+        await promptToLiftSectionRoof(context, widget.controller, roofId);
       case 'snap_walls':
         _snapRoofToWalls(roofId);
       case 'properties':
@@ -531,7 +522,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
         setState(() {
           selectedDetail = d.id;
           selectedRoofId = null;
-          movingRoofVertically = false;
         });
         return;
       }
@@ -547,7 +537,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
     setState(() {
       selectedDetail = null;
       selectedRoofId = null;
-      movingRoofVertically = false;
     });
   }
 
@@ -924,10 +913,7 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
                         ),
                       ],
                     ),
-                  if (placingDetail ||
-                      movingDetail ||
-                      reattaching ||
-                      movingRoofVertically)
+                  if (placingDetail || movingDetail || reattaching)
                     TextButton(
                       onPressed: () => setState(resetModes),
                       child: Text(l.cancel),
@@ -992,7 +978,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
                                   transformationController: transform,
                                   minScale: .5,
                                   maxScale: 16,
-                                  panEnabled: selectedRoofId == null,
                                   child: GestureDetector(
                                     key: const ValueKey(
                                       'building-section-view',
@@ -1037,50 +1022,6 @@ class _BuildingSectionsState extends State<ArchitectBuildingSectionsScreen> {
                                         );
                                       }
                                     },
-                                    onVerticalDragStart: selectedRoofId == null
-                                        ? null
-                                        : (d) {
-                                            final hit =
-                                                ArchitectBuildingSection.findRoofById(
-                                                  project,
-                                                  selectedRoofId!,
-                                                );
-                                            if (hit == null) return;
-                                            _roofDragStartLocalY =
-                                                d.localPosition.dy;
-                                            _roofDragInitialOffset =
-                                                hit.roof.baseElevationOffset;
-                                          },
-                                    onVerticalDragUpdate: selectedRoofId == null
-                                        ? null
-                                        : (d) {
-                                            if (_roofDragStartLocalY == null ||
-                                                _roofDragInitialOffset ==
-                                                    null ||
-                                                selectedRoofId == null) {
-                                              return;
-                                            }
-                                            final deltaZ =
-                                                -(d.localPosition.dy -
-                                                    _roofDragStartLocalY!) /
-                                                scale;
-                                            final nextOffset =
-                                                _roofDragInitialOffset! +
-                                                deltaZ;
-                                            _updateRoof(
-                                              selectedRoofId!,
-                                              (_, roof) => roof.copyWith(
-                                                baseElevationOffset: nextOffset,
-                                                attachToWalls: false,
-                                              ),
-                                            );
-                                          },
-                                    onVerticalDragEnd: selectedRoofId == null
-                                        ? null
-                                        : (_) {
-                                            _roofDragStartLocalY = null;
-                                            _roofDragInitialOffset = null;
-                                          },
                                     child: CustomPaint(
                                       size: Size(c.maxWidth, c.maxHeight),
                                       painter: ArchitectBuildingSectionPainter(
@@ -1606,34 +1547,6 @@ class ArchitectBuildingSectionPainter extends CustomPainter {
                 ? Offset(tp.width / 2, tp.height / 2)
                 : Offset(0, tp.height)),
       );
-    }
-
-    if (drawing.selectedRoofId != null) {
-      final rb = drawing.data.roofBounds(drawing.selectedRoofId!);
-      if (rb != null) {
-        final handleScreen =
-            p(Offset(rb.center.dx, rb.bottom)) + const Offset(0, -16);
-        canvas.drawCircle(
-          handleScreen,
-          12,
-          Paint()..color = drawing.colors.primaryContainer,
-        );
-        canvas.drawCircle(
-          handleScreen,
-          12,
-          Paint()
-            ..color = drawing.colors.primary
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
-        text(
-          '⇅',
-          handleScreen,
-          13,
-          drawing.colors.onPrimaryContainer,
-          centred: true,
-        );
-      }
     }
 
     for (final floor in drawing.project.storeys) {

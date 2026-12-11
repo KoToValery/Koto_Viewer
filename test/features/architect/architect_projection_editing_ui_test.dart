@@ -45,6 +45,68 @@ Future<void> enterNumber(WidgetTester tester, String value) async {
 void main() {
   setUpAll(qa.loadQaFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('a facade wall drags only from the armed move grip', (
+    tester,
+  ) async {
+    await qa.phone(tester);
+    final source = ArchitectCommandController(fixture.elevationProject());
+    addTearDown(source.dispose);
+    var pan = Offset.zero;
+    const scale = 40.0;
+    const origin = Offset(30, 350);
+    Offset toScreen(Offset p) => origin + pan + Offset(p.dx, -p.dy) * scale;
+    await tester.pumpWidget(
+      qa.host(
+        StatefulBuilder(
+          builder: (_, update) => ArchitectProjectionEditor(
+            controller: source,
+            paths: {'front0': Path()..addRect(const Rect.fromLTWH(0, 0, 8, 3))},
+            origin: Offset.zero,
+            right: const Offset(1, 0),
+            elevation: true,
+            scale: scale,
+            toScreen: toScreen,
+            toView: (p) {
+              final local = (p - origin - pan) / scale;
+              return Offset(local.dx, -local.dy);
+            },
+            onNavigate: (delta, _, _) => update(() => pan += delta),
+          ),
+        ),
+        'bg',
+        GlobalKey(),
+      ),
+    );
+    final editor = find.byType(ArchitectProjectionEditor);
+    final body = tester.getTopLeft(editor) + toScreen(const Offset(2, 1.5));
+    await tester.tapAt(body);
+    await tester.pumpAndSettle();
+    await tester.dragFrom(body, const Offset(24, 0));
+    await tester.pumpAndSettle();
+    expect(pan.dx, greaterThan(0));
+    expect(source.canUndo, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('projection-move')));
+    await tester.pumpAndSettle();
+    final grip = find.byKey(const ValueKey('projection-move-grip'));
+    await tester.dragFrom(tester.getCenter(grip), const Offset(28, -20));
+    await tester.pumpAndSettle();
+    final afterGrip = pan;
+    final shiftedBody =
+        tester.getTopLeft(editor) + toScreen(const Offset(2, 1.5));
+    await tester.dragFrom(shiftedBody, const Offset(-24, 0));
+    await tester.pumpAndSettle();
+    expect(pan.dx, lessThan(afterGrip.dx));
+    expect(source.canUndo, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('projection-move-apply')));
+    await tester.pumpAndSettle();
+    expect(source.undoCount, 1);
+    final wall = source.project.activeStorey.walls.first;
+    expect(wall.startPoint.dx, closeTo(.7, 1e-6));
+    expect(wall.baseOffset, closeTo(.5, 1e-6));
+  });
+
   testWidgets('section edits pad Z through either datum and a vertical drag', (
     tester,
   ) async {
@@ -172,63 +234,99 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('workspace roof drag snaps the ridge with one undo entry', (
-    tester,
-  ) async {
-    final source = ArchitectCommandController(
-      roof_fixture.roofSnapProject().copyWith(
-        sections: const [roof_fixture.roofSnapCut],
-      ),
-    );
-    addTearDown(source.dispose);
-    await workspace.open(tester, source);
-    await views.select(tester, 'section', 'cut');
-    final roof = source.project.activeStorey.roofs.last;
-    final z = roof.undersideElevationAt(const Offset(6, 2)) + .1;
-    // Section views reflect legacy station coordinates: 10 - 7 = 3.
-    await workspace.wallTap(tester, Offset(3, -z));
-    await projection.settleProjection(tester);
-    expect(find.byKey(const ValueKey('projection-roof-snap')), findsOneWidget);
-    final start = workspace.screen(tester, Offset(3, -z));
-    final scale = workspace.camera(tester).scale;
-    final gesture = await tester.startGesture(start);
-    await gesture.moveTo(start + Offset(0, .1 * scale));
-    await tester.pump();
-    await gesture.moveTo(start + Offset(0, .22 * scale));
-    await tester.pump();
-    expect(source.canUndo, isFalse);
-    await gesture.up();
-    await projection.settleProjection(tester);
-    expect(source.undoCount, 1);
-    expect(
-      source.project.activeStorey.roofs.last.baseElevationOffset,
-      closeTo(3, 1e-5),
-    );
-    source.undo();
-    await projection.settleProjection(tester);
-    expect(source.project.activeStorey.roofs.last.baseElevationOffset, 3.25);
-    // The toggle is local UI state and never creates model history.
-    await tester.tap(find.byKey(const ValueKey('projection-roof-snap')));
-    await projection.settleProjection(tester);
-    expect(source.canUndo, isFalse);
-    expect(
-      tester
-          .widget<IconButton>(
-            find.byKey(const ValueKey('projection-roof-snap')),
-          )
-          .isSelected,
-      isFalse,
-    );
-    final canceled = await tester.startGesture(start);
-    await canceled.moveTo(start + Offset(0, .3 * scale));
-    await tester.pump();
-    await canceled.cancel();
-    await tester.pump(kDoubleTapTimeout);
-    await projection.settleProjection(tester);
-    expect(source.canUndo, isFalse);
-    expect(source.project.activeStorey.roofs.last.baseElevationOffset, 3.25);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'workspace roof pans from its body and snaps from its move grip',
+    (tester) async {
+      final source = ArchitectCommandController(
+        roof_fixture.roofSnapProject().copyWith(
+          sections: const [roof_fixture.roofSnapCut],
+        ),
+      );
+      addTearDown(source.dispose);
+      await workspace.open(tester, source);
+      await views.select(tester, 'section', 'cut');
+      final roof = source.project.activeStorey.roofs.last;
+      final z = roof.undersideElevationAt(const Offset(6, 2)) + .1;
+      // Section views reflect legacy station coordinates: 10 - 7 = 3.
+      await workspace.wallTap(tester, Offset(3, -z));
+      await projection.settleProjection(tester);
+      expect(
+        find.byKey(const ValueKey('projection-roof-snap')),
+        findsOneWidget,
+      );
+      final body = workspace.screen(tester, Offset(3, -z));
+      await tester.dragFrom(body, const Offset(20, 32));
+      await projection.settleProjection(tester);
+      expect(workspace.screen(tester, Offset(3, -z)), isNot(body));
+      expect(source.canUndo, isFalse);
+      expect(source.project.activeStorey.roofs.last.baseElevationOffset, 3.25);
+      await tester.tap(find.byKey(const ValueKey('projection-move')));
+      await tester.pump();
+      final grip = find.byKey(const ValueKey('projection-move-grip'));
+      final start = tester.getCenter(grip);
+      final scale = workspace.camera(tester).scale;
+      final gesture = await tester.startGesture(start);
+      await gesture.moveTo(start + Offset(0, .1 * scale));
+      await tester.pump();
+      await gesture.moveTo(start + Offset(0, .22 * scale));
+      await tester.pump();
+      expect(source.canUndo, isFalse);
+      await gesture.up();
+      await projection.settleProjection(tester);
+      expect(source.canUndo, isFalse);
+      await tester.tap(find.byKey(const ValueKey('projection-move-apply')));
+      await projection.settleProjection(tester);
+      expect(source.undoCount, 1);
+      expect(
+        source.project.activeStorey.roofs.last.baseElevationOffset,
+        closeTo(3, 1e-5),
+      );
+      source.undo();
+      await projection.settleProjection(tester);
+      expect(source.project.activeStorey.roofs.last.baseElevationOffset, 3.25);
+      // The toggle is local UI state and never creates model history.
+      await tester.tap(find.byKey(const ValueKey('projection-roof-snap')));
+      await projection.settleProjection(tester);
+      expect(source.canUndo, isFalse);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('projection-roof-snap')),
+            )
+            .isSelected,
+        isFalse,
+      );
+      await tester.tap(find.byKey(const ValueKey('projection-move')));
+      await tester.pump();
+      final gripStart = tester.getCenter(grip);
+      final canceled = await tester.startGesture(gripStart);
+      await canceled.moveTo(gripStart - Offset(0, .3 * scale));
+      await tester.pump();
+      await canceled.cancel();
+      await tester.pump();
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('projection-move-apply')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.dragFrom(tester.getCenter(grip), Offset(0, -.3 * scale));
+      await tester.pump();
+      expect(
+        tester.widget<IconButton>(
+          find.byKey(const ValueKey('projection-move-apply')),
+        ).onPressed,
+        isNotNull,
+      );
+      await tester.tap(find.byKey(const ValueKey('projection-move-cancel')));
+      await projection.settleProjection(tester);
+      expect(source.canUndo, isFalse);
+      expect(source.project.activeStorey.roofs.last.baseElevationOffset, 3.25);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'phone roof accepts a two millimetre move and retains it after reopening',
     (tester) async {
@@ -246,8 +344,13 @@ void main() {
       final z = roof.undersideElevationAt(const Offset(6, 2)) + .1;
       await workspace.wallTap(tester, Offset(3, -z));
       await projection.settleProjection(tester);
+      await tester.tap(find.byKey(const ValueKey('projection-move')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('projection-move-z')));
       await enterNumber(tester, '0.2'); // Project units are centimetres.
+      expect(source.canUndo, isFalse);
+      await tester.tap(find.byKey(const ValueKey('projection-move-apply')));
+      await projection.settleProjection(tester);
       expect(source.undoCount, 1);
       expect(
         source.project.activeStorey.roofs.last.baseElevationOffset,
@@ -436,14 +539,23 @@ void main() {
             await tester.tap(snapButton);
             await projection.settleProjection(tester);
           }
+          await tester.tap(find.byKey(const ValueKey('projection-move')));
+          await tester.pump();
           editor = tester.widget<ArchitectProjectionEditor>(
             find.byType(ArchitectProjectionEditor),
           );
-          final start = origin + editor.toScreen(point);
+          final start = tester.getCenter(
+            find.byKey(const ValueKey('projection-move-grip')),
+          );
+          final direction = snapEnabled ? 1 : -1;
           final gesture = await tester.startGesture(start);
-          await gesture.moveTo(start + Offset(0, .1 * editor.scale));
+          await gesture.moveTo(
+            start + Offset(0, direction * .1 * editor.scale),
+          );
           await tester.pump();
-          await gesture.moveTo(start + Offset(0, .22 * editor.scale));
+          await gesture.moveTo(
+            start + Offset(20, direction * .22 * editor.scale),
+          );
           await tester.pump();
           expect(source.canUndo, isFalse);
           if (snapEnabled) {
@@ -451,11 +563,15 @@ void main() {
           }
           await gesture.up();
           await projection.settleProjection(tester);
+          expect(source.canUndo, isFalse);
+          await tester.tap(find.byKey(const ValueKey('projection-move-apply')));
+          await projection.settleProjection(tester);
           expect(source.undoCount, 1);
           expect(
             source.project.activeStorey.roofs.last.baseElevationOffset,
-            closeTo(snapEnabled ? 3 : 3.03, 1e-5),
+            closeTo(snapEnabled ? 3 : 3.47, 1e-5),
           );
+          expect(source.project.activeStorey.roofs.last.points, roof.points);
           source.undo();
           await projection.settleProjection(tester);
         }

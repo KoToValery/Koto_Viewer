@@ -1593,13 +1593,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   String? _selectedSectionRoofId;
 
-  double? _sectionRoofDragStartModelY;
-
-  double? _sectionRoofDragInitialOffset;
-
-  double? _sectionRoofDragPreviewOffset;
-  ArchitectProject? _roofPreviewBase, _roofPreviewProject;
-  (String?, double?)? _roofPreviewKey;
   bool _isDraggingRoofKnuckle = false;
   String? _draggingRoofKnuckleId;
   double? _knuckleDragInitialBreakDist;
@@ -1613,68 +1606,8 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
   ArchitectProject? _propertiesModelPreview;
 
-  ArchitectProject get _projectionModelProject {
-
-    final base = _withDrawingScale(_propertiesModelPreview ?? _modelCommands.project,
-    );
-
-    if (_selectedSectionRoofId == null ||
-
-        _sectionRoofDragPreviewOffset == null) {
-
-      return base;
-
-    }
-
-    final previewKey = (_selectedSectionRoofId, _sectionRoofDragPreviewOffset);
-    if (identical(base, _roofPreviewBase) && previewKey == _roofPreviewKey) {
-      return _roofPreviewProject!;
-    }
-    _roofPreviewBase = base;
-    _roofPreviewKey = previewKey;
-    return _roofPreviewProject = base.copyWith(
-
-      storeys: [
-
-        for (final st in base.storeys)
-
-          if (st.roofs.any((r) => r.id == _selectedSectionRoofId))
-
-            st.copyWith(
-
-              roofs: [
-
-                for (final r in st.roofs)
-
-                  if (r.id == _selectedSectionRoofId)
-
-                    r.copyWith(
-
-                      baseElevationOffset: _sectionRoofDragPreviewOffset!,
-
-                      attachToWalls: false,
-
-                    )
-
-                  else
-
-                    r,
-
-              ],
-
-            )
-
-          else
-
-            st,
-
-      ],
-
-    );
-
-  }
-
-
+  ArchitectProject get _projectionModelProject =>
+      _withDrawingScale(_propertiesModelPreview ?? _modelCommands.project);
 
   void _cacheProjection() {
 
@@ -12417,7 +12350,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
 
       _isHandleEngaged ||
 
-      _sectionRoofDragStartModelY != null ||
 
       _duplicateMove != null ||
 
@@ -13228,56 +13160,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         _selectionBoxDown=rawModel;_selectionBoxDownScreen=event.localPosition;
       }
       return;
-    }
-
-    if (_commands.view == ArchitectWorkspaceView.section &&
-
-        _selectedSectionRoofId != null) {
-
-      _cacheProjection();
-
-      final secPt = _modelToSection(rawModel);
-
-      final hitRoof = _sectionGeometry?.pickRoof(secPt, 18 / _currentScale);
-
-      final rb = _sectionGeometry?.roofBounds(_selectedSectionRoofId!);
-
-      final nearHandle =
-
-          rb != null &&
-
-          (secPt - Offset(rb.center.dx, rb.bottom + 16 / _currentScale))
-
-                  .distance <=
-
-              20 / _currentScale;
-
-      if (hitRoof == _selectedSectionRoofId || nearHandle) {
-
-        final hit = ArchitectBuildingSection.findRoofById(
-
-          _modelCommands.project,
-
-          _selectedSectionRoofId!,
-
-        );
-
-        if (hit != null) {
-
-          _sectionRoofDragStartModelY = rawModel.dy;
-
-          _sectionRoofDragInitialOffset = hit.roof.baseElevationOffset;
-
-          _sectionRoofDragPreviewOffset = hit.roof.baseElevationOffset;
-
-          _isHandleEngaged = true;
-
-          return;
-
-        }
-
-      }
-
     }
 
     if (_activeTool == ArchitectTool.dimension &&
@@ -15932,24 +15814,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
       return;
     }
 
-    if (_sectionRoofDragStartModelY != null &&
-
-        _sectionRoofDragInitialOffset != null &&
-
-        _selectedSectionRoofId != null) {
-
-      final deltaZ = -(rawModel.dy - _sectionRoofDragStartModelY!);
-
-      _sectionRoofDragPreviewOffset = _sectionRoofDragInitialOffset! + deltaZ;
-
-      _projectionSource = null;
-
-      _repaintPreview();
-
-      return;
-
-    }
-
     if (_isDraggingRoofKnuckle &&
         _draggingRoofKnuckleId != null &&
         _knuckleDragStartPoint != null &&
@@ -18190,16 +18054,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     }
     if (_isDraggingVertexOrHandle && !_handleMoved) {
 
-      if (_sectionRoofDragStartModelY != null) {
-
-        _cancelActiveDrags();
-
-        _repaintPreview();
-
-        return;
-
-      }
-
       final pos = _screenToModel(event.localPosition);
 
       final hitPolygonEdge =
@@ -18380,20 +18234,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     _offsetGroupIdMap = {};
 
     _midpointTracking.clear();
-
-    if (_sectionRoofDragStartModelY != null ||
-
-        _sectionRoofDragPreviewOffset != null) {
-
-      _sectionRoofDragStartModelY = null;
-
-      _sectionRoofDragInitialOffset = null;
-
-      _sectionRoofDragPreviewOffset = null;
-
-      _projectionSource = null;
-
-    }
 
     _isDraggingRoofKnuckle = false;
     _draggingRoofKnuckleId = null;
@@ -18583,62 +18423,6 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
         HapticFeedback.mediumImpact();
       }
       return;
-    }
-
-    if (_sectionRoofDragStartModelY != null &&
-
-        _sectionRoofDragPreviewOffset != null &&
-
-        _selectedSectionRoofId != null) {
-
-      final roofId = _selectedSectionRoofId!;
-
-      final nextOffset = _sectionRoofDragPreviewOffset!;
-
-      final changed =
-
-          (_sectionRoofDragInitialOffset! - nextOffset).abs() > 1e-6;
-
-      _cancelActiveDrags();
-
-      if (changed) {
-
-        final hit = ArchitectBuildingSection.findRoofById(
-
-          _modelCommands.project,
-
-          roofId,
-
-        );
-
-        if (hit != null) {
-
-          _modelCommands.execute(
-
-            UpdateArchitectRoofPlane(
-
-              storeyId: hit.storey.id,
-
-              roof: hit.roof.copyWith(
-
-                baseElevationOffset: nextOffset,
-
-                attachToWalls: false,
-
-              ),
-
-            ),
-
-          );
-
-          _saveBiMProjectIfAttached();
-
-        }
-
-      }
-
-      return;
-
     }
 
     if (_duplicateMove != null) {
@@ -27199,8 +26983,10 @@ class _ArchitectWorkspaceScreenState extends State<ArchitectWorkspaceScreen>
     switch (action) {
 
       case 'move_vertical':
-
-        setState(() => _selectedSectionRoofId = roofId);
+        if (await promptToLiftSectionRoof(context, _modelCommands, roofId) &&
+            mounted) {
+          _saveBiMProjectIfAttached();
+        }
 
       case 'snap_walls':
 

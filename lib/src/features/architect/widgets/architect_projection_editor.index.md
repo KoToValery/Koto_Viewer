@@ -20,8 +20,8 @@ axis to `transformArchitectDecorative`. The command composes a mesh transform
 around the solid's centre through the shared edit history. The 3D viewport
 uses the local front plane when it calls the same command without a view axis.
 
-The profile move grip uses the same pointer-down and drag commit path as roof
-translation. `ArchitectProjectionSnap.decorative` matches profile contours to
+The profile move grip commits on release. `ArchitectProjectionSnap.decorative`
+matches profile contours to
 visible walls, wall layers in section, and opening edges. Stretch grips are
 available in elevations. The studio edits profile dimensions and can delete
 the selected model through the same project history as the projection menu.
@@ -34,6 +34,14 @@ the opening on its owning storey.
 Clearance editing uses the dimension labels on the drawing. The selection
 painter keeps those labels clear of the quick controls and gives them tap
 targets in the semantics tree.
+
+`[TAG:ARCH_PROJECTION_MOVE_PREVIEW]` handles wall and roof translation. The
+move action arms an offset grip. Dragging the element body continues to pan.
+Dragging the grip or entering an exact offset stages a preview and Apply
+commits once through `ArchitectProjectionEditing.move`. Section movement is
+vertical and the roof keeps its existing snap toggle and group semantics.
+The fallback section menu uses `promptToLiftSectionRoof` for exact vertical
+displacement.
 
 ---
 
